@@ -53,7 +53,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 </style>
 </head>
 <body>
-<section id="secureGate" aria-label="Entwickler-Anmeldung"><div class="cardGate"><div class="eyebrow">Persönlicher Entwicklerbereich · 0.9.21-dev66.30</div><h1>look,<br>talk ’n<br>build</h1><p>Bitte deinen persönlichen Entwickler-Code eingeben. Er bleibt nur während dieser Sitzung im Arbeitsspeicher.</p><form id="secureLogin" autocomplete="off"><label for="secureCode">Entwickler-Zugangscode</label><input id="secureCode" type="password" minlength="24" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Code eingeben oder einfügen"><button type="submit" class="primary" id="secureSubmit">Anmelden</button></form><p id="secureStatus" class="gateStatus" role="status" aria-live="polite"></p></div></section>
+<section id="secureGate" aria-label="Entwickler-Anmeldung"><div class="cardGate"><div class="eyebrow">Persönlicher Entwicklerbereich · 0.9.21-dev66.31</div><h1>look,<br>talk ’n<br>build</h1><p>Bitte deinen persönlichen Entwickler-Code eingeben. Er bleibt nur während dieser Sitzung im Arbeitsspeicher.</p><form id="secureLogin" autocomplete="off"><label for="secureCode">Entwickler-Zugangscode</label><input id="secureCode" type="password" minlength="24" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Code eingeben oder einfügen"><button type="submit" class="primary" id="secureSubmit">Anmelden</button></form><p id="secureStatus" class="gateStatus" role="status" aria-live="polite"></p></div></section>
 
 <header><div class="headerRow"><div><div class="brand">look, talk ’n build</div><div class="claim">Sehen. Fachsimpeln. Bauen.</div><div class="claim by">Konzeption und Umsetzung:<br><strong>Thomas Hausberg, Meister im Tischlerhandwerk</strong></div></div><nav class="topNav" aria-label="Hauptnavigation"><button id="navStart" class="navBtn on" type="button">Start</button><button id="navProjects" class="navBtn" type="button">Meine Projekte</button><button id="navProfile" class="navBtn" type="button">Meine Werkstatt</button><button id="navTalk" class="navBtn" type="button" disabled>Werkstatt-Talk</button></nav></div></header>
 <main>
@@ -204,7 +204,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
       <div id="woodDrawingPane" class="pane"><div class="card" id="woodDrawingBox"></div></div><div id="material" class="pane"><div class="card" id="materialBox"></div><div class="card" id="cutPlanner"></div></div><div id="purchased" class="pane"><div class="card"><h3 style="margin-top:0">Zukaufteile</h3><p class="hint">Hier auch Dübel, Schrauben, Beschläge und Verbrauchsgüter wie Leim, Öl, Wachs oder Lack ergänzen. Vor dem Einkauf prüfen, was in ausreichender Menge vorhanden ist.</p><div id="inventoryBox"></div><div id="purchasedPartsList" class="purchaseGrid"></div><h3>Teil ergänzen</h3><div class="purchaseForm"><div><label class="field" for="purchaseItem">Bezeichnung</label><input id="purchaseItem" placeholder="z. B. Holzleim, Schrauben oder Metallschüssel"></div><div><label class="field" for="purchaseSupplier">Hersteller / Händler</label><input id="purchaseSupplier" placeholder="z. B. IKEA"></div><div><label class="field" for="purchaseProduct">Produkt / Artikel</label><input id="purchaseProduct" placeholder="optional"></div><div><label class="field" for="purchaseQty">Menge</label><input id="purchaseQty" placeholder="z. B. 1 Stück"></div><div><label class="field" for="purchaseDimensions">Wichtige Maße</label><input id="purchaseDimensions" placeholder="z. B. Ø 28 cm"></div><div><label class="field" for="purchaseUse">Verwendung</label><input id="purchaseUse" placeholder="z. B. Dach, umgedreht"></div><div class="wide"><label class="field" for="purchaseLink">Produktlink</label><input id="purchaseLink" type="url" placeholder="https://…"></div></div><button class="secondary" id="addPurchasedPart">Zukaufteil hinzufügen</button></div></div><div id="tools" class="pane"><div class="card" id="toolsBox"></div></div><div id="steps" class="pane"><div class="card" id="stepsBox"></div></div><div id="safety" class="pane"><div id="safetyBox"></div></div>
     </div>
   </div>
-  <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.9.21-dev66.30 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
+  <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.9.21-dev66.31 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
 </section>
 </main>
 <dialog id="photoDialog"><div class="dialogbar"><button id="closeDialog">Schließen</button></div><img id="dialogImg" alt="Projektfoto"></dialog>
@@ -236,7 +236,7 @@ async function secureFetch(url,options={}){
 }
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const APP_VERSION='0.9.21-dev66.30';
+const APP_VERSION='0.9.21-dev66.31';
 let projectFilter='all';
 const LEGACY_STORAGE='ltnb_developer_legacy', PROFILE='ltnb_developer_profile', TESTER_ID='ltnb_developer_id';
 const DB_NAME='ltnb_developer_db', DB_VERSION=3, PROJECT_STORE='projects', SETTINGS_STORE='settings', TESTER_STORE='testerProjects';
@@ -7799,17 +7799,19 @@ function enParamLocked(project,key,root=ensembleContext?.root){
 function enGrowMarkup(project){
  const family=project.ensembleParent?ensembleContext?.root.ensemble.modules.find(m=>m.id===project.ensembleParent.moduleId)?.family:enFamily(project);
  const root=project.ensemble||ensembleContext?.root?.ensemble,hasCab=family==='cabinet'||root?.modules.some(m=>m.family==='cabinet');
- return '<strong>Projekt erweitern</strong><p class="hint">Grundkonstruktionen, passende Anbauten und gemeinsame Maße gehören zu demselben Projekt. Türen und Schubkästen können am passenden Korpus ergänzt werden.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="secondary small" data-en-grow="module">Baugruppe ergänzen</button><button type="button" class="secondary small" data-en-grow="plan">Bauteile aus Beschreibung planen</button>'+(hasCab?'<button type="button" class="secondary small" data-en-grow="door">Tür ergänzen / planen</button><button type="button" class="secondary small" data-en-grow="drawer">Schubkasten ergänzen / planen</button>':'')+'<button type="button" class="secondary small" data-en-grow="link">Maße verknüpfen</button></div>';
+ return '<strong>Projekt erweitern</strong><p class="hint">Grundkonstruktionen, passende Anbauten und gemeinsame Maße gehören zu demselben Projekt. Türen und Schubkästen können am passenden Korpus ergänzt werden.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="secondary small" data-en-grow="module">Baugruppe ergänzen</button><button type="button" class="secondary small" data-en-grow="plan">Bauteile aus Beschreibung planen</button><button type="button" class="secondary small" data-en-grow="import">Vorhandenes Möbel übernehmen</button><button type="button" class="secondary small" data-en-grow="export">Projekt als Möbeldatei exportieren</button>'+(hasCab?'<button type="button" class="secondary small" data-en-grow="door">Tür ergänzen / planen</button><button type="button" class="secondary small" data-en-grow="drawer">Schubkasten ergänzen / planen</button>':'')+'<button type="button" class="secondary small" data-en-grow="link">Maße verknüpfen</button></div>';
 }
 async function enGrow(action){
  if(busy||reconstructionBusy)return;
  const active=current,preferred=active.ensembleParent?.moduleId;
  try{
+  if(action==='export'){if(active.ensembleParent){await enReturn();if(!current.ensemble)return;}else{await Promise.all([cSaveQueues.get(active.id),frameSaveQueues.get(active.id)].filter(Boolean).map(q=>q.catch(()=>{})));}return exportProject(current);}
   if(active.ensembleParent){await enReturn();if(!current.ensemble)return;}
   else if(!active.ensemble){if(!enFamily(active))return;await enPromoteCurrent();}
   else switchTab('overview');
   const e=current.ensemble;if(!e)return;
   if(action==='plan'){return ensembleAsk();}
+  if(action==='import'){return enImportEditor();}
   if(action==='module'){const el=$('#enAddModuleDetails');if(el){el.open=true;el.scrollIntoView?.({behavior:'smooth',block:'start'});$('#enNewName')?.focus();}return;}
   if(action==='link'){const el=$('#enLinkDetails');if(el){el.open=true;el.scrollIntoView?.({behavior:'smooth',block:'start'});}return;}
   const candidates=ensembleResolve(e).modules.filter(m=>action==='door'?doorCandidate(m):m.family==='cabinet'),id=candidates.find(m=>m.id===preferred)?.id;
@@ -7817,6 +7819,103 @@ async function enGrow(action){
   if(action==='drawer'&&candidates.length)return drBegin();
   document.querySelector('[data-door-parent]')?.scrollIntoView?.({behavior:'smooth',block:'center'});
  }catch(err){alert('Erweiterung konnte nicht geöffnet werden: '+err.message);}
+}
+// Reusable furniture: a copy of a complete module graph, plus a common placement.
+let enImportState=null;
+function enImportedSource(project){
+ if(!project?.id||!project.ensemble&&!enFamily(project))throw Error('Diese Datei enthält noch keine übernehmbare Grundkonstruktion.');
+ if(retiredWardrobeProject(project))throw Error('Dieses Testprojekt wurde verworfen.');
+ const source=project.ensemble?structuredClone(project):enPromoteModel(project),e=ensembleValidate(source.ensemble);
+ if(!e.modules.length)throw Error('Das Möbel enthält noch keine Baugruppen.');
+ if(source.ensembleProposal)throw Error('Bitte den offenen Änderungsvorschlag im Quellprojekt vor dem Export prüfen oder verwerfen.');
+ return {...source,ensemble:e};
+}
+function enImportPrefix(target,name){
+ const slug=String(name||'Moebel').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,14)||'Moebel';
+ const e=target.ensemble,used=new Set([...Object.keys(e.variables),...e.modules.map(m=>m.id),...(e.doors||[]).map(d=>d.id),...(e.drawers||[]).map(d=>d.id),...e.decisions.map(d=>d.id),...e.purchases.map(d=>d.id)]);
+ for(let i=1;i<1000;i++){const prefix='Imp_'+slug+'_'+i;if(![...used].some(k=>k.startsWith(prefix+'_')))return prefix;}
+ throw Error('Keine freie Importkennung vorhanden.');
+}
+function enMergeFurniture(target,input,{name='',x=null,y=null,z=null}={}){
+ if(!target?.ensemble)throw Error('Bitte zuerst das Zielprojekt öffnen.');
+ if(target.ensembleProposal)throw Error('Bitte zuerst den offenen Änderungsvorschlag prüfen oder verwerfen.');
+ const source=enImportedSource(input),from=source.ensemble,to=ensembleValidate(target.ensemble),before=to.revision,groupName=String(name||source.customTitle||source.title||'Importiertes Möbel').trim().slice(0,90)||'Importiertes Möbel',prefix=enImportPrefix(target,groupName);
+ const offsets={x,y,z};for(const [k,v] of Object.entries(offsets))if(v!==null&&(!eNumber(v)||v<0))throw Error('Lage '+k+': 0 bis 10000 mm oder offen.');
+ const varNames=Object.fromEntries(E_POS.map(k=>[k,prefix+'_'+k.toUpperCase()])),ids=Object.fromEntries(from.modules.map((m,i)=>[m.id,prefix+'_B'+(i+1)])),purchaseIds=Object.fromEntries(from.purchases.map((d,i)=>[d.id,prefix+'_P'+(i+1)])),vars=Object.fromEntries(Object.keys(from.variables).map((v,i)=>[v,prefix+'_V'+(i+1)])),needed={};
+ const ref=k=>({ref:k}),offset=k=>ref('var.'+varNames[k]),op=(type,...args)=>({op:type,args});
+ const localRef=key=>{
+  const [kind,a,b]=key.split('.');
+  if(kind==='var'){if(!vars[a])throw Error('Unbekannter Quellparameter '+a);return ref('var.'+vars[a]);}
+  if(kind==='total'){const id=prefix+'_Gesamt_'+a;needed[id]=from.total[a];return ref('var.'+id);}
+  if(kind==='shared'&&a==='thickness'){const id=prefix+'_Materialdicke';needed[id]=from.shared.thickness;return ref('var.'+id);}
+  if(kind==='module'&&ids[a]){const r=ref('module.'+ids[a]+'.'+b);return E_POS.includes(b)?op('sub',r,offset(b)):r;}
+  throw Error('Unbekannter Maßbezug in der Quelldatei.');
+ };
+ const map=v=>v===null||typeof v==='number'?v:v.ref?localRef(v.ref):op(v.op,...v.args.map(map));
+ const pos=(v,k)=>v===null?null:op('add',offset(k),map(v));
+ for(const k of E_POS)to.variables[varNames[k]]=offsets[k];
+ for(const [v,value]of Object.entries(from.variables))to.variables[vars[v]]=map(value);
+ const resolved=ensembleResolve(from),first=ids[from.modules[0].id],imported=[];
+ for(const old of from.modules){
+  const m=structuredClone(old),local=resolved.modules.find(v=>v.id===old.id);m.id=ids[old.id];m.name=(groupName+' · '+old.name).slice(0,120);
+  m.size=Object.fromEntries(E_AXES.map(k=>[k,map(old.size[k])]));
+  m.position=Object.fromEntries(E_POS.map(k=>[k,pos(old.position[k],k)]));
+  if(old.parentId)m.parentId=ids[old.parentId];else delete m.parentId;
+  if(old.outline)m.outline=old.outline.map(pt=>({x:map(pt.x),y:map(pt.y)}));
+  // Keep source material and thickness independent of the target's common defaults.
+  if(!local.material&&to.shared.material)throw Error('Material von „'+old.name+'“ ist im Quellmöbel offen. Bitte vor der Übernahme festlegen, damit das Zielmaterial nicht unbemerkt übernommen wird.');
+  m.material=local.material||'';m.thickness=old.thickness!==undefined?map(old.thickness):from.shared.thickness;
+  if(m.project){const c=m.project;c.id=target.id+'__'+m.id;c.ensembleOriginalKnowledge=c.ensembleOriginalKnowledge||c.knowledge||'';delete c.ensembleParent;delete c.ensemble;delete c.ensembleProposal;delete c.stockChecks;}
+  imported.push(m);to.modules.push(m);
+ }
+ // All-scope decisions and purchases from the source remain within this copied furniture.
+ for(const [i,d]of from.decisions.entries())to.decisions.push({...d,id:prefix+'_D'+(i+1),scope:d.scope==='all'?first:ids[d.scope]});
+ for(const d of from.purchases)to.purchases.push({...d,id:purchaseIds[d.id],scope:d.scope==='all'?first:ids[d.scope],inStock:false});
+ if(from.doors?.length){to.doors??=[];for(const [i,d]of from.doors.entries())to.doors.push({...d,id:prefix+'_T'+(i+1),parentId:ids[d.parentId],purchaseRef:purchaseIds[d.purchaseRef]||'',confirmed:false,confirmationKey:null});}
+ if(from.drawers?.length){to.drawers??=[];for(const [i,d]of from.drawers.entries()){
+  const raw=structuredClone(d),r=resolved.drawers.find(q=>q.id===d.id);raw.id=prefix+'_S'+(i+1);raw.parentId=ids[d.parentId];
+  raw.region=Object.fromEntries(Object.entries(d.region).map(([k,v])=>[k,E_POS.includes(k)?pos(v,k):map(v)]));
+  raw.frontMaterial=r.frontMaterial;raw.frontThickness=r.frontThickness;raw.shelfThickness=r.shelfThickness;raw.frontMaterialFromShared=false;raw.thicknessFromShared=false;raw.dimensionsConfirmed=false;raw.confirmationKey=null;to.drawers.push(raw);
+ }}
+ Object.assign(to.variables,needed);
+ const e=ensembleValidate(to);ensembleResolve(e);e.revision=before+1;e.history=[...e.history,{revision:e.revision,source:'furniture-copy',commands:[],at:new Date().toISOString()}].slice(-50);
+ const ext=enEnvelope(from,resolved.modules),group={id:prefix,name:groupName,moduleIds:imported.map(m=>m.id),offsetVars:varNames,sourceTitle:source.customTitle||source.title||'',sourceProjectId:source.id,sourceDescription:source.customDescription||source.knowledge||'',bounds:ext,importedAt:new Date().toISOString()};
+ // Retain source notes/media/decision context with the group as reference data.
+ group.reference={chat:structuredClone(source.chat||[]),photos:structuredClone(source.photos||[]),sketches:structuredClone(source.sketches||[]),decisions:structuredClone(from.decisions),manualPurchases:structuredClone((source.purchasedParts||[]).filter(v=>v.source!=='ensemble'))};
+ const working=structuredClone(target);working.ensemble=e;
+ if(source.classicDrawingSettings?.shelves){working.classicDrawingSettings??={shelves:{}};working.classicDrawingSettings.shelves??={};for(const [id,value]of Object.entries(source.classicDrawingSettings.shelves))if(ids[id])working.classicDrawingSettings.shelves[ids[id]]=structuredClone(value);}
+ working.importedFurniture=[...(working.importedFurniture||[]),group];working.chat=[...(working.chat||[]),{role:'assistant',text:'Möbel „'+groupName+'“ als Kopie übernommen. Maße und interne Abhängigkeiten bleiben erhalten. Lage im Zielprojekt sowie Tür- und Schubkasten-Einbaumaße prüfen.'}];
+ // Root manual purchases are copied only if they were not already carried by a native child.
+ if(input.ensemble){working.purchasedParts=[...(working.purchasedParts||[]),...group.reference.manualPurchases.map((v,i)=>({...v,id:prefix+'_manual_'+i,use:groupName+(v.use?' · '+v.use:''),ensembleStock:false}))];}
+ ensembleSync(working);return {project:working,group};
+}
+function enImportEditor(){
+ const root=current,box=$('#enModuleEditor');if(!root.ensemble||!box)return;
+ if(root.ensembleProposal){$('#enAdopt')?.scrollIntoView?.({behavior:'smooth',block:'center'});return;}
+ const st=enImportState={root,revision:root.ensemble.revision,source:null,selection:0};
+ box.innerHTML='<section class="notice"><h3>Vorhandenes Möbel übernehmen</h3><p>Wähle eine fertige oder begonnene Konstruktion. Es wird eine unabhängige Kopie mit allen Bauteilen und internen Maßbezügen angelegt; das Quellprojekt bleibt unverändert.</p><label>Aus meinen Projekten<select id="enImportSaved"><option value="">Bitte wählen …</option></select></label><label class="button secondary" for="enImportFurnitureFile">Möbeldatei (.ltnb) auswählen</label><input class="hidden" type="file" id="enImportFurnitureFile" accept=".ltnb,application/json,application/octet-stream"><div id="enImportFurniturePreview"></div><p role="status" id="enImportFurnitureStatus"></p><button type="button" class="ghost" id="enImportFurnitureCancel">Abbrechen</button></section>';
+ const status=msg=>{if(enImportState===st&&$('#enImportFurnitureStatus'))$('#enImportFurnitureStatus').textContent=msg;};
+ const prepare=project=>{
+  try{if(enImportState!==st||current!==root)return;const p=enImportedSource(project),r=ensembleResolve(p.ensemble),size=enEnvelope(p.ensemble,r.modules),title=p.customTitle||p.title||'Möbel';st.source=p;status('');
+   $('#enImportFurniturePreview').innerHTML='<h4>Vorschau: '+esc(title)+'</h4><p>'+r.modules.length+' Baugruppe(n), '+r.doors.length+' Türgruppe(n), '+r.drawers.length+' Schubkasten/Schubkästen</p><p>Quellmaße B × H × T: '+E_AXES.map(k=>size[k]===null?'offen':classicFormat(size[k])).join(' × ')+' mm</p><label>Name dieser Kopie<input id="enImportFurnitureName" value="'+esc(title)+'" maxlength="90"></label><h4>Lage des Möbels im Zielprojekt</h4><p>Ab linker Kante, ab Boden und ab Rückseite. Leer lassen, wenn die Lage noch offen ist. Die internen Abstände bleiben erhalten.</p><div class="wdFields">'+E_POS.map(k=>'<label>'+esc(enRefLabels[k])+' (mm)<input id="enImportOffset-'+k+'" inputmode="decimal" placeholder="offen"></label>').join('')+'</div><p class="hint">Tür-/Schubkastenwerte werden kopiert, aber die Einbaumaße müssen im neuen Projekt erneut bestätigt werden. Keine Bestandsprüfung wird übernommen.</p><button class="primary" id="enImportFurnitureAdopt">Möbel als Kopie übernehmen</button>';
+   $('#enImportFurnitureAdopt').onclick=async()=>{const b=$('#enImportFurnitureAdopt');b.disabled=true;try{if(enImportState!==st||current!==root||root.ensemble.revision!==st.revision)throw Error('Zielprojekt wurde geändert. Bitte Import erneut öffnen.');const number=k=>{const v=$('#enImportOffset-'+k).value.trim();return v===''?null:Number(v.replace(',','.'));},result=enMergeFurniture(root,st.source,{name:$('#enImportFurnitureName').value,x:number('x'),y:number('y'),z:number('z')});await dbPutProject(result.project);current=result.project;enImportState=null;renderRecord();switchTab('overview');await updateSaved();$('#enImportedFurniture')?.scrollIntoView?.({behavior:'smooth',block:'start'});}catch(e){status(e.message);b.disabled=false;}};
+  }catch(e){st.source=null;$('#enImportFurniturePreview').innerHTML='';status(e.message);}
+ };
+ $('#enImportSaved').onchange=async()=>{const id=$('#enImportSaved').value;if(!id)return;const token=++st.selection;try{const p=await dbGetProject(id);if(!p){status('Projekt nicht mehr vorhanden.');return;}const portable=await projectToPortable(p);if(token===st.selection)prepare(portable);}catch(e){status(e.message);}};
+ $('#enImportFurnitureFile').onchange=async ev=>{const f=ev.target.files?.[0];if(!f)return;const token=++st.selection;try{const payload=parseImportPayload(await f.text());if(token===st.selection)prepare(payload.project);}catch(e){status(e.message);}};
+ $('#enImportFurnitureCancel').onclick=()=>{enImportState=null;box.innerHTML='';};
+ dbGetProjects().then(items=>{if(enImportState!==st||current!==root)return;const options=items.filter(p=>p.id!==root.id&&!retiredWardrobeProject(p)&&(p.ensemble?.modules?.length||enFamily(p)));$('#enImportSaved').innerHTML='<option value="">Bitte wählen …</option>'+options.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.customTitle||p.title||'Projekt')+'</option>').join('');}).catch(e=>status('Dateiimport ist weiterhin möglich. '+e.message));
+ box.scrollIntoView?.({behavior:'smooth',block:'start'});
+}
+function enImportedFurnitureMarkup(project){
+ const groups=(Array.isArray(project.importedFurniture)?project.importedFurniture:[]).filter(g=>Array.isArray(g?.moduleIds)&&g.offsetVars&&g.moduleIds.some(id=>project.ensemble.modules.some(m=>m.id===id))),values=groups.length?ensembleResolve(project.ensemble).values:{};
+ if(!groups.length)return '';
+ return '<section class="notice" id="enImportedFurniture"><h3>Übernommene Möbel</h3>'+groups.map(g=>'<div><strong>'+esc(g.name)+'</strong><p>'+g.moduleIds.filter(id=>project.ensemble.modules.some(m=>m.id===id)).length+' Baugruppen · Lage '+E_POS.map(k=>values['var.'+g.offsetVars[k]]??'offen').join(' / ')+' mm</p><button class="secondary small" data-en-import-position="'+esc(g.id)+'">Möbel gemeinsam verschieben</button><details><summary>Ursprüngliche Idee</summary><p>'+esc(g.sourceDescription||g.sourceTitle)+'</p></details></div>').join('')+'</section>';
+}
+function enImportPosition(id){
+ const g=(current.importedFurniture||[]).find(v=>v.id===id),box=$('#enModuleEditor');if(!g)return;
+ box.innerHTML='<h3>'+esc(g.name)+' · Lage im Projekt</h3><p>Alle weiterhin verknüpften Baugruppen werden gemeinsam verschoben. Eigenständig geänderte Lagen bleiben eigenständig.</p><div class="wdFields">'+E_POS.map(k=>'<label>'+esc(enRefLabels[k])+' (mm)<input id="enFurnitureMove-'+k+'" inputmode="decimal" value="'+esc(ensembleResolve(current.ensemble).values['var.'+g.offsetVars[k]]??'')+'"></label>').join('')+'</div><button class="primary" id="enFurnitureMoveApply">Lage prüfen</button>';
+ $('#enFurnitureMoveApply').onclick=()=>{const commands=E_POS.map(k=>{const v=$('#enFurnitureMove-'+k).value.trim();return {action:'set_variable',id:g.offsetVars[k],value:v===''?null:Number(v.replace(',','.'))};});if(commands.some(c=>c.value!==null&&(!Number.isFinite(c.value)||c.value<0||c.value>10000)))return alert('Lage muss zwischen 0 und 10000 mm liegen oder offen bleiben.');enProposal(commands,g.name+' gemeinsam verschieben');};box.scrollIntoView?.({behavior:'smooth',block:'start'});
 }
 function enChildExpected(e,id){const m=ensembleResolve(e).modules.find(m=>m.id===id);if(!m)throw Error('Baugruppe fehlt.');return m;}
 function enProjectParams(project){return project.construction?.base||project.woodDrawingDraft||project.woodDrawing?.params||{};}
@@ -7882,7 +7981,7 @@ function enOverview(){
  const noModules=!r.modules.length?'<div class="notice"><strong>Die Baugruppen fehlen noch.</strong><p>Die Gesamtmaße allein ergeben keine Werkzeichnung. Nutze die Projektbeschreibung für einen Aufteilungsvorschlag und bestätige ihn.</p></div>':'';const moduleRows=r.modules.map(m=>'<section class="notice"><strong>'+esc(m.name)+'</strong><p>'+esc(ENSEMBLE_FAMILIES[m.family])+' · '+[m.size.width,m.size.height,m.size.depth].map(v=>v??'offen').join(' × ')+' mm<br>Lage: '+[m.position.x,m.position.y,m.position.z].map(v=>v??'offen').join(' / ')+' mm'+(m.parentId?'<br>Unterbaugruppe von '+esc(e.modules.find(v=>v.id===m.parentId)?.name):'')+'</p><button class="secondary small" data-en-edit-module="'+m.id+'">Maße und Angaben</button> '+(!m.planningOnly&&m.family!=='custom'?'<button class="primary small" data-en-open="'+m.id+'">Einzelkonstruktion öffnen</button>':'<span class="hint">Konstruktion noch nicht vollständig im Baukasten abgebildet</span>')+'<details><summary>Konstruktionsentscheidungen</summary>'+((e.drawers||[]).some(d=>d.parentId===m.id&&d.replacesLowestShelf)?'<p>Aktuelle Erweiterung: Der unterste Fachboden im gewählten Bereich wird fest verdübelt; der Schubkasten sitzt darunter. Diese Festlegung ersetzt dort die frühere Einlegebodenangabe.</p>':'')+m.notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'</details></section>').join('');
  return '<h3>Projekt · Baugruppen und Abhängigkeiten · Stand '+e.revision+'</h3><button id="enAsk" class="primary">Baugruppen aus Beschreibung planen / prüfen</button><p>Jede Baugruppe kann eigene Maße haben. Gesamtmaße und gemeinsames Material nur eintragen, wenn sie verbindliche Vorgaben für mehrere Teile sind. Alle Maße in mm; Lage ab links / Boden / Rückseite.</p>'+
  (p?'<section class="notice"><strong>Vorschlag zur Übernahme</strong><p>'+esc(p.reply||'')+'</p><ul>'+p.changes.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul><button class="primary" id="enAdopt">Änderungen übernehmen</button><button class="ghost" id="enDiscard">Vorschlag verwerfen</button></section>':'')+
- '<div class="wdFields">'+dim('width','Gesamtbreite',e.total.width)+dim('height','Gesamthöhe',e.total.height)+dim('depth','Maximale Gesamttiefe',e.total.depth)+'<label class="wdField"><span>Gemeinsames Material</span><input id="enMaterial" value="'+esc(e.shared.material)+'"></label>'+dim('thickness','Gemeinsame Materialdicke',e.shared.thickness)+'</div><button id="enTotals" class="secondary">Auswirkungen der Maßänderung prüfen</button>'+doorSection(e)+(typeof drSection==='function'?drSection(e):'') +noModules+sockelLinks+moduleRows+
+ '<div class="wdFields">'+dim('width','Gesamtbreite',e.total.width)+dim('height','Gesamthöhe',e.total.height)+dim('depth','Maximale Gesamttiefe',e.total.depth)+'<label class="wdField"><span>Gemeinsames Material</span><input id="enMaterial" value="'+esc(e.shared.material)+'"></label>'+dim('thickness','Gemeinsame Materialdicke',e.shared.thickness)+'</div><button id="enTotals" class="secondary">Auswirkungen der Maßänderung prüfen</button>'+doorSection(e)+(typeof drSection==='function'?drSection(e):'') +noModules+sockelLinks+enImportedFurnitureMarkup(current)+moduleRows+
  '<div id="enModuleEditor"></div><details id="enAddModuleDetails"><summary>Baugruppe hinzufügen</summary><label>Name<input id="enNewName" placeholder="z. B. offenes Fach, Tischplatte oder Schublade"></label><label>Grundkonstruktion<select id="enNewFamily">'+Object.entries(ENSEMBLE_FAMILIES).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')+'</select></label><p class="hint">Noch nicht unterstützte Konstruktionen als eigene Baugruppe mit offenen Details anlegen.</p><button id="enAddModule" class="secondary">Baugruppe vorschlagen</button></details>'+
  '<details><summary>Gemeinsame Parameter</summary>'+Object.entries(e.variables).map(([k,v])=>'<label>'+esc(enLabel('var.'+k))+' (mm)<input data-en-var="'+k+'" inputmode="decimal" value="'+(r.values['var.'+k]??'')+'"><small>'+esc(enExprLabel(v))+'</small></label>').join('')+'<label>Neuer Parametername<input id="enVarName" placeholder="z. B. Sitzhoehe"></label><label>Wert in mm<input id="enVarValue" inputmode="decimal"></label><button id="enVariables" class="secondary">Parameteränderungen prüfen</button></details>'+
  '<details id="enLinkDetails"><summary>Maße miteinander verknüpfen</summary><label>Zielmaß<select id="enLinkTarget">'+e.modules.flatMap(m=>['width','height','depth','x','y','z'].filter(k=>!enAxisDerived(m,k)).map(k=>'<option value="'+m.id+'.'+k+'">'+esc(m.name+' · '+enRefLabels[k])+'</option>')).join('')+'</select></label><label>Ausgangsmaß<select id="enLinkSource">'+enSourceOptions()+'</select></label><label>Fester Ausgangswert (mm)<input id="enLinkNumber" inputmode="decimal"></label><label>Verknüpfung<select id="enLinkOp"><option value="same">Gleich übernehmen</option><option value="sub">Abzüglich</option><option value="add">Zuzüglich</option></select></label><label>Zweites Maß<select id="enLinkSecond">'+enSourceOptions()+'</select></label><label>Fester Zu- oder Abschlag (mm)<input id="enLinkOffset" inputmode="decimal" value="0"></label><button id="enLink" class="secondary">Verknüpfung prüfen</button></details>'+
@@ -7890,6 +7989,7 @@ function enOverview(){
 }
 function enBindOverview(){
  doorBind();
+ $$('[data-en-import-position]').forEach(b=>b.onclick=()=>enImportPosition(b.dataset.enImportPosition));
  if(typeof drBind==='function')drBind();
  $('#enAsk').onclick=()=>ensembleAsk();
  $('#enAdopt')?.addEventListener('click',enAdopt);$('#enDiscard')?.addEventListener('click',()=>{current.ensembleProposal=null;dbPutProject(current).catch(e=>alert(e.message));renderRecord();});
