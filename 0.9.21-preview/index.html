@@ -53,7 +53,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 </style>
 </head>
 <body>
-<section id="secureGate" aria-label="Entwickler-Anmeldung"><div class="cardGate"><div class="eyebrow">Persönlicher Entwicklerbereich · 0.9.21-dev66.32</div><h1>look,<br>talk ’n<br>build</h1><p>Bitte deinen persönlichen Entwickler-Code eingeben. Er bleibt nur während dieser Sitzung im Arbeitsspeicher.</p><form id="secureLogin" autocomplete="off"><label for="secureCode">Entwickler-Zugangscode</label><input id="secureCode" type="password" minlength="24" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Code eingeben oder einfügen"><button type="submit" class="primary" id="secureSubmit">Anmelden</button></form><p id="secureStatus" class="gateStatus" role="status" aria-live="polite"></p></div></section>
+<section id="secureGate" aria-label="Entwickler-Anmeldung"><div class="cardGate"><div class="eyebrow">Persönlicher Entwicklerbereich · 0.9.21-dev66.33</div><h1>look,<br>talk ’n<br>build</h1><p>Bitte deinen persönlichen Entwickler-Code eingeben. Er bleibt nur während dieser Sitzung im Arbeitsspeicher.</p><form id="secureLogin" autocomplete="off"><label for="secureCode">Entwickler-Zugangscode</label><input id="secureCode" type="password" minlength="24" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Code eingeben oder einfügen"><button type="submit" class="primary" id="secureSubmit">Anmelden</button></form><p id="secureStatus" class="gateStatus" role="status" aria-live="polite"></p></div></section>
 
 <header><div class="headerRow"><div><div class="brand">look, talk ’n build</div><div class="claim">Sehen. Fachsimpeln. Bauen.</div><div class="claim by">Konzeption und Umsetzung:<br><strong>Thomas Hausberg, Meister im Tischlerhandwerk</strong></div></div><nav class="topNav" aria-label="Hauptnavigation"><button id="navStart" class="navBtn on" type="button">Start</button><button id="navProjects" class="navBtn" type="button">Meine Projekte</button><button id="navProfile" class="navBtn" type="button">Meine Werkstatt</button><button id="navTalk" class="navBtn" type="button" disabled>Werkstatt-Talk</button></nav></div></header>
 <main>
@@ -206,7 +206,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
       <div id="woodDrawingPane" class="pane"><div class="card" id="woodDrawingBox"></div></div><div id="material" class="pane"><div class="card" id="materialBox"></div><div class="card" id="cutPlanner"></div></div><div id="purchased" class="pane"><div class="card"><h3 style="margin-top:0">Zukaufteile</h3><p class="hint">Hier auch Dübel, Schrauben, Beschläge und Verbrauchsgüter wie Leim, Öl, Wachs oder Lack ergänzen. Vor dem Einkauf prüfen, was in ausreichender Menge vorhanden ist.</p><div id="inventoryBox"></div><div id="purchasedPartsList" class="purchaseGrid"></div><h3>Teil ergänzen</h3><div class="purchaseForm"><div><label class="field" for="purchaseItem">Bezeichnung</label><input id="purchaseItem" placeholder="z. B. Holzleim, Schrauben oder Metallschüssel"></div><div><label class="field" for="purchaseSupplier">Hersteller / Händler</label><input id="purchaseSupplier" placeholder="z. B. IKEA"></div><div><label class="field" for="purchaseProduct">Produkt / Artikel</label><input id="purchaseProduct" placeholder="optional"></div><div><label class="field" for="purchaseQty">Menge</label><input id="purchaseQty" placeholder="z. B. 1 Stück"></div><div><label class="field" for="purchaseDimensions">Wichtige Maße</label><input id="purchaseDimensions" placeholder="z. B. Ø 28 cm"></div><div><label class="field" for="purchaseUse">Verwendung</label><input id="purchaseUse" placeholder="z. B. Dach, umgedreht"></div><div class="wide"><label class="field" for="purchaseLink">Produktlink</label><input id="purchaseLink" type="url" placeholder="https://…"></div></div><button class="secondary" id="addPurchasedPart">Zukaufteil hinzufügen</button></div></div><div id="tools" class="pane"><div class="card" id="toolsBox"></div></div><div id="steps" class="pane"><div class="card" id="stepsBox"></div></div><div id="safety" class="pane"><div id="safetyBox"></div></div>
     </div>
   </div>
-  <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.9.21-dev66.32 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
+  <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.9.21-dev66.33 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
 </section>
 </main>
 <dialog id="photoDialog"><div class="dialogbar"><button id="closeDialog">Schließen</button></div><img id="dialogImg" alt="Projektfoto"></dialog>
@@ -238,7 +238,7 @@ async function secureFetch(url,options={}){
 }
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const APP_VERSION='0.9.21-dev66.32';
+const APP_VERSION='0.9.21-dev66.33';
 let projectFilter='all';
 const LEGACY_STORAGE='ltnb_developer_legacy', PROFILE='ltnb_developer_profile', TESTER_ID='ltnb_developer_id';
 const DB_NAME='ltnb_developer_db', DB_VERSION=3, PROJECT_STORE='projects', SETTINGS_STORE='settings', TESTER_STORE='testerProjects';
@@ -7278,7 +7278,7 @@ function doorFrontMarkup(r,{s,x,bottom}){
  const {rect,line,text}=classicTools(),out=[];
  for(const hint of [...r.doors,...doorSuggestions(r.ensemble,r.modules).map(q=>({...q,geometry:[],ready:false,thickness:null}))]){
   const {p,parent}=hint,sz=parent.size,pos=parent.position;if(![sz.width,sz.height,pos.x,pos.y].every(Number.isFinite))continue;
-  const px=x+pos.x*s,py=bottom-(pos.y+sz.height)*s;let shapes=hint.geometry;
+  const px=x+pos.x*s,py=bottom-(pos.y+sz.height)*s;let shapes=hint.geometry;if(r.interiorProject&&interiorNeeded(r.interiorProject,parent.id)&&(!hint.ready||!interiorDoorFits(r.interiorProject,hint)))continue;
   if(!shapes.length){
    // Explicitly schematic symbols, not inferred measurements. No material output.
    const w=sz.width*s,h=sz.height*s,margin=Math.min(2,w/12,h/12);
@@ -7308,7 +7308,7 @@ function doorFrontMarkup(r,{s,x,bottom}){
 function doorExteriorMarkup(r,{s,x,bottom,sideX,planY,D,view="both",parentId=null}){
  const {rect,text}=classicTools(),out=[],finite=(...v)=>v.every(Number.isFinite);
  for(const hint of [...r.doors,...doorSuggestions(r.ensemble,r.modules).map(q=>({...q,geometry:[],thickness:null}))]){
-  const {p,parent}=hint;if(parentId&&parent.id!==parentId||p.type!=='hinged'||!['overlay','rebated'].includes(p.mount))continue;
+  const {p,parent}=hint;if(r.interiorProject&&interiorNeeded(r.interiorProject,parent.id)&&(!hint.ready||!interiorDoorFits(r.interiorProject,hint)))continue;if(parentId&&parent.id!==parentId||p.type!=='hinged'||!['overlay','rebated'].includes(p.mount))continue;
   const {size:q,position:pos}=parent;if(!finite(q.width,q.height,q.depth,pos.x,pos.y,pos.z))continue;
   const front=pos.z+q.depth,actual=hint.geometry.filter(g=>finite(g.front,g.x,g.y,g.w,g.h,hint.thickness)&&hint.thickness>0);
   if(actual.length){for(const g of actual)out.push('<g data-door-exterior="measured">'+(view!=='plan'?rect(sideX+(D-g.front)*s,bottom-(pos.y+g.y+g.h)*s,hint.thickness*s,g.h*s,'white','visible'):'')+(view!=='side'?rect(x+(pos.x+g.x)*s,planY+(g.front-hint.thickness)*s,g.w*s,hint.thickness*s,'white','visible'):'')+'</g>');}
@@ -7336,7 +7336,7 @@ function doorSectionData(m){
 function doorVerticalSheets(project,paper){
  const r=ensembleResolve(project.ensemble),{rect,text,path,dh,dv}=classicTools(),P=classicPaper(paper,true),out=[];
  for(const m of r.doors){
-  const data=doorSectionData(m);if(!data)continue;
+  const data=doorSectionData(m);if(!data||interiorNeeded(project,m.parent.id)&&!interiorDoorFits(project,m))continue;
   const {cab,top,bottom}=data,p=m.p,H=m.parent.size.height,Z=m.parent.position.z,T=m.thickness;
   const name=p.type==='sliding'?'Schiebetüren innenliegend':'Aufschlagende Tür';
   const leaves=m.geometry.filter((g,i,a)=>a.findIndex(h=>h.front===g.front&&h.y===g.y&&h.h===g.h)===i);
@@ -7374,7 +7374,7 @@ function doorVerticalSheets(project,paper){
 }
 function doorDetails(project,paper){
  const r=ensembleResolve(project.ensemble),out=[];
- for(const m of r.doors){if(!m.ready||m.p.leaf!=='panel'||m.p.mount==='rebated'||!m.geometry.length||!m.geometry.every(g=>Number.isFinite(g.front))||!m.thickness)continue;
+ for(const m of r.doors){if(interiorNeeded(project,m.parent.id)&&!interiorDoorFits(project,m)||!m.ready||m.p.leaf!=='panel'||m.p.mount==='rebated'||!m.geometry.length||!m.geometry.every(g=>Number.isFinite(g.front))||!m.thickness)continue;
   const landscape=true,P=classicPaper(paper,landscape),{rect,line,text,dh,dv}=classicTools(),p=m.p,parent=m.parent;
   const W=parent.size.width,H=parent.size.height,D=parent.size.depth,front=parent.position.z+D,minZ=Math.min(...m.geometry.map(g=>g.front-m.thickness)),maxZ=Math.max(front,...m.geometry.map(g=>g.front)),depth=maxZ-minZ;
   const s=classicScale(Math.min((P.w-(p.type==='sliding'?135:90))/W,(P.h-120)/(H+depth))),x=32,y=40,bottom=y+H*s,sectionY=bottom+34;
@@ -7425,6 +7425,7 @@ function doorSection(e){
 }
 function doorBind(){ $$('[data-door-parent]').forEach(b=>b.onclick=()=>{switchTab('overview');doorOpen(b.dataset.doorParent);});}
 function doorOpen(parentId){
+ if(interiorNeeded(current,parentId)&&!interiorLayoutReady(current,parentId))return interiorOpen(parentId);
  const r=ensembleResolve(current.ensemble),parent=r.modules.find(m=>m.id===parentId&&doorCandidate(m));if(!parent)return alert('Korpus auswählen.');
  const saved=(current.ensemble.doors||[]).find(p=>p.parentId===parentId),p=saved?structuredClone(saved):doorDraft(parent);
  if(!saved){p.material=parent.material||'';p.thickness=parent.thickness??null;}
@@ -7490,12 +7491,13 @@ function doorRender(){
  $('#doorHardwareCheck').onchange=()=>{read();p.confirmed=false;$('#doorConfirm').checked=false;show();};
  if($('#doorReuse'))$('#doorReuse').onchange=()=>{read();const source=profiles.find(d=>d.id===$('#doorReuse').value);if(!source)return;for(const k of ['hardwareName','hardwareArticle','hardwareSource','thickness','overlay','setback','overlap','planeGap','sideGap','topGap','bottomGap','trackWidth','trackTopHeight','trackBottomHeight','rebateWidth','rebateDepth','hinges'])p[k]=source[k];p.purchaseRef='';p.hardwareChecked=false;p.confirmed=false;p.confirmationKey=null;doorRender();};
  $('#doorPurchase').onchange=()=>{read();const a=hardware.find(a=>a.id===$('#doorPurchase').value);p.purchaseRef=a?.id||'';if(a){p.hardwareName=a.item;p.hardwareArticle='';p.hardwareSource='';}p.hardwareChecked=false;p.confirmed=false;p.confirmationKey=null;doorRender();};
- $('#doorOpeningSuggest').onclick=()=>{read();if(![parent.size.width,parent.size.height,parent.thickness].every(Number.isFinite)||parent.size.width<=2*parent.thickness||parent.size.height<=2*parent.thickness){st.feedback='Korpusmaße oder Materialdicke fehlen. Bitte zuerst beim Korpus unter „Maße und Angaben“ ergänzen.';show();return;}p.openingX=p.openingY=parent.thickness;p.openingWidth=parent.size.width-2*parent.thickness;p.openingHeight=parent.size.height-2*parent.thickness;p.confirmed=false;p.confirmationKey=null;doorRender();};
+ $('#doorOpeningSuggest').onclick=()=>{read();if(interiorNeeded(st.project,parent.id)){st.feedback='Bei geteilter Front bitte die tatsächliche lichte Öffnung des Türfachs eintragen; die ganze Korpusöffnung wäre falsch.';show();return;}if(![parent.size.width,parent.size.height,parent.thickness].every(Number.isFinite)||parent.size.width<=2*parent.thickness||parent.size.height<=2*parent.thickness){st.feedback='Korpusmaße oder Materialdicke fehlen. Bitte zuerst beim Korpus unter „Maße und Angaben“ ergänzen.';show();return;}p.openingX=p.openingY=parent.thickness;p.openingWidth=parent.size.width-2*parent.thickness;p.openingHeight=parent.size.height-2*parent.thickness;p.confirmed=false;p.confirmationKey=null;doorRender();};
  const save=(confirm)=>{try{
   if(st.project!==current||st.revision!==current.ensemble.revision)throw Error('Projekt geändert; Türplanung neu öffnen.');
   read();p.confirmed=false;p.confirmationKey=null;const m=doorModel(p,parent,e.total);
   if(m.errors.length){const k=issueFields(m.errors[0])[0],step=requirements().findIndex(row=>row.includes(k))+1;if(step&&step!==st.step){st.step=step;st.feedback=m.errors[0];doorRender();}else {st.feedback=m.errors[0];show();}return;}
   if(confirm&&!m.complete){const n=[1,2,3,4].find(n=>stageMissing(n).length)||4;st.step=n;st.feedback='Noch nicht bestätigbar: '+m.pending[0]+'. Bitte fehlende Angabe klären oder Entwurf speichern.';doorRender();return;}
+  if(confirm&&interiorNeeded(st.project,parent.id)&&!interiorDoorFits(st.project,m)){st.feedback='Türblätter passen nicht in den festgelegten Türbereich. Bitte Öffnung und Aufschläge mit der Möbelaufteilung abgleichen.';show();return;}
   if(confirm){p.confirmed=true;p.confirmationKey=m.key;}
   enProposal([{action:'set_door',door:structuredClone(p)}],parent.name+' · '+(p.type?DOOR_TYPES[p.type]:'Türplanung')+' · '+(confirm?'Maße bestätigt':'Entwurf mit offenen Angaben gespeichert'));
  }catch(err){st.feedback=err.message;show();}};
@@ -7692,7 +7694,7 @@ function ensembleSvg(input){
   body+='</g>';
   labels.push({id:m.id,n:index+1,ax:px+w,ay:py+h/2});
  }
- for(const d of r.drawers)body+=drawerPlanOverlay(d,{s,x,bottom});body+=doorFrontMarkup(r,{s,x,bottom});
+ for(const d of r.drawers)if(drawerPlanModel(d).ready)body+=drawerPlanOverlay(d,{s,x,bottom});body+=doorFrontMarkup(r,{s,x,bottom});
  // Draw every identifier after all shapes, outside their overlapping footprints.
  labels.sort((a,b)=>a.ay-b.ay||a.n-b.n);
  let last=y-22;
@@ -7709,7 +7711,7 @@ function enExprLabel(v,e=current.ensemble){if(v===null||v===undefined)return 'of
 // The description in the editable project card is the same planning input as Talk.
 function ensembleBrief(project=current){
  const title=String(project.customTitle||project.title||'').trim(),description=String(project.customDescription||'').trim(),knowledge=String(project.knowledge||'').trim();
- return [title&&!/^(mein gesamtprojekt|mein projekt|projekt|unbenanntes projekt)$/i.test(title)?'Projekt: '+title:'',description?'Aktuelle Projektbeschreibung des Nutzers: '+description:'',knowledge&&knowledge!==description?'Bisherige Projektidee: '+knowledge:''].filter(Boolean).join('\n');
+ return [title&&!/^(mein gesamtprojekt|mein projekt|projekt|unbenanntes projekt)$/i.test(title)?'Projekt: '+title:'',description?'Aktuelle Projektbeschreibung des Nutzers: '+description:'',knowledge&&knowledge!==description?'Bisherige Projektidee: '+knowledge:'',project.ensemble&&project.ensemble.modules.some(m=>interiorNeeded(project,m.id))?'Die Möbelaufteilung, Schubkasten- und Fachbodenangaben werden lokal separat erfasst. Keine Schubkastenvorlagen oder Standardmaße erzeugen. Nur zur zuständigen Planung führen. Aktueller Stand: '+JSON.stringify(project.interiorPlans||[]):''].filter(Boolean).join('\n');
 }
 function ensembleAsk(project=current){
  if(project!==current||!project.ensemble||busy||reconstructionBusy)return;
@@ -7797,7 +7799,7 @@ function guidedCabinetModel(original,plan){
  const name=plan.title;
  e.total={width:plan.width,height:plan.height,depth:plan.depth};e.shared={material:plan.material,thickness:plan.thickness};
  if(support)e.variables[supportVar]=plan.supportHeight;
- const k={id:'korpus',name:'Korpus',family:'cabinet',size:{width:ref('total.width'),height:support?{op:'sub',args:[ref('total.height'),ref('var.'+supportVar)]}:unknownSupport?null:ref('total.height'),depth:externalDoor?null:ref('total.depth')},position:{x:0,y:support?ref('var.'+supportVar):unknownSupport?null:0,z:0},notes:[...(plan.door!=='none'?[GUIDED_DOOR[plan.door]+' gewünscht.']:[]),...(plan.drawer?['Schubkasten gewünscht; Lage und Ausführung separat planen.']:[]),...(plan.shelf?['Fachboden gewünscht; Lage separat festlegen.']:[]),...(externalDoor?['Gesamttiefe umfasst die Front. Korpustiefe erst passend zur Tür und Beschlag festlegen.']:[])],settings:plan.shelf?{internal:'shelf'}:{},planningOnly:false};
+ const k={id:'korpus',name:'Korpus',family:'cabinet',size:{width:ref('total.width'),height:support?{op:'sub',args:[ref('total.height'),ref('var.'+supportVar)]}:unknownSupport?null:ref('total.height'),depth:externalDoor?null:ref('total.depth')},position:{x:0,y:support?ref('var.'+supportVar):unknownSupport?null:0,z:0},notes:[...(plan.door!=='none'?[GUIDED_DOOR[plan.door]+' gewünscht.']:[]),...(plan.drawer?['Schubkasten gewünscht; Lage und Ausführung separat planen.']:[]),...(plan.shelf?['Fachboden gewünscht; Lage separat festlegen.']:[]),...(externalDoor?['Gesamttiefe umfasst die Front. Korpustiefe erst passend zur Tür und Beschlag festlegen.']:[])],settings:{internal:'none'},planningOnly:false};
  parts.push(k);
  if(support){parts.push({id:'unterbau',name:plan.support==='sockel'?'Sockel':'Fußgestell',family:plan.support==='sockel'?'sockel':'custom',parentId:k.id,size:{width:null,height:ref('var.'+supportVar),depth:null},position:{x:null,y:0,z:null},notes:[plan.support==='sockel'?'Sockelbreite und -tiefe anhand der Rücksprünge zum Korpus festlegen.':'Bauform und Verbindungen des Fußgestells noch festlegen.'],planningOnly:plan.support==='legs'});}
  e.modules=parts;
@@ -7824,10 +7826,139 @@ function guidedCabinetRender(){
   b.disabled=true;resetProject('develop');const root=guidedCabinetModel(current,plan);await dbPutProject(root);current=root;ensembleContext=null;guidedCabinetState=null;renderRecord();show('record');switchTab('overview');await updateSaved();
  }catch(e){st.error=e.message;$('#guidedCabinetStatus').textContent=e.message;b.disabled=false;}};
 }
+// Interior arrangement is a deliberate choice, not inferred from a standard drawer.
+const INTERIOR_POS={above:'Oberhalb der Tür',below:'Unterhalb der Tür',inside:'Hinter der Tür (innenliegend)',open:'Im offenen Bereich / ohne Tür'};
+const INTERIOR_FRONT={overlay:'Doppel aufschlagend',inset:'Doppel zwischenschlagend',none:'Ohne Doppel (Kastenfront)'};
+const INTERIOR_SHELF={fixed:'Fest eingebaut',adjustable:'Verstellbar auf Fachbodenträgern'};
+let interiorEditor=null;
+function interiorParent(project,id){return ensembleResolve(project.ensemble).modules.find(m=>m.id===id&&m.family==='cabinet');}
+function interiorPlan(project,id){return (project.interiorPlans||[]).find(p=>p.parentId===id)||null;}
+function interiorNeeded(project,id){const p=project.cabinetStartPlan;return !!(interiorPlan(project,id)||p&&p.cabinetId===id&&(p.drawer||p.shelf));}
+function interiorBlankDrawer(i){return {id:'drawer_'+i,position:'',y:null,height:null,front:'',boxHeight:null,boxWidth:null,boxDepth:null,wallThickness:null,bottomThickness:null,material:'',bottomMount:'',joinery:'',guide:'',guideArticle:'',guideSource:'',frontWidth:null,frontHeight:null,frontThickness:null,frontMaterial:'',detailConfirmed:false};}
+function interiorBlankShelf(i){return {id:'shelf_'+i,y:null,type:'',width:null,depth:null,thickness:null,rearOffset:null,material:'',connector:'',carrier:'',carrierArticle:'',carrierSource:'',detailConfirmed:false};}
+function interiorNew(project,id){
+ const p=project.cabinetStartPlan?.cabinetId===id?project.cabinetStartPlan:null,hasDoor=(project.ensemble.doors||[]).some(d=>d.parentId===id)||!!(p&&p.door!=='none');
+ return {schemaVersion:1,parentId:id,door:hasDoor?{y:null,height:null}:null,drawers:p?.drawer?[interiorBlankDrawer(1)]:[],shelves:p?.shelf?[interiorBlankShelf(1)]:[],layoutConfirmed:false,layoutKey:null};
+}
+function interiorLayoutModel(plan,parent){
+ const errors=[],pending=[],H=parent?.size.height??null,W=parent?.size.width??null,finite=Number.isFinite,rects=[];
+ const ranges=(y,h,label)=>{if(y!==null&&!finite(y)||h!==null&&!finite(h)){errors.push(label+': gültige Maßzahlen eingeben.');return null;}if(!finite(y)||!finite(h)){pending.push(label+': Unterkante und Höhe festlegen.');return null;}if(y<0||h<=0||H!==null&&y+h>H+.001){errors.push(label+': Bereich liegt außerhalb der Korpushöhe.');return null;}return {y,top:y+h,h,label};};
+ if(H===null||W===null)pending.push('Korpusbreite und -höhe zuerst klären.');
+ let door=null;if(plan.door){door=ranges(plan.door.y,plan.door.height,'Türbereich');if(door)rects.push({...door,kind:'door'});}
+ const exterior=[];
+ for(const [i,d] of plan.drawers.entries()){
+  const label='Schubkasten '+(i+1);if(!Object.hasOwn(INTERIOR_POS,d.position))pending.push(label+': Lage zur Tür festlegen.');
+  const region=ranges(d.y,d.height,label);if(!region)continue;
+  if(plan.door&&door){
+   if(d.position==='above'&&region.y<door.top-.001)errors.push(label+': oberhalb der Tür muss die Unterkante mindestens auf Höhe der Türbereichsoberkante liegen.');
+   if(d.position==='below'&&region.top>door.y+.001)errors.push(label+': unterhalb der Tür darf der Bereich nicht in den Türbereich hineinragen.');
+   if(d.position==='inside'&&(region.y<door.y-.001||region.top>door.top+.001))errors.push(label+': ein innenliegender Schubkasten muss innerhalb des Türbereichs liegen.');
+   if(d.position==='open'&&region.y<door.top-.001&&region.top>door.y+.001)errors.push(label+': offener Bereich überschneidet den Türbereich.');
+  }else if(!plan.door&&['above','below','inside'].includes(d.position))errors.push(label+': diese Lage benötigt einen Türbereich.');
+  if(d.position!=='inside')exterior.push(region);rects.push({...region,kind:d.position==='inside'?'inner':'drawer'});
+ }
+ for(let i=0;i<plan.drawers.length;i++)for(let j=i+1;j<plan.drawers.length;j++){const a=plan.drawers[i],b=plan.drawers[j];if([a.y,a.height,b.y,b.height].every(finite)&&a.y<b.y+b.height-.001&&b.y<a.y+a.height-.001)errors.push('Schubkasten '+(i+1)+' und '+(j+1)+' überschneiden sich (senkrechte Anordnung über die Breite).');}
+ for(const [i,f]of plan.shelves.entries()){
+  const label='Fachboden '+(i+1);if(f.y!==null&&!finite(f.y))errors.push(label+': gültige Unterkante eingeben.');else if(!finite(f.y))pending.push(label+': Unterkante festlegen.');else if(f.y<0||H!==null&&f.y>=H)errors.push(label+': Lage außerhalb des Korpus.');else{if(plan.drawers.some(d=>finite(d.y)&&finite(d.height)&&f.y>d.y+.001&&f.y<d.y+d.height-.001))errors.push(label+': Unterkante liegt mitten im Schubkastenbereich.');rects.push({kind:'shelf',y:f.y,label});}
+ }
+ const key=JSON.stringify({parent:{w:W,h:H},door:plan.door,drawers:plan.drawers.map(({id,position,y,height})=>({id,position,y,height})),shelves:plan.shelves.map(({id,y})=>({id,y}))});
+ return {errors,pending,rects,H,W,key,ready:!errors.length&&!pending.length&&plan.layoutConfirmed&&plan.layoutKey===key,valid:!errors.length&&!pending.length};
+}
+function interiorLayoutReady(project,id){const plan=interiorPlan(project,id);return !!(plan&&interiorLayoutModel(plan,interiorParent(project,id)).ready);}
+function interiorDoorFits(project,m){
+ const plan=interiorPlan(project,m.parent.id);if(!plan)return !interiorNeeded(project,m.parent.id);
+ const layout=interiorLayoutModel(plan,m.parent);if(!layout.ready||!plan.door)return false;
+ return m.geometry.every(g=>g.y>=plan.door.y-.001&&g.y+g.h<=plan.door.y+plan.door.height+.001);
+}
+function interiorDrawerIssues(d,parent){
+ const missing=[],errors=[],num=(k,label,positive=true)=>{const v=d[k];if(v!==null&&!Number.isFinite(v)){errors.push(label+': gültige Maßzahl eingeben.');return;}if(!Number.isFinite(v)){missing.push(label);return;}if(positive&&v<=0||!positive&&v<0)errors.push(label+': Wert prüfen.');};
+ if(!Object.hasOwn(INTERIOR_FRONT,d.front))missing.push('Doppel / Frontausführung');
+ if(d.position==='inside'&&d.front&&d.front!=='none')errors.push('Innenliegender Schubkasten: ohne separates Doppel planen.');
+ for(const [k,l]of Object.entries({boxHeight:'Kastenhöhe',boxWidth:'Kastenbreite',boxDepth:'Kastentiefe',wallThickness:'Wanddicke',bottomThickness:'Bodendicke'}))num(k,l);
+ for(const [k,l]of Object.entries({material:'Kastenmaterial',bottomMount:'Bodenaufnahme',joinery:'Eckverbindung',guide:'Führung'}))if(!String(d[k]||'').trim())missing.push(l);
+ if(d.front==='overlay'||d.front==='inset'){for(const [k,l]of Object.entries({frontWidth:'Doppelbreite',frontHeight:'Doppelhöhe',frontThickness:'Doppeldicke'}))num(k,l);if(!d.frontMaterial.trim())missing.push('Material des Doppels');}
+ if(Number.isFinite(d.boxHeight)&&Number.isFinite(d.height)&&d.boxHeight>d.height+.001)errors.push('Kastenhöhe ist größer als der zugeordnete Bereich.');
+ if(Number.isFinite(d.frontHeight)&&Number.isFinite(d.height)&&d.front!=='none'&&d.frontHeight>d.height+.001)errors.push('Doppelhöhe ist größer als der zugeordnete Frontbereich.');
+ if(d.front!=='none'&&Number.isFinite(d.frontWidth)&&Number.isFinite(parent?.size.width)&&d.frontWidth>parent.size.width+.001)errors.push('Doppelbreite überschreitet Korpusbreite.');if(Number.isFinite(d.boxWidth)&&Number.isFinite(parent?.size.width)&&d.boxWidth>parent.size.width+.001)errors.push('Kastenbreite überschreitet Korpusbreite.');
+ if(Number.isFinite(d.boxDepth)&&Number.isFinite(parent?.size.depth)&&d.boxDepth>parent.size.depth+.001)errors.push('Kastentiefe überschreitet Korpustiefe.');
+ if(Number.isFinite(d.boxWidth)&&Number.isFinite(d.wallThickness)&&d.boxWidth<=2*d.wallThickness)errors.push('Wanddicke lässt keine Kastenbreite.');
+ return {missing,errors};
+}
+function interiorShelfIssues(f,parent,plan=null){
+ const missing=[],errors=[];if(!Object.hasOwn(INTERIOR_SHELF,f.type))missing.push('Befestigungsart');
+ for(const [k,l]of Object.entries({width:'Fachbodenbreite',depth:'Fachbodentiefe',thickness:'Fachbodendicke',rearOffset:'Abstand von der Korpusrückseite'})){const v=f[k];if(v!==null&&!Number.isFinite(v))errors.push(l+': gültige Maßzahl eingeben.');else if(!Number.isFinite(v))missing.push(l);else if(k==='rearOffset'?v<0:v<=0)errors.push(l+': Wert prüfen.');}
+ if(!f.material.trim())missing.push('Material');
+ if(f.type==='fixed'&&!f.connector.trim())missing.push('Verbindungsmittel / Anschlussart');
+ if(f.type==='adjustable'&&!f.carrier.trim())missing.push('Art des Fachbodenträgers');
+ if([f.y,f.thickness,parent?.size.height].every(Number.isFinite)&&f.y+f.thickness>parent.size.height+.001)errors.push('Fachboden liegt außerhalb der Korpushöhe.');
+ if([f.depth,f.rearOffset,parent?.size.depth].every(Number.isFinite)&&f.depth+f.rearOffset>parent.size.depth+.001)errors.push('Fachboden liegt außerhalb der Korpustiefe.');
+ if([f.width,parent?.size.width].every(Number.isFinite)&&f.width>parent.size.width+.001)errors.push('Fachbodenbreite überschreitet Korpusbreite.');if(plan&&[f.y,f.thickness].every(Number.isFinite)&&plan.drawers.some(d=>[d.y,d.height].every(Number.isFinite)&&f.y<d.y+d.height-.001&&f.y+f.thickness>d.y+.001))errors.push('Fachboden überschneidet den Schubkastenbereich.');
+ return {missing,errors};
+}
+function interiorSvg(plan,parent){
+ const m=interiorLayoutModel(plan,parent);if(!m.H||!m.W)return '<p>Aufteilungsskizze erst nach bekannten Außenmaßen.</p>';
+ const s=Math.min(150/m.W,150/m.H),w=m.W*s,h=m.H*s,x=25,y=12,b=y+h,fmt=n=>Number(n.toFixed(3)),colors={door:'#e5efe7',drawer:'#dbe5f2',inner:'#f2e6c9'};
+ let svg='<rect x="'+x+'" y="'+y+'" width="'+fmt(w)+'" height="'+fmt(h)+'" fill="white" stroke="#183c31" stroke-width=".6"/>';
+ for(const r of [...m.rects].sort((a,b)=>(a.kind==='door'?0:1)-(b.kind==='door'?0:1))){
+  if(r.kind==='shelf'){const yy=fmt(b-r.y*s);svg+='<line x1="'+x+'" x2="'+fmt(x+w)+'" y1="'+yy+'" y2="'+yy+'" stroke="#395145" stroke-width=".8"/><text x="'+fmt(x+w+3)+'" y="'+yy+'" font-size="2.6">'+esc(r.label)+'</text>';continue;}
+  const yy=fmt(b-(r.y+r.h)*s),hh=fmt(r.h*s);if(r.kind==='inner'){svg+='<rect x="'+fmt(x+1)+'" y="'+yy+'" width="'+fmt(w-2)+'" height="'+hh+'" fill="none" stroke="#9b6c23" stroke-dasharray="2 1"/><text x="'+fmt(x+w/2)+'" y="'+fmt(yy+hh/2)+'" font-size="2.5" text-anchor="middle">'+esc(r.label+' innen')+'</text>';}else{svg+='<rect x="'+x+'" y="'+yy+'" width="'+fmt(w)+'" height="'+hh+'" fill="'+colors[r.kind]+'" stroke="#183c31" stroke-width=".35"/><text x="'+fmt(x+w/2)+'" y="'+fmt(yy+hh/2)+'" text-anchor="middle" font-size="2.6">'+esc(r.label+' · '+r.h+' mm')+'</text>';}
+ }
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+fmt(w+76)+' '+fmt(h+28)+'" style="width:100%;max-height:340px;background:white" role="img" aria-label="Aufteilungsskizze ohne Fertigungsdetails"><text x="25" y="6" font-size="3">Aufteilungsskizze · keine Werkzeichnung</text>'+svg+'<text x="25" y="'+fmt(b+7)+'" font-size="3">Korpushöhe '+m.H+' mm · Bereiche, keine Türblattmaße</text></svg>';
+}
+function interiorOpen(parentId,step='layout',add=null){
+ const project=current;if(!project.ensemble)return;
+ const candidates=ensembleResolve(project.ensemble).modules.filter(m=>m.family==='cabinet'),parent=candidates.find(m=>m.id===parentId)||candidates[0];if(!parent)return;
+ if(project.ensembleProposal){$('#enAdopt')?.scrollIntoView?.({behavior:'smooth',block:'center'});return;}
+ const stored=interiorPlan(project,parent.id),plan=stored?structuredClone(stored):interiorNew(project,parent.id);
+ if(add==='drawer'&&!plan.drawers.length)plan.drawers.push(interiorBlankDrawer(1));if(add==='shelf'&&!plan.shelves.length)plan.shelves.push(interiorBlankShelf(1));
+ interiorEditor={project,revision:project.ensemble.revision,parent,plan,step:step==='layout'||!interiorLayoutModel(plan,parent).ready?'layout':step,error:''};interiorRender();
+}
+function interiorRead(){
+ const st=interiorEditor,box=$('#enModuleEditor');for(const el of box.querySelectorAll('[data-int-field]')){const [group,idx,key]=el.dataset.intField.split('.'),target=group==='door'?st.plan.door:st.plan[group][+idx];if(!target)continue;const raw=el.value.trim();target[key]=el.dataset.num==='1'?raw===''?null:Number(raw.replace(',','.')):raw;}
+}
+function interiorRender(){
+ const st=interiorEditor,p=st.plan,box=$('#enModuleEditor'),parent=st.parent,layout=interiorLayoutModel(p,parent);
+ const fld=(group,i,key,label,num=true)=>{const o=group==='door'?p.door:p[group][i];return '<label class="wdField"><span>'+esc(label)+(num?' (mm)':'')+'</span><input data-int-field="'+group+'.'+i+'.'+key+'" data-num="'+(num?'1':'0')+'" '+(num?'inputmode="decimal"':'')+' value="'+esc(o[key]??'')+'" placeholder="offen"></label>';};
+ const sel=(group,i,key,label,opts)=>{const o=p[group][i];return '<label class="wdField"><span>'+esc(label)+'</span><select data-int-field="'+group+'.'+i+'.'+key+'"><option value="">Bitte wählen</option>'+Object.entries(opts).map(([k,l])=>'<option value="'+esc(k)+'" '+(o[key]===k?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>';};
+ let body='';
+ if(st.step==='layout'){
+  body='<p>Erst die Platzaufteilung festlegen. Alle Höhen beziehen sich auf die Korpusunterkante, nicht auf den Fußboden oder Sockel. Bei einem senkrechten Schrank: Bereiche über die Breite anordnen; seitliche Unterteilungen folgen separat.</p>'+
+  (p.door?'<section class="notice"><strong>Türbereich</strong><div class="wdFields">'+fld('door',0,'y','Unterkante ab Korpus unten')+fld('door',0,'height','Höhe des Türbereichs')+'</div><p class="hint">Das sind noch keine Türblatt- oder lichten Öffnungsmaße.</p></section>':'')+
+  p.drawers.map((d,i)=>'<section class="notice"><strong>Schubkasten '+(i+1)+'</strong>'+sel('drawers',i,'position','Lage',INTERIOR_POS)+'<div class="wdFields">'+fld('drawers',i,'y','Bereichsunterkante ab Korpus unten')+fld('drawers',i,'height','Höhe des Schubkastenbereichs')+'</div><button class="ghost small" data-int-remove="drawers.'+i+'">Entfernen</button></section>').join('')+
+  '<button class="secondary" id="intAddDrawer">Weiteren Schubkasten ergänzen</button>'+
+  p.shelves.map((f,i)=>'<section class="notice"><strong>Fachboden '+(i+1)+'</strong><div class="wdFields">'+fld('shelves',i,'y','Unterkante ab Korpus unten')+'</div><button class="ghost small" data-int-remove="shelves.'+i+'">Entfernen</button></section>').join('')+'<button class="secondary" id="intAddShelf">Fachboden ergänzen</button><div id="intPreview">'+interiorSvg(p,parent)+'</div>';
+ }else if(st.step==='drawer'){
+  body='<p>Nun jeden Schubkasten unabhängig festlegen. Keine vorgegebenen Kasten-, Doppel- oder Beschlagmaße.</p>'+p.drawers.map((d,i)=>'<section class="notice"><strong>Schubkasten '+(i+1)+' · '+esc(INTERIOR_POS[d.position]||'Lage offen')+'</strong><p>Bereich: '+(d.y??'offen')+' / '+(d.height??'offen')+' mm</p>'+sel('drawers',i,'front','Frontausführung',INTERIOR_FRONT)+
+   (['overlay','inset'].includes(d.front)?'<h4>Doppel</h4><div class="wdFields">'+fld('drawers',i,'frontWidth','Breite')+fld('drawers',i,'frontHeight','Höhe')+fld('drawers',i,'frontThickness','Dicke')+fld('drawers',i,'frontMaterial','Material',false)+'</div>':'')+
+   '<h4>Kasten</h4><div class="wdFields">'+fld('drawers',i,'boxWidth','Kastenbreite')+fld('drawers',i,'boxHeight','Kastenhöhe')+fld('drawers',i,'boxDepth','Kastentiefe')+fld('drawers',i,'wallThickness','Wanddicke')+fld('drawers',i,'bottomThickness','Bodendicke')+fld('drawers',i,'material','Kastenmaterial',false)+'</div>'+sel('drawers',i,'bottomMount','Bodenaufnahme',{groove:'Genutet',rebate:'Gefälzt',applied:'Aufgesetzt',other:'Andere Ausführung'})+sel('drawers',i,'joinery','Eckverbindung',{dowel:'Rundholzdübel',finger:'Fingerzinken',dovetail:'Schwalbenschwanz',other:'Andere Verbindung'})+'<h4>Führung</h4>'+fld('drawers',i,'guide','Führung / System (Art oder Produkt)',false)+fld('drawers',i,'guideArticle','Artikelnummer (optional)',false)+fld('drawers',i,'guideSource','Herstellerunterlage (optional)',false)+'</section>').join('');
+ }else{
+  body='<p>Für jeden Fachboden erst die Befestigungsart wählen. Bei verstellbaren Böden den Träger festlegen, bei festen Böden die Verbindung.</p>'+p.shelves.map((f,i)=>'<section class="notice"><strong>Fachboden '+(i+1)+'</strong><p>Unterkante ab Korpus unten: '+(f.y??'offen')+' mm</p>'+sel('shelves',i,'type','Einbauart',INTERIOR_SHELF)+(f.type==='fixed'?fld('shelves',i,'connector','Verbindung / Anschluss (z. B. Rundholzdübel)',false):f.type==='adjustable'?fld('shelves',i,'carrier','Fachbodenträger (gewählte Art / Produkt)',false)+fld('shelves',i,'carrierArticle','Artikelnummer (optional)',false)+fld('shelves',i,'carrierSource','Herstellerunterlage (optional)',false):'')+'<div class="wdFields">'+fld('shelves',i,'width','Breite')+fld('shelves',i,'depth','Tiefe')+fld('shelves',i,'thickness','Dicke')+fld('shelves',i,'rearOffset','Abstand zur Korpusrückseite')+fld('shelves',i,'material','Material',false)+'</div></section>').join('');
+ }
+ const parents=ensembleResolve(st.project.ensemble).modules.filter(m=>m.family==='cabinet');box.innerHTML='<section class="notice"><h3>'+esc(parent.name)+' · Möbelaufteilung</h3>'+(parents.length>1?'<label>Korpus<select id="intCabinetSelect">'+parents.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===parent.id?'selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></label>':'')+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="'+(st.step==='layout'?'primary':'secondary')+' small" data-int-step="layout">1 · Aufteilung</button>'+(p.drawers.length?'<button class="'+(st.step==='drawer'?'primary':'secondary')+' small" data-int-step="drawer" '+(!layout.ready?'disabled':'')+'>2 · Schubkästen</button>':'')+(p.shelves.length?'<button class="'+(st.step==='shelf'?'primary':'secondary')+' small" data-int-step="shelf" '+(!layout.ready?'disabled':'')+'>3 · Fachböden</button>':'')+'</div>'+body+'<div id="intStatus" role="status"></div><button class="secondary" id="intSaveDraft">Entwurf speichern</button> <button class="primary" id="intConfirm">'+(st.step==='layout'?'Aufteilung bestätigen':'Angaben bestätigen')+'</button> <button class="ghost" id="intClose">Schließen</button></section>';
+ const status=()=>{const model=interiorLayoutModel(p,parent),issues=st.step==='layout'?{pending:model.pending,errors:model.errors}:{pending:[],errors:[]};if(st.step==='drawer')p.drawers.forEach((d,i)=>{const q=interiorDrawerIssues(d,parent);issues.pending.push(...q.missing.map(k=>'Schubkasten '+(i+1)+': '+k));issues.errors.push(...q.errors.map(k=>'Schubkasten '+(i+1)+': '+k));});if(st.step==='shelf')p.shelves.forEach((d,i)=>{const q=interiorShelfIssues(d,parent,p);issues.pending.push(...q.missing.map(k=>'Fachboden '+(i+1)+': '+k));issues.errors.push(...q.errors.map(k=>'Fachboden '+(i+1)+': '+k));});
+  $('#intStatus').innerHTML=(st.error?'<p style="color:#a52a2a">'+esc(st.error)+'</p>':'')+issues.errors.map(q=>'<p style="color:#a52a2a">'+esc(q)+'</p>').join('')+issues.pending.map(q=>'<p class="hint">'+esc(q)+'</p>').join('')+(st.step!=='layout'?'<p class="hint">Angaben werden gespeichert. Fertigungsschnitte dieser neuen Varianten folgen erst nach fachlicher Ausarbeitung der Geometrie.</p>':'');if($('#intPreview'))$('#intPreview').innerHTML=interiorSvg(p,parent);return issues;};
+ box.querySelectorAll('[data-int-field]').forEach(el=>{el.oninput=()=>{interiorRead();st.error='';if(st.step==='layout'){p.layoutConfirmed=false;p.layoutKey=null;}else{const [g,i]=el.dataset.intField.split('.');if(p[g]?.[+i])p[g][+i].detailConfirmed=false;}status();};if(el.tagName==='SELECT'&&['front','type'].includes(el.dataset.intField.split('.')[2]))el.onchange=()=>{interiorRead();interiorRender();};});
+ box.querySelectorAll('[data-int-step]').forEach(b=>b.onclick=()=>{interiorRead();if(b.dataset.intStep!=='layout'&&!interiorLayoutModel(p,parent).ready)return;st.step=b.dataset.intStep;st.error='';interiorRender();});
+ const add=(key,blank)=>{interiorRead();p[key].push(blank(Date.now().toString(36)+p[key].length));p.layoutConfirmed=false;p.layoutKey=null;interiorRender();};
+ $('#intAddDrawer')?.addEventListener('click',()=>add('drawers',interiorBlankDrawer));$('#intAddShelf')?.addEventListener('click',()=>add('shelves',interiorBlankShelf));box.querySelectorAll('[data-int-remove]').forEach(b=>b.onclick=()=>{interiorRead();const [k,i]=b.dataset.intRemove.split('.');p[k].splice(+i,1);p.layoutConfirmed=false;p.layoutKey=null;interiorRender();});
+ const save=async confirm=>{try{interiorRead();if(current!==st.project||current.ensemble.revision!==st.revision||current.ensembleProposal)throw Error('Projekt wurde verändert. Bitte Planung neu öffnen.');
+  const issues=status();if(issues.errors.length||confirm&&issues.pending.length){st.error=issues.errors.length?'Bitte die fehlerhaften Angaben korrigieren.':'Bitte zuerst die noch offenen Angaben beantworten oder den Entwurf speichern.';status();return;}
+  if(st.step==='layout'){const m=interiorLayoutModel(p,parent);p.layoutConfirmed=confirm&&m.valid;p.layoutKey=p.layoutConfirmed?m.key:null;}else{const items=st.step==='drawer'?p.drawers:p.shelves;items.forEach(o=>o.detailConfirmed=confirm);}
+  const root=structuredClone(current),old=interiorPlan(root,p.parentId),changed=JSON.stringify(old?.door)!==JSON.stringify(p.door)||old?.layoutKey!==p.layoutKey;
+  if(changed){for(const item of [...p.drawers,...p.shelves])item.detailConfirmed=false;}root.interiorPlans=[...(root.interiorPlans||[]).filter(q=>q.parentId!==p.parentId),structuredClone(p)];
+  if(changed)for(const d of root.ensemble.doors||[])if(d.parentId===p.parentId){d.confirmed=false;d.confirmationKey=null;}
+  root.ensemble.revision++;root.chat=[...(root.chat||[]),{role:'assistant',text:parent.name+': '+(st.step==='layout'?'Möbelaufteilung':st.step==='drawer'?'Schubkastenangaben':'Fachbodenangaben')+(confirm?' bestätigt.':' als Entwurf gespeichert.')}];ensembleSync(root);await dbPutProject(root);current=root;interiorEditor=null;renderRecord();switchTab('overview');
+ }catch(e){st.error=e.message;status();}};
+ $('#intCabinetSelect')?.addEventListener('change',()=>interiorOpen($('#intCabinetSelect').value));$('#intSaveDraft').onclick=()=>save(false);$('#intConfirm').onclick=()=>save(true);$('#intClose').onclick=()=>{interiorEditor=null;box.innerHTML='';};status();box.scrollIntoView?.({behavior:'smooth',block:'start'});
+}
+function interiorMarkup(project,parentId){
+ const p=interiorPlan(project,parentId),ready=interiorLayoutReady(project,parentId);
+ return '<section class="notice"><strong>Möbelaufteilung</strong><p>'+(!p?'Lage und Höhe der Tür-/Schubkastenbereiche und Fachböden festlegen.':ready?'Aufteilung bestätigt. Jetzt die einzelnen Bauteile ausarbeiten.':'Aufteilung noch offen oder nach Maßänderung erneut prüfen.')+'</p><button class="primary small" data-int-open="'+esc(parentId)+'" data-int-mode="layout">'+(p?'Aufteilung prüfen / ändern':'Aufteilung festlegen')+'</button> '+(ready&&p.drawers.length?'<button class="secondary small" data-int-open="'+esc(parentId)+'" data-int-mode="drawer">Schubkästen ausarbeiten</button> ':'')+(ready&&p.shelves.length?'<button class="secondary small" data-int-open="'+esc(parentId)+'" data-int-mode="shelf">Fachböden ausarbeiten</button>':'')+'</section>';
+}
 function guidedCabinetOverview(project,r){
  const p=project.cabinetStartPlan,e=project.ensemble;if(!p)return '';
  const cabinet=r.modules.find(m=>m.id===p.cabinetId);if(!cabinet)return '';
- const support=r.modules.find(m=>m.id===p.supportId),door=r.doors.find(d=>d.parent.id===cabinet.id),drawers=r.drawers.filter(d=>d.parentId===cabinet.id);
+ const support=r.modules.find(m=>m.id===p.supportId),door=r.doors.find(d=>d.parent.id===cabinet.id),drawers=r.drawers.filter(d=>d.parentId===cabinet.id),needsLayout=interiorNeeded(project,cabinet.id),layoutReady=!needsLayout||interiorLayoutReady(project,cabinet.id);
  const row=(title,info,button)=>'<section class="notice"><strong>'+esc(title)+'</strong><p>'+esc(info)+'</p>'+button+'</section>';
  const button=(id,label,attrs='')=>'<button class="secondary small" type="button" id="'+id+'" '+attrs+'>'+esc(label)+'</button>';
  const nativeReady=cabinet.project?.woodDrawing?.confirmed&&drawingStatus(cabinet.project)==='checked';
@@ -7835,8 +7966,9 @@ function guidedCabinetOverview(project,r){
  if(!support)html+=row('Aufstellung',p.support==='later'?'Noch nicht festgelegt. Wähle den Unterbau, sobald du ihn kennst.':GUIDED_SUPPORT[p.support]||'Noch offen',button('gcChooseSupport',p.support==='later'?'Aufstellung festlegen':'Aufstellung ändern'));
  if(support&&support.size.height===null&&p.supportVar)html+= '<section class="notice"><strong>'+esc(support.name)+' · Höhe noch offen</strong><p>Damit legen wir die Korpushöhe fest.</p><label>Höhe (mm)<input id="gcSupportHeight" inputmode="decimal" placeholder="offen"></label>'+button('gcSupportHeightSave','Höhe übernehmen')+'<p role="status" id="gcSupportHeightStatus"></p></section>';
  html+=row('Korpus',nativeReady?'Korpuskonstruktion bestätigt':cabinet.size.height===null?'Höhe des Unterbaus / Aufstellung zuerst klären.':cabinet.size.depth===null?'Tiefe muss zur geplanten Front passen. Korpuskonstruktion ausarbeiten.':('Korpus '+[cabinet.size.width,cabinet.size.height,cabinet.size.depth].join(' × ')+' mm. Verbindungen und Rückwand festlegen.'),cabinet.size.height===null?'<span class="hint">Zuerst die Aufstellung bzw. Unterbauhöhe festlegen.</span>':'<button class="primary" data-en-open="'+cabinet.id+'">Korpus ausarbeiten</button>');
- if(door||p.door!=='none')html+=row('Türen',door?.ready?'Türmaße bestätigt':'Türart, Öffnung, Beschlag und Einbaumaße in der Türplanung klären.','<button class="secondary" data-door-parent="'+cabinet.id+'">Türen planen</button>');
- if(p.drawer||drawers.length)html+=row('Schubkasten',drawers.length?'Schubkastenplanung vorhanden':'Lage und Ausführung sind noch offen.',drawers.length?drawers.map(d=>'<button class="secondary small" data-dr-edit="'+esc(d.id)+'">Schubkasten bearbeiten</button>').join(''):button('gcDrawer','Schubkasten planen'));
+ if(needsLayout)html+=interiorMarkup(project,cabinet.id);
+ if(layoutReady&&(door||p.door!=='none'))html+=row('Türen',door?.ready?'Türmaße bestätigt':'Türart, Öffnung, Beschlag und Einbaumaße in der Türplanung klären.','<button class="secondary" data-door-parent="'+cabinet.id+'">Türen planen</button>');
+ if(!needsLayout&&drawers.length)html+=row('Schubkasten',drawers.length?'Schubkastenplanung vorhanden':'Lage und Ausführung sind noch offen.',drawers.length?drawers.map(d=>'<button class="secondary small" data-dr-edit="'+esc(d.id)+'">Schubkasten bearbeiten</button>').join(''):button('gcDrawer','Schubkasten planen'));
  if(support)html+=row(support.name,support.size.depth===null||support.size.width===null?'Rücksprünge und Maße zum Korpus klären.':'Maße vorhanden; Konstruktionsdetails ausarbeiten.',support.family==='sockel'?(support.size.height===null?'<span class="hint">Zuerst die Höhe festlegen.</span>':support.size.width===null||support.size.depth===null?'<button class="secondary small" data-en-edit-module="'+support.id+'">Rücksprünge festlegen</button>':'<button class="secondary small" data-en-open="'+support.id+'">Sockel ausarbeiten</button>'):'<button class="secondary small" data-en-edit-module="'+support.id+'">Fußgestell planen</button>');
  for(const m of r.modules.filter(m=>![cabinet.id,support?.id].includes(m.id)))html+=row(m.name,'Weitere Baugruppe',!m.planningOnly&&m.family!=='custom'?'<button class="secondary small" data-en-open="'+esc(m.id)+'">Konstruktion bearbeiten</button>':'<button class="secondary small" data-en-edit-module="'+esc(m.id)+'">Maße und Angaben</button>');
  return html;
@@ -7886,7 +8018,7 @@ function enParamLocked(project,key,root=ensembleContext?.root){
 function enGrowMarkup(project){
  const family=project.ensembleParent?ensembleContext?.root.ensemble.modules.find(m=>m.id===project.ensembleParent.moduleId)?.family:enFamily(project);
  const root=project.ensemble||ensembleContext?.root?.ensemble,hasCab=family==='cabinet'||root?.modules.some(m=>m.family==='cabinet');
- const guided=!!(project.cabinetStartPlan||project.ensembleParent&&ensembleContext?.root?.cabinetStartPlan);return (guided?'<details><summary><strong>Projekt erweitern</strong></summary>':'<strong>Projekt erweitern</strong>')+'<p class="hint">Weitere Bauteile jederzeit ergänzen oder miteinander verknüpfen.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="secondary small" data-en-grow="module">Baugruppe ergänzen</button><button type="button" class="secondary small" data-en-grow="plan">Bauteile aus Beschreibung planen</button><button type="button" class="secondary small" data-en-grow="import">Vorhandenes Möbel übernehmen</button><button type="button" class="secondary small" data-en-grow="export">Projekt als Möbeldatei exportieren</button>'+(hasCab?'<button type="button" class="secondary small" data-en-grow="door">Tür ergänzen / planen</button><button type="button" class="secondary small" data-en-grow="drawer">Schubkasten ergänzen / planen</button>':'')+'<button type="button" class="secondary small" data-en-grow="link">Maße verknüpfen</button></div>'+(guided?'</details>':'');
+ const guided=!!(project.cabinetStartPlan||project.ensembleParent&&ensembleContext?.root?.cabinetStartPlan);return (guided?'<details><summary><strong>Projekt erweitern</strong></summary>':'<strong>Projekt erweitern</strong>')+'<p class="hint">Weitere Bauteile jederzeit ergänzen oder miteinander verknüpfen.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="secondary small" data-en-grow="module">Baugruppe ergänzen</button><button type="button" class="secondary small" data-en-grow="plan">Bauteile aus Beschreibung planen</button><button type="button" class="secondary small" data-en-grow="import">Vorhandenes Möbel übernehmen</button><button type="button" class="secondary small" data-en-grow="export">Projekt als Möbeldatei exportieren</button>'+(hasCab?'<button type="button" class="secondary small" data-en-grow="door">Tür ergänzen / planen</button><button type="button" class="secondary small" data-en-grow="drawer">Schubkasten ergänzen / planen</button><button type="button" class="secondary small" data-en-grow="shelf">Fachboden ergänzen / planen</button>':'')+'<button type="button" class="secondary small" data-en-grow="link">Maße verknüpfen</button></div>'+(guided?'</details>':'');
 }
 async function enGrow(action){
  if(busy||reconstructionBusy)return;
@@ -7902,8 +8034,8 @@ async function enGrow(action){
   if(action==='module'){if($('#enAdvanced'))$('#enAdvanced').open=true;const el=$('#enAddModuleDetails');if(el){el.open=true;el.scrollIntoView?.({behavior:'smooth',block:'start'});$('#enNewName')?.focus();}return;}
   if(action==='link'){if($('#enAdvanced'))$('#enAdvanced').open=true;const el=$('#enLinkDetails');if(el){el.open=true;el.scrollIntoView?.({behavior:'smooth',block:'start'});}return;}
   const candidates=ensembleResolve(e).modules.filter(m=>action==='door'?doorCandidate(m):m.family==='cabinet'),id=candidates.find(m=>m.id===preferred)?.id;
-  if(id||candidates.length===1){const target=id||candidates[0].id;return action==='door'?doorOpen(target):drBegin(null,target);}
-  if(action==='drawer'&&candidates.length)return drBegin();
+  if(id||candidates.length===1){const target=id||candidates[0].id;return action==='door'?doorOpen(target):interiorOpen(target,'layout',action==='shelf'?'shelf':'drawer');}
+  if((action==='drawer'||action==='shelf')&&candidates.length)return interiorOpen(candidates[0].id,'layout',action==='shelf'?'shelf':'drawer');
   document.querySelector('[data-door-parent]')?.scrollIntoView?.({behavior:'smooth',block:'center'});
  }catch(err){alert('Erweiterung konnte nicht geöffnet werden: '+err.message);}
 }
@@ -7969,7 +8101,7 @@ function enMergeFurniture(target,input,{name='',x=null,y=null,z=null}={}){
  const ext=enEnvelope(from,resolved.modules),group={id:prefix,name:groupName,moduleIds:imported.map(m=>m.id),offsetVars:varNames,sourceTitle:source.customTitle||source.title||'',sourceProjectId:source.id,sourceDescription:source.customDescription||source.knowledge||'',bounds:ext,importedAt:new Date().toISOString()};
  // Retain source notes/media/decision context with the group as reference data.
  group.reference={chat:structuredClone(source.chat||[]),photos:structuredClone(source.photos||[]),sketches:structuredClone(source.sketches||[]),decisions:structuredClone(from.decisions),manualPurchases:structuredClone((source.purchasedParts||[]).filter(v=>v.source!=='ensemble'))};
- const working=structuredClone(target);working.ensemble=e;
+ const working=structuredClone(target);working.ensemble=e;if(Array.isArray(source.interiorPlans)){const copies=source.interiorPlans.filter(p=>ids[p.parentId]).map(p=>({...structuredClone(p),parentId:ids[p.parentId]}));working.interiorPlans=[...(working.interiorPlans||[]),...copies];}
  if(source.classicDrawingSettings?.shelves){working.classicDrawingSettings??={shelves:{}};working.classicDrawingSettings.shelves??={};for(const [id,value]of Object.entries(source.classicDrawingSettings.shelves))if(ids[id])working.classicDrawingSettings.shelves[ids[id]]=structuredClone(value);}
  working.importedFurniture=[...(working.importedFurniture||[]),group];working.chat=[...(working.chat||[]),{role:'assistant',text:'Möbel „'+groupName+'“ als Kopie übernommen. Maße und interne Abhängigkeiten bleiben erhalten. Lage im Zielprojekt sowie Tür- und Schubkasten-Einbaumaße prüfen.'}];
  // Root manual purchases are copied only if they were not already carried by a native child.
@@ -8027,7 +8159,7 @@ function enPurchaseLists(root){const out={};for(const m of root.ensemble.modules
 function ensembleSync(root){
  root.ensemble=ensembleValidate(root.ensemble);for(const m of root.ensemble.modules)enSyncChild(root,m);
  const r=ensembleResolve(root.ensemble),env=enEnvelope(root.ensemble,r.modules),a=ensembleAggregate(root.ensemble,enCutlists(root),enPurchaseLists(root));
- const open=[...new Set([...(r.modules.length?[]:['Baugruppen fehlen: Projektbeschreibung auswerten und Aufteilung übernehmen.']),...doorQuestions(root.ensemble,r.modules),...r.unknown.filter(k=>!k.startsWith('total.')||env[k.split('.')[1]]===null).filter(k=>k!=='shared.thickness'||r.modules.some(m=>m.thickness===null)).map(k=>enLabel(k,root.ensemble)+' noch offen.'),...r.warnings,...a.open])];
+ const open=[...new Set([...(r.modules.length?[]:['Baugruppen fehlen: Projektbeschreibung auswerten und Aufteilung übernehmen.']),...r.modules.filter(m=>interiorNeeded(root,m.id)&&!interiorLayoutReady(root,m.id)).map(m=>m.name+': Möbelaufteilung zuerst festlegen.'),...doorQuestions(root.ensemble,r.modules).filter(q=>!r.modules.some(m=>interiorNeeded(root,m.id)&&!interiorLayoutReady(root,m.id)&&q.startsWith(m.name))),...r.unknown.filter(k=>!k.startsWith('total.')||env[k.split('.')[1]]===null).filter(k=>k!=='shared.thickness'||r.modules.some(m=>m.thickness===null)).map(k=>enLabel(k,root.ensemble)+' noch offen.'),...r.warnings,...a.open])];
  root.analysis={stateVersion:2,deferralVersion:1,revision:root.ensemble.revision,object:root.customTitle||root.title,summary:root.customDescription||root.knowledge||'Mehrere Baugruppen mit gemeinsamen Maßbezügen.',recognized:['Gesamtprojekt mit '+r.modules.length+' Baugruppen.'],assumptions:[],unknown:open,safety_notes:[],enough_information:!open.length};
  root.reconstruction={title:root.title,summary:root.customDescription||root.knowledge||'',construction:'Projekt · '+r.modules.length+' Baugruppen · Stand '+root.ensemble.revision,cutlist:a.rows,materials:a.materials.map(g=>({item:g.material+' · '+g.thickness+' mm',quantity:g.area.toLocaleString('de-DE',{maximumFractionDigits:3})+' m² netto',spec:'Summe der bestätigten Teile, ohne Verschnitt; noch keine Anzahl von Einkaufsplatten.'})),steps:[],open_points:open};root.projectDirty=true;
  const manual=(root.purchasedParts||[]).filter(p=>p.source!=='ensemble');root.purchasedParts=[...manual,...a.purchases.map(p=>({id:'en-'+p.id,item:p.item,quantity:p.quantity+' '+p.unit,dimensions:p.spec,use:p.scopes.map(s=>s==='all'?'Gesamtprojekt':root.ensemble.modules.find(m=>m.id===s)?.name||s).join(', '),source:'ensemble',ensembleStock:p.inStock})),...a.unquantifiedPurchases.map(p=>({...p,id:'en-'+p.id,quantity:p.quantity||'Menge offen',use:root.ensemble.modules.find(m=>m.id===p.scope)?.name||p.scope,source:'ensemble',ensembleStock:p.inStock}))];
@@ -8075,6 +8207,7 @@ function enOverview(){
 }
 function enBindOverview(){
  guidedCabinetBind(current);
+ $$('[data-int-open]').forEach(b=>b.onclick=()=>interiorOpen(b.dataset.intOpen,b.dataset.intMode));
  doorBind();
  $$('[data-en-import-position]').forEach(b=>b.onclick=()=>enImportPosition(b.dataset.enImportPosition));
  if(typeof drBind==='function')drBind();
@@ -8159,15 +8292,15 @@ function classicFrame(project,paper,landscape,title,scale,body,notes=[]){
  let footer='';notes.slice(0,4).forEach((v,i)=>footer+=text(12,P.h-24+i*3.5,shorten(v,2.45),2.45));
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${P.w}mm" height="${P.h}mm" viewBox="0 0 ${P.w} ${P.h}" data-classic-drawing="true" role="img" aria-label="${e(title)}"><defs><pattern id="cw-hatch-a" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M-1 1L1 -1M0 3L3 0M2 4L4 2" stroke="#333" stroke-width=".13"/></pattern><pattern id="cw-hatch-b" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M-1 2L1 4M0 0L3 3M2 -1L4 1" stroke="#333" stroke-width=".13"/></pattern></defs><rect width="${P.w}" height="${P.h}" fill="white"/>${rect(6,6,P.w-12,P.h-12)}${text(12,13,"look, talk ’n build",3,'start','bold')}${text(P.w-12,13,paper+' · '+(scale===null?'Maßstab offen':classicScaleLabel(scale)),2.8,'end')}${text(12,20,shorten(title,3.5),3.5,'start','bold')}${text(12,26,shorten(project.title||'Gesamtprojekt',2.7),2.7)}${line(6,30,P.w-6,30,'thin')}${body}${line(6,P.h-29,P.w-6,P.h-29,'thin')}${footer}${line(6,P.h-10,P.w-6,P.h-10,'thin')}${text(12,P.h-7,'Maße in mm · Planungsstand '+project.ensemble.revision+' · keine Fertigungsfreigabe',2.2)}${text(P.w-12,P.h-7,'Druck 100 % / Originalgröße',2.2,'end')}</svg>`;
 }
-function classicCutList(e){
- return ensembleResolve(e).drawers.map((d,i)=>{const m=drawerPlanModel(d);return{d,m,h:String.fromCharCode(65+i*2),v:String.fromCharCode(66+i*2),height:d.region.y===null?null:d.region.y+d.frontGap+d.boxLift+d.boxHeight/2,x:d.region.x===null||d.region.width===null?null:d.region.x+(m.offset!==null&&d.openingWidth!==null?m.offset+d.openingWidth/2:d.region.width/2),proposed:d.openingOffset===null||m.offset===null||d.openingWidth===null};});
+function classicCutList(e,project=null){
+ return ensembleResolve(e).drawers.filter(d=>drawerPlanModel(d).ready&&(!project||!interiorNeeded(project,d.parentId))).map((d,i)=>{const m=drawerPlanModel(d);return{d,m,h:String.fromCharCode(65+i*2),v:String.fromCharCode(66+i*2),height:d.region.y===null?null:d.region.y+d.frontGap+d.boxLift+d.boxHeight/2,x:d.region.x===null||d.region.width===null?null:d.region.x+(m.offset!==null&&d.openingWidth!==null?m.offset+d.openingWidth/2:d.region.width/2),proposed:d.openingOffset===null||m.offset===null||d.openingWidth===null};});
 }
 // One shared representation supplies the shelves and side panels to every
 // view and to B-B. Defaults remain explicitly proposed drawing settings.
 function classicCabinetModels(project){
  const r=ensembleResolve(project.ensemble),groups=new Map(),finite=v=>typeof v==='number'&&Number.isFinite(v);
- for(const d of r.drawers){const parent=r.modules.find(m=>m.id===d.parentId);if(!parent||parent.family!=='cabinet'||!parent.outline||parent.outline.length<6||(!/rechts\s*3\b/i.test((parent.notes||[]).join(' '))&&!project.classicDrawingSettings?.shelves?.[parent.id]))continue;const list=groups.get(parent.id)||[];list.push(d);groups.set(parent.id,list);}
- for(const parent of r.modules)if(parent.family==='cabinet'&&parent.outline?.length>=6&&/rechts\s*3\b/i.test((parent.notes||[]).join(' '))&&!groups.has(parent.id))groups.set(parent.id,[]);
+ for(const d of r.drawers){if(!drawerPlanModel(d).ready||interiorNeeded(project,d.parentId))continue;const parent=r.modules.find(m=>m.id===d.parentId);if(!parent||parent.family!=='cabinet'||!parent.outline||parent.outline.length<6||(!/rechts\s*3\b/i.test((parent.notes||[]).join(' '))&&!project.classicDrawingSettings?.shelves?.[parent.id]))continue;const list=groups.get(parent.id)||[];list.push(d);groups.set(parent.id,list);}
+ for(const parent of r.modules)if(!interiorNeeded(project,parent.id)&&parent.family==='cabinet'&&parent.outline?.length>=6&&/rechts\s*3\b/i.test((parent.notes||[]).join(' '))&&!groups.has(parent.id))groups.set(parent.id,[]);
  const result=[];
  for(const [id,drawers]of groups){const parent=r.modules.find(m=>m.id===id);let fallback=null;if(!drawers.length){const points=parent.outline,edge=points.map((a,i)=>[a,points[(i+1)%points.length]]).find(([a,b])=>a.y>0&&a.y===b.y&&b.x>a.x);if(!edge)continue;fallback=drawerPlanNew({parentId:id,region:{x:parent.position.x+edge[0].x,y:parent.position.y+edge[0].y,z:parent.position.z,width:edge[1].x-edge[0].x,depth:parent.size.depth},shelfThickness:parent.thickness});}
  const d=drawers.length?[...drawers].sort((a,b)=>(drawerPlanModel(b).shelfY??0)-(drawerPlanModel(a).shelfY??0))[0]:fallback,m=drawerPlanModel(d),t=parent.thickness,config=project.classicDrawingSettings?.shelves?.[id]||{},top=parent.position.y+parent.size.height,base=drawers.length?Math.min(...drawers.map(q=>q.region.y)):d.region.y,region=d.region;
@@ -8204,7 +8337,7 @@ function classicCabinetPlan(model,{s,x,planY}){
  return b;
 }
 function classicVerticalRegalSheet(project,cut,paper='A4'){
- const model=classicCabinetModels(project).find(a=>a.id===cut.d.parentId);if(!model)return null;
+ const model=classicCabinetModels(project).find(a=>a.id===cut.d.parentId);if(!model||model.proposed)return null;
  const {text,line,rect,path,dh,dv,n}=classicTools(),P=classicPaper(paper,false),{d,m}=cut,t=model.t;
  const fullHeight=model.top-model.base,depth=model.depth??m.length??80,wholeDepth=depth+d.frontThickness;
  // Preserve all shelf junctions and the full drawer in a shared vertical map.
@@ -8245,10 +8378,11 @@ function classicShelfControls(project){
 
 function classicOverview(project,paper='A4'){
  const e=project.ensemble,r=ensembleResolve(e),envelope=enEnvelope(e,r.modules),partial=(axis,pos)=>{const a=r.modules.filter(m=>Number.isFinite(m.size[axis])&&Number.isFinite(m.position[pos])).map(m=>m.size[axis]+m.position[pos]);return a.length?Math.max(...a):null;},W=envelope.width??partial('width','x'),H=envelope.height??partial('height','y'),D=envelope.depth??partial('depth','z'),{n,text,line,rect,path,dh,dv,cutH,cutV}=classicTools();
+ r.interiorProject=project;
  if(!(W>0&&H>0))throw Error('Gesamtbreite und Gesamthöhe fehlen.');
  if(!r.modules.length)throw Error('Keine Baugruppen angelegt. Bitte zuerst die Aufteilung übernehmen.');
  if(!ensembleDrawable(r))throw Error('Noch keine darstellbare Baugruppe: Maße und Lage ergänzen.');
- const cabinets=classicCabinetModels(project),unknownFronts=cabinets.filter(q=>q.drawers.length&&q.frontZ===null),knownD=D>0,depth=knownD?D:0;
+ const cabinets=classicCabinetModels(project).filter(m=>!m.proposed),unknownFronts=cabinets.filter(q=>q.drawers.length&&q.frontZ===null),knownD=D>0,depth=knownD?D:0;
  const layout=[false,true].map(landscape=>{const P=classicPaper(paper,landscape),max=Math.min((P.w-62)/(W+depth),(P.h-100-unknownFronts.length*18)/(H+depth)),s=classicScale(max);return {P,landscape,s};}).sort((a,b)=>b.s-a.s||Number(a.landscape)-Number(b.landscape))[0];
  const {P,s}=layout,x=27,y=41,sideX=x+W*s+27,planY=y+H*s+27,bottom=y+H*s;
  let b=text(x,y-7,'Vorderansicht',3,'start','bold')+text(sideX,y-7,'Seitenansicht von links',3,'start','bold')+text(x,planY-7,'Draufsicht',3,'start','bold');
@@ -8274,7 +8408,7 @@ function classicOverview(project,paper='A4'){
  }
 
  // This overlay is geometric input only; its tentative shelf widths stay dashed.
- for(const d of r.drawers){if([d.region.x,d.region.y,d.region.width].some(v=>v===null))continue;const m=drawerPlanModel(d),xx=x+(d.region.x+d.frontGap)*s,yy=bottom-(d.region.y+d.frontGap+d.frontHeight)*s;b+=rect(xx,yy,m.frontWidth*s,d.frontHeight*s,'white')+line(xx+m.frontWidth*s*.35,yy+d.frontHeight*s*.5,xx+m.frontWidth*s*.65,yy+d.frontHeight*s*.5,'thin');if(m.shelfY!==null&&!cabinets.some(q=>q.id===d.parentId))b+=rect(x+(d.region.x+(m.offset??0))*s,bottom-(m.shelfY+d.shelfThickness)*s,(d.openingWidth??d.region.width)*s,d.shelfThickness*s,'none',d.openingWidth===null?'hidden':'visible');}
+ for(const d of r.drawers){if(!drawerPlanModel(d).ready||interiorNeeded(project,d.parentId)||[d.region.x,d.region.y,d.region.width].some(v=>v===null))continue;const m=drawerPlanModel(d),xx=x+(d.region.x+d.frontGap)*s,yy=bottom-(d.region.y+d.frontGap+d.frontHeight)*s;b+=rect(xx,yy,m.frontWidth*s,d.frontHeight*s,'white')+line(xx+m.frontWidth*s*.35,yy+d.frontHeight*s*.5,xx+m.frontWidth*s*.65,yy+d.frontHeight*s*.5,'thin');if(m.shelfY!==null&&!cabinets.some(q=>q.id===d.parentId))b+=rect(x+(d.region.x+(m.offset??0))*s,bottom-(m.shelfY+d.shelfThickness)*s,(d.openingWidth??d.region.width)*s,d.shelfThickness*s,'none',d.openingWidth===null?'hidden':'visible');}
  b+=doorFrontMarkup(r,{s,x,bottom});
  let missing=[];
  if(knownD){
@@ -8291,7 +8425,7 @@ function classicOverview(project,paper='A4'){
   b+=dh(sideX,sideX+D*s,bottom+10,bottom,classicFormat(D)+(envelope.depth===null?' Teil':' max.'))+dv(x-10,planY,planY+D*s,x,classicFormat(D)+(envelope.depth===null?' Teil':' max.'));
  }else{b+=text(sideX,y+5,'Gesamttiefe offen',2.8)+text(x,planY+5,'Draufsicht: Tiefe offen',2.8);}
  b+=dh(x,x+W*s,bottom+10,bottom,classicFormat(W)+(envelope.width===null?' Teil':''))+dv(x-10,y,bottom,x,classicFormat(H)+(envelope.height===null?' Teil':''));
- const cuts=classicCutList(e);
+ const cuts=classicCutList(e,project);
  for(const c of cuts){if(c.height!==null){const yy=bottom-c.height*s;b+=cutH(x-4,x+W*s+4,yy,c.h);if(knownD)b+=cutH(sideX-4,sideX+D*s+4,yy,c.h);}if(c.x!==null){const xx=x+c.x*s;b+=cutV(xx,y-2,bottom+2,c.v);if(knownD)b+=cutV(xx,planY-2,planY+D*s+2,c.v);}}
  const wrap=s=>{let rows=[],line='';for(const word of s.split(' ')){if((line+' '+word).length>Math.floor((P.w-30)/1.4)){rows.push(line);line=word;}else line+=(line?' ':'')+word;}if(line)rows.push(line);return rows;};
  // Detached, x-aligned part projection: the front is visible even while its
@@ -8303,6 +8437,8 @@ function classicOverview(project,paper='A4'){
  const notes=[knownD?'Seitenansicht links neben dem Möbel betrachtet; Draufsicht darunter.':'Seiten- und Draufsicht erst nach Eingabe der Tiefe vollständig.',missing.length?'Tiefen offen: '+[...new Set(missing)].join('; '):'Alle dargestellten Außenmaße aus den Projekteingaben.',cabinets.some(q=>q.proposed)?'Bodenhöhen: gleichmäßig verteilter, änderbarer Vorschlag.':cuts.some(c=>c.proposed)?'Schnittlage / Öffnungsversatz teilweise vorgeschlagen.':cuts.length?'Schnittlagen beziehen sich auf die Schubkastenöffnungen.':(r.doors.length||doorSuggestions(e,r.modules).length?'Türschnitte auf separaten Detailblättern.':'Schnitte erst bei erforderlichen Konstruktionsdetails.')];
  // Long notes are split so no line can leave the sheet.
  const missingFront=r.modules.filter(m=>[m.size.width,m.size.height,m.position.x,m.position.y].some(v=>v===null)).map(m=>m.name);if(missingFront.length)notes.unshift('Vorderansicht unvollständig: '+missingFront.join(', ')+'.');
+ if(r.modules.some(m=>interiorNeeded(project,m.id)))notes.unshift('Möbelaufteilung separat; unbestätigte Fronten und innenliegende Bauteile nicht gezeichnet.');
+ if(r.drawers.some(d=>!drawerPlanModel(d).ready))notes.unshift('Schubkastendetails fehlen: noch keine bestätigten Einbaumaße.');
  if(Object.values(envelope).some(v=>v===null))notes.unshift('Teilansicht: noch offene Projektmaße. Teilmaße beziehen sich nur auf dargestellte Baugruppen.');
  if(r.doors.length||doorSuggestions(r.ensemble,r.modules).length)notes.unshift('Ansichten: sichtbare Konturen; schematische Türlagen ohne Fertigungsmaß. Details im Schnitt.');const noteRows=notes.flatMap(wrap).slice(0,4);
  return classicFrame(project,paper,layout.landscape,'Gesamtprojekt · Ansichten und Schnittlagen',s,b,noteRows);
@@ -8401,7 +8537,7 @@ function classicDetailSheet(project,cut,paper='A4'){
 function classicDrawingPages(project,{paper='A4',details=true}={}){
  if(!['A4','A3'].includes(paper))throw Error('Bitte A4 oder A3 wählen.');
  const pages=[classicOverview(project,paper)];
- for(const c of classicCutList(project.ensemble)){pages.push(classicSectionSheet(project,c,paper,true));const regal=classicVerticalRegalSheet(project,c,paper);if(regal)pages.push(regal);pages.push(classicSectionSheet(project,c,paper,false));if(details)pages.push(classicDetailSheet(project,c,paper));}
+ for(const c of classicCutList(project.ensemble,project)){pages.push(classicSectionSheet(project,c,paper,true));const regal=classicVerticalRegalSheet(project,c,paper);if(regal)pages.push(regal);pages.push(classicSectionSheet(project,c,paper,false));if(details)pages.push(classicDetailSheet(project,c,paper));}
  if(details)pages.push(...doorDetails(project,paper),...doorVerticalSheets(project,paper));
  return pages;
 }
@@ -8415,7 +8551,7 @@ function classicRenderDrawing(){
  }
  const missingFront=r.modules.filter(m=>[m.size.width,m.size.height,m.position.x,m.position.y].some(v=>v===null)).map(m=>m.name);
  const missingDoors=[...doorSuggestions(r.ensemble,r.modules).map(h=>h.parent.name+': Türplanung noch nicht angelegt'),...r.doors.filter(m=>!m.ready||!doorSectionData(m)).map(m=>m.parent.name+': '+(!m.ready?'Türmaße und Herstellerangaben noch nicht bestätigt':m.p.leaf==='frame'||m.p.mount==='rebated'?'Diese Detailgeometrie ist noch nicht im Baukasten hinterlegt':'Zugehörigen Korpus in der Einzelkonstruktion vollständig ausarbeiten und bestätigen'))];
- box.innerHTML='<h3>Werkzeichnung · Ansichten und Schnitte</h3>'+(missingDoors.length?'<div class="notice"><strong>Türdetails noch nicht zeichnungsreif</strong><p>'+missingDoors.map(esc).join('<br>')+'</p><p>Keine Detailschnitte aus Schätzmaßen oder Musterskizzen.</p></div>':'')+(missingFront.length?'<div class="notice"><strong>Teilansicht · Maße noch offen</strong><p>Noch nicht in der Vorderansicht darstellbar: '+esc(missingFront.join(', '))+'. Bitte Maße und Lage im Gesamtprojekt ergänzen.</p><button id="enMissingDims" class="secondary">Baugruppen prüfen</button></div>':'')+'<div class="notice"><label>Papierformat<select id="enPaper"><option value="A4">DIN A4 · Standarddrucker</option><option value="A3">DIN A3 · größere Blätter</option></select></label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="enDetailSheets" checked style="width:auto"> Zugeordnete Details und Türschnitte mit ausgeben</label><p>Vorderansicht, Seitenansicht von links rechts daneben, Draufsicht darunter. Sichtbare Konturen in den Ansichten; verdeckte Konstruktionsdetails in den Schnitten. Türschnitte auf separaten Detailblättern.</p><div id="enShelfControls"></div></div><div id="enClassicPages"></div><button class="secondary" id="enSvgDownload">Ansichtenblatt als SVG herunterladen</button><button class="primary" id="enPrint">Werkzeichnung als PDF herunterladen</button><details id="enJointExtras"><summary>Zinkenteilung · optionales Arbeitsblatt</summary></details>';
+ box.innerHTML='<h3>Werkzeichnung · Ansichten und Schnitte</h3>'+(r.modules.some(m=>interiorNeeded(current,m.id))?'<div class="notice"><strong>Möbelaufteilung und neue Innenbauteile</strong><p>Unbestätigte Tür- und Schubkastengeometrie bleibt aus der Werkzeichnung. Neue Schubkasten- / Fachbodenvarianten werden zuerst fachlich beschrieben; noch keine Fertigungsschnitte.</p></div>':'')+(missingDoors.length?'<div class="notice"><strong>Türdetails noch nicht zeichnungsreif</strong><p>'+missingDoors.map(esc).join('<br>')+'</p><p>Keine Detailschnitte aus Schätzmaßen oder Musterskizzen.</p></div>':'')+(missingFront.length?'<div class="notice"><strong>Teilansicht · Maße noch offen</strong><p>Noch nicht in der Vorderansicht darstellbar: '+esc(missingFront.join(', '))+'. Bitte Maße und Lage im Gesamtprojekt ergänzen.</p><button id="enMissingDims" class="secondary">Baugruppen prüfen</button></div>':'')+'<div class="notice"><label>Papierformat<select id="enPaper"><option value="A4">DIN A4 · Standarddrucker</option><option value="A3">DIN A3 · größere Blätter</option></select></label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="enDetailSheets" checked style="width:auto"> Zugeordnete Details und Türschnitte mit ausgeben</label><p>Vorderansicht, Seitenansicht von links rechts daneben, Draufsicht darunter. Sichtbare Konturen in den Ansichten; verdeckte Konstruktionsdetails in den Schnitten. Türschnitte auf separaten Detailblättern.</p><div id="enShelfControls"></div></div><div id="enClassicPages"></div><button class="secondary" id="enSvgDownload">Ansichtenblatt als SVG herunterladen</button><button class="primary" id="enPrint">Werkzeichnung als PDF herunterladen</button><details id="enJointExtras"><summary>Zinkenteilung · optionales Arbeitsblatt</summary></details>';
  $('#enMissingDims')?.addEventListener('click',()=>switchTab('overview'));
  const update=()=>{try{const options=classicDrawingOptions(),project={title:current.customTitle||current.title,ensemble:current.ensemble,classicDrawingSettings:current.classicDrawingSettings},pages=classicDrawingPages(project,options);$('#enClassicPages').innerHTML=pages.map((svg,i)=>'<section style="margin:14px 0;background:white;border:1px solid #ddd"><p style="padding:6px 12px">Blatt '+(i+1)+' / '+pages.length+'</p>'+svg.replace('<svg ','<svg style="display:block;width:100%;height:auto" ')+'</section>').join('');$('#enJointExtras').innerHTML='<summary>Zinkenteilung · optionales Arbeitsblatt</summary>'+ensembleResolve(current.ensemble).drawers.map(drJointDrawing).join('');}catch(e){$('#enClassicPages').textContent=e.message;}};
  $('#enShelfControls').innerHTML=classicShelfControls(current);
@@ -8531,7 +8667,7 @@ async function ensembleTalk({openAnswers=[],message=null}={}){
   project.chat.push({role:'user',text:full});project.chat.push({role:'assistant',text:'Ich habe die Griffangabe als Änderungsvorschlag für die Türplanung vorbereitet. Bitte prüfen und übernehmen.'});if(!enProposal(explicit.commands,'Griffangabe für die Türplanung: '+explicit.commands.map(c=>c.door.handleName||'grifflos').join('; '),project)){project.chat.pop();project.chat.pop();return;}return;
  }
  if(pics.length){project.photos.push(...pics);pendingTalkPhotos=[];}project.chat.push({role:'user',text:full||'Bitte das Bild in Baugruppen aufteilen.',photoIds:pics.map(p=>p.id)});if(message===null)$('#chatInput').value='';const revision=project.ensemble.revision;setTalkBusy(true);renderTalk();
- try{if(!ensembleServerReady||(project.ensemble.drawers?.length&&!ensembleDrawerReady)){const health=await secureFetch(API+'/health');if(!health.ok)throw Error('Der Entwickler-Server ist noch nicht bereit.');const status=await health.json();if(status.ensembleProtocol!==1)throw Error('Der Entwickler-Server benötigt das Backend aus dev60 für den Gesamtprojekt-Talk. Die lokale Planung bleibt verfügbar.');if(project.ensemble.modules.some(m=>m.family==='sockel')&&status.sockelProtocol!==1)throw Error('Der Gesamtprojekt-Talk mit Sockel benötigt das Entwickler-Backend aus dev66.28. Die lokale Planung bleibt verfügbar.');if(project.ensemble.drawers?.length&&status.drawerProtocol!==1)throw Error('Für den Werkstatt-Talk mit Schubkästen bitte das Backend aus dev65 einspielen. Die lokale Planung bleibt verfügbar.');ensembleDrawerReady=status.drawerProtocol===1;ensembleServerReady=true;}const r=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ensemble:doorLegacyEnsemble(project.ensemble),chat:project.chat,knowledge:ensembleBrief(project)+'\nBereits bestätigte Gesamtmaße: '+JSON.stringify(project.ensemble.total)+(project.ensemble.modules.length?'':'\nEs sind noch keine Baugruppen angelegt. Wenn eine konkrete Beschreibung vorliegt, jetzt eine Aufteilung zur Übernahme vorschlagen; unbekannte Einzelmaße als null lassen. Bei einem Sockel unter Korpus dessen Bezugsbaugruppe vorschlagen; Rücksprünge nicht erfinden. Keine Annahmen als bestätigte Maße behandeln.')+doorTalkContext(project.ensemble),images:project.photos.map(p=>p.dataUrl),profile:projectProfile(project)})});if(!r.ok){const raw=await r.text();let detail=raw;try{detail=JSON.parse(raw).detail||raw;}catch{}throw Error(detail);}const d=await r.json();if(d.ensembleProtocol!==1)throw Error('Der Entwickler-Server benötigt das Backend aus dev60 für den Gesamtprojekt-Talk. Die lokale Planung bleibt verfügbar.');if(project.ensemble.revision!==revision||d.baseRevision!==revision)throw Error('Projektstand wurde inzwischen geändert. Bitte die Frage erneut senden.');project.chat.push({role:'assistant',text:d.reply});const commands=[...(d.proposal?.commands||[]),...explicit.commands];if(commands.length){const after=ensembleApply(project.ensemble,commands,{expectedRevision:d.proposal?.baseRevision??revision});project.ensembleProposal={baseRevision:revision,commands,changes:ensembleDiff(project.ensemble,after),reply:d.reply+(explicit.commands.length?'\nGriffangaben als lokale Türänderung vorgeschlagen.':'')};}await dbPutProject(project);if(current===project){renderRecord();if(commands.length)switchTab('overview');}}
+ try{if(!ensembleServerReady||(project.ensemble.drawers?.length&&!ensembleDrawerReady)){const health=await secureFetch(API+'/health');if(!health.ok)throw Error('Der Entwickler-Server ist noch nicht bereit.');const status=await health.json();if(status.ensembleProtocol!==1)throw Error('Der Entwickler-Server benötigt das Backend aus dev60 für den Gesamtprojekt-Talk. Die lokale Planung bleibt verfügbar.');if(project.ensemble.modules.some(m=>m.family==='sockel')&&status.sockelProtocol!==1)throw Error('Der Gesamtprojekt-Talk mit Sockel benötigt das Entwickler-Backend aus dev66.28. Die lokale Planung bleibt verfügbar.');if(project.ensemble.drawers?.length&&status.drawerProtocol!==1)throw Error('Für den Werkstatt-Talk mit Schubkästen bitte das Backend aus dev65 einspielen. Die lokale Planung bleibt verfügbar.');ensembleDrawerReady=status.drawerProtocol===1;ensembleServerReady=true;}const r=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ensemble:doorLegacyEnsemble(project.ensemble),chat:project.chat,knowledge:ensembleBrief(project)+'\nBereits bestätigte Gesamtmaße: '+JSON.stringify(project.ensemble.total)+(project.ensemble.modules.length?'':'\nEs sind noch keine Baugruppen angelegt. Wenn eine konkrete Beschreibung vorliegt, jetzt eine Aufteilung zur Übernahme vorschlagen; unbekannte Einzelmaße als null lassen. Bei einem Sockel unter Korpus dessen Bezugsbaugruppe vorschlagen; Rücksprünge nicht erfinden. Keine Annahmen als bestätigte Maße behandeln.')+doorTalkContext(project.ensemble),images:project.photos.map(p=>p.dataUrl),profile:projectProfile(project)})});if(!r.ok){const raw=await r.text();let detail=raw;try{detail=JSON.parse(raw).detail||raw;}catch{}throw Error(detail);}const d=await r.json();if(d.ensembleProtocol!==1)throw Error('Der Entwickler-Server benötigt das Backend aus dev60 für den Gesamtprojekt-Talk. Die lokale Planung bleibt verfügbar.');if(project.ensemble.revision!==revision||d.baseRevision!==revision)throw Error('Projektstand wurde inzwischen geändert. Bitte die Frage erneut senden.');project.chat.push({role:'assistant',text:d.reply});const commands=[...(d.proposal?.commands||[]).filter(c=>c.action!=='set_drawer'||!interiorNeeded(project,c.drawer?.parentId)),...explicit.commands];if(commands.length){const after=ensembleApply(project.ensemble,commands,{expectedRevision:d.proposal?.baseRevision??revision});project.ensembleProposal={baseRevision:revision,commands,changes:ensembleDiff(project.ensemble,after),reply:d.reply+(explicit.commands.length?'\nGriffangaben als lokale Türänderung vorgeschlagen.':'')};}await dbPutProject(project);if(current===project){renderRecord();if(commands.length)switchTab('overview');}}
  catch(e){project.chat.push({role:'assistant',text:'Das Gespräch konnte nicht abgeschlossen werden: '+e.message});try{await dbPutProject(project);}catch{}alert(e.message);}finally{setTalkBusy(false);if(current===project)renderTalk();}
 }
 function ensembleInit(){
@@ -8545,8 +8681,8 @@ let drawerEditorState=null;
 function drSection(e){
  if(!e.modules.some(m=>m.family==='cabinet'))return '';
  const plans=e.drawers||[];
- return '<section class="notice"><strong>Schubkasten und fester Fachboden</strong>'+plans.map(d=>'<p>'+esc(d.name)+' · '+d.frontHeight+' mm Fronthöhe · '+({selected:'Auszug gewählt',suggested:'Auszug vorgeschlagen',none:'Auszug offen'}[d.runner])+' <button class="secondary small" data-dr-edit="'+esc(d.id)+'">Planung öffnen</button></p>').join('')+
- '<button class="secondary small" id="drAdd">Schubkasten ergänzen</button></section>';
+ return '<section class="notice"><strong>Innenaufteilung · Schubkästen und Fachböden</strong>'+plans.map(d=>'<p>'+esc(d.name)+' · '+d.frontHeight+' mm Fronthöhe · '+({selected:'Auszug gewählt',suggested:'Auszug vorgeschlagen',none:'Auszug offen'}[d.runner])+' <button class="secondary small" data-dr-edit="'+esc(d.id)+'">Planung öffnen</button></p>').join('')+
+ '<button class="secondary small" id="drAdd">Aufteilung / Schubkasten planen</button></section>';
 }
 function drBind(){
  $('#drAdd')?.addEventListener('click',()=>drBegin());
@@ -8555,6 +8691,7 @@ function drBind(){
 function drBegin(id=null,parentId=null){
  const e=current.ensemble,existing=(e.drawers||[]).find(d=>d.id===id),parent=e.modules.find(m=>m.id===(parentId||existing?.parentId)&&m.family==='cabinet')||e.modules.find(m=>m.family==='cabinet');
  if(!parent)return alert('Zuerst einen Korpus als übergeordnete Baugruppe anlegen.');
+ if(!existing)return interiorOpen(parent.id,'layout','drawer');
  const ref=ref=>({ref}),wardrobe=parent.id==='cabinet'&&e.modules.some(m=>m.id==='bench')&&Object.hasOwn(e.variables,'openWidth')&&Object.hasOwn(e.variables,'leftWidth');
  const r={x:ref('module.'+parent.id+'.x'),y:ref('module.'+parent.id+'.y'),z:ref('module.'+parent.id+'.z'),width:ref('module.'+parent.id+'.width'),depth:ref('module.'+parent.id+'.depth')};
  if(wardrobe){r.x=ref('var.leftWidth');r.y=ref('module.bench.height');r.width=ref('var.openWidth');}
