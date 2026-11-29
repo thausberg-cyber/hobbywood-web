@@ -53,7 +53,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 </style>
 </head>
 <body>
-<section id="secureGate" aria-label="Entwickler-Anmeldung"><div class="cardGate"><div class="eyebrow">Persönlicher Entwicklerbereich · 0.9.21-dev66.29</div><h1>look,<br>talk ’n<br>build</h1><p>Bitte deinen persönlichen Entwickler-Code eingeben. Er bleibt nur während dieser Sitzung im Arbeitsspeicher.</p><form id="secureLogin" autocomplete="off"><label for="secureCode">Entwickler-Zugangscode</label><input id="secureCode" type="password" minlength="24" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Code eingeben oder einfügen"><button type="submit" class="primary" id="secureSubmit">Anmelden</button></form><p id="secureStatus" class="gateStatus" role="status" aria-live="polite"></p></div></section>
+<section id="secureGate" aria-label="Entwickler-Anmeldung"><div class="cardGate"><div class="eyebrow">Persönlicher Entwicklerbereich · 0.9.21-dev66.30</div><h1>look,<br>talk ’n<br>build</h1><p>Bitte deinen persönlichen Entwickler-Code eingeben. Er bleibt nur während dieser Sitzung im Arbeitsspeicher.</p><form id="secureLogin" autocomplete="off"><label for="secureCode">Entwickler-Zugangscode</label><input id="secureCode" type="password" minlength="24" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Code eingeben oder einfügen"><button type="submit" class="primary" id="secureSubmit">Anmelden</button></form><p id="secureStatus" class="gateStatus" role="status" aria-live="polite"></p></div></section>
 
 <header><div class="headerRow"><div><div class="brand">look, talk ’n build</div><div class="claim">Sehen. Fachsimpeln. Bauen.</div><div class="claim by">Konzeption und Umsetzung:<br><strong>Thomas Hausberg, Meister im Tischlerhandwerk</strong></div></div><nav class="topNav" aria-label="Hauptnavigation"><button id="navStart" class="navBtn on" type="button">Start</button><button id="navProjects" class="navBtn" type="button">Meine Projekte</button><button id="navProfile" class="navBtn" type="button">Meine Werkstatt</button><button id="navTalk" class="navBtn" type="button" disabled>Werkstatt-Talk</button></nav></div></header>
 <main>
@@ -80,14 +80,14 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 <section id="developStart" class="screen">
   <div class="eyebrow">Eigenes Projekt entwickeln</div><h1>Womit möchtest du beginnen?</h1>
   <div class="grid2">
-    <button class="choice" id="developConstruction"><strong>Mit einer Grundkonstruktion beginnen</strong><p>Brett-, Rahmen-, Korpus- oder Sockelkonstruktion auswählen und an deine Vorstellungen anpassen.</p></button>
-    <button class="choice" id="ensembleNew"><strong>Gesamtprojekt mit mehreren Baugruppen</strong><p>Ein Möbel aus Korpussen, Rahmen, Brettern, Sockeln und eigenen Baugruppen gemeinsam planen.</p></button><button class="choice" id="developOwnIdea"><strong>Mit einer eigenen Idee beginnen</strong><p>Dein Vorhaben beschreiben, bei Bedarf Fotos oder Skizzen ergänzen und im Werkstatt-Talk ausarbeiten.</p></button>
+    <button class="choice" id="developConstruction"><strong>Mit einer Grundkonstruktion beginnen</strong><p>Eine Baugruppe als Ausgangspunkt wählen. Weitere Baugruppen, Türen, Schubkästen und Verknüpfungen jederzeit ergänzen.</p></button>
+    <button class="choice" id="ensembleNew"><strong>Mit mehreren Baugruppen beginnen</strong><p>Das gleiche Projekt, wenn du mehrere Teile direkt gemeinsam planen und über Gesamtmaße verknüpfen möchtest.</p></button><button class="choice" id="developOwnIdea"><strong>Mit einer eigenen Idee beginnen</strong><p>Dein Vorhaben beschreiben, bei Bedarf Fotos oder Skizzen ergänzen und im Werkstatt-Talk ausarbeiten.</p></button>
   </div>
 </section>
 
 <section id="developConstructionStart" class="screen">
   <div class="eyebrow">Eigenes Projekt entwickeln</div><h1>Mit einer Grundkonstruktion beginnen</h1>
-  <section class="card"><h2>Wähle deine Grundkonstruktion</h2><p>Brettfläche festlegen und im Werkstatt-Talk ausarbeiten. Der gemeinsame Brettbaukasten verbindet Maße, Bearbeitungen und Ausgaben. Rahmen erhalten einen eigenen Baukasten mit auswählbaren Eckverbindungen. Korpuskonstruktionen besitzen einen eigenen Baukasten für Ecken und Innenanschlüsse.</p><button class="primary" data-c-new>Brettkonstruktion</button><button class="ghost" data-frame-new>Rahmenkonstruktion</button><button class="ghost" data-cabinet-new>Korpuskonstruktion</button><button class="ghost" data-sockel-new>Sockel aus Plattenmaterial</button></section>
+  <section class="card"><h2>Wähle deine Grundkonstruktion</h2><p>Beginne mit einem Bauteil. Du kannst jederzeit weitere Baugruppen ergänzen, Türen oder Schubkästen am geeigneten Korpus planen und Maße miteinander verknüpfen.</p><button class="primary" data-c-new>Brettkonstruktion</button><button class="ghost" data-frame-new>Rahmenkonstruktion</button><button class="ghost" data-cabinet-new>Korpuskonstruktion</button><button class="ghost" data-sockel-new>Fußgestelle und Sockel</button><p class="hint">Derzeit ausgearbeitet: Sockel aus Plattenmaterial. Andere Fußgestelle können als eigene Baugruppe geplant werden.</p></section>
 </section>
 
 <section id="develop" class="screen">
@@ -186,7 +186,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 <section id="ready" class="screen"><h1>Bereit für „Mein Projekt“</h1><div class="ok notice">Du kannst den Projektentwurf jetzt erstellen und anschließend jederzeit im Werkstatt-Talk weiterarbeiten.</div><button class="primary" id="reconstructBtn">Mein Projekt erstellen</button><button class="secondary" id="talkFirst">Erst weiter fachsimpeln</button></section>
 <section id="reconstructing" class="screen"><h1>Mein Projekt wird erstellt …</h1><div class="progress"><i id="bar2"></i></div></section>
 
-<section id="record" class="screen"><div id="ensembleReturn" class="notice hidden"><strong id="ensembleReturnTitle"></strong><p>Außenmaße und gemeinsames Material werden vom Gesamtprojekt vorgegeben. Konstruktionsdetails bearbeitest du hier.</p><button id="ensembleBack" class="secondary">Zum Gesamtprojekt zurück</button></div>
+<section id="record" class="screen"><div id="ensembleReturn" class="notice hidden"><strong id="ensembleReturnTitle"></strong><p>Du bearbeitest eine Baugruppe. Eigene Maße sind hier änderbar; verknüpfte Maße werden im Projekt geführt.</p><button id="ensembleBack" class="secondary">Zur Projektübersicht</button></div><div class="notice hidden" id="projectGrowPanel"></div>
   <div class="workspace">
     <aside class="side">
       <div class="eyebrow">Mein Projekt</div><h1 id="recordTitle">Projekt</h1><p id="recordSummary"></p><div id="enDimensionSummary"></div>
@@ -204,7 +204,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
       <div id="woodDrawingPane" class="pane"><div class="card" id="woodDrawingBox"></div></div><div id="material" class="pane"><div class="card" id="materialBox"></div><div class="card" id="cutPlanner"></div></div><div id="purchased" class="pane"><div class="card"><h3 style="margin-top:0">Zukaufteile</h3><p class="hint">Hier auch Dübel, Schrauben, Beschläge und Verbrauchsgüter wie Leim, Öl, Wachs oder Lack ergänzen. Vor dem Einkauf prüfen, was in ausreichender Menge vorhanden ist.</p><div id="inventoryBox"></div><div id="purchasedPartsList" class="purchaseGrid"></div><h3>Teil ergänzen</h3><div class="purchaseForm"><div><label class="field" for="purchaseItem">Bezeichnung</label><input id="purchaseItem" placeholder="z. B. Holzleim, Schrauben oder Metallschüssel"></div><div><label class="field" for="purchaseSupplier">Hersteller / Händler</label><input id="purchaseSupplier" placeholder="z. B. IKEA"></div><div><label class="field" for="purchaseProduct">Produkt / Artikel</label><input id="purchaseProduct" placeholder="optional"></div><div><label class="field" for="purchaseQty">Menge</label><input id="purchaseQty" placeholder="z. B. 1 Stück"></div><div><label class="field" for="purchaseDimensions">Wichtige Maße</label><input id="purchaseDimensions" placeholder="z. B. Ø 28 cm"></div><div><label class="field" for="purchaseUse">Verwendung</label><input id="purchaseUse" placeholder="z. B. Dach, umgedreht"></div><div class="wide"><label class="field" for="purchaseLink">Produktlink</label><input id="purchaseLink" type="url" placeholder="https://…"></div></div><button class="secondary" id="addPurchasedPart">Zukaufteil hinzufügen</button></div></div><div id="tools" class="pane"><div class="card" id="toolsBox"></div></div><div id="steps" class="pane"><div class="card" id="stepsBox"></div></div><div id="safety" class="pane"><div id="safetyBox"></div></div>
     </div>
   </div>
-  <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.9.21-dev66.29 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
+  <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.9.21-dev66.30 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
 </section>
 </main>
 <dialog id="photoDialog"><div class="dialogbar"><button id="closeDialog">Schließen</button></div><img id="dialogImg" alt="Projektfoto"></dialog>
@@ -236,7 +236,7 @@ async function secureFetch(url,options={}){
 }
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const APP_VERSION='0.9.21-dev66.29';
+const APP_VERSION='0.9.21-dev66.30';
 let projectFilter='all';
 const LEGACY_STORAGE='ltnb_developer_legacy', PROFILE='ltnb_developer_profile', TESTER_ID='ltnb_developer_id';
 const DB_NAME='ltnb_developer_db', DB_VERSION=3, PROJECT_STORE='projects', SETTINGS_STORE='settings', TESTER_STORE='testerProjects';
@@ -1560,7 +1560,7 @@ function hwFramePart(p){
 }
 function hwContext(project){
  const p=project.woodDrawingDraft||project.woodDrawing?.params||{};
- if(p.kind!=='frame-construction-v1')throw Error('Den ersten Beschlagtest bitte in einer Rahmen-Einzelkonstruktion öffnen.');
+ if(p.kind!=='frame-construction-v1')throw Error('Den ersten Beschlagtest bitte in einer Rahmen-Konstruktion bearbeiten.');
  const numeric={...p};for(const k of ['width','height','thickness','verticalWidth','horizontalWidth'])numeric[k]=typeof p[k]==='number'?p[k]:typeof p[k]==='string'&&p[k].trim()?Number(p[k].replace(',','.')):NaN;
  if(p.filling)numeric.filling=Object.fromEntries(Object.entries(p.filling).map(([k,v])=>[k,k==='kind'?v:typeof v==='number'?v:typeof v==='string'&&v.trim()?Number(v.replace(',','.')):null]));
  const part=hwFramePart(numeric);
@@ -5581,7 +5581,7 @@ function cBeginBoard(){
  if(current.woodDrawing&&!cHas())return cOfferMigration(true);
  if(!current.id)resetProject('develop');cArchive(current);current.construction=cBoardInitial();current.construction.title=current.customTitle||'Meine Brettkonstruktion';cSync();renderRecord();show('record');switchTab('woodDrawingPane');cPersist();
 }
-function cNewBoard(){resetProject('develop');current.construction=cBoardInitial();current.construction.title='Meine Brettkonstruktion';cSync();renderRecord();show('record');switchTab('woodDrawingPane');cPersist();}
+function cNewBoard(){return enStartFoundation('board');}
 function cMigrate(){try{const c=constructionMigrate(current);cArchive(current);current.construction=c;cSync();renderRecord();switchTab('woodDrawingPane');cPersist();}catch(e){alert(e.message);}}
 function cOfferMigration(inDrawing=false){
  if(cHas()||!isBoardAssembly(current.woodDrawingDraft||current.woodDrawing?.params))return;
@@ -5936,7 +5936,7 @@ function frameBegin(){
  current.woodDrawingDraft=frameNew();delete current.woodDrawingChoosing;delete current.woodDrawingImportStamp;
  current.title=current.customTitle||'Meine Rahmenkonstruktion';wdRender();
 }
-function frameStartNew(){resetProject('develop');current.title='Meine Rahmenkonstruktion';current.customTitle=current.title;current.woodDrawingDraft=frameNew();renderRecord();show('record');switchTab('woodDrawingPane');framePersistDraft();}
+function frameStartNew(){return enStartFoundation('frame');}
 const frameSaveQueues=new Map();
 async function framePersistDraft(project=current){
  const snapshot=JSON.parse(JSON.stringify(project)),id=project.id;
@@ -6756,7 +6756,7 @@ function cabinetPages(m,{title='Korpuskonstruktion',status='Entwurf · fachlich 
  return [`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><defs><pattern id="hatch" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M-1,1L1,-1M0,3L3,0M2,4L4,2" stroke="#888" stroke-width=".16"/></pattern><pattern id="hatch2" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0,0L3,3M-1,2L1,4M2,-1L4,1" stroke="#888" stroke-width=".16"/></pattern></defs><style>${style}</style><rect width="297" height="210" style="fill:white;stroke:none"/>${out}</svg>`,...cabinetCornerDetailPages(m,{title,status})];
 }
 
-function cabinetStartNew(){resetProject('develop');current.title='Meine Korpuskonstruktion';current.customTitle=current.title;current.woodDrawingDraft=cabinetNew();renderRecord();show('record');switchTab('woodDrawingPane');framePersistDraft();}
+function cabinetStartNew(){return enStartFoundation('cabinet');}
 function cabinetBegin(){if(current.construction){alert('Bitte ein neues Korpusprojekt beginnen.');return;}current.woodDrawingDraft=cabinetNew();delete current.woodDrawingChoosing;wdRender();}
 function cabinetRender(p){
  p={...p,boardsEqual:p.boardsEqual??'yes',sidesEqual:p.sidesEqual??'yes',backMode:p.backMode??'none',bottomMode:p.bottomMode??'solid'};
@@ -6935,10 +6935,7 @@ async function ideaAdopt(){
   const model=ideaPendingModel(next),pending=[...new Set([...(model.errors||[]),...(model.pending||[])])];
   if(family!=='board')next.analysis={...(next.analysis||{}),stateVersion:2,deferralVersion:1,revision:(next.analysis?.revision||0)+1,object:title,summary:project.knowledge,recognized:Object.entries(values).map(([k,v])=>(IDEA_FIELDS[family].find(f=>f[0]===k)?.[1]||k)+': '+v+(typeof v==='number'?' mm':'')),assumptions:[],unknown:pending,enough_information:!pending.length};
   next.chat=[...(next.chat||[]),...(!next.chat?.some(m=>m.role==='user'&&m.text===project.knowledge)&&project.knowledge?[{role:'user',text:project.knowledge}]:[]),{role:'user',text:'Ich verwende für meine eigene Idee die Grundkonstruktion „'+IDEA_FAMILIES[family]+'“. Die angezeigten Angaben habe ich geprüft.',constructionChoice:true},{role:'assistant',text:'Deine Idee ist jetzt mit der '+IDEA_FAMILIES[family]+' verbunden. Beschreibung, Fotos, Skizzen und Gespräch bleiben erhalten. Weitere Bauteile und Details bitte im Baukasten ergänzen.'+(pending.length?' Als Nächstes: '+pending[0]:' Bitte prüfe jetzt die Konstruktion in der Werkzeichnung.'),constructionChoice:true}];
-  Object.assign(project,next);button.disabled=true;
-  renderRecord();show('record');switchTab('woodDrawingPane');
-  const saved=family==='board'?await cPersist(project):await framePersistDraft(project);
-  if(!saved)alert('Die Konstruktion ist geöffnet, konnte aber noch nicht gespeichert werden. Bitte im Baukasten erneut sichern.');
+  const root=enPromoteModel(next);await dbPutProject(root);current=root;button.disabled=true;show('record');renderRecord();switchTab('overview');await enOpenChild(root.ensemble.modules[0].id);
   if(ideaReview?.projectId===project.id)ideaReview=null;
  }catch(e){$('#ideaReviewStatus').textContent=e.message;button.disabled=false;}
 }
@@ -6951,7 +6948,7 @@ function ideaCancelReview(){if(!ideaReview)return;const origin=ideaReview.origin
 function ideaUpdateEntry(){
  const source=$('#ideaBridgeSource');if(source){source.classList.toggle('hidden',!current.ideaBridge);$('#ideaBridgeSourceText').textContent=current.ownIdeaOrigin?.knowledge||current.knowledge||'';}
  const box=$('#ideaBridgeEntry');if(!box)return;
- const eligible=current.mode==='develop'&&!ideaHasGeometry();box.classList.toggle('hidden',!eligible);
+ const eligible=current.mode==='develop'&&!current.ensemble&&!ideaHasGeometry();box.classList.toggle('hidden',!eligible);
  if(eligible)$('#ideaBridgeSuggestion').textContent=ideaSuggest(current).reason;
 }
 function ideaBridgeKnowledge(project){
@@ -7165,11 +7162,11 @@ function sockelSync(project,m,confirmed=false){
  project.purchasedParts=[...(project.purchasedParts||[]).filter(x=>x.source!=='sockel'),...m.purchased.map((x,i)=>({id:'sockel-'+i,item:x.item,quantity:x.quantity,dimensions:x.spec,use:'Sockelecken',source:'sockel'}))];
  project.woodDrawing={schemaVersion:1,type:SOCKEL_KIND,params:{...m.p},confirmed,revision:(project.woodDrawing?.revision||0)+1,updatedAt:new Date().toISOString(),source:drawingSource(project)};
 }
-function sockelBegin(fresh=false){if(fresh)resetProject('develop');if(current.construction||current.ensemble)return alert('Bitte ein neues Sockelprojekt beginnen.');current.title=current.customTitle||'Mein Möbelsockel';current.customTitle=current.title;current.woodDrawingDraft=sockelNew();delete current.woodDrawingChoosing;renderRecord();show('record');switchTab('woodDrawingPane');}
+function sockelBegin(fresh=false){if(fresh)return enStartFoundation('sockel');if(current.construction||current.ensemble)return alert('Bitte ein neues Sockelprojekt beginnen.');current.title=current.customTitle||'Mein Möbelsockel';current.customTitle=current.title;current.woodDrawingDraft=sockelNew();delete current.woodDrawingChoosing;renderRecord();show('record');switchTab('woodDrawingPane');}
 function sockelRender(p){
- const box=$('#woodDrawingBox'),sel=(k,label,values)=>'<label class="wdField"><span>'+esc(label)+'</span><select data-sockel="'+k+'">'+Object.entries(values).map(([v,l])=>'<option value="'+v+'" '+(String(p[k])===v?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>',field=(k,label=SOCKEL_FIELDS[k])=>'<label class="wdField"><span>'+esc(label)+(k.endsWith('Count')?' (Stück)':k.endsWith('Material')||k==='material'?'':' (mm)')+'</span><input data-sockel="'+k+'" value="'+esc(p[k]??'')+'" '+(current.ensembleParent&&['width','height','depth','thickness','material'].includes(k)?'readonly':'')+'></label>';
+ const box=$('#woodDrawingBox'),sel=(k,label,values)=>'<label class="wdField"><span>'+esc(label)+'</span><select data-sockel="'+k+'">'+Object.entries(values).map(([v,l])=>'<option value="'+v+'" '+(String(p[k])===v?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>',field=(k,label=SOCKEL_FIELDS[k])=>'<label class="wdField"><span>'+esc(label)+(k.endsWith('Count')?' (Stück)':k.endsWith('Material')||k==='material'?'':' (mm)')+'</span><input data-sockel="'+k+'" value="'+esc(p[k]??'')+'" '+(enParamLocked(current,k)?'readonly':'')+'></label>';
  const joint=(key,label)=>'<h4>'+label+'</h4><p class="hint">Achsen symmetrisch zur Sockelhöhe, bei einem Flachdübel mittig. Bei Gehrung mittig in der Fügefläche.</p><div class="wdFields">'+sel(key+'Joint','Verbindungsmittel',{biscuit:'Flachdübel',round:'Rundholzdübel'})+field(key+'Count')+(Number(p[key+'Count'])>1?field(key+'Margin'):'')+(p[key+'Joint']==='round'?field(key+'Diameter')+field(key+'Length')+(key==='rear'?field('rearFace'):''):sel(key+'Size','Flachdübelgröße',{'':'Bitte wählen','0':'0','10':'10','20':'20'}))+'</div>';
- box.innerHTML='<h3>Werkzeichnung · Sockel aus Plattenmaterial</h3><p>Vorne auf Gehrung, hinten stumpf und zurückgesetzt. Keine Querstege. Lose aufsteckbar; Klötze am Korpusboden.</p>'+(current.ensembleParent?'<p class="notice">Breite und Tiefe folgen dem darüberstehenden Korpus und seinen Rücksprüngen. Fehlende Bezugsmaße zuerst im Gesamtprojekt ergänzen. <button id="sockelGoLink" class="secondary small" type="button">Korpus und Sockel verknüpfen / Maße ergänzen</button></p>':'')+'<div class="wdFields">'+['width','depth','height','thickness','rearInset'].map(k=>field(k)).join('')+field('material','Plattenmaterial')+'</div>'+joint('front','Vordere Gehrung')+joint('rear','Hinterer stumpfer Anschluss')+'<h4>Positionierungsklötze</h4><p>Vier Klötze; ab 1.000 mm Breite zusätzlich mittig hinter der Vorderblende.</p><div class="wdFields">'+['blockWidth','blockDepth','blockHeight','blockChamfer','clearance'].map(k=>field(k)).join('')+field('blockMaterial','Holzart der Klötze')+'</div><div id="sockelChecks"></div><label><input type="checkbox" id="wdConfirmed"> Maße geprüft und bestätigt</label><button class="primary" id="wdSave">Maße übernehmen und speichern</button> <button class="secondary" id="wdPrint">A4-PDF herunterladen</button> <span id="wdSaveStatus"></span><div id="wdPreview"></div><p class="hint">Werkstatt-Talk: z. B. „Sockelhöhe = 90 mm“ oder „Vorne = Rundholzdübel“. Je Änderung erneute Bestätigung nötig.</p>';
+ box.innerHTML='<h3>Werkzeichnung · Sockel aus Plattenmaterial</h3><p>Vorne auf Gehrung, hinten stumpf und zurückgesetzt. Keine Querstege. Lose aufsteckbar; Klötze am Korpusboden.</p>'+(current.ensembleParent&&(enParamLocked(current,'width')||enParamLocked(current,'depth'))?'<p class="notice">Breite und Tiefe folgen dem darüberstehenden Korpus und seinen Rücksprüngen. Fehlende Bezugsmaße zuerst im Gesamtprojekt ergänzen. <button id="sockelGoLink" class="secondary small" type="button">Korpus und Sockel verknüpfen / Maße ergänzen</button></p>':'')+'<div class="wdFields">'+['width','depth','height','thickness','rearInset'].map(k=>field(k)).join('')+field('material','Plattenmaterial')+'</div>'+joint('front','Vordere Gehrung')+joint('rear','Hinterer stumpfer Anschluss')+'<h4>Positionierungsklötze</h4><p>Vier Klötze; ab 1.000 mm Breite zusätzlich mittig hinter der Vorderblende.</p><div class="wdFields">'+['blockWidth','blockDepth','blockHeight','blockChamfer','clearance'].map(k=>field(k)).join('')+field('blockMaterial','Holzart der Klötze')+'</div><div id="sockelChecks"></div><label><input type="checkbox" id="wdConfirmed"> Maße geprüft und bestätigt</label><button class="primary" id="wdSave">Maße übernehmen und speichern</button> <button class="secondary" id="wdPrint">A4-PDF herunterladen</button> <span id="wdSaveStatus"></span><div id="wdPreview"></div><p class="hint">Werkstatt-Talk: z. B. „Sockelhöhe = 90 mm“ oder „Vorne = Rundholzdübel“. Je Änderung erneute Bestätigung nötig.</p>';
  $('#sockelGoLink')?.addEventListener('click',async()=>{const id=current.ensembleParent?.moduleId;await enReturn();if(current.ensemble&&id)enModuleEditor(id);});
  const preview=()=>{const m=sockelModel(wdParams()),saved=current.woodDrawing,match=saved&&wdSame(m.p,saved.params)&&drawingStatus(current)!=='stale';$('#sockelChecks').innerHTML=m.ok?'<p class="notice">'+m.blocks.length+' Positionierungsklötze · '+esc(match?wdStateText():'Vorschau – noch nicht gespeichert')+'</p>':m.errors.map(e=>'<p class="notice">'+esc(e)+'</p>').join('');$('#wdConfirmed').disabled=!m.ok;$('#wdSave').disabled=!m.ok||wdSaving;$('#wdPrint').disabled=!m.ok||!match||!saved.confirmed||!$('#wdConfirmed').checked;$('#wdPreview').innerHTML=m.ok?sockelPages(m,{title:current.customTitle||current.title,status:match?wdStateText():'Vorschau'}).map((svg,i)=>'<div class="wdSheet"><img class="wdDrawingImage" alt="Sockel Blatt '+(i+1)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>').join(''):'';};
  $('#wdConfirmed').onchange=preview;$('#wdConfirmed').checked=!!current.woodDrawing?.confirmed&&wdSame(p,current.woodDrawing.params)&&drawingStatus(current)!=='stale';
@@ -7184,7 +7181,7 @@ async function sockelTalk({message=null,openAnswers=[]}={}){
  const patch=sockelTalkPatch(text),old=structuredClone(project),wasCurrent=project.woodDrawing&&drawingStatus(project)!=='stale';let reply,model=null,changed=false;
  project.chat.push({role:'user',text});if(message===null)$('#chatInput').value='';
  if(!patch)reply='Ich kann Sockelmaße und Verbinder ändern: z. B. „Sockelhöhe = 90 mm“, „Vorne = Rundholzdübel“ oder mehrere Angaben mit Semikolon trennen. Fünfter Klotz ab 1000 mm; keine Querstege. Für weitere Angaben die Werkzeichnung öffnen.';
- else if(project.ensembleParent&&Object.keys(patch).some(k=>['width','height','depth','thickness','material'].includes(k)))reply='Außenmaße und Material bitte im Gesamtprojekt ändern.';
+ else if(project.ensembleParent&&Object.keys(patch).some(k=>enParamLocked(project,k)))reply='Außenmaße und Material bitte im Gesamtprojekt ändern.';
  else{const draft={...wdParams(),...patch};model=sockelModel(draft);project.woodDrawingDraft=draft;changed=true;if(model.ok)reply='Sockel aktualisiert: '+model.blocks.length+' Klötze. Maße in der Werkzeichnung prüfen und erneut bestätigen.';else{project.projectDirty=true;reply='Eingaben als Entwurf übernommen. Noch zu prüfen: '+model.errors.join(' ');}}
  project.chat.push({role:'assistant',text:reply});
  if(changed&&model.ok)sockelSync(project,model,false);
@@ -7523,7 +7520,7 @@ function doorRender(){
 function doorLegacyEnsemble(e){const old=structuredClone(e);delete old.doors;old.history=old.history.map(h=>({...h,commands:(h.commands||[]).filter(c=>!['set_door','remove_door'].includes(c.action))})).filter(h=>h.commands.length);return old;}
 function doorTalkContext(e){const r=ensembleResolve(e),q=doorQuestions(e,r.modules);if(!q.length)return '';return '\nTürplanung (lokaler, verbindlicher Stand): '+JSON.stringify((e.doors||[]).map(({confirmationKey,...d})=>d))+'\nOffene Türfragen: '+q.join('; ')+'. Bei Drehtüren aufschlagend/zwischenschlagend/überfälzt unterscheiden. Bei Schiebetüren keine Drehtüranschläge abfragen. Nur fehlende Angaben gezielt klären; Herstellerdaten nicht erfinden. Türfelder ausschließlich in der lokalen Türplanung ändern. Keine Beschlagvorschläge als ausgewählt darstellen.';}
 
-const ENSEMBLE_FAMILIES={cabinet:'Korpus',frame:'Rahmen',board:'Brett',sockel:'Sockel aus Plattenmaterial',custom:'Eigene Baugruppe'};
+const ENSEMBLE_FAMILIES={cabinet:'Korpus',frame:'Rahmen',board:'Brett',sockel:'Fußgestelle und Sockel',custom:'Eigene Baugruppe'};
 const E_AXES=['width','height','depth'],E_POS=['x','y','z'];
 const eCopy=x=>structuredClone(x),eOwn=(o,k)=>Object.hasOwn(o,k),eId=s=>typeof s==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,49}$/.test(s);
 const eText=(s,max=1200)=>typeof s==='string'&&s.length<=max;
@@ -7536,7 +7533,11 @@ const ENSEMBLE_SETTINGS={
  frame:['joint','through','verticalWidth','horizontalWidth','mitreFace','profileFace','connectorPlacement','biscuitPlacement','grooveWidth','grooveDepth','grooveOffset','looseDepth','connectorDiameter','connectorLength','angleLegHorizontal','angleLegVertical','angleRadius','connectorCount','connectorFirst','connectorSpacing','connectorRows','connectorFaceMargin','connectorRowSpacing','glueAir','biscuitSize','biscuitDepth','biscuitSlotLength','biscuitCenter','biscuitRows','biscuitFirst','biscuitSpacing'],
  cabinet:['through','corner','cornerData','internal','internalJoint','internalPosition','internalData','shape','referenceEdge','referenceEdgeChosen','boardsEqual','sidesEqual','backMode','bottomMode','backData','bottomData','boardDepth','topBoardDepth','bottomBoardDepth','rightDepth','sideTopDepth','kinkHeight','topOffset','bottomOffset'],custom:[]
 };
-function ensembleSettingsPick(family,params={}){return Object.fromEntries((ENSEMBLE_SETTINGS[family]||[]).filter(k=>params[k]!==undefined).map(k=>[k,eCopy(params[k])]));}
+const ENSEMBLE_NESTED_SETTINGS=['diameter','length','faceDepth','air','count','first','spacing','connectorLayout','nailLayout','nailAngle','rebateDepth','pitch','tails','pin','slope','leg','radius','federThickness','faceInsertion','edgeInsertion','thickness','insertion','offset','clearance'];
+function ensembleSettingsPick(family,params={}){
+ const scalar=v=>v===null||typeof v==='boolean'||eNumber(v)||eText(v,100),nested=['cornerData','internalData','backData','bottomData'];
+ return Object.fromEntries((ENSEMBLE_SETTINGS[family]||[]).filter(k=>params[k]!==undefined&&(nested.includes(k)?params[k]&&typeof params[k]==='object'&&!Array.isArray(params[k]):scalar(params[k]))).map(k=>[k,nested.includes(k)?Object.fromEntries(Object.entries(params[k]).filter(([a,v])=>ENSEMBLE_NESTED_SETTINGS.includes(a)&&scalar(v)).map(([a,v])=>[a,eCopy(v)])):eCopy(params[k])]));
+}
 function eSettings(family,settings={}){
  eKeys(settings,ENSEMBLE_SETTINGS[family]||[]);
  const scalar=v=>v===null||typeof v==='boolean'||eNumber(v)||eText(v,100);
@@ -7714,7 +7715,7 @@ function ensembleAsk(project=current){
  const brief=ensembleBrief(project);
  switchTab('talkPane');
  if(!brief){$('#chatInput')?.focus?.();return;}
- return ensembleTalk({message:(project.ensemble.modules.length?'Bitte prüfe die Baugruppen anhand meiner aktuellen Beschreibung und kläre nur noch erforderliche, unbekannte Angaben.':'Bitte teile das beschriebene Möbel jetzt in konkret benannte Baugruppen auf. Verwende die bereits bestätigten Gesamtmaße und die Beschreibung; fehlende Einzelmaße als offen lassen und nicht erfinden. Schlage die Baugruppen zur Übernahme vor.')+'\n\n'+brief});
+ return ensembleTalk({message:(project.ensemble.modules.length?'Bitte prüfe die vorhandenen Baugruppen anhand meiner Beschreibung. Falls Anbauten oder weitere Teile gewünscht sind, schlage sie als Erweiterung vor. Erhalte bestehende Konstruktionsdaten; Bauteilmaße und Gesamtmaße getrennt behandeln, nur gewünschte Abhängigkeiten vorschlagen. Kläre gezielt fehlende Angaben.':'Bitte teile das beschriebene Möbel jetzt in konkret benannte Baugruppen auf. Verwende die bereits bestätigten Gesamtmaße und die Beschreibung; fehlende Einzelmaße als offen lassen und nicht erfinden. Schlage die Baugruppen zur Übernahme vor.')+'\n\n'+brief});
 }
 function ensembleDrawable(r){
  const finite=(...v)=>v.every(x=>typeof x==='number'&&Number.isFinite(x));
@@ -7724,25 +7725,114 @@ function ensembleStart({fromIdea=false}={}){
  if(busy||reconstructionBusy)return;
  if(!fromIdea)resetProject('develop');else if(ideaHasGeometry())return alert('Dieses Projekt hat bereits eine Einzelkonstruktion. Bitte ein neues Gesamtprojekt beginnen.');
  if(fromIdea)current.knowledge=$('#developText').value.trim()||current.knowledge;
- ensembleContext=null;current.title=current.customTitle='Mein Gesamtprojekt';
+ ensembleContext=null;current.title=current.customTitle='Mein Projekt';
  current.ensemble=ensembleNew();current.ensembleProposal=null;
  current.chat=[...(current.chat||[]),...(fromIdea&&current.knowledge?[{role:'user',text:current.knowledge}]:[]),{role:'assistant',text:'Beschreibe dein Möbel oder zeige ein Bild. Wir legen gemeinsam Gesamtmaße, Baugruppen und Abhängigkeiten fest. Vorschläge prüfst du vor der Übernahme.'}];
  ensembleSync(current);renderRecord();show('record');switchTab('overview');dbPutProject(current).then(updateSaved).catch(e=>alert('Gesamtprojekt noch nicht gespeichert: '+e.message));
+}
+function enFamily(project){
+ const p=project?.woodDrawingDraft||project?.woodDrawing?.params;
+ if(project?.construction)return 'board';if(cabinetIs(p))return 'cabinet';if(isFrameConstruction(p))return 'frame';if(sockelIs(p))return 'sockel';return '';
+}
+function enPositive(v){const n=typeof v==='number'?v:typeof v==='string'&&v.trim()?Number(v.replace(',','.')):NaN;return Number.isFinite(n)&&n>0&&n<=10000?n:null;}
+function enNativeDimensions(project,family=enFamily(project)){
+ const p=enProjectParams(project),t=enPositive(p.thickness);
+ if(family==='board'){
+  const o=boardOutline(p),shape=p.shape||'rectangle';
+  return {size:{width:shape==='rectangle'?enPositive(p.length):o.length,depth:shape==='rectangle'?enPositive(p.width):o.width,height:t},material:String(p.material||''),thickness:t};
+ }
+ return {size:{width:enPositive(p.width),height:enPositive(p.height),depth:family==='frame'?t:enPositive(p.depth)},material:String(p.material||''),thickness:t};
+}
+function enEnvelope(e,modules=ensembleResolve(e).modules){
+ return Object.fromEntries([['width','x'],['height','y'],['depth','z']].map(([axis,pos])=>{if(e.total[axis]!==null)return [axis,e.total[axis]];if(!modules.length||!modules.every(m=>Number.isFinite(m.size[axis])&&Number.isFinite(m.position[pos])))return [axis,null];const outer=modules.map(m=>m.size[axis]+m.position[pos]);if(axis==='depth')for(const m of doorModels(e,modules))for(const g of m.geometry)if(Number.isFinite(g.front))outer.push(g.front);return [axis,Math.max(...outer)];}));
+}
+function enDimensionSummary(root){
+ const e=root?.ensemble,summary=$('#enDimensionSummary');if(!summary)return;
+ const env=e?enEnvelope(e):null;
+ if(!env){summary.innerHTML='';return;}
+ summary.innerHTML='<div class="notice"><strong>Projektmaße (B × H × T max.)</strong><p style="margin:4px 0">'+['width','height','depth'].map(k=>env[k]??'offen').join(' × ')+' mm</p><small>'+(['width','height','depth'].some(k=>e.total[k]!==null)?'Festgelegte Gesamtvorgaben und aktuelle Baugruppenmaße.':'Aus den aktuellen Baugruppen; keine festen Gesamtvorgaben.')+'</small></div>';
+}
+function enPromoteModel(project){
+ if(project.ensemble)return structuredClone(project);
+ const family=enFamily(project);if(!family)throw Error('Es wurde noch keine unterstützte Grundkonstruktion angelegt.');
+ const root=structuredClone(project),child=structuredClone(project),name=String(project.customTitle||project.title||ENSEMBLE_FAMILIES[family]).slice(0,120),id='grundkonstruktion',prior=child.woodDrawing&&drawingStatus(child)==='checked';
+ child.id=project.id+'__'+id;child.title=child.customTitle=name;delete child.ensemble;delete child.ensembleProposal;delete child.ensembleParent;
+ child.ensembleOriginalKnowledge=child.knowledge||'';
+ const native=enNativeDimensions(child,family),e=ensembleNew();
+ // Existing dimensions are of the construction, not automatically overall project constraints.
+ e.modules=[{id,name,family,size:native.size,position:{x:0,y:0,z:0},...(native.material?{material:native.material}:{}),...(native.thickness!==null?{thickness:native.thickness}:{}),notes:[],planningOnly:false,settings:{},project:child}];
+ for(const k of ['construction','constructionLegacy','woodDrawing','woodDrawingDraft','woodDrawingChoosing','woodDrawingImportStamp','ideaBridge','ownIdeaOrigin'])delete root[k];
+ root.ensemble=e;root.ensembleProposal=null;root.title=root.customTitle=name;root.purchasedParts=[];
+ root.chat=[...(root.chat||[]),{role:'assistant',text:'Deine Grundkonstruktion bleibt erhalten. Du kannst weitere Baugruppen, passende Türen und Schubkästen ergänzen und Maße nur dort verknüpfen, wo eine Abhängigkeit besteht. Bestehende Bauteilmaße werden nicht als Gesamtmaße vorausgesetzt.'}];
+ if(prior)child.woodDrawing.source=drawingSource(child);
+ ensembleSync(root);return root;
+}
+async function enStartFoundation(family){
+ if(busy||reconstructionBusy)return;
+ resetProject('develop');const original=current;
+ const title={board:'Meine Brettkonstruktion',frame:'Meine Rahmenkonstruktion',cabinet:'Meine Korpuskonstruktion',sockel:'Mein Fußgestell / Sockel'}[family];
+ original.title=original.customTitle=title;
+ if(family==='board'){original.construction=cBoardInitial();original.construction.title=title;cSync(original);}
+ else original.woodDrawingDraft=family==='frame'?frameNew():family==='cabinet'?cabinetNew():sockelNew();
+ try{const root=enPromoteModel(original);await dbPutProject(root);current=root;ensembleContext=null;show('record');renderRecord();switchTab('overview');await enOpenChild(root.ensemble.modules[0].id);}
+ catch(err){if(current===original){renderRecord();show('record');switchTab('woodDrawingPane');}alert('Projekt konnte nicht geöffnet werden: '+err.message);}
+}
+async function enPromoteCurrent(){
+ const original=current;const root=enPromoteModel(original);
+ // Await pending native editor writes so they cannot overwrite the promoted record.
+ await Promise.all([cSaveQueues.get(original.id),frameSaveQueues.get(original.id)].filter(Boolean).map(q=>q.catch(()=>{})));
+ await dbPutProject(root);current=root;ensembleContext=null;renderRecord();switchTab('overview');return root;
+}
+function enParamSpec(family,key){
+ if(key==='material'||key==='thickness')return {kind:key};
+ const map=family==='board'?{length:'width',width:'depth'}:family==='frame'?{width:'width',height:'height'}:{width:'width',height:'height',depth:'depth'};
+ return map[key]?{kind:'size',axis:map[key]}:null;
+}
+function enParamLocked(project,key,root=ensembleContext?.root){
+ if(!project.ensembleParent||!root)return false;
+ const m=root.ensemble.modules.find(v=>v.id===project.ensembleParent.moduleId),spec=m&&enParamSpec(m.family,key);
+ if(!spec)return false;
+ if(spec.kind==='size')return !!(m.size[spec.axis]&&typeof m.size[spec.axis]==='object');
+ if(spec.kind==='thickness')return typeof m.thickness==='object'&&m.thickness!==null||m.thickness===undefined&&root.ensemble.shared.thickness!==null;
+ return !m.material&&!!root.ensemble.shared.material;
+}
+function enGrowMarkup(project){
+ const family=project.ensembleParent?ensembleContext?.root.ensemble.modules.find(m=>m.id===project.ensembleParent.moduleId)?.family:enFamily(project);
+ const root=project.ensemble||ensembleContext?.root?.ensemble,hasCab=family==='cabinet'||root?.modules.some(m=>m.family==='cabinet');
+ return '<strong>Projekt erweitern</strong><p class="hint">Grundkonstruktionen, passende Anbauten und gemeinsame Maße gehören zu demselben Projekt. Türen und Schubkästen können am passenden Korpus ergänzt werden.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="secondary small" data-en-grow="module">Baugruppe ergänzen</button><button type="button" class="secondary small" data-en-grow="plan">Bauteile aus Beschreibung planen</button>'+(hasCab?'<button type="button" class="secondary small" data-en-grow="door">Tür ergänzen / planen</button><button type="button" class="secondary small" data-en-grow="drawer">Schubkasten ergänzen / planen</button>':'')+'<button type="button" class="secondary small" data-en-grow="link">Maße verknüpfen</button></div>';
+}
+async function enGrow(action){
+ if(busy||reconstructionBusy)return;
+ const active=current,preferred=active.ensembleParent?.moduleId;
+ try{
+  if(active.ensembleParent){await enReturn();if(!current.ensemble)return;}
+  else if(!active.ensemble){if(!enFamily(active))return;await enPromoteCurrent();}
+  else switchTab('overview');
+  const e=current.ensemble;if(!e)return;
+  if(action==='plan'){return ensembleAsk();}
+  if(action==='module'){const el=$('#enAddModuleDetails');if(el){el.open=true;el.scrollIntoView?.({behavior:'smooth',block:'start'});$('#enNewName')?.focus();}return;}
+  if(action==='link'){const el=$('#enLinkDetails');if(el){el.open=true;el.scrollIntoView?.({behavior:'smooth',block:'start'});}return;}
+  const candidates=ensembleResolve(e).modules.filter(m=>action==='door'?doorCandidate(m):m.family==='cabinet'),id=candidates.find(m=>m.id===preferred)?.id;
+  if(id||candidates.length===1){const target=id||candidates[0].id;return action==='door'?doorOpen(target):drBegin(null,target);}
+  if(action==='drawer'&&candidates.length)return drBegin();
+  document.querySelector('[data-door-parent]')?.scrollIntoView?.({behavior:'smooth',block:'center'});
+ }catch(err){alert('Erweiterung konnte nicht geöffnet werden: '+err.message);}
 }
 function enChildExpected(e,id){const m=ensembleResolve(e).modules.find(m=>m.id===id);if(!m)throw Error('Baugruppe fehlt.');return m;}
 function enProjectParams(project){return project.construction?.base||project.woodDrawingDraft||project.woodDrawing?.params||{};}
 function enExpectedFields(m){return m.family==='board'?{length:m.size.width,width:m.size.depth,thickness:m.thickness,material:m.material}:m.family==='frame'?{width:m.size.width,height:m.size.height,thickness:m.thickness,material:m.material}:{width:m.size.width,height:m.size.height,depth:m.size.depth,thickness:m.thickness,material:m.material};}
 function enSyncChild(root,m){
- const child=m.project;if(!child)return;const r=enChildExpected(root.ensemble,m.id),expected=enExpectedFields(r),params=enProjectParams(child),patch={};
- for(const[k,v]of Object.entries({...m.settings,...expected}))if(JSON.stringify(params[k]??null)!==JSON.stringify(v??null))patch[k]=v;
+ const child=m.project;if(!child)return;const r=enChildExpected(root.ensemble,m.id),expected=enExpectedFields(r),params=enProjectParams(child),patch={},wasChecked=child.woodDrawing&&drawingStatus(child)==='checked';if(m.family==='board'&&params.shape&&params.shape!=='rectangle'){delete expected.length;delete expected.width;}
+ for(const[k,value]of Object.entries({...m.settings,...expected})){const old=params[k],v=['cornerData','internalData','backData','bottomData'].includes(k)?{...(old||{}),...value}:value,equal=enParamSpec(m.family,k)&&k!=='material'?enPositive(old)===enPositive(v):JSON.stringify(old??null)===JSON.stringify(v??null);if(!equal)patch[k]=v;}
  if(Object.keys(patch).length){
   if(child.construction){child.construction=constructionApply(child.construction,[{action:'set_base',values:patch}],{source:'ensemble-dimension'}).construction;cSync(child);}
   else{child.woodDrawingDraft={...params,...Object.fromEntries(Object.entries(patch).map(([k,v])=>[k,v??'']))};if(child.woodDrawing)child.woodDrawing={...child.woodDrawing,confirmed:false};child.projectDirty=true;}
  }
  child.hardwareParentPurchases=(root.ensemble.purchases||[]).filter(p=>p.scope===m.id).map(p=>({id:'e:'+p.id,label:p.item,quantity:p.quantity+' '+p.unit}));
  child.ensembleParent={rootId:root.id,moduleId:m.id,revision:root.ensemble.revision};
- child.knowledge=(root.knowledge||'')+'\n\nBaugruppe: '+m.name+'\n'+m.notes.join('\n')+'\n'+root.ensemble.decisions.filter(d=>d.scope==='all'||d.scope===m.id).map(d=>d.label+': '+d.value).join('\n');
+ child.knowledge=[...new Set([child.ensembleOriginalKnowledge||'',root.knowledge||''].filter(Boolean))].join('\n\n')+'\n\nBaugruppe: '+m.name+'\n'+m.notes.join('\n')+'\n'+root.ensemble.decisions.filter(d=>d.scope==='all'||d.scope===m.id).map(d=>d.label+': '+d.value).join('\n');
  const drawerContext=ensembleResolve(root.ensemble).drawers.filter(d=>d.parentId===m.id);if(drawerContext.length)child.knowledge+='\nAktuelle Schubkasten-Erweiterungen: '+JSON.stringify(drawerContext)+'\nreplacesLowestShelf:true ersetzt im gewählten Bereich die frühere verstellbare Fachbodenangabe. Maße mit dimensionsConfirmed:false sind Vorschläge.';
+ if(wasChecked&&!Object.keys(patch).length)child.woodDrawing.source=drawingSource(child);
 }
 function enCutlists(root){const lists={};for(const m of root.ensemble.modules){if(!m.project||m.planningOnly||m.family==='custom')continue;try{const child=m.project;if(child.construction){const out=constructionCompute(child.construction);if(child.construction.confirmedRevision===child.construction.revision&&out.ready)lists[m.id]=constructionPlan(child.construction).cutlist||[];}else if(child.woodDrawing?.confirmed&&drawingStatus(child)==='checked')lists[m.id]=wdCutlistForProject(child);}catch{}}
  return lists;
@@ -7750,10 +7840,10 @@ function enCutlists(root){const lists={};for(const m of root.ensemble.modules){i
 function enPurchaseLists(root){const out={};for(const m of root.ensemble.modules)if(m.project){const inventory=inventoryEntries(m.project);out[m.id]=(m.project.purchasedParts||[]).map(p=>({...p,inStock:!!inventory.find(v=>v.item===p.item&&v.quantity===String(p.quantity||'')&&v.spec===String(p.dimensions||p.spec||''))?.inStock}));}return out;}
 function ensembleSync(root){
  root.ensemble=ensembleValidate(root.ensemble);for(const m of root.ensemble.modules)enSyncChild(root,m);
- const r=ensembleResolve(root.ensemble),a=ensembleAggregate(root.ensemble,enCutlists(root),enPurchaseLists(root));
- const open=[...new Set([...(r.modules.length?[]:['Baugruppen fehlen: Projektbeschreibung auswerten und Aufteilung übernehmen.']),...doorQuestions(root.ensemble,r.modules),...r.unknown.map(k=>enLabel(k,root.ensemble)+' noch offen.'),...r.warnings,...a.open])];
+ const r=ensembleResolve(root.ensemble),env=enEnvelope(root.ensemble,r.modules),a=ensembleAggregate(root.ensemble,enCutlists(root),enPurchaseLists(root));
+ const open=[...new Set([...(r.modules.length?[]:['Baugruppen fehlen: Projektbeschreibung auswerten und Aufteilung übernehmen.']),...doorQuestions(root.ensemble,r.modules),...r.unknown.filter(k=>!k.startsWith('total.')||env[k.split('.')[1]]===null).filter(k=>k!=='shared.thickness'||r.modules.some(m=>m.thickness===null)).map(k=>enLabel(k,root.ensemble)+' noch offen.'),...r.warnings,...a.open])];
  root.analysis={stateVersion:2,deferralVersion:1,revision:root.ensemble.revision,object:root.customTitle||root.title,summary:root.customDescription||root.knowledge||'Mehrere Baugruppen mit gemeinsamen Maßbezügen.',recognized:['Gesamtprojekt mit '+r.modules.length+' Baugruppen.'],assumptions:[],unknown:open,safety_notes:[],enough_information:!open.length};
- root.reconstruction={title:root.title,summary:root.customDescription||root.knowledge||'',construction:'Gesamtprojekt · '+r.modules.length+' Baugruppen · Stand '+root.ensemble.revision,cutlist:a.rows,materials:a.materials.map(g=>({item:g.material+' · '+g.thickness+' mm',quantity:g.area.toLocaleString('de-DE',{maximumFractionDigits:3})+' m² netto',spec:'Summe der bestätigten Teile, ohne Verschnitt; noch keine Anzahl von Einkaufsplatten.'})),steps:[],open_points:open};root.projectDirty=true;
+ root.reconstruction={title:root.title,summary:root.customDescription||root.knowledge||'',construction:'Projekt · '+r.modules.length+' Baugruppen · Stand '+root.ensemble.revision,cutlist:a.rows,materials:a.materials.map(g=>({item:g.material+' · '+g.thickness+' mm',quantity:g.area.toLocaleString('de-DE',{maximumFractionDigits:3})+' m² netto',spec:'Summe der bestätigten Teile, ohne Verschnitt; noch keine Anzahl von Einkaufsplatten.'})),steps:[],open_points:open};root.projectDirty=true;
  const manual=(root.purchasedParts||[]).filter(p=>p.source!=='ensemble');root.purchasedParts=[...manual,...a.purchases.map(p=>({id:'en-'+p.id,item:p.item,quantity:p.quantity+' '+p.unit,dimensions:p.spec,use:p.scopes.map(s=>s==='all'?'Gesamtprojekt':root.ensemble.modules.find(m=>m.id===s)?.name||s).join(', '),source:'ensemble',ensembleStock:p.inStock})),...a.unquantifiedPurchases.map(p=>({...p,id:'en-'+p.id,quantity:p.quantity||'Menge offen',use:root.ensemble.modules.find(m=>m.id===p.scope)?.name||p.scope,source:'ensemble',ensembleStock:p.inStock}))];
  return {r,a};
 }
@@ -7765,13 +7855,17 @@ function enSourceOptions(selected=''){
  const e=current.ensemble,refs=['total.width','total.height','total.depth','shared.thickness',...Object.keys(e.variables).map(k=>'var.'+k),...e.modules.flatMap(m=>['width','height','depth','x','y','z'].map(k=>'module.'+m.id+'.'+k))];
  return '<option value="">Festes Maß</option>'+refs.map(r=>'<option value="'+r+'" '+(r===selected?'selected':'')+'>'+esc(enLabel(r))+'</option>').join('');
 }
+function enAxisDerived(m,axis){
+ const base=m.project?.construction?.base;
+ return !!(m.project&&(m.family==='board'&&(axis==='height'||base?.shape&&base.shape!=='rectangle'&&['width','depth'].includes(axis))||m.family==='frame'&&axis==='depth'));
+}
 function enModuleEditor(id){
  const e=current.ensemble,m=e.modules.find(m=>m.id===id),r=enChildExpected(e,id),box=$('#enModuleEditor');
- const input=(key,label,raw,value,group)=>'<label class="wdField"><span>'+label+' (mm)</span><input data-en-edit="'+key+'" data-en-group="'+group+'" value="'+(value??'')+'" inputmode="decimal" placeholder="offen" '+(m.family==='sockel'&&(m.parentId||e.modules.some(v=>v.family==='cabinet'))&&group==='size'&&['width','depth'].includes(key)?'readonly':'')+'><small>'+esc(typeof raw==='object'&&raw?'Verknüpft: '+enExprLabel(raw):'Festes Maß')+'</small></label>';
+ const input=(key,label,raw,value,group)=>'<label class="wdField"><span>'+label+' (mm)</span><input data-en-edit="'+key+'" data-en-group="'+group+'" value="'+(value??'')+'" inputmode="decimal" placeholder="offen" '+(group==='size'&&(enAxisDerived(m,key)||m.family==='sockel'&&m.parentId&&['width','depth'].includes(key))?'readonly':'')+'><small>'+esc(group==='size'&&enAxisDerived(m,key)?'Aus eigener Konstruktionsgeometrie':typeof raw==='object'&&raw?'Verknüpft: '+enExprLabel(raw):'Festes Maß')+'</small></label>';
  box.innerHTML='<h3>'+esc(m.name)+'</h3><label>Name<input id="enEditName" value="'+esc(m.name)+'" maxlength="120"></label><div class="wdFields">'+['width','height','depth'].map(k=>input(k,enRefLabels[k],m.size[k],r.size[k],'size')).join('')+['x','y','z'].map(k=>input(k,enRefLabels[k],m.position[k],r.position[k],'position')).join('')+'</div><p class="hint">Ein geändertes Zahlenfeld ersetzt dessen Verknüpfung nach deiner Bestätigung. Unveränderte Felder behalten ihre Maßbezüge.</p><label>Konstruktionsangaben<textarea id="enEditNotes">'+esc(m.notes.join('\n'))+'</textarea></label><button id="enEditPreview" class="primary">Änderungen prüfen</button>';
- $('#enEditPreview').onclick=()=>{const patch={name:$('#enEditName').value,notes:$('#enEditNotes').value.split('\n').filter(Boolean)};for(const el of box.querySelectorAll('[data-en-edit]')){const group=el.dataset.enGroup,key=el.dataset.enEdit,raw=el.value.trim(),value=raw===''?null:Number(raw.replace(',','.'));if(value!==r[group][key]){patch[group]??={};patch[group][key]=value;}}enProposal([{action:'set_module',id,values:patch}]);};if(m.family==='sockel'){
- const candidates=e.modules.filter(v=>v.family==='cabinet').sort((a,b)=>{const score=v=>{const c=enChildExpected(e,v.id);return v.id===m.parentId?100:v.position.y?.ref&&v.position.y.ref===m.size.height?.ref?10:Number.isFinite(c.position.y)&&Number.isFinite(r.position.y)&&Number.isFinite(r.size.height)&&Math.abs(c.position.y-r.position.y-r.size.height)<.001?5:0};return score(b)-score(a);});
- if(candidates.length){box.insertAdjacentHTML('beforeend','<h4>Sockel unter einem Korpus verknüpfen</h4><label>Korpus<select id="sockelParent">'+candidates.map(v=>'<option value="'+v.id+'" '+(m.parentId===v.id?'selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select></label><div class="wdFields">'+Object.entries({left:'Links',right:'Rechts',front:'Vorne',rear:'Hinten'}).map(([k,v])=>'<label>'+v+' (mm)<input id="sockelInset-'+k+'" inputmode="decimal" placeholder="0"></label>').join('')+'</div><p id="sockelParentStatus" class="notice"></p><button class="secondary" id="sockelParentEdit" type="button">Bezugsmaße des Korpus öffnen</button><p class="hint">Korpusunterkante muss mindestens auf Sockelhöhe liegen. Vier Rücksprünge verknüpfen die Sockelmaße dauerhaft. Leer = 0 mm, erst nach deiner Bestätigung.</p><button class="secondary" id="sockelLinkParent">Rücksprünge und Lage prüfen</button>');
+ $('#enEditPreview').onclick=()=>{const patch={name:$('#enEditName').value,notes:$('#enEditNotes').value.split('\n').filter(Boolean)};for(const el of box.querySelectorAll('[data-en-edit]')){if(el.readOnly)continue;const group=el.dataset.enGroup,key=el.dataset.enEdit,raw=el.value.trim(),value=raw===''?null:Number(raw.replace(',','.'));if(value!==r[group][key]){patch[group]??={};patch[group][key]=value;}}enProposal([{action:'set_module',id,values:patch}]);};if(m.family==='sockel'){
+ const candidates=e.modules.filter(v=>['cabinet','board'].includes(v.family)).sort((a,b)=>{const score=v=>{const c=enChildExpected(e,v.id);return v.id===m.parentId?100:v.position.y?.ref&&v.position.y.ref===m.size.height?.ref?10:Number.isFinite(c.position.y)&&Number.isFinite(r.position.y)&&Number.isFinite(r.size.height)&&Math.abs(c.position.y-r.position.y-r.size.height)<.001?5:0};return score(b)-score(a);});
+ if(candidates.length){box.insertAdjacentHTML('beforeend','<h4>Fußgestell / Sockel mit Bezugsbauteil verknüpfen</h4><label>Korpus oder Platte<select id="sockelParent">'+candidates.map(v=>'<option value="'+v.id+'" '+(m.parentId===v.id?'selected':'')+'>'+esc(v.name)+'</option>').join('')+'</select></label><div class="wdFields">'+Object.entries({left:'Links',right:'Rechts',front:'Vorne',rear:'Hinten'}).map(([k,v])=>'<label>'+v+' (mm)<input id="sockelInset-'+k+'" inputmode="decimal" placeholder="0"></label>').join('')+'</div><p id="sockelParentStatus" class="notice"></p><button class="secondary" id="sockelParentEdit" type="button">Bezugsmaße öffnen</button><p class="hint">Unterkante der Bezugsbaugruppe muss mindestens auf Sockelhöhe liegen. Vier Rücksprünge verknüpfen die Sockelmaße dauerhaft. Leer = 0 mm, erst nach deiner Bestätigung.</p><button class="secondary" id="sockelLinkParent">Rücksprünge und Lage prüfen</button>');
  const syncParent=()=>{const target=enChildExpected(e,$('#sockelParent').value),missing=[...['width','depth'].filter(k=>target.size[k]===null).map(k=>enRefLabels[k]),...['x','y','z'].filter(k=>target.position[k]===null).map(k=>enRefLabels[k])];$('#sockelParentStatus').textContent=missing.length?'Bezugsmaße offen: '+missing.join(', ')+'. Bitte zuerst Korpusmaße ergänzen.':'Korpus: '+[target.size.width,target.size.height,target.size.depth].map(v=>v??'offen').join(' × ')+' mm. Sockelhöhe: '+(r.size.height??'offen')+' mm.';
  const raw=e.modules.find(q=>q.id===id),linked=raw.parentId===target.id,read=(expr,op,k)=>linked&&expr?.op===op&&expr.args?.[0]?.ref==='module.'+target.id+'.'+k?expr.args.slice(1):[];
  const w=read(raw.size.width,'sub','width'),d=read(raw.size.depth,'sub','depth');for(const [k,v] of Object.entries({left:w[0],right:w[1],front:d[0],rear:d[1]}))$('#sockelInset-'+k).value=Number.isFinite(v)?v:'';
@@ -7783,15 +7877,15 @@ function enModuleEditor(id){
 }
 function enOverview(){
  const e=current.ensemble,{r,a}=ensembleSync(current),p=current.ensembleProposal;
- const sockelLinks=r.modules.filter(m=>m.family==='sockel'&&!m.parentId&&r.modules.some(q=>q.family==='cabinet')).map(m=>'<div class="notice"><strong>'+esc(m.name)+': Korpusbezug noch offen</strong><p>Breite und Tiefe aus dem darüberstehenden Korpus und den Rücksprüngen übernehmen, nicht doppelt eingeben.</p><button class="secondary" data-en-edit-module="'+m.id+'">Sockel mit Korpus verknüpfen</button></div>').join('');
+ const sockelLinks=r.modules.filter(m=>m.family==='sockel'&&!m.parentId&&r.modules.some(q=>['cabinet','board'].includes(q.family))).map(m=>'<div class="notice"><strong>'+esc(m.name)+': Bezug optional</strong><p>Falls der Sockel unter einer anderen Baugruppe steht, Breite und Tiefe über Rücksprünge verknüpfen. Eigenständige Sockel behalten ihre Maße.</p><button class="secondary" data-en-edit-module="'+m.id+'">Sockel verknüpfen</button></div>').join('');
  const dim=(key,label,value)=>'<label class="wdField"><span>'+label+' (mm)</span><input id="enTotal-'+key+'" value="'+(value??'')+'" inputmode="decimal" placeholder="offen"></label>';
  const noModules=!r.modules.length?'<div class="notice"><strong>Die Baugruppen fehlen noch.</strong><p>Die Gesamtmaße allein ergeben keine Werkzeichnung. Nutze die Projektbeschreibung für einen Aufteilungsvorschlag und bestätige ihn.</p></div>':'';const moduleRows=r.modules.map(m=>'<section class="notice"><strong>'+esc(m.name)+'</strong><p>'+esc(ENSEMBLE_FAMILIES[m.family])+' · '+[m.size.width,m.size.height,m.size.depth].map(v=>v??'offen').join(' × ')+' mm<br>Lage: '+[m.position.x,m.position.y,m.position.z].map(v=>v??'offen').join(' / ')+' mm'+(m.parentId?'<br>Unterbaugruppe von '+esc(e.modules.find(v=>v.id===m.parentId)?.name):'')+'</p><button class="secondary small" data-en-edit-module="'+m.id+'">Maße und Angaben</button> '+(!m.planningOnly&&m.family!=='custom'?'<button class="primary small" data-en-open="'+m.id+'">Einzelkonstruktion öffnen</button>':'<span class="hint">Konstruktion noch nicht vollständig im Baukasten abgebildet</span>')+'<details><summary>Konstruktionsentscheidungen</summary>'+((e.drawers||[]).some(d=>d.parentId===m.id&&d.replacesLowestShelf)?'<p>Aktuelle Erweiterung: Der unterste Fachboden im gewählten Bereich wird fest verdübelt; der Schubkasten sitzt darunter. Diese Festlegung ersetzt dort die frühere Einlegebodenangabe.</p>':'')+m.notes.map(n=>'<p>'+esc(n)+'</p>').join('')+'</details></section>').join('');
- return '<h3>Gesamtprojekt · Stand '+e.revision+'</h3><button id="enAsk" class="primary">Baugruppen aus Beschreibung planen / prüfen</button><p>Gemeinsame Maße, getrennte Einzelkonstruktionen. Alle Maße in mm; Lage ab links / Boden / Rückseite.</p>'+
+ return '<h3>Projekt · Baugruppen und Abhängigkeiten · Stand '+e.revision+'</h3><button id="enAsk" class="primary">Baugruppen aus Beschreibung planen / prüfen</button><p>Jede Baugruppe kann eigene Maße haben. Gesamtmaße und gemeinsames Material nur eintragen, wenn sie verbindliche Vorgaben für mehrere Teile sind. Alle Maße in mm; Lage ab links / Boden / Rückseite.</p>'+
  (p?'<section class="notice"><strong>Vorschlag zur Übernahme</strong><p>'+esc(p.reply||'')+'</p><ul>'+p.changes.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul><button class="primary" id="enAdopt">Änderungen übernehmen</button><button class="ghost" id="enDiscard">Vorschlag verwerfen</button></section>':'')+
  '<div class="wdFields">'+dim('width','Gesamtbreite',e.total.width)+dim('height','Gesamthöhe',e.total.height)+dim('depth','Maximale Gesamttiefe',e.total.depth)+'<label class="wdField"><span>Gemeinsames Material</span><input id="enMaterial" value="'+esc(e.shared.material)+'"></label>'+dim('thickness','Gemeinsame Materialdicke',e.shared.thickness)+'</div><button id="enTotals" class="secondary">Auswirkungen der Maßänderung prüfen</button>'+doorSection(e)+(typeof drSection==='function'?drSection(e):'') +noModules+sockelLinks+moduleRows+
- '<div id="enModuleEditor"></div><details><summary>Baugruppe hinzufügen</summary><label>Name<input id="enNewName" placeholder="z. B. offenes Fach, Tischplatte oder Schublade"></label><label>Grundkonstruktion<select id="enNewFamily">'+Object.entries(ENSEMBLE_FAMILIES).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')+'</select></label><p class="hint">Noch nicht unterstützte Konstruktionen als eigene Baugruppe mit offenen Details anlegen.</p><button id="enAddModule" class="secondary">Baugruppe vorschlagen</button></details>'+
+ '<div id="enModuleEditor"></div><details id="enAddModuleDetails"><summary>Baugruppe hinzufügen</summary><label>Name<input id="enNewName" placeholder="z. B. offenes Fach, Tischplatte oder Schublade"></label><label>Grundkonstruktion<select id="enNewFamily">'+Object.entries(ENSEMBLE_FAMILIES).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')+'</select></label><p class="hint">Noch nicht unterstützte Konstruktionen als eigene Baugruppe mit offenen Details anlegen.</p><button id="enAddModule" class="secondary">Baugruppe vorschlagen</button></details>'+
  '<details><summary>Gemeinsame Parameter</summary>'+Object.entries(e.variables).map(([k,v])=>'<label>'+esc(enLabel('var.'+k))+' (mm)<input data-en-var="'+k+'" inputmode="decimal" value="'+(r.values['var.'+k]??'')+'"><small>'+esc(enExprLabel(v))+'</small></label>').join('')+'<label>Neuer Parametername<input id="enVarName" placeholder="z. B. Sitzhoehe"></label><label>Wert in mm<input id="enVarValue" inputmode="decimal"></label><button id="enVariables" class="secondary">Parameteränderungen prüfen</button></details>'+
- '<details><summary>Maße miteinander verknüpfen</summary><label>Zielmaß<select id="enLinkTarget">'+e.modules.flatMap(m=>['width','height','depth','x','y','z'].map(k=>'<option value="'+m.id+'.'+k+'">'+esc(m.name+' · '+enRefLabels[k])+'</option>')).join('')+'</select></label><label>Ausgangsmaß<select id="enLinkSource">'+enSourceOptions()+'</select></label><label>Fester Ausgangswert (mm)<input id="enLinkNumber" inputmode="decimal"></label><label>Verknüpfung<select id="enLinkOp"><option value="same">Gleich übernehmen</option><option value="sub">Abzüglich</option><option value="add">Zuzüglich</option></select></label><label>Zweites Maß<select id="enLinkSecond">'+enSourceOptions()+'</select></label><label>Fester Zu- oder Abschlag (mm)<input id="enLinkOffset" inputmode="decimal" value="0"></label><button id="enLink" class="secondary">Verknüpfung prüfen</button></details>'+
+ '<details id="enLinkDetails"><summary>Maße miteinander verknüpfen</summary><label>Zielmaß<select id="enLinkTarget">'+e.modules.flatMap(m=>['width','height','depth','x','y','z'].filter(k=>!enAxisDerived(m,k)).map(k=>'<option value="'+m.id+'.'+k+'">'+esc(m.name+' · '+enRefLabels[k])+'</option>')).join('')+'</select></label><label>Ausgangsmaß<select id="enLinkSource">'+enSourceOptions()+'</select></label><label>Fester Ausgangswert (mm)<input id="enLinkNumber" inputmode="decimal"></label><label>Verknüpfung<select id="enLinkOp"><option value="same">Gleich übernehmen</option><option value="sub">Abzüglich</option><option value="add">Zuzüglich</option></select></label><label>Zweites Maß<select id="enLinkSecond">'+enSourceOptions()+'</select></label><label>Fester Zu- oder Abschlag (mm)<input id="enLinkOffset" inputmode="decimal" value="0"></label><button id="enLink" class="secondary">Verknüpfung prüfen</button></details>'+
  '<h3>Bestätigte gemeinsame Entscheidungen</h3>'+e.decisions.map(d=>'<p><strong>'+esc(d.label)+'</strong>: '+esc(d.value)+'</p>').join('')+'<p class="notice">'+(a.complete?'Alle Baugruppen tragen bestätigte Stücklisten bei.':'Gemeinsamer Materialbedarf noch unvollständig: '+a.open.map(esc).join(' '))+'</p>';
 }
 function enBindOverview(){
@@ -7801,7 +7895,7 @@ function enBindOverview(){
  $('#enAdopt')?.addEventListener('click',enAdopt);$('#enDiscard')?.addEventListener('click',()=>{current.ensembleProposal=null;dbPutProject(current).catch(e=>alert(e.message));renderRecord();});
  $('#enTotals').onclick=()=>{const number=id=>{const s=$('#'+id).value.trim();return s===''?null:Number(s.replace(',','.'));};enProposal([{action:'set_total',values:Object.fromEntries(['width','height','depth'].map(k=>[k,number('enTotal-'+k)]))},{action:'set_shared',values:{material:$('#enMaterial').value,thickness:number('enTotal-thickness')}}]);};
  $$('[data-en-edit-module]').forEach(b=>b.onclick=()=>enModuleEditor(b.dataset.enEditModule));$$('[data-en-open]').forEach(b=>b.onclick=()=>enOpenChild(b.dataset.enOpen));
- $('#enAddModule').onclick=()=>{const family=$('#enNewFamily').value;enProposal([{action:'add_module',module:{id:'part_'+Date.now().toString(36),name:$('#enNewName').value.trim(),family,size:{width:null,height:null,depth:null},position:{x:0,y:0,z:0},notes:[],planningOnly:family==='custom'}}]);};
+ $('#enAddModule').onclick=()=>{const family=$('#enNewFamily').value;enProposal([{action:'add_module',module:{id:'part_'+Date.now().toString(36),name:$('#enNewName').value.trim()||ENSEMBLE_FAMILIES[family],family,size:{width:null,height:null,depth:null},position:current.ensemble.modules.length?{x:null,y:null,z:null}:{x:0,y:0,z:0},notes:[],planningOnly:family==='custom'}}]);};
  $('#enVariables').onclick=()=>{const commands=[];for(const el of $$('[data-en-var]')){const v=el.value.trim()===''?null:Number(el.value.replace(',','.'));if(v!==ensembleResolve(current.ensemble).values['var.'+el.dataset.enVar])commands.push({action:'set_variable',id:el.dataset.enVar,value:v});}if($('#enVarName').value.trim())commands.push({action:'set_variable',id:$('#enVarName').value.trim(),value:$('#enVarValue').value.trim()===''?null:Number($('#enVarValue').value.replace(',','.'))});enProposal(commands);};
  $('#enLink').onclick=()=>{const [id,key]=$('#enLinkTarget').value.split('.');if(!id)return;const source=$('#enLinkSource').value,second=$('#enLinkSecond').value,op=$('#enLinkOp').value,raw=$('#enLinkNumber').value.trim(),offset=$('#enLinkOffset').value.trim(),a=source?{ref:source}:raw===''?null:Number(raw.replace(',','.')),b=second?{ref:second}:offset===''?null:Number(offset.replace(',','.'));const value=op==='same'?a:{op,args:[a,b]};enProposal([{action:'set_module',id,values:{[['width','height','depth'].includes(key)?'size':'position']:{[key]:value}}}]);};
 }
@@ -7963,7 +8057,7 @@ function classicShelfControls(project){
 }
 
 function classicOverview(project,paper='A4'){
- const e=project.ensemble,r=ensembleResolve(e),W=e.total.width,H=e.total.height,D=e.total.depth,{n,text,line,rect,path,dh,dv,cutH,cutV}=classicTools();
+ const e=project.ensemble,r=ensembleResolve(e),envelope=enEnvelope(e,r.modules),partial=(axis,pos)=>{const a=r.modules.filter(m=>Number.isFinite(m.size[axis])&&Number.isFinite(m.position[pos])).map(m=>m.size[axis]+m.position[pos]);return a.length?Math.max(...a):null;},W=envelope.width??partial('width','x'),H=envelope.height??partial('height','y'),D=envelope.depth??partial('depth','z'),{n,text,line,rect,path,dh,dv,cutH,cutV}=classicTools();
  if(!(W>0&&H>0))throw Error('Gesamtbreite und Gesamthöhe fehlen.');
  if(!r.modules.length)throw Error('Keine Baugruppen angelegt. Bitte zuerst die Aufteilung übernehmen.');
  if(!ensembleDrawable(r))throw Error('Noch keine darstellbare Baugruppe: Maße und Lage ergänzen.');
@@ -8003,13 +8097,13 @@ function classicOverview(project,paper='A4'){
   // Far-to-near paint order; left-side view projects depth with the front at left.
   for(const m of [...r.modules].sort((a,b)=>(b.position.x??0)-(a.position.x??0))){const q=m.size,p=m.position;if([q.depth,q.height,p.z,p.y].some(v=>v===null)){missing.push(m.name);continue;}b+=rect(sideX+(D-p.z-q.depth)*s,bottom-(p.y+q.height)*s,q.depth*s,q.height*s,'white')+doorExteriorMarkup(r,{s,x,bottom,sideX,planY,D,view:'side',parentId:m.id});}
   // Top view: rear at top; known nearer top faces occlude lower ones.
-  for(const m of [...r.modules].sort((a,b)=>(a.position.y+a.size.height)-(b.position.y+b.size.height))){const q=m.size,p=m.position;if([q.depth,q.width,p.z,p.x].some(v=>v===null)){missing.push(m.name);continue;}b+=rect(x+p.x*s,planY+p.z*s,q.width*s,q.depth*s,'white')+doorExteriorMarkup(r,{s,x,bottom,sideX,planY,D,view:'plan',parentId:m.id});}
+  for(const m of [...r.modules].sort((a,b)=>(a.position.y+a.size.height)-(b.position.y+b.size.height))){const q=m.size,p=m.position;if([q.depth,q.width,p.z,p.x].some(v=>v===null)){missing.push(m.name);continue;}const base=m.family==='board'?m.project?.construction?.base:null,outline=base&&boardOutline(base);b+=(outline?.ready&&base.shape!=='rectangle'?path(outline.points.map((pt,i)=>(i?'L':'M')+n(x+(p.x+pt.x)*s)+' '+n(planY+(p.z+pt.y)*s)).join(' ')+'Z','white'):rect(x+p.x*s,planY+p.z*s,q.width*s,q.depth*s,'white'))+doorExteriorMarkup(r,{s,x,bottom,sideX,planY,D,view:'plan',parentId:m.id});}
   // Ordinary top view shows only exterior surfaces. Internal shelves, drawer
   // guides and concealed construction outlines are reserved for sections.
 
-  b+=dh(sideX,sideX+D*s,bottom+10,bottom,classicFormat(D)+' max.')+dv(x-10,planY,planY+D*s,x,classicFormat(D)+' max.');
+  b+=dh(sideX,sideX+D*s,bottom+10,bottom,classicFormat(D)+(envelope.depth===null?' Teil':' max.'))+dv(x-10,planY,planY+D*s,x,classicFormat(D)+(envelope.depth===null?' Teil':' max.'));
  }else{b+=text(sideX,y+5,'Gesamttiefe offen',2.8)+text(x,planY+5,'Draufsicht: Tiefe offen',2.8);}
- b+=dh(x,x+W*s,bottom+10,bottom,classicFormat(W))+dv(x-10,y,bottom,x,classicFormat(H));
+ b+=dh(x,x+W*s,bottom+10,bottom,classicFormat(W)+(envelope.width===null?' Teil':''))+dv(x-10,y,bottom,x,classicFormat(H)+(envelope.height===null?' Teil':''));
  const cuts=classicCutList(e);
  for(const c of cuts){if(c.height!==null){const yy=bottom-c.height*s;b+=cutH(x-4,x+W*s+4,yy,c.h);if(knownD)b+=cutH(sideX-4,sideX+D*s+4,yy,c.h);}if(c.x!==null){const xx=x+c.x*s;b+=cutV(xx,y-2,bottom+2,c.v);if(knownD)b+=cutV(xx,planY-2,planY+D*s+2,c.v);}}
  const wrap=s=>{let rows=[],line='';for(const word of s.split(' ')){if((line+' '+word).length>Math.floor((P.w-30)/1.4)){rows.push(line);line=word;}else line+=(line?' ':'')+word;}if(line)rows.push(line);return rows;};
@@ -8022,6 +8116,7 @@ function classicOverview(project,paper='A4'){
  const notes=[knownD?'Seitenansicht links neben dem Möbel betrachtet; Draufsicht darunter.':'Seiten- und Draufsicht erst nach Eingabe der Tiefe vollständig.',missing.length?'Tiefen offen: '+[...new Set(missing)].join('; '):'Alle dargestellten Außenmaße aus den Projekteingaben.',cabinets.some(q=>q.proposed)?'Bodenhöhen: gleichmäßig verteilter, änderbarer Vorschlag.':cuts.some(c=>c.proposed)?'Schnittlage / Öffnungsversatz teilweise vorgeschlagen.':cuts.length?'Schnittlagen beziehen sich auf die Schubkastenöffnungen.':(r.doors.length||doorSuggestions(e,r.modules).length?'Türschnitte auf separaten Detailblättern.':'Schnitte erst bei erforderlichen Konstruktionsdetails.')];
  // Long notes are split so no line can leave the sheet.
  const missingFront=r.modules.filter(m=>[m.size.width,m.size.height,m.position.x,m.position.y].some(v=>v===null)).map(m=>m.name);if(missingFront.length)notes.unshift('Vorderansicht unvollständig: '+missingFront.join(', ')+'.');
+ if(Object.values(envelope).some(v=>v===null))notes.unshift('Teilansicht: noch offene Projektmaße. Teilmaße beziehen sich nur auf dargestellte Baugruppen.');
  if(r.doors.length||doorSuggestions(r.ensemble,r.modules).length)notes.unshift('Ansichten: sichtbare Konturen; schematische Türlagen ohne Fertigungsmaß. Details im Schnitt.');const noteRows=notes.flatMap(wrap).slice(0,4);
  return classicFrame(project,paper,layout.landscape,'Gesamtprojekt · Ansichten und Schnittlagen',s,b,noteRows);
 }
@@ -8153,34 +8248,76 @@ function classicRenderDrawing(){
 
 
 function ensembleAfterRecord(){
- const back=$('#ensembleReturn');if(back){const child=!!current.ensembleParent;back.classList.toggle('hidden',!child);if(child)$('#ensembleReturnTitle').textContent='Baugruppe im Gesamtprojekt · '+(ensembleContext?.root.title||'');}
+ const back=$('#ensembleReturn');if(back){const child=!!current.ensembleParent;back.classList.toggle('hidden',!child);if(child)$('#ensembleReturnTitle').textContent='Baugruppe · '+(ensembleContext?.root.title||'');}
+ const grow=$('#projectGrowPanel');if(grow){const eligible=current.mode==='develop'&&(current.ensemble||current.ensembleParent||enFamily(current));grow.classList.toggle('hidden',!eligible);grow.innerHTML=eligible?enGrowMarkup(current):'';grow.querySelectorAll('[data-en-grow]').forEach(b=>b.onclick=()=>enGrow(b.dataset.enGrow));}
  if(current.ensemble){$('#overviewBox').innerHTML=enOverview();enBindOverview();$('#refreshProject').textContent=current.ensemble.modules.length?'Gesamtprojekt prüfen / aktualisieren':'Baugruppen jetzt planen';return;}
  enLockDimensions();
 }
 function enLockDimensions(){
- if(current.ensembleParent){for(const el of $$('[data-cabinet],[data-frame],[data-c-field]')){if(el.hasAttribute('data-c-part')||el.hasAttribute('data-c-operation')||el.hasAttribute('data-c-accessory')||el.dataset.group)continue;const key=el.dataset.cabinet||el.dataset.frame||el.dataset.cField;if(['width','height','depth','length','thickness','material'].includes(key)||current.construction&&key==='shape')el.disabled=true;}}
+ if(!current.ensembleParent)return;
+ for(const el of $$('[data-cabinet],[data-frame],[data-c-field],[data-sockel]')){
+  if(el.hasAttribute('data-c-part')||el.hasAttribute('data-c-operation')||el.hasAttribute('data-c-accessory')||el.dataset.group)continue;
+  const key=el.dataset.cabinet||el.dataset.frame||el.dataset.cField||el.dataset.sockel;
+  if(enParamLocked(current,key)||current.construction&&key==='shape'&&(enParamLocked(current,'length')||enParamLocked(current,'width'))){el.disabled=true;el.title='Dieses Maß ist verknüpft. Bezug im Projekt ändern.';}
+  // For a board, its shape is controlled in its own editor; never invent edge lengths.
+ }
 }
 function ensembleRefresh(){if(!current.ensemble.modules.length)return ensembleAsk();ensembleSync(current);renderRecord();return dbPutProject(current).catch(e=>alert(e.message));}
 async function enOpenChild(id){
  if(busy||reconstructionBusy)return;const root=current,m=root.ensemble.modules.find(m=>m.id===id);if(!m||m.planningOnly||m.family==='custom')return;
- if(m.family==='sockel'){const resolved=enChildExpected(root.ensemble,id);if(root.ensemble.modules.some(q=>q.family==='cabinet')&&(!m.parentId||resolved.size.width===null||resolved.size.depth===null)){enModuleEditor(id);return;}}
+ if(root.ensembleProposal){switchTab('overview');$('#enAdopt')?.scrollIntoView?.({behavior:'smooth',block:'center'});return;}
+ if(m.family==='sockel'){const resolved=enChildExpected(root.ensemble,id);if(m.parentId&&(resolved.size.width===null||resolved.size.depth===null)){enModuleEditor(id);return;}}
  try{if(!m.project){const now=new Date().toISOString();const child={id:root.id+'__'+id,title:m.name,customTitle:m.name,mode:'develop',knowledge:'',photos:[],sketches:[],chat:[],round:0,purchasedParts:[],createdAt:now,updatedAt:now,ideaBridge:{family:m.family==='cabinet'?'cabinet':m.family==='frame'?'frame':'board'}};
   if(m.family==='board'){child.construction=constructionNew();child.construction.title=m.name;child.construction.base.stock=null;child.construction.base.grain=null;child.construction.operations=[{id:'free-edges',type:'edge',target:'*',treatment:'none',value:0}];}
   else if(m.family==='sockel'){child.woodDrawingDraft=sockelNew();delete child.ideaBridge;}
   else{child.woodDrawingDraft=m.family==='frame'?frameNew():cabinetNew();if(m.family==='frame')child.woodDrawingDraft.joint='';else child.woodDrawingDraft.corner='';child.woodDrawingDraft.through='';}
   m.project=child;}
-  enSyncChild(root,m);await dbPutProject(root);ensembleContext={root,moduleId:id};current=m.project;renderRecord();switchTab('woodDrawingPane');
+  enSyncChild(root,m);await dbPutProject(root);ensembleContext={root,moduleId:id,openRevision:root.ensemble.revision,lastNativeRevision:root.ensemble.revision,openDescription:m.project.customDescription,openTitle:m.project.customTitle,chatLength:(m.project.chat||[]).length};current=m.project;renderRecord();switchTab('woodDrawingPane');
  }catch(e){alert('Baugruppe konnte nicht geöffnet werden: '+e.message);}
 }
 async function ensembleSaveChild(project){
- const parent=project.ensembleParent,context=ensembleContext;if(!context||context.root.id!==parent.rootId)throw Error('Gesamtprojekt bitte erneut öffnen, bevor die Baugruppe gespeichert wird.');
- const root=context.root;if(parent.revision!==root.ensemble.revision)throw Error('Gesamtmaße wurden inzwischen geändert. Bitte Baugruppe vom Gesamtprojekt aus neu öffnen.');const m=root.ensemble.modules.find(m=>m.id===parent.moduleId);if(!m)throw Error('Baugruppe nicht mehr vorhanden.');
- const expected=enExpectedFields(enChildExpected(root.ensemble,m.id)),actual=enProjectParams(project);
- for(const[k,v]of Object.entries(expected)){const a=k==='material'?String(actual[k]??''):actual[k]===undefined||actual[k]===null||actual[k]===''?null:Number(actual[k]);if(a!==v)throw Error('Das Maß bzw. Material „'+k+'“ wird vom Gesamtprojekt vorgegeben. Bitte dort ändern und die Auswirkungen bestätigen.');}
- if(project.construction&&project.construction.base.shape!=='rectangle')throw Error('Die Kontur dieser Brettbaugruppe benötigt eine eigene Maßzuordnung. Bitte vorerst als eigene Baugruppe planen.');
- const old=m.project,oldSettings=m.settings;m.settings=ensembleSettingsPick(m.family,actual);m.project=enClone(project);try{await dbPutProject(root);if(current===project)m.project=project;return true;}catch(e){m.project=old;m.settings=oldSettings;throw e;}
+ const parent=project.ensembleParent,context=ensembleContext;if(!context||context.root.id!==parent.rootId)throw Error('Bitte Projektübersicht erneut öffnen.');
+ const root=context.root;if(parent.revision!==root.ensemble.revision&&!(context.moduleId===parent.moduleId&&context.lastNativeRevision===root.ensemble.revision&&parent.revision>=(context.openRevision??root.ensemble.revision)&&parent.revision<=root.ensemble.revision))throw Error('Projektmaße wurden inzwischen geändert. Bitte Baugruppe erneut öffnen.');const raw=root.ensemble.modules.find(m=>m.id===parent.moduleId);if(!raw)throw Error('Baugruppe nicht mehr vorhanden.');
+ const resolved=enChildExpected(root.ensemble,raw.id),expected=enExpectedFields(resolved),actual=enProjectParams(project),native=enNativeDimensions(project,raw.family),patch={size:{}};
+ for(const [k,v]of Object.entries(expected)){
+  if(raw.family==='board'&&actual.shape!=='rectangle'&&['length','width'].includes(k)){if(enParamLocked(project,k,root))throw Error('Die besondere Brettform benötigt eigene Kantenmaße. Bitte zuerst Längen-/Breitenverknüpfung lösen.');continue;}
+  const value=k==='material'?String(actual[k]??''):enPositive(actual[k]);if(value===v)continue;
+  if(enParamLocked(project,k,root))throw Error('„'+k+'“ ist im Projekt verknüpft. Bitte dort den Bezug ändern.');
+  const spec=enParamSpec(raw.family,k);if(spec?.kind==='size')patch.size[spec.axis]=value;else if(spec)patch[spec.kind]=value;
+ }
+ // A horizontal Brett or vertical Rahmen takes its third extent from its material thickness;
+ // special board contours get the actual envelope from the entered edges.
+ if(raw.family==='board'||raw.family==='frame'){
+  for(const axis of raw.family==='board'?['width','depth','height']:['depth']){
+   if(typeof raw.size[axis]==='object'&&raw.size[axis]!==null){if(native.size[axis]!==resolved.size[axis])throw Error('Verknüpftes Umhüllungsmaß passt nicht zur Bauteilgeometrie.');continue;}
+   if(native.size[axis]!==resolved.size[axis])patch.size[axis]=native.size[axis];
+  }
+ }
+ if(!Object.keys(patch.size).length)delete patch.size;
+ if(project.customTitle&&project.customTitle!==context.openTitle&&String(project.customTitle).slice(0,120)!==raw.name)patch.name=String(project.customTitle).slice(0,120);
+ const previous=root.ensemble,changes=Object.keys(patch).length>0,oldMeta={title:root.title,customTitle:root.customTitle,customDescription:root.customDescription,chat:root.chat},oldChild=raw.project,oldSettings=raw.settings;
+ try{
+  if(changes){if(root.ensembleProposal)throw Error('Bitte zuerst den offenen Änderungsvorschlag in der Projektübersicht prüfen oder verwerfen.');root.ensemble=ensembleApply(previous,[{action:'set_module',id:raw.id,values:patch}],{expectedRevision:previous.revision,source:'native-component'});}
+  const m=root.ensemble.modules.find(v=>v.id===raw.id);
+  m.settings=ensembleSettingsPick(m.family,actual);
+  // Mark derived third dimensions in e.size, never overwrite native contour or attachments.
+  const child=enClone(project);child.ensembleParent={...parent,revision:root.ensemble.revision};
+  m.project=child;
+  // While the initial component is the only one, its edited description/title
+  // is also the project idea. Subsequent components have independent descriptions.
+  if(root.ensemble.modules.length===1){
+   if(project.customDescription!==context.openDescription&&project.customDescription!==undefined)root.customDescription=project.customDescription;
+   if(project.customTitle!==context.openTitle&&project.customTitle){root.customTitle=root.title=project.customTitle;}
+  }
+  const newChat=(project.chat||[]).slice(context.chatLength??(project.chat||[]).length);
+  if(newChat.length)root.chat=[...(root.chat||[]),...newChat];
+  await dbPutProject(root);
+  context.lastNativeRevision=root.ensemble.revision;context.openDescription=project.customDescription;context.openTitle=project.customTitle;context.chatLength=(project.chat||[]).length;
+  if(current.id===project.id){current.ensembleParent={...child.ensembleParent};m.project=current;enDimensionSummary(root);}
+  project.ensembleParent={...child.ensembleParent};return true;
+ }catch(e){root.ensemble=previous;raw.project=oldChild;raw.settings=oldSettings;Object.assign(root,oldMeta);throw e;}
 }
-async function enReturn(){if(!ensembleContext)return alert('Bitte das Gesamtprojekt aus „Meine Projekte“ öffnen.');try{await dbPutProject(current);const root=ensembleContext.root;current=root;ensembleContext=null;ensembleSync(root);renderRecord();switchTab('overview');}catch(e){alert('Baugruppe noch nicht gesichert: '+e.message);}}
+async function enReturn(){if(!ensembleContext)return alert('Bitte das Gesamtprojekt aus „Meine Projekte“ öffnen.');try{const child=current;await Promise.all([cSaveQueues.get(child.id),frameSaveQueues.get(child.id)].filter(Boolean).map(q=>q.catch(()=>{})));await dbPutProject(child);const root=ensembleContext.root;current=root;ensembleContext=null;ensembleSync(root);renderRecord();switchTab('overview');}catch(e){alert('Baugruppe noch nicht gesichert: '+e.message);}}
 // Explicit responses to the named grip question are structured locally.
 function ensembleGripAnswers(project,answers){
  const resolved=ensembleResolve(project.ensemble),patches=new Map(),handled=new Set();
@@ -8219,6 +8356,7 @@ document.addEventListener('DOMContentLoaded',ensembleInit);
 // One compact entry. Optional construction fields stay collapsed.
 let drawerEditorState=null;
 function drSection(e){
+ if(!e.modules.some(m=>m.family==='cabinet'))return '';
  const plans=e.drawers||[];
  return '<section class="notice"><strong>Schubkasten und fester Fachboden</strong>'+plans.map(d=>'<p>'+esc(d.name)+' · '+d.frontHeight+' mm Fronthöhe · '+({selected:'Auszug gewählt',suggested:'Auszug vorgeschlagen',none:'Auszug offen'}[d.runner])+' <button class="secondary small" data-dr-edit="'+esc(d.id)+'">Planung öffnen</button></p>').join('')+
  '<button class="secondary small" id="drAdd">Schubkasten ergänzen</button></section>';
@@ -8233,7 +8371,8 @@ function drBegin(id=null,parentId=null){
  const ref=ref=>({ref}),wardrobe=parent.id==='cabinet'&&e.modules.some(m=>m.id==='bench')&&Object.hasOwn(e.variables,'openWidth')&&Object.hasOwn(e.variables,'leftWidth');
  const r={x:ref('module.'+parent.id+'.x'),y:ref('module.'+parent.id+'.y'),z:ref('module.'+parent.id+'.z'),width:ref('module.'+parent.id+'.width'),depth:ref('module.'+parent.id+'.depth')};
  if(wardrobe){r.x=ref('var.leftWidth');r.y=ref('module.bench.height');r.width=ref('var.openWidth');}
- const p=existing?enClone(existing):drawerPlanNew({id:'drawer_'+Date.now().toString(36),parentId:parent.id,region:r,material:/Kiefer/i.test(e.shared.material)?'Kiefer Massivholz':'',frontMaterial:e.shared.material,shelfThickness:e.shared.thickness||19});
+ const actual=enChildExpected(e,parent.id),p=existing?enClone(existing):drawerPlanNew({id:'drawer_'+Date.now().toString(36),parentId:parent.id,region:r,material:/Kiefer/i.test(actual.material)?'Kiefer Massivholz':'',frontMaterial:actual.material,shelfThickness:actual.thickness||19});
+ if(!existing){p.frontMaterialFromShared=!parent.material;p.thicknessFromShared=parent.thickness===undefined;}
  const resolved=existing?ensembleResolve(e).drawers.find(d=>d.id===id):drawerPlanResolve(p,key=>ensembleResolve(e).values[key]??null,e.shared);
  drawerEditorState={project:current,id,baseRevision:e.revision,original:p,resolved};drRenderEditor();
 }
@@ -8616,8 +8755,7 @@ if(refreshBtn){
   const generatedSummary=r.summary||current.analysis?.summary||'';
   $('#recordTitle').textContent=current.customTitle||generatedTitle;
   $('#recordSummary').textContent=germanDisplayText(projectSummary(current));
-  const whole=current.ensemble||ensembleContext?.root?.ensemble,summary=$('#enDimensionSummary');
-  if(summary)summary.innerHTML=whole?'<div class="notice"><strong>Gesamtmaße (B × H × T max.)</strong><p style="margin:4px 0">'+['width','height','depth'].map(k=>whole.total[k]??'offen').join(' × ')+' mm</p></div>':'';
+  enDimensionSummary(current.ensemble?current:current.ensembleParent?ensembleContext?.root:null);
   const titleEdit=$('#projectTitleEdit'),descEdit=$('#projectDescriptionEdit');
   if(titleEdit)titleEdit.value=current.customTitle||generatedTitle;
   if(descEdit)descEdit.value=current.customDescription||generatedSummary;
