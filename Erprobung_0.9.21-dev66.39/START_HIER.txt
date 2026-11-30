@@ -1,0 +1,6 @@
+Erprobung 5 – dev66.39
+Separat in GitHub Pages veröffentlichen.
+U-Gestell importieren. Talk: Ändere die Gestellbreite auf 900 mm, die Gestellhöhe auf 500 mm und die Gestelltiefe auf 350 mm. Alle übrigen Vorgaben bleiben unverändert.
+Erwartet: 900 × 500 × 350 mm, Steglänge 1026 mm, Schultermaß 856 mm bei 22 mm Wangendicke.
+A4-Werkzeichnung ohne vorheriges Speichern erzeugen. Danach Zargengestell importieren und Gesamtansicht prüfen.
+Separate Projektablage; keine Fertigungsfreigabe.

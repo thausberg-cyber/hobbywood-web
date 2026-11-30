@@ -1,0 +1,16 @@
+Erprobung 5 – dev66.39
+Mehrfachänderung expliziter numerischer Katalogfelder: vollständige lokale Erkennung, Validierung, private Arbeitskopie, einmalige Speicherung. Neue Geometriefehler bei Fußgestellen werden vor Speicherung abgefangen. Zwischenzustandsprüfungen können sonst gültige Kombinationen ablehnen.
+Gesamtansichten der Fußgestelle: sichtbare Konturen durchgezogen; Keilzapfen in allen drei U-Ansichten ergänzt, Außenmaß separat bemaßt. Befestigungsprojektionen und komplexe Verdeckungen noch schematisch. Schnittlagen, Detailbemaßung, Schrauben und Server nicht fertiggestellt.
+Tests: JS-Syntax und isolierte Modell-/SVG-Tests (keine Browser-/Serverprüfung):
+PASS E06 combined actual project
+PASS E06 invalid second field
+PASS E06 unknown field
+PASS E06 wrong old value
+PASS E06 invalid geometry rolls back
+PASS E01
+PASS E02 nut
+PASS E02 lang
+PASS E04
+PASS E05
+PASS SVG overview u
+PASS SVG overview rail
