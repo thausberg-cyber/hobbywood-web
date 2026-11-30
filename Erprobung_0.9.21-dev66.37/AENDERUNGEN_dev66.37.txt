@@ -1,0 +1,1 @@
+Erprobung 3: lokale typisierte Maßübernahme für gemeinsame Brettdicke, Prüfung des bisherigen Maßes, mehrdeutige Zuordnung abweisen, PDF-Dateiname mit Planungsstand. Serverfehlerursache und automatische Aktualisierung nicht nachgewiesen; Zeichnungsüberarbeitung offen. Vier isolierte Erkennungstests, kein Browser-End-to-End-Test.
