@@ -1,0 +1,6 @@
+Erprobung 4 – dev66.38
+Separat in GitHub Pages veröffentlichen.
+U-Gestell importieren, Brettdicke 26 mm setzen, Gestellbreite 800 mm setzen.
+Erwartet: Schultermaß 748 mm, Steglänge 926 mm, Zapfenlänge 89 mm.
+Eigene Projektablage; vorhandene Projekte bei Bedarf exportieren und importieren.
+Keine Fertigungsfreigabe.

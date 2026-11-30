@@ -1,0 +1,11 @@
+Gemeinsame Feldnormalisierung und Gestellmaß-Aliase, Eingabe bei abgewiesener lokaler Änderung nicht leeren; Serverfehler-Eingabe nach Render wiederherstellen. PDF-Dateiname aktualisiert. Separate Projektablage. Server und Zeichnungsqualität nicht geändert.
+PASS Gestellbreite 800 mm.
+PASS Ändere die Gestellbreite von 600 mm auf 800 mm. Alle übrigen Vorgaben bleiben unverändert.
+PASS Fußgestell Breite: 80 cm
+PASS Breite des Gestells 800 mm
+PASS Gestellhöhe 350 mm
+PASS Gestelltiefe 350 mm
+PASS reject Ändere die Gestellbreite von 500 mm auf 800 mm.
+PASS reject Gestellbreite 0 mm.
+PASS reject Gestellbreite 800 mm?
+PASS real model: 748 / 926 / 89
