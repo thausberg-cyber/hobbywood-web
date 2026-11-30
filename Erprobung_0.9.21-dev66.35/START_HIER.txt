@@ -1,0 +1,58 @@
+look, talk ’n build
+Erprobung 1 – Entwicklungsversion 0.9.21-dev66.35
+Stand 30.11.2026 · basiert auf Arbeitsstand 32
+
+START (am besten zunächst Mac/Computer)
+1. ZIP vollständig entpacken, Ordner am selben Ort belassen.
+2. index.html in einem normalen Browser öffnen (nicht nur Finder-/Dateivorschau).
+3. Mit deinem bisherigen persönlichen Entwicklercode anmelden.
+   Die Online-Anmeldung nutzt unverändert den vorhandenen Entwicklerdienst.
+   Internetverbindung erforderlich. Keine neuen Zugänge, keine Änderung des
+   Servers oder der Schul-/Testerversionen.
+4. „Eigene Projekte“ / „Projekt importieren“ aufrufen.
+   01_Tisch_Zargengestell.ltnb importieren und als neues Projekt öffnen.
+   Für das zweite Beispiel 02_U_Gestell_Keilzapfen.ltnb genauso vorgehen.
+
+Die Erprobung verwendet eine eigene lokale Projektablage.
+Die bisherigen Entwicklerprojekte werden nicht übernommen oder verändert.
+Die Beispieldateien können beliebig oft als neue Kopie importiert werden.
+Für die praktische Prüfung auf iPad ist ein normaler Browserzugriff erforderlich;
+die lokale HTML-Datei in der iPad-Dateien-Vorschau ist nicht verifiziert.
+Kein öffentlicher Testlink wurde eingerichtet.
+
+TEST 1 – ZARGENGESTELL (zuerst)
+Tischplatte: 800 × 500 × 30 mm Eiche; Gestell: 600 × 400 × 700 mm.
+Beine: 50 × 40 mm; Zargen: 80 × 20 mm; Grundplatte ausdrücklich zugeordnet.
+- Werkstatt-Talk, Zeichnung und Entwurfsstückliste öffnen.
+- Gratleisten: 2 Stück 440 mm lang; 4 Schrauben; Achshöhe 40 mm.
+  Gratnuttiefe 10 mm.
+- Zargenhöhe 90 mm (bekannte Angabe ändern): Achse 45 mm;
+  Gratleistenkörper 90 mm, Gesamthöhe inkl. Grat 100 mm.
+- Zargenhöhe wieder 80 mm; Befestigungsart im Talk wechseln:
+  Nutklötzchen: 6 Stück, je 3 an den Längszargen.
+  Langlochschrauben: 2 Leisten, je 300 mm lang; 6 Schrauben und 6 Scheiben.
+- Die Stückliste darf nur die jeweils gewählte Befestigung enthalten.
+- Werkzeichnung A4/A3 ansehen und einen PDF-Druck versuchen.
+- Projekt speichern, schließen und wieder öffnen: letzter Stand muss erhalten bleiben.
+
+TEST 2 – U-GESTELL
+600 × 300 × 330 mm, Brettdicke 22 mm, Steg 60 × 22 mm.
+- Sichtbarer Keil als Gestaltungselement in fest verleimtem Gestell.
+- 5 mm umlaufende Absetzung, Keillänge 100 mm, je 25 mm Überstand.
+- Keildicke 4 mm; schmale Breite im Beispiel 10 mm.
+- Überstand je 63 mm, Außenmaß über Zapfen 726 mm; Nennmaß bleibt 600 mm.
+- Bei Brettdicke 21 mm und 300 mm Tiefe automatische Teilzahl 15.
+- Teilzahl 11 manuell wählen; gerade Teilzahl 12 muss abgewiesen werden.
+- Steg entfernen (U-Form ohne Steg): Keile und Steg müssen aus Zeichnung und
+  Stückliste verschwinden. Eckverbindungen wechselweise prüfen.
+
+TEST 3 – NEUES PROJEKT
+Beginne ein neues Fußgestell ohne Vorlage. Prüfe, ob die Fragen verständlich
+sind, bekannte Maße nicht wieder abgefragt werden und ein eingegebener
+Maßkonflikt korrigierbar bleibt.
+
+RÜCKMELDUNG
+Bitte zuerst Test 1 durchführen. Wenn etwas nicht stimmt, reichen
+die Bezeichnung des Schritts und ein Bildschirmfoto oder eine kurze Notiz
+mit Soll-/Ist-Zustand. Bei Erfolg einfach „Test 1 ok“ zurückmelden.
+Die Tests sind Softwareerprobung, keine Fertigungsfreigabe.
