@@ -1,0 +1,2 @@
+Änderung gegenüber dev66.40: feste Speicherkennungen für IndexedDB und lokale Einstellungen, sichtbare Kopierfunktion aus ausgewählter früherer Erprobung. Keine Änderungen an Berechnungen, Zeichnungen, Server oder Zugangskontrolle. Kollisionen bei Projekt-ID werden übersprungen; keine automatische Übernahme von Profil oder Tester-Projekten. Lokale Daten sind nicht geräteübergreifend synchronisiert.
+Hinweis: dev66.36 und dev66.37 nutzten dieselbe Projektablage. Syntaxprüfung erfolgreich; echter Browser-Speichertest in dieser Umgebung blockiert.

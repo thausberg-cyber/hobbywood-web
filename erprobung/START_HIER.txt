@@ -1,0 +1,6 @@
+Dauerhafte Erprobung – dev66.40
+Ordner erprobung einmalig im Hauptverzeichnis von hobbywood-web veröffentlichen.
+Adresse: https://thausberg-cyber.github.io/hobbywood-web/erprobung/
+Meine Projekte > Projekt übertragen > Bisherige Projekte kopieren: 39 für Erprobung 5 eingeben. Gleicher Browser und gleiche GitHub-Pages-Domain erforderlich. Alternativ .ltnb exportieren/importieren.
+Die Projektablage bleibt lokal im Browser; regelmäßig .ltnb sichern. Bei Updates Speicherkennungen ltnb_erprobung_dauerhaft_* beibehalten; Datenmodell-Kompatibilität prüfen.
+Keine Fertigungsfreigabe.

@@ -1,0 +1,12 @@
+dev66.40 – Erprobung 6
+Ausgangsbasis: dev66.39.
+
+- Keil in Vorderansicht, Seitenansicht und separater Gesamtansicht durch die Zapfenfläche im mittleren Bereich verdeckt. Verdeckte Keilkanten werden dort weggelassen; Schnittdetail unverändert.
+- Gratleisten, Nutklötzchen und Langlochleisten: gemeinsame orthogonale Konturprüfung mit Tiefenvergleich und Teilung von Kanten an überdeckenden projizierten Flächen. Sichtbare Kanten durchgezogen, verdeckte Befestigungskanten gestrichelt. Verdeckte Gestellkanten teilweise bewusst weggelassen.
+- Kein allgemeiner 3D-Verdeckungskern; auf die bestehenden Fußgestellgeometrien beschränkt.
+- Version und PDF-Dateiname aktualisiert; eigener lokaler Speicherbereich.
+- Keine Änderung an Berechnungsmodell, Beispielprojekten oder Server.
+
+Prüfung: JavaScript-Syntax; Zeichnungsgenerator im lokalen Chromium-Kontext mit beiden Beispielprojekten und drei Befestigungsvarianten, A4 und A3. Unveränderte Detailseiten und Stücklisten gegenüber dev66.39 bytegleich; Projektmodell unverändert. Sichtbare/verdeckte Gratleistenkanten und Keil-Zeichenreihenfolge geprüft. Liniensegment-Test: sichtbar/versteckt/sichtbar bei teilweiser Überdeckung.
+
+Offen: tatsächlicher PDF-Download und Bedienprüfung auf GitHub Pages; vollständige Schnittkennzeichnung, Detailbemaßung, Zinkenansichten, Maßstab/Blattausnutzung, allgemeine Verdeckungslogik, Serverkommunikation. Keine Fertigungsfreigabe.
