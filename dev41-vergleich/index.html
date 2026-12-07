@@ -174,16 +174,16 @@ body:has(#develop.active) #speechFloatBtn{display:none}
     <div>
       <div class="card sketchCard">
         <h3 style="margin-top:0">Aus deiner Skizze gelesen</h3>
-        <div id="sketchFacts" class="sketchFacts"></div>
+        <div id="sketchQuality" aria-live="polite"></div><div id="sketchUnderstanding"></div><div id="sketchFacts" class="sketchFacts"></div>
         <div id="sketchDimensions"></div>
         <button class="secondary hidden" id="applySketchDimensions">Korrigierte Maße übernehmen</button>
         <div id="sketchUnknown"></div>
-        <div id="sketchConfirmBox" class="sketchConfirm"></div>
+        <div id="sketchConfirmBox" class="sketchConfirm"></div><div id="sketchClarificationBox" class="readBlock hidden"><label for="sketchClarification"><strong>Konstruktive Erläuterung oder Korrektur (optional)</strong></label><textarea id="sketchClarification" placeholder="Z. B. Das Ende von Bauteil 3 bleibt frei."></textarea></div>
         <button class="secondary hidden" id="refineSketch">Unsichere Angaben prüfen</button>
       </div>
     </div>
   </div>
-  <button class="primary" id="confirmSketch">Angaben ins Projekt übernehmen</button>
+  <p id="sketchReviewStatus" class="hint" role="status"></p><button class="primary" id="confirmSketch">Angaben ins Projekt übernehmen</button>
   <button class="secondary" id="retrySketch">Andere Skizze verwenden</button>
   <button class="ghost" id="cancelSketch">Abbrechen</button>
 </section>
@@ -202,8 +202,8 @@ body:has(#develop.active) #speechFloatBtn{display:none}
     </aside>
     <div class="workWindow" id="workWindow">
       <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-pane="overview">Mein Projekt</button><button class="tab" data-pane="photosPane">Fotos</button><button class="tab" data-pane="sketchPane">Skizzen</button><button class="tab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-pane="tools">Werkzeug</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-pane="safety">Hinweise</button></div>
-      <div id="talkPane" class="pane on"><div class="card"><div id="chatLog"></div><h3>Noch offen</h3><div id="editableOpen"></div><div id="projectDrawingAction"></div></div>
-        <div class="talkComposer"><textarea id="chatInput" placeholder="Frag mich etwas, lass etwas berechnen, korrigiere Maße oder diskutiere eine andere Lösung …"></textarea><div id="pendingTalkPhotos" class="photoStrip"></div><div class="composerActions"><button class="secondary small" id="speechBtn" type="button">🎙 Sprechen</button><label class="button secondary small" for="talkCameraInput">Foto aufnehmen</label><input class="hidden" id="talkCameraInput" type="file" accept="image/*" capture="environment" multiple><label class="button secondary small" for="talkLibraryInput">Aus Mediathek auswählen</label><input class="hidden" id="talkLibraryInput" type="file" accept="image/*" multiple><label class="button ghost small" for="talkSketchInput">Skizze ergänzen</label><input class="hidden" id="talkSketchInput" type="file" accept="image/*"><button class="primary small" id="sendChat">Beitrag senden</button></div><div id="speechStatus" class="speechStatus"><span class="speechDot" aria-hidden="true"></span><span id="speechStatusText">Ich höre zu …</span></div><div id="talkWorking" class="talkWorking"><span class="spinner" aria-hidden="true"></span><span>Ich schaue mir das an …</span></div><div class="hint">Sprechen, tippen, Foto oder Skizze – vor dem Senden bleibt alles editierbar.</div></div>
+      <div id="talkPane" class="pane on"><div class="card"><div id="chatLog"></div><h3>Noch offen</h3><div id="editableOpen"></div><div id="projectSketchRequest"></div><div id="projectDrawingAction"></div></div>
+        <div class="talkComposer"><textarea id="chatInput" placeholder="Frag mich etwas, lass etwas berechnen, korrigiere Maße oder diskutiere eine andere Lösung …"></textarea><div id="pendingTalkPhotos" class="photoStrip"></div><div class="composerActions"><button class="secondary small" id="speechBtn" type="button">🎙 Sprechen</button><label class="button secondary small" for="talkCameraInput">Foto aufnehmen</label><input class="hidden" id="talkCameraInput" type="file" accept="image/*" capture="environment" multiple><label class="button secondary small" for="talkLibraryInput">Aus Mediathek auswählen</label><input class="hidden" id="talkLibraryInput" type="file" accept="image/*" multiple><label class="button ghost small" for="talkSketchInput">Skizze ergänzen</label><input class="hidden" id="talkSketchInput" type="file" accept="image/*"><input class="hidden" id="talkSketchCamera" type="file" accept="image/*" capture="environment"><button class="primary small" id="sendChat">Beitrag senden</button></div><div id="speechStatus" class="speechStatus"><span class="speechDot" aria-hidden="true"></span><span id="speechStatusText">Ich höre zu …</span></div><div id="talkWorking" class="talkWorking"><span class="spinner" aria-hidden="true"></span><span>Ich schaue mir das an …</span></div><div class="hint">Sprechen, tippen, Foto oder Skizze – vor dem Senden bleibt alles editierbar.</div></div>
       </div>
       <div id="overview" class="pane"><div class="card" id="overviewBox"></div><button class="secondary" id="refreshProject">Mein Projekt erstellen</button></div>
       <div id="photosPane" class="pane"><div class="card"><h3 style="margin-top:0">Projektfotos</h3><div id="recordPhotos" class="photos"></div><label class="button secondary" for="recordPhotoInput">Weitere Fotos hinzufügen</label><input class="hidden" id="recordPhotoInput" type="file" accept="image/*" multiple></div></div><div id="sketchPane" class="pane"><div class="card"><h3 style="margin-top:0">Werkstattskizzen</h3><p class="hint">Eine schnelle Handskizze kann Maße und Aufbau oft besser klären als ein weiteres Foto.</p><div id="sketchList"></div><div class="composerActions"><label class="button secondary small" for="recordSketchCamera">Skizze fotografieren</label><input class="hidden" id="recordSketchCamera" type="file" accept="image/*" capture="environment"><label class="button secondary small" for="recordSketchLibrary">Skizze auswählen</label><input class="hidden" id="recordSketchLibrary" type="file" accept="image/*"></div></div></div>
@@ -248,7 +248,7 @@ const LEGACY_STORAGE='ltnb_developer_legacy_dev41_vergleich', PROFILE='ltnb_deve
 const DB_NAME='ltnb_developer_db_dev41_vergleich', DB_VERSION=3, PROJECT_STORE='projects', SETTINGS_STORE='settings', TESTER_STORE='testerProjects';
 let current={id:null,title:'',mode:'copy',photos:[],sketches:[],purchasedParts:[],knowledge:'',analysis:null,reconstruction:null,chat:[],round:0,createdAt:null,updatedAt:null};
 let pendingTalkPhotos=[];
-let pendingSketch=null, sketchReturnScreen='record';
+let pendingSketch=null, sketchReturnScreen='record', sketchBusy=false, sketchProject=null;
 let pendingImport=null;
 let profile={skill:'Fortgeschritten',tools:{}};
 let viewHistory=[];
@@ -341,7 +341,7 @@ function sheetState(project = {}) {
 }
 
 function projectSummary(project = {}) {
-  return project.reconstruction?.summary || project.analysis?.summary || project.customDescription || project.knowledge || '';
+  return (project.projectDirty&&project.analysis?.summary)||project.reconstruction?.summary || project.analysis?.summary || project.customDescription || project.knowledge || '';
 }
 
 // Keep an imported project's workshop context until the user explicitly selects their own.
@@ -743,14 +743,16 @@ $('#recordPhotoInput').onchange=async e=>{await addFiles(e.target.files);renderA
 ['talkCameraInput','talkLibraryInput'].forEach(id=>$('#'+id).onchange=async e=>{await addFiles(e.target.files,pendingTalkPhotos);box.innerHTML+=deferredPanel();$$('.openAnswer').forEach(el=>el.oninput=()=>captureOpenAnswerDrafts());gallery($('#pendingTalkPhotos'),pendingTalkPhotos)});
 
 
-function sketchContext(){
-  return (current.sketches||[]).map(s=>({
+function sketchContext(project=current,additional=null){
+  const list=(project.sketches||[]).filter(s=>!additional||s.id!==additional.id);
+  return [...list,...(additional?[additional]:[])].map(s=>({
+    id:s.id,confirmed:!!s.confirmedAt,confirmedAt:s.confirmedAt||null,
     title:s.analysis?.title||'Werkstattskizze',
     summary:s.analysis?.summary||'',
     facts:s.analysis?.facts||[],
     dimensions:s.analysis?.dimensions||[],
     assumptions:s.analysis?.assumptions||[],
-    unknown:s.analysis?.unknown||[]
+    unknown:s.analysis?.unknown||[],userClarifications:s.userClarifications||[]
   }));
 }
 function svgEl(name,attrs={},text=''){
@@ -920,12 +922,12 @@ function applyDimensionEdits(){
   const dims=pendingSketch.analysis?.dimensions||[];
   dims.forEach((d,i)=>{
     const v=document.querySelector(`[data-dim-value="${i}"]`),u=document.querySelector(`[data-dim-unit="${i}"]`),r=document.querySelector(`[data-dim-role="${i}"]`);
-    if(v){const raw=v.value.trim().replace(',','.');const num=Number(raw);d.value=Number.isFinite(num)?num:v.value.trim();d.label=String(v.value.trim());}
+    if(v){const raw=v.value.trim().replace(',','.');const num=Number(raw);d.value=raw&&Number.isFinite(num)?num:v.value.trim();d.label=String(v.value.trim());}
     if(u)d.unit=u.value.trim();
-    if(r){d.role=r.value;d.role_label=DIM_ROLE_LABELS[r.value]||d.role_label||'Maß';}
-    d.confidence='certain';
+    if(r&&r.value!==d.role){d.role=r.value;d.role_label=DIM_ROLE_LABELS[r.value]||d.role_label||'Maß';}
+    if(!pendingSketch.freeReview)d.confidence='certain';
   });
-  pendingSketch.analysis.confirmation_questions=(pendingSketch.analysis.confirmation_questions||[]).filter(q=>!dims.some(d=>d.role===q.dimension_role));
+  if(!pendingSketch.freeReview)pendingSketch.analysis.confirmation_questions=(pendingSketch.analysis.confirmation_questions||[]).filter(q=>!dims.some(d=>d.role===q.dimension_role));
 }
 function sketchDataSummary(a={}){
   const dims=(a.dimensions||[]).map(d=>`<div class="sketchFact"><strong>${esc(d.role_label||DIM_ROLE_LABELS[d.role]||'Maß')}:</strong> ${esc(d.value)} ${esc(d.unit||'')}</div>`).join('');
@@ -936,7 +938,10 @@ function sketchDataSummary(a={}){
 function renderSketchReview(){
   if(!pendingSketch)return;
   $('#sketchSourcePreview').src=pendingSketch.dataUrl;
-  const a=pendingSketch.analysis||{};
+  const a=pendingSketch.analysis||{},free=!!pendingSketch.freeReview,q=a.sketch_quality;
+  $('#sketchQuality').innerHTML=free&&q?'<div class="'+(q.status==='usable'?'ok':'')+' notice"><strong>'+(q.status==='usable'?'Skizze auswertbar':'Skizze noch nicht eindeutig')+'</strong><p>'+escGerman(q.reason)+'</p>'+(q.request?'<p>'+escGerman(q.request)+'</p>':'')+'</div>':'';
+  $('#sketchUnderstanding').innerHTML=free?'<div class="readBlock"><h3>So verstehe ich deine Konstruktion</h3><p>'+escGerman(a.summary||'Noch nicht eindeutig verstanden.')+'</p></div>':'';
+  $('#sketchClarificationBox').classList.toggle('hidden',!free);$('#sketchClarification').value='';
   $('#sketchFacts').innerHTML=(a.facts||[]).length?`<div class="readBlock"><h3>Bauteile & Hinweise</h3>${(a.facts||[]).map(x=>`<div class="sketchFact">${escGerman(x)}</div>`).join('')}</div>`:'<div class="readBlock"><h3>Bauteile & Hinweise</h3><p>Keine sicheren Angaben erkannt.</p></div>';
   $('#sketchDimensions').innerHTML=dimensionEditor(a);
   setDimensionRoleValues();
@@ -944,92 +949,129 @@ function renderSketchReview(){
   const assumptions=(a.assumptions||[]),unknown=(a.unknown||[]);
   $('#sketchUnknown').innerHTML=(assumptions.length?`<div class="readBlock"><h3>Vermutet</h3>${assumptions.map(x=>`<div class="status"><span class="dot mid"></span><div>${escGerman(x)}</div></div>`).join('')}</div>`:'')+(unknown.length?`<div class="readBlock"><h3>Noch offen</h3>${unknown.map(x=>`<div class="status"><span class="dot unknown"></span><div>${escGerman(x)}</div></div>`).join('')}</div>`:'');
   const qs=a.confirmation_questions||[];
-  $('#sketchConfirmBox').innerHTML=qs.length?`<h3>Bitte kurz bestätigen</h3>${qs.map((q,i)=>`<div class="sketchConfirmRow"><label>${esc(q.question)}</label><input data-q="${i}" value="${esc(q.suggested_answer||'')}" placeholder="Deine Antwort …"></div>`).join('')}`:'';
-  $('#refineSketch').classList.toggle('hidden',!qs.length);
+  $('#sketchConfirmBox').innerHTML=qs.length?`<h3>Bitte kurz bestätigen</h3>${qs.map((q,i)=>`<div class="sketchConfirmRow"><label>${esc(q.question)}</label><input data-q="${i}" value="${esc(free?'':q.suggested_answer||'')}" placeholder="Deine Antwort …"></div>`).join('')}`:'';
+  $('#refineSketch').classList.toggle('hidden',!free&&!qs.length);
+  $('#refineSketch').textContent=free?'Erläuterungen prüfen':'Unsichere Angaben prüfen';
+  $('#confirmSketch').textContent=free?'Konstruktionsverständnis bestätigen und im Talk übernehmen':'Angaben ins Projekt übernehmen';
+  $('#confirmSketch').disabled=free&&(q?.status!=='usable'||qs.length>0||(a.dimensions||[]).some(d=>d.confidence!=='certain'||String(d.value??'').trim()===''||!String(d.unit||'').trim()));
+  $('#sketchReviewStatus').textContent=free&&$('#confirmSketch').disabled?'Bitte die unsicheren Angaben klären oder eine geeignetere Skizze verwenden.':'';
   show('sketchReview');
 }
-async function startSketch(file,returnScreen='record'){
-  if(!file)return;
-  sketchReturnScreen=returnScreen;
-  const dataUrl=await fileToDataUrl(file);
-  pendingSketch={id:newId(),name:file.name||'Handskizze',dataUrl,addedAt:new Date().toISOString(),analysis:null};
-  show('sketchWorking');$('#sketchBar').style.width='35%';setTimeout(()=>$('#sketchBar').style.width='72%',350);
-  try{
-    const r=await secureFetch(API+'/sketch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:dataUrl,knowledge:current.knowledge||'',analysis:current.analysis||{},profile:profilePayload()})});
-    if(!r.ok)throw Error(await r.text());
-    pendingSketch.analysis=await r.json();pendingSketch.drawing=null;
-    $('#sketchBar').style.width='100%';setTimeout(renderSketchReview,180);
-  }catch(e){alert('Skizze konnte nicht ausgewertet werden: '+e.message);show(returnScreen)}
+function sketchReadOptions(project,sketch){
+ return sketch.freeReview?{...freeWorkshopOptions(project),sketchPurpose:sketch.purpose||'',chat:project.chat||[]}: {};
+}
+function ensureSketchReviewResult(result,sketch){
+ if(!result||!Array.isArray(result.facts)||!Array.isArray(result.dimensions)||!Array.isArray(result.confirmation_questions))throw Error('Die Skizzenauswertung ist unvollständig.');
+ if(sketch.freeReview&&(result.sketchWorkflow!==1||!['usable','needs_better'].includes(result.sketch_quality?.status)))throw Error('Die neue Skizzenprüfung ist auf dem Entwickler-Server noch nicht verfügbar.');
+ return result;
+}
+function returnFromSketch(){
+ if(sketchReturnScreen==='record'){renderRecord();show('record');switchTab('talkPane');}
+ else {renderAllPhotos();show(sketchReturnScreen);}
+}
+async function startSketch(file,returnScreen='record',stored=null){
+ if((!file&&!stored)||sketchBusy||busy||reconstructionBusy)return;
+ const project=current;
+ sketchProject=project;sketchReturnScreen=returnScreen;pendingSketch=null;sketchBusy=true;
+ show('sketchWorking');$('#sketchBar').style.width='35%';
+ try{
+   const dataUrl=stored?.dataUrl||(await fileToDataUrl(file));
+   if(current!==project)return;
+   const sketch={id:stored?.id||newId(),name:stored?.name||file?.name||'Handskizze',dataUrl,addedAt:stored?.addedAt||new Date().toISOString(),analysis:null,freeReview:returnScreen==='record'&&!cHas(project),purpose:project.sketchRequest?.prompt||project.analysis?.unknown?.[0]||'',userClarifications:[]};
+   pendingSketch=sketch;
+   const response=await secureFetch(API+'/sketch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...sketchReadOptions(project,sketch),image:dataUrl,knowledge:project.knowledge||'',analysis:project.analysis||{},profile:projectProfile(project)})});
+   if(!response.ok)throw Error(await response.text());
+   const result=ensureSketchReviewResult(await response.json(),sketch);
+   if(current!==project||pendingSketch!==sketch)return;
+   sketch.analysis=result;sketch.drawing=null;$('#sketchBar').style.width='100%';renderSketchReview();
+ }catch(e){if(current===project){pendingSketch=null;alert('Skizze konnte nicht ausgewertet werden: '+e.message);returnFromSketch();}}
+ finally{sketchBusy=false;}
 }
 function mergeSketchIntoAnalysis(s){
   const a=s.analysis||{},existing=current.analysis||{object:current.title||a.title||'Projekt',summary:a.summary||'',recognized:[],assumptions:[],unknown:[],safety_notes:[],enough_information:true,next_request:{type:'done',prompt:''}};
   const add=[...(a.facts||[]),...(a.dimensions||[]).map(d=>`${d.role_label||DIM_ROLE_LABELS[d.role]||d.label}: ${d.value} ${d.unit||''}${d.meaning?` – ${d.meaning}`:''}`)];
   const uniq=arr=>[...new Set(arr.filter(Boolean))];
-  current.analysis={...existing,recognized:uniq([...(existing.recognized||[]),...add]),assumptions:uniq([...(existing.assumptions||[]),...(a.assumptions||[])]),unknown:uniq([...(existing.unknown||[]),...(a.unknown||[])]).slice(0,3)};
+  current.analysis={...existing,recognized:uniq([...(existing.recognized||[]),...add]),assumptions:uniq([...(existing.assumptions||[]),...(a.assumptions||[])]),unknown:uniq([...(existing.unknown||[]),...(a.unknown||[])])};
 }
 function renderSketches(){
   const box=$('#sketchList');if(!box)return;
   const ss=current.sketches||[];
-  box.innerHTML=ss.length?ss.map((s,i)=>`<div class="card sketchCard"><div class="sketchGrid"><div><img class="sketchSource" src="${s.dataUrl}" alt="Handskizze ${i+1}"><p><strong>${esc(s.analysis?.title||s.name||'Werkstattskizze')}</strong></p><p class="hint">${esc(s.analysis?.summary||'')}</p></div><div><h3 style="margin-top:0">Übernommene Angaben</h3>${sketchDataSummary(s.analysis||{})}</div></div></div>`).join(''):'<p>Noch keine Skizze im Projekt.</p>';
+  box.innerHTML=ss.length?ss.map((s,i)=>`<div class="card sketchCard"><div class="sketchGrid"><div><img class="sketchSource" src="${s.dataUrl}" alt="Handskizze ${i+1}"><p><strong>${esc(s.analysis?.title||s.name||'Werkstattskizze')}</strong></p><p class="hint">${esc(s.analysis?.summary||'')}</p></div><div><h3 style="margin-top:0">Übernommene Angaben</h3>${sketchDataSummary(s.analysis||{})}${!cHas(current)?'<button class="secondary" type="button" data-review-sketch="'+i+'">Erneut im Werkstatt-Talk abgleichen</button>':''}</div></div></div>`).join(''):'<p>Noch keine Skizze im Projekt.</p>';
 }
 $('#applySketchDimensions').onclick=()=>{applyDimensionEdits();renderSketchReview();};
 
 $('#refineSketch').onclick=async()=>{
-  if(!pendingSketch)return;
-  const btn=$('#refineSketch');
-  const answers=[...$('#sketchConfirmBox').querySelectorAll('input[data-q]')].map(el=>({
-    id:Number(el.dataset.q),
-    question:(pendingSketch.analysis?.confirmation_questions||[])[Number(el.dataset.q)]?.question||'',
-    answer:(el.value||'').trim()
-  })).filter(x=>x.answer);
-  if(!answers.length)return alert('Bitte mindestens eine Angabe bestätigen oder korrigieren.');
-  applyDimensionEdits();btn.disabled=true;btn.textContent='Angaben werden geprüft …';
-  try{
-    const r=await secureFetch(API+'/sketch/refine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      image:pendingSketch.dataUrl,
-      previous:pendingSketch.analysis||{},
-      confirmations:answers,
-      editedDimensions:pendingSketch.analysis?.dimensions||[],
-      knowledge:current.knowledge||'',
-      analysis:current.analysis||{},
-      profile:projectProfile(current)
-    })});
-    if(!r.ok)throw Error(await r.text());
-    pendingSketch.analysis=await r.json();
-    pendingSketch.drawing=null;
-    renderSketchReview();
-  }catch(e){alert('Skizze konnte nicht aktualisiert werden: '+e.message)}
-  finally{btn.disabled=false;btn.textContent='Unsichere Angaben prüfen'}
+ if(!pendingSketch||sketchBusy||current!==sketchProject)return;
+ const project=current,sketch=pendingSketch,btn=$('#refineSketch');
+ const answers=[...$('#sketchConfirmBox').querySelectorAll('input[data-q]')].map(el=>({
+   id:Number(el.dataset.q),question:(sketch.analysis?.confirmation_questions||[])[Number(el.dataset.q)]?.question||'',answer:(el.value||'').trim()
+ })).filter(x=>x.answer);
+ const clarification=sketch.freeReview?$('#sketchClarification').value.trim():'';
+ if(clarification)answers.push({id:-1,question:'Konstruktive Erläuterung oder Korrektur',answer:clarification});
+ const before=JSON.stringify(sketch.analysis?.dimensions||[]);applyDimensionEdits();
+ if(!answers.length&&(!sketch.freeReview||before===JSON.stringify(sketch.analysis?.dimensions||[])))return alert('Bitte mindestens eine Angabe korrigieren oder erläutern.');
+ sketchBusy=true;btn.disabled=true;$('#confirmSketch').disabled=true;$('#retrySketch').disabled=true;$('#cancelSketch').disabled=true;btn.textContent='Angaben werden geprüft …';
+ try{
+   const response=await secureFetch(API+'/sketch/refine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...sketchReadOptions(project,sketch),image:sketch.dataUrl,previous:sketch.analysis||{},confirmations:answers,editedDimensions:sketch.analysis?.dimensions||[],knowledge:project.knowledge||'',analysis:project.analysis||{},profile:projectProfile(project)})});
+   if(!response.ok)throw Error(await response.text());
+   const result=ensureSketchReviewResult(await response.json(),sketch);
+   if(current!==project||pendingSketch!==sketch)return;
+   sketch.analysis=result;sketch.userClarifications=[...(sketch.userClarifications||[]),...answers.map(a=>a.answer)];sketch.drawing=null;renderSketchReview();
+ }catch(e){if(current===project){$('#sketchReviewStatus').textContent='Prüfung fehlgeschlagen: '+e.message;}}
+ finally{sketchBusy=false;btn.disabled=false;$('#retrySketch').disabled=false;$('#cancelSketch').disabled=false;btn.textContent=sketch.freeReview?'Erläuterungen prüfen':'Unsichere Angaben prüfen';}
 };
 
+function confirmedSketchAllowed(sketch){
+ const a=sketch?.analysis;
+ return !!a&&a.sketch_quality?.status==='usable'&&a.confirmation_questions?.length===0&&(a.dimensions||[]).every(d=>d.confidence==='certain'&&String(d.value??'').trim()!==''&&String(d.unit||'').trim()!=='');
+}
+async function integrateFreeSketch(project,sketch){
+ if(!confirmedSketchAllowed(sketch))throw Error('Bitte die Skizzenauswertung zuerst eindeutig klären.');
+ const previousSource=drawingSource(project),confirmed={...sketch,confirmedAt:new Date().toISOString()};
+ const chat=[...(project.chat||[]),{role:'user',text:'Ich bestätige das gelesene Konstruktionsverständnis dieser Skizze. Bitte gleiche es mit unserem bisherigen Projektstand ab. '+confirmed.analysis.summary,sketchIds:[confirmed.id]}];
+ const response=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:(project.photos||[]).map(p=>p.dataUrl),knowledge:project.knowledge||'',analysis:project.analysis||{},chat,profile:projectProfile(project),sketches:sketchContext(project,confirmed),confirmedSketchId:confirmed.id,confirmedSketchImage:confirmed.dataUrl,purchasedParts:project.purchasedParts||[]})});
+ if(!response.ok)throw Error(await response.text());
+ const d=await response.json();checkFreeWorkshopResponse(d,project);
+ if(d.sketchWorkflow!==1||d.sketch_review?.id!==confirmed.id||!d.sketch_review?.summary||d.analysis?.stateVersion!==2||d.analysis?.deferralVersion!==1)throw Error('Der Server hat die neue Skizze nicht eindeutig mit dem Projekt abgeglichen.');
+ if(current!==project||drawingSource(project)!==previousSource)throw Error('Das Projekt wurde inzwischen gewechselt oder geändert. Bitte die Skizze erneut bestätigen.');
+ const next={...project,analysis:d.analysis,sketchRequest:validSketchRequest(d),sketches:[...(project.sketches||[]).filter(s=>s.id!==confirmed.id),confirmed],stateHistory:[...(project.stateHistory||[]),{analysis:project.analysis,at:new Date().toISOString()}].slice(-10),chat:[...chat,{role:'assistant',text:d.reply||d.sketch_review.summary}],projectDirty:true,updatedAt:new Date().toISOString()};
+ // Do not mutate the existing project until persistence of the reconciled snapshot succeeds.
+ await dbPutProject(next);Object.assign(project,next);
+ return d;
+}
 $('#confirmSketch').onclick=async()=>{
-  if(!pendingSketch)return;
-  applyDimensionEdits();
-  if((pendingSketch.analysis?.confirmation_questions||[]).length){
-    return alert('Bitte bestätige zuerst die noch unklaren Angaben.');
-  }
-  pendingSketch.confirmedAt=new Date().toISOString();
-  current.sketches=current.sketches||[];current.sketches.push(pendingSketch);
-  mergeSketchIntoAnalysis(pendingSketch);
-  current.projectDirty=true;
-  current.chat=current.chat||[];
-  current.chat.push({role:'assistant',text:`Skizze übernommen: ${pendingSketch.analysis?.summary||'Die erkannten Maße und Angaben sind jetzt Teil des Projektstands.'}`});
-  pendingSketch=null;renderRecord();await saveCurrent(true);
-  if(sketchReturnScreen==='photos'){renderAllPhotos();show('photos')}
-  else if(sketchReturnScreen==='develop'){renderAllPhotos();show('develop')}
-  else {show('record');switchTab('sketchPane')}
+ if(!pendingSketch||sketchBusy||current!==sketchProject)return;
+ const project=current,sketch=pendingSketch;
+ if(sketch.freeReview){
+   if($('#sketchClarification').value.trim()||[...$('#sketchConfirmBox').querySelectorAll('input[data-q]')].some(el=>el.value.trim()))return alert('Bitte die eingetragenen Erläuterungen zuerst prüfen lassen.');
+   const before=JSON.stringify(sketch.analysis.dimensions||[]);applyDimensionEdits();
+   if(before!==JSON.stringify(sketch.analysis.dimensions||[]))return alert('Die Maße wurden geändert. Bitte zuerst „Erläuterungen prüfen“ wählen.');
+   if(!confirmedSketchAllowed(sketch))return alert('Bitte zuerst die unklaren Angaben klären oder eine andere Skizze verwenden.');
+   sketchBusy=true;['confirmSketch','refineSketch','retrySketch','cancelSketch','applySketchDimensions'].forEach(id=>$('#'+id).disabled=true);$('#sketchReviewStatus').textContent='Skizze wird mit dem bisherigen Projektstand abgeglichen …';
+   try{
+     await integrateFreeSketch(project,sketch);
+     if(current===project){pendingSketch=null;returnFromSketch();await updateSaved();}
+   }catch(e){if(current===project)$('#sketchReviewStatus').textContent='Nicht übernommen: '+e.message+' Die bisherige Planung bleibt erhalten. Du kannst erneut bestätigen.';}
+   finally{sketchBusy=false;['confirmSketch','refineSketch','retrySketch','cancelSketch','applySketchDimensions'].forEach(id=>$('#'+id).disabled=false);}
+   return;
+ }
+ applyDimensionEdits();
+ if((sketch.analysis?.confirmation_questions||[]).length)return alert('Bitte bestätige zuerst die noch unklaren Angaben.');
+ sketch.confirmedAt=new Date().toISOString();project.sketches=project.sketches||[];project.sketches.push(sketch);mergeSketchIntoAnalysis(sketch);project.projectDirty=true;project.chat=project.chat||[];project.chat.push({role:'assistant',text:'Skizze übernommen: '+(sketch.analysis?.summary||'Die erkannten Maße und Angaben sind jetzt Teil des Projektstands.')});
+ pendingSketch=null;renderRecord();await saveCurrent(true);returnFromSketch();
 };
-$('#retrySketch').onclick=()=>{pendingSketch=null;show(sketchReturnScreen)};
-$('#cancelSketch').onclick=()=>{pendingSketch=null;show(sketchReturnScreen)};
-['sketchInputPhotos'].forEach(id=>$('#'+id).onchange=e=>startSketch(e.target.files?.[0],'photos'));
-// Startskizzen sind zunächst unbestätigte Bildvorlagen. Die ausführliche Skizzenauswertung bleibt im Werkstatt-Talk und Projektbereich erhalten.
-['recordSketchCamera','recordSketchLibrary','talkSketchInput'].forEach(id=>$('#'+id).onchange=e=>startSketch(e.target.files?.[0],'record'));
+$('#retrySketch').onclick=()=>{if(sketchBusy)return;pendingSketch=null;returnFromSketch();};
+$('#cancelSketch').onclick=()=>{if(sketchBusy)return;pendingSketch=null;returnFromSketch();};
+['sketchInputPhotos','recordSketchCamera','recordSketchLibrary','talkSketchInput','talkSketchCamera'].forEach(id=>$('#'+id).onchange=e=>{const file=e.target.files?.[0];e.target.value='';startSketch(file,id==='sketchInputPhotos'?'photos':'record');});
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-review-sketch]');if(!b||sketchBusy||busy||reconstructionBusy)return;const sketch=current.sketches?.[Number(b.dataset.reviewSketch)];if(sketch?.dataUrl)startSketch(null,'record',sketch);});
 
 const FREE_WORKSHOP_MODE='dev41-free-talk-v1';
 function freeWorkshopActive(project){return !cHas(project);}
-function freeWorkshopOptions(project){return freeWorkshopActive(project)?{workshopDialogueMode:FREE_WORKSHOP_MODE}:{};}
+function freeWorkshopOptions(project){return freeWorkshopActive(project)?{workshopDialogueMode:FREE_WORKSHOP_MODE,sketchWorkflow:1}:{};}
+function validSketchRequest(response){const p=response?.sketch_request?.prompt;return typeof p==='string'&&p.trim()?{prompt:p.trim()}:null;}
+function renderSketchRequest(){const box=$('#projectSketchRequest');if(!box)return;const req=current.sketchRequest;box.innerHTML=req&&!cHas(current)?'<section class="notice"><strong>Eine Skizze hilft uns weiter</strong><p>'+escGerman(req.prompt)+'</p><p class="hint">Eine einfache Freihandskizze genügt. Beschrifte Bauteile, Anschlüsse und bekannte Maße; kein Maßstab nötig.</p><div class="composerActions"><label class="button secondary small" for="talkSketchCamera">Skizze fotografieren</label><label class="button secondary small" for="talkSketchInput">Skizze auswählen</label></div></section>':'';}
 function checkFreeWorkshopResponse(response,project){if(freeWorkshopActive(project)&&response?.workshopDialogueMode!==FREE_WORKSHOP_MODE)throw Error('Der neue freie Dialogmodus ist auf dem Entwickler-Server noch nicht verfügbar. Die bisherige Planung wurde nicht überschrieben.');}
-function talkVisibleQuestions(project){return (project.analysis?.unknown||[]).slice(0,freeWorkshopActive(project)?1:3);}
+function talkVisibleQuestions(project){return project.sketchRequest&&!cHas(project)?[]:(project.analysis?.unknown||[]).slice(0,freeWorkshopActive(project)?1:3);}
 
 async function analyze(fromDetail=false){
   const entry=!fromDetail&&$('.screen.active')?.id==='develop';
@@ -1044,7 +1086,7 @@ async function analyze(fromDetail=false){
     const knowledge=wdKnowledge(project)+(rawSketches.length?'\nBildnummer(n) '+rawSketches.join(', ')+' sind Skizzen als unbestätigte Vorlagen. Maße oder Details daraus sind nicht automatisch bestätigt.':'');
     const r=await secureFetch(API+'/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:project.photos.map(p=>p.dataUrl),knowledge,previousState:project.analysis,chat:project.chat,round:project.round,profile:projectProfile(project),sketches:sketchContext()})});
     if(!r.ok)throw Error(await r.text());const analysis=await r.json();if(current!==project)return;checkFreeWorkshopResponse(analysis,project);
-    project.analysis=analysis;project.round++;$('#bar').style.width='100%';
+    project.analysis=analysis;project.sketchRequest=validSketchRequest(analysis);project.round++;$('#bar').style.width='100%';
     if(entry){
       const initial=project.knowledge|| (rawSketches.length?'Ich möchte mit meiner Skizze beginnen.':'Ich möchte mit meinem Foto beginnen.');
       if(!project.chat.length)project.chat.push({role:'user',text:initial,photoIds:project.photos.map(p=>p.id)});
@@ -3721,7 +3763,7 @@ function wdCutlistForProject(project=current){
 }
 function wdKnowledge(project){
  if(project?.construction)return constructionKnowledge(project.construction);
- if(!project.woodDrawing)return project.knowledge||'';
+ if(!project.woodDrawing||(!cHas(project)&&drawingStatus(project)==='stale'))return project.knowledge||'';
  const m=buildDrawing(project.woodDrawing.params);
  if(!m.ok)return project.knowledge||'';
  const p=m.p,f=drawingFormat;
@@ -4476,7 +4518,7 @@ function updateProjectTabs(){
 function renderProjectDrawingAction(){
  const box=$('#projectDrawingAction');if(!box)return;
  if(cHas(current)||current.drawingEntry==='construction'){box.innerHTML='';return;}
- const offer=projectDrawingOffer(current),has=!!(current.woodDrawing||current.projectDrawingPreview),stale=has&&(current.projectDrawingPreview?!currentPreview(current):drawingStatus(current)==='stale');
+ const offer=projectDrawingOffer(current),has=!!(current.woodDrawing||current.projectDrawingPreview);if(current.sketchRequest&&!has){box.innerHTML='';return;}const stale=has&&(current.projectDrawingPreview?!currentPreview(current):drawingStatus(current)==='stale');
  if(!offer?.ready&&!has){
    box.innerHTML=current.analysis?.stateVersion===2&&!current.analysis?.unknown?.length?'<div class="notice"><strong>Werkzeichnung</strong><p>'+(offer?'Die passende Vorlage benötigt noch eindeutig zugeordnete Maße. Kläre diese im Werkstatt-Talk.':'Für diese Konstruktion ist noch keine passende, geprüfte Zeichnungsfunktion verfügbar.')+'</p>'+(offer?.proposal?.conflicts?.length?'<p>'+esc(offer.proposal.conflicts.map(x=>{const labels={cordHoleDiameter:'Durchmesser der Stropp-Durchgangsbohrung',cordDiameter:'Stroppdurchmesser',firstCenter:'Abstand Wange bis erste Bohrungsmitte',holeCenterDepth:'Tiefenlage der Sacklochreihe',sidePart:'Maße der Seitenwangen',railPart:'Maße der oberen Traverse',shelfPart:'Maße der Ablage'};return labels[x.key]||DRAWING_FIELDS.find(f=>f[0]===x.key)?.[1]||x.label;}).join(', '))+'</p>':'')+'</div>':'';
    return;
@@ -4484,8 +4526,8 @@ function renderProjectDrawingAction(){
  box.innerHTML='<div class="card"><strong>'+ (stale?'Werkzeichnung · Aktualisierung erforderlich':has?'Werkzeichnung':'Nächster Schritt')+'</strong><p>'+(stale?'Die bisherige Zeichnung bleibt erhalten.':has?'Die Zeichnung kann weiter geprüft werden.':'Die zugeordneten Projektmaße reichen für '+(offer.complete?'einen Zeichnungsentwurf.':'eine vorläufige Darstellung der Grundgeometrie.'))+'</p><button class="primary" type="button" id="projectCreateDrawing" '+(busy||reconstructionBusy?'disabled':'')+'>'+(has?(stale&&offer?.ready?'Werkzeichnung aktualisieren':'Werkzeichnung ansehen'):'Werkzeichnung anfertigen')+'</button></div>';
 }
 async function createProjectDrawing(){
- if(busy||reconstructionBusy||wdSaving)return;
- const project=current,offer=projectDrawingOffer(project);
+ if(busy||reconstructionBusy||wdSaving||sketchBusy)return;
+ const project=current,offer=projectDrawingOffer(project);if(project.sketchRequest&&!project.woodDrawing&&!project.projectDrawingPreview)return;
  if(!offer?.ready||((project.woodDrawing||project.projectDrawingPreview)&&(project.projectDrawingPreview?!!currentPreview(project):drawingStatus(project)!=='stale'))){if(project.woodDrawing||project.projectDrawingPreview)switchTab('woodDrawingPane');return;}
  const prior={woodDrawing:project.woodDrawing,woodDrawingDraft:project.woodDrawingDraft,woodDrawingChoosing:project.woodDrawingChoosing,projectDrawingPreview:project.projectDrawingPreview,drawingHandoffNotes:project.drawingHandoffNotes,woodDrawingImportStamp:project.woodDrawingImportStamp};
  if(offer.complete&&offer.full.ok){
@@ -4526,7 +4568,7 @@ if(refreshBtn){
     : 'Mein Projekt neu erstellen';
 }
   const generatedTitle=r.title||current.analysis?.object||current.title||'Projekt';
-  const generatedSummary=r.summary||current.analysis?.summary||'';
+  const generatedSummary=(current.projectDirty&&current.analysis?.summary)||r.summary||current.analysis?.summary||'';
   $('#recordTitle').textContent=current.customTitle||generatedTitle;
   $('#recordSummary').textContent=germanDisplayText(projectSummary(current));
   const titleEdit=$('#projectTitleEdit'),descEdit=$('#projectDescriptionEdit');
@@ -4567,7 +4609,7 @@ function captureOpenAnswerDrafts(project=current){
  $$('.openAnswer').forEach(el=>{const question=questions[Number(el.dataset.i)];if(!question)return;const index=drafts.findIndex(x=>x.question===question),value={question,answer:el.value};if(index<0)drafts.push(value);else drafts[index]=value});
  project.openAnswerDrafts=drafts.filter(x=>x.answer.trim());
 }
-function renderTalk(){const log=$('#chatLog');log.innerHTML=current.chat.length?current.chat.map(m=>`<div class="chatmsg ${m.role==='assistant'?'ai':''}"><div class="chatname">${m.role==='assistant'?"look, talk ’n build":"Du"}</div><div>${(m.role==='assistant'?escGerman(m.text):esc(m.text)).replace(/\n/g,'<br>')}</div>${m.photoIds?.length?`<div class="photoStrip">${m.photoIds.map(id=>{const p=current.photos.find(x=>x.id===id);return p?`<img src="${p.dataUrl}" alt="Talk-Foto">`:''}).join('')}</div>`:''}${calcView(m.calculation)}${m.drawingChange?'<button class="ghost" data-talk-drawing>Werkzeichnung ansehen</button>':''}</div>`).join(''):'<p>Noch kein Werkstattgespräch. Stell eine Frage – oder antworte mit Text, Foto oder beidem.</p>';const u=talkVisibleQuestions(current),box=$('#editableOpen');box.innerHTML=u.length?u.map((q,i)=>`<div class="status"><span class="dot unknown"></span><div style="width:100%"><strong>${escGerman(q)}</strong><input class="openAnswer" data-i="${i}" value="${esc((current.openAnswerDrafts||[]).find(x=>x.question===q)?.answer||'')}" ${busy?'readonly aria-busy="true"':''} style="margin-top:7px" placeholder="Antwort optional …"><button type="button" class="ghost deferOpen" data-open="${i}" ${busy?'disabled':''}>Später klären</button></div></div>`).join('')+'<button class="secondary" id="acceptOpenAnswers">Ausgefüllte Antworten übernehmen</button>':`<div class="ok notice">${current.analysis?.deferred?.length?'Planung vorerst abgeschlossen. Die vorgemerkten Punkte klärst Du später.':'Keine offenen Punkte.'}</div>`;box.innerHTML+=deferredPanel();$$('.openAnswer').forEach(el=>el.oninput=()=>captureOpenAnswerDrafts());gallery($('#pendingTalkPhotos'),pendingTalkPhotos);renderProjectDrawingAction()}
+function renderTalk(){const log=$('#chatLog');log.innerHTML=current.chat.length?current.chat.map(m=>`<div class="chatmsg ${m.role==='assistant'?'ai':''}"><div class="chatname">${m.role==='assistant'?"look, talk ’n build":"Du"}</div><div>${(m.role==='assistant'?escGerman(m.text):esc(m.text)).replace(/\n/g,'<br>')}</div>${m.photoIds?.length?`<div class="photoStrip">${m.photoIds.map(id=>{const p=current.photos.find(x=>x.id===id);return p?`<img src="${p.dataUrl}" alt="Talk-Foto">`:''}).join('')}</div>`:''}${m.sketchIds?.length?`<div class="photoStrip">${m.sketchIds.map(id=>{const sk=current.sketches?.find(x=>x.id===id);return sk?`<img src="${esc(sk.dataUrl)}" alt="Bestätigte Werkstattskizze">`:''}).join('')}</div>`:''}${calcView(m.calculation)}${m.drawingChange?'<button class="ghost" data-talk-drawing>Werkzeichnung ansehen</button>':''}</div>`).join(''):'<p>Noch kein Werkstattgespräch. Stell eine Frage – oder antworte mit Text, Foto oder beidem.</p>';const u=talkVisibleQuestions(current),box=$('#editableOpen');box.innerHTML=u.length?u.map((q,i)=>`<div class="status"><span class="dot unknown"></span><div style="width:100%"><strong>${escGerman(q)}</strong><input class="openAnswer" data-i="${i}" value="${esc((current.openAnswerDrafts||[]).find(x=>x.question===q)?.answer||'')}" ${busy?'readonly aria-busy="true"':''} style="margin-top:7px" placeholder="Antwort optional …"><button type="button" class="ghost deferOpen" data-open="${i}" ${busy?'disabled':''}>Später klären</button></div></div>`).join('')+'<button class="secondary" id="acceptOpenAnswers">Ausgefüllte Antworten übernehmen</button>':current.sketchRequest?'':`<div class="ok notice">${current.analysis?.deferred?.length?'Planung vorerst abgeschlossen. Die vorgemerkten Punkte klärst Du später.':'Keine offenen Punkte.'}</div>`;box.innerHTML+=deferredPanel();$$('.openAnswer').forEach(el=>el.oninput=()=>captureOpenAnswerDrafts());gallery($('#pendingTalkPhotos'),pendingTalkPhotos);renderSketchRequest();renderProjectDrawingAction()}
 
 let mediaRecorder=null,speechRecording=false,speechChunks=[],speechStream=null,speechTimer=null,speechStartedAt=0;
 let speechTarget=null,speechSelStart=null,speechSelEnd=null,lastEditableTarget=null;
@@ -4674,8 +4716,8 @@ $('#developSpeech').onclick=()=>{if(!speechRecording){$('#developText').focus();
 if($('#backFloatBtn'))$('#backFloatBtn').onclick=goBackView;
 let busy=false;
 document.addEventListener('click',e=>{if(e.target?.closest?.('[data-talk-drawing]'))switchTab('woodDrawingPane')});
-function setTalkBusy(on){busy=on;if(on&&speechRecording)stopSpeech();const w=$('#talkWorking'),send=$('#sendChat'),accept=$('#acceptOpenAnswers'),speech=$('#speechBtn'),speechFloat=$('#speechFloatBtn');if(w)w.classList.toggle('on',on);if(send){send.disabled=on;send.textContent=on?'Wird geprüft …':'Beitrag senden'}if(accept)accept.disabled=on;$$('.reopenDeferred,.deferOpen').forEach(el=>el.disabled=on);$$('.openAnswer').forEach(el=>el.readOnly=on);if(speech)speech.disabled=on;if(speechFloat)speechFloat.disabled=on;['talkCameraInput','talkLibraryInput'].forEach(id=>$('#'+id).disabled=on);const create=$('#projectCreateDrawing');if(create)create.disabled=on}
-async function talk({openAnswers=[],message=null,reopenQuestion=null}={}){if(cHas(current))return cTalk({openAnswers,message,reopenQuestion});if(busy||reconstructionBusy)return;const project=current;const t=message===null?$('#chatInput').value.trim():String(message).trim(),pics=message===null?[...pendingTalkPhotos]:[];if(!t&&!pics.length&&!openAnswers.length)return alert('Bitte Text, Foto oder Antwort ergänzen.');const photoIds=pics.map(p=>p.id);if(pics.length){project.photos.push(...pics);pendingTalkPhotos=[];renderAllPhotos()}captureOpenAnswerDrafts(project);project.projectDirty=true;const answerText=openAnswers.map(x=>x.question+'\nDeine Antwort: '+x.answer).join('\n\n');const userText=[t,answerText].filter(Boolean).join('\n\n')||(pics.length?'Foto als Antwort hinzugefügt.':'Antworten zu offenen Punkten.');project.chat.push({role:'user',text:userText,photoIds});const drawingChange=wdApplyTalkDrawing(project,userText);if(message===null)$('#chatInput').value='';autoGrowChatInput();setTalkBusy(true);renderTalk();setTalkBusy(true);try{const r=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:project.photos.map(p=>p.dataUrl),knowledge:wdKnowledge(project),analysis:project.analysis||{},chat:project.chat,openAnswers,reopenQuestion,profile:projectProfile(project),sketches:sketchContext(),purchasedParts:project.purchasedParts||[]})});if(!r.ok)throw Error(await r.text());const d=await r.json();checkFreeWorkshopResponse(d,project);if(d.analysis?.stateVersion!==2||d.analysis?.deferralVersion!==1)throw Error('Entwickler-Server benötigt dev17; bisherige Projektdaten bleiben erhalten.');project.stateHistory=[...(project.stateHistory||[]),{analysis:project.analysis,at:new Date().toISOString()}].slice(-10);project.analysis=d.analysis;project.openAnswerDrafts=(project.openAnswerDrafts||[]).filter(draft=>!openAnswers.some(sent=>sent.question===draft.question&&sent.answer===draft.answer.trim()));if(Array.isArray(d.purchased_parts_updates))mergePurchasedParts(d.purchased_parts_updates,project);project.chat.push({role:'assistant',text:d.reply||'Projektstand aktualisiert.',calculation:d.calculation||null});if(project.reconstruction?.decision_support)project.reconstruction.decision_support=[];project.projectDirty=true;if(current===project)switchTab('talkPane')}catch(e){alert('Werkstatt-Talk fehlgeschlagen: '+e.message)}finally{wdFinalizeTalkDrawing(project,drawingChange);if(current===project)renderRecord();try{await dbPutProject(project);await updateSaved()}catch(e){alert('Gespräch konnte nicht gespeichert werden. Bitte erneut speichern.')}setTalkBusy(false)}}
+function setTalkBusy(on){busy=on;if(on&&speechRecording)stopSpeech();const w=$('#talkWorking'),send=$('#sendChat'),accept=$('#acceptOpenAnswers'),speech=$('#speechBtn'),speechFloat=$('#speechFloatBtn');if(w)w.classList.toggle('on',on);if(send){send.disabled=on;send.textContent=on?'Wird geprüft …':'Beitrag senden'}if(accept)accept.disabled=on;$$('.reopenDeferred,.deferOpen').forEach(el=>el.disabled=on);$$('.openAnswer').forEach(el=>el.readOnly=on);if(speech)speech.disabled=on;if(speechFloat)speechFloat.disabled=on;['talkCameraInput','talkLibraryInput','talkSketchInput','talkSketchCamera'].forEach(id=>$('#'+id).disabled=on);const create=$('#projectCreateDrawing');if(create)create.disabled=on}
+async function talk({openAnswers=[],message=null,reopenQuestion=null}={}){if(sketchBusy)return;if(cHas(current))return cTalk({openAnswers,message,reopenQuestion});if(busy||reconstructionBusy)return;const project=current;const t=message===null?$('#chatInput').value.trim():String(message).trim(),pics=message===null?[...pendingTalkPhotos]:[];if(!t&&!pics.length&&!openAnswers.length)return alert('Bitte Text, Foto oder Antwort ergänzen.');const photoIds=pics.map(p=>p.id);if(pics.length){project.photos.push(...pics);pendingTalkPhotos=[];renderAllPhotos()}captureOpenAnswerDrafts(project);project.projectDirty=true;const answerText=openAnswers.map(x=>x.question+'\nDeine Antwort: '+x.answer).join('\n\n');const userText=[t,answerText].filter(Boolean).join('\n\n')||(pics.length?'Foto als Antwort hinzugefügt.':'Antworten zu offenen Punkten.');project.chat.push({role:'user',text:userText,photoIds});const drawingChange=wdApplyTalkDrawing(project,userText);if(message===null)$('#chatInput').value='';autoGrowChatInput();setTalkBusy(true);renderTalk();setTalkBusy(true);try{const r=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:project.photos.map(p=>p.dataUrl),knowledge:wdKnowledge(project),analysis:project.analysis||{},chat:project.chat,openAnswers,reopenQuestion,profile:projectProfile(project),sketches:sketchContext(),purchasedParts:project.purchasedParts||[]})});if(!r.ok)throw Error(await r.text());const d=await r.json();checkFreeWorkshopResponse(d,project);if(d.analysis?.stateVersion!==2||d.analysis?.deferralVersion!==1)throw Error('Entwickler-Server benötigt dev17; bisherige Projektdaten bleiben erhalten.');project.stateHistory=[...(project.stateHistory||[]),{analysis:project.analysis,at:new Date().toISOString()}].slice(-10);project.analysis=d.analysis;project.sketchRequest=validSketchRequest(d);project.openAnswerDrafts=(project.openAnswerDrafts||[]).filter(draft=>!openAnswers.some(sent=>sent.question===draft.question&&sent.answer===draft.answer.trim()));if(Array.isArray(d.purchased_parts_updates))mergePurchasedParts(d.purchased_parts_updates,project);project.chat.push({role:'assistant',text:d.reply||'Projektstand aktualisiert.',calculation:d.calculation||null});if(project.reconstruction?.decision_support)project.reconstruction.decision_support=[];project.projectDirty=true;if(current===project)switchTab('talkPane')}catch(e){alert('Werkstatt-Talk fehlgeschlagen: '+e.message)}finally{wdFinalizeTalkDrawing(project,drawingChange);if(current===project)renderRecord();try{await dbPutProject(project);await updateSaved()}catch(e){alert('Gespräch konnte nicht gespeichert werden. Bitte erneut speichern.')}setTalkBusy(false)}}
 document.addEventListener('click',e=>{const button=e.target.closest?.('.deferOpen');if(!button||busy||reconstructionBusy)return;const question=current.analysis?.unknown?.[Number(button.dataset.open)];if(question)talk({openAnswers:[{question,answer:'Wird später geklärt.'}],message:''})});
 document.addEventListener('click',e=>{const button=e.target.closest?.('.reopenDeferred');if(!button||busy||reconstructionBusy)return;const item=deferredItems(current.analysis?.deferred)[Number(button.dataset.deferred)];if(item)talk({message:'Ich möchte diesen vorgemerkten Punkt erneut besprechen: '+item.question,reopenQuestion:item.question})});
 document.addEventListener('click',e=>{if(e.target?.closest?.('#projectCreateDrawing,[data-refresh-project-drawing]'))createProjectDrawing();if(e.target?.closest?.('[data-return-talk]'))switchTab('talkPane');});
