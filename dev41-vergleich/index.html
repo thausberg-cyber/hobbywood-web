@@ -65,6 +65,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 #developGo{background:#365443}#developGo:disabled{opacity:.55;cursor:default}
 body:has(#develop.active) #speechFloatBtn{display:none}
 @media(max-width:420px){.entryMedia{gap:6px}.entryMediaButton{font-size:12px}}
+.tab:disabled{opacity:.42;cursor:default;background:var(--accent2);color:var(--muted)}.tab:disabled:hover{background:var(--accent2)}#projectDrawingAction:empty{display:none}
 </style>
 </head>
 <body>
@@ -201,7 +202,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
     </aside>
     <div class="workWindow" id="workWindow">
       <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-pane="overview">Mein Projekt</button><button class="tab" data-pane="photosPane">Fotos</button><button class="tab" data-pane="sketchPane">Skizzen</button><button class="tab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-pane="tools">Werkzeug</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-pane="safety">Hinweise</button></div>
-      <div id="talkPane" class="pane on"><div class="card"><div id="chatLog"></div><h3>Noch offen</h3><div id="editableOpen"></div></div>
+      <div id="talkPane" class="pane on"><div class="card"><div id="chatLog"></div><h3>Noch offen</h3><div id="editableOpen"></div><div id="projectDrawingAction"></div></div>
         <div class="talkComposer"><textarea id="chatInput" placeholder="Frag mich etwas, lass etwas berechnen, korrigiere Maße oder diskutiere eine andere Lösung …"></textarea><div id="pendingTalkPhotos" class="photoStrip"></div><div class="composerActions"><button class="secondary small" id="speechBtn" type="button">🎙 Sprechen</button><label class="button secondary small" for="talkCameraInput">Foto aufnehmen</label><input class="hidden" id="talkCameraInput" type="file" accept="image/*" capture="environment" multiple><label class="button secondary small" for="talkLibraryInput">Aus Mediathek auswählen</label><input class="hidden" id="talkLibraryInput" type="file" accept="image/*" multiple><label class="button ghost small" for="talkSketchInput">Skizze ergänzen</label><input class="hidden" id="talkSketchInput" type="file" accept="image/*"><button class="primary small" id="sendChat">Beitrag senden</button></div><div id="speechStatus" class="speechStatus"><span class="speechDot" aria-hidden="true"></span><span id="speechStatusText">Ich höre zu …</span></div><div id="talkWorking" class="talkWorking"><span class="spinner" aria-hidden="true"></span><span>Ich schaue mir das an …</span></div><div class="hint">Sprechen, tippen, Foto oder Skizze – vor dem Senden bleibt alles editierbar.</div></div>
       </div>
       <div id="overview" class="pane"><div class="card" id="overviewBox"></div><button class="secondary" id="refreshProject">Mein Projekt erstellen</button></div>
@@ -2985,6 +2986,7 @@ function buildDrawing(input){
  const errors=[],warnings=[],p={};
  for(const [key,label] of DRAWING_FIELDS){p[key]=drawingNumber(input?.[key]);if(!Number.isFinite(p[key])||p[key]<0||p[key]>10000)errors.push(label+': gültigen Wert zwischen 0 und 10000 eingeben.');}
  if(errors.length)return {ok:false,errors,warnings};
+ p.cordHoleDiameter=input?.cordHoleDiameter==null||input.cordHoleDiameter===''?p.cordDiameter:drawingNumber(input.cordHoleDiameter);if(!Number.isFinite(p.cordHoleDiameter)||p.cordHoleDiameter<p.cordDiameter)errors.push('Durchgangsbohrung muss mindestens dem Stroppdurchmesser entsprechen.');
  const positive=['width','height','depth','thickness','railHeight','pocketDiameter','pocketDepth','dowelDiameter','dowelLength','dowelEdge','faceDepth','cordDiameter'];
  for(const k of positive)if(p[k]<=0)errors.push(DRAWING_FIELDS.find(f=>f[0]===k)[1]+': muss größer als null sein.');
  if(!Number.isSafeInteger(p.count)||p.count<1||p.count>12)errors.push('Anzahl: ganze Zahl von 1 bis 12 eingeben.');
@@ -3001,7 +3003,7 @@ function buildDrawing(input){
  if(edgeInsertion<=0||2*edgeDepth>=clear)errors.push('Dübellänge oder Kantenbohrtiefe passt nicht zur Bauteillänge.');
  if(2*p.dowelEdge>=Math.min(shelfDepth,p.railHeight)||p.dowelEdge<p.dowelDiameter/2)errors.push('Dübel-Kantenabstand erlaubt keine zwei getrennten Bohrungen.');
  if(p.bottomOffset+p.thickness>=railBottom)errors.push('Boden und Rücksteg überlagern sich in dieser Konstruktion.');
- if(p.cordHeight-p.cordDiameter/2<=p.bottomOffset+p.thickness||p.cordHeight+p.cordDiameter/2>=p.height||p.cordFront<p.cordDiameter/2||p.cordFront+p.cordDiameter/2>=shelfDepth)errors.push('Stroppbohrung liegt außerhalb des vorgesehenen Bereichs.');
+ if(p.cordHeight-p.cordHoleDiameter/2<=p.bottomOffset+p.thickness||p.cordHeight+p.cordHoleDiameter/2>=p.height||p.cordFront<p.cordHoleDiameter/2||p.cordFront+p.cordHoleDiameter/2>=shelfDepth)errors.push('Stroppbohrung liegt außerhalb des vorgesehenen Bereichs.');
  if(p.depth-p.cordFront-p.cordDiameter/2<p.thickness&&p.cordHeight+p.cordDiameter/2>railBottom&&p.cordHeight-p.cordDiameter/2<p.height-p.railTopOffset)errors.push('Stropp und Rücksteg überschneiden sich. Lage der Stroppbohrung ändern.');
  if(p.cordFront-p.cordDiameter/2<p.thickness)warnings.push('Stropp liegt nah an der Vorderkante. Randabstand prüfen.');
  if(p.thickness-p.pocketDepth<6)warnings.push('Unter den Sacklöchern verbleiben weniger als 6 mm Holz.');
@@ -3048,7 +3050,7 @@ function drawingPages(model,{title='Werkzeichnung',status='Entwurf - Maße noch 
  if(model.kind==='carcass-v1')return corpusDrawingPages(model,{title,status});
  if(model.kind==='bread-frame-v1')return frameDrawingPages(model,{title,status});
  if(!model.ok)throw Error(model.errors.join('\n'));
- const {p,clear:L,shelfDepth:D,railBottom,positions,parts,margin,edgeDepth,edgeInsertion,scale:s}=model;
+ const {p,clear:L,shelfDepth:D,railBottom,positions,parts,margin,edgeDepth,edgeInsertion,scale:s}=model;const geometryOnly=!!model.geometryOnly;
  const {f,e,n,line,text,rect,circle,cross,dh,dv,warn}=svgTools();
  const ratio=s===1?'1:1':`1:${f(1/s)}`;
  const frame=(page,name,body)=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="${e(name)}"><style>text{font-family:Arial,sans-serif;font-size:2.6px;fill:#111;stroke:none}line,path,rect,circle{stroke:#111;stroke-width:.25;fill:none}.body{stroke-width:.5}.hidden{stroke-dasharray:2 1}.axis{stroke-dasharray:5 1 1 1;stroke-width:.18}.bold{font-weight:700}.small{font-size:2.1px}.measure{paint-order:stroke;stroke:white;stroke-width:1.2px;stroke-linejoin:round;fill:#111}.white{fill:white}.hatch{fill:url(#hatch)}.warning{fill:#fff}</style><defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M -1 1 L 1 -1 M 0 4 L 4 0 M 3 5 L 5 3"/></pattern></defs>${rect(6,5,285,200)}${text(11,12,'look, talk ’n build','bold')}${text(286,12,`A4 quer · Blatt ${page}/2`,'small','end')}${text(11,20,name,'bold')}${line(6,24,291,24)}${body}${line(6,200,291,200)}${text(11,204,'Alle Maße in mm · Druck: 100 % / Originalgröße','small')}${text(286,204,'Entwurf · DIN-919-Abgleich offen','small','end')}</svg>`;
@@ -3061,25 +3063,25 @@ function drawingPages(model,{title='Werkzeichnung',status='Entwurf - Maße noch 
  body+=rect(fx,top,t,p.height*s,'body')+rect(fx+(p.width-p.thickness)*s,top,t,p.height*s,'body');
  body+=rect(fx+t,by-(p.bottomOffset+p.thickness)*s,L*s,t,'body')+rect(fx+t,by-(p.height-p.railTopOffset)*s,L*s,p.railHeight*s,'body');
  body+=line(fx+t,by-(p.cordHeight+p.cordDiameter/2)*s,fx+(p.width-p.thickness)*s,by-(p.cordHeight+p.cordDiameter/2)*s)+line(fx+t,by-(p.cordHeight-p.cordDiameter/2)*s,fx+(p.width-p.thickness)*s,by-(p.cordHeight-p.cordDiameter/2)*s);
- for(const x of [fx+t,fx+(p.width-p.thickness)*s])for(const z of [p.bottomOffset+p.thickness/2,railBottom+p.dowelEdge,railBottom+p.railHeight-p.dowelEdge])body+=joint(x,by-z*s,x===fx+t?1:-1);
+ if(!geometryOnly)for(const x of [fx+t,fx+(p.width-p.thickness)*s])for(const z of [p.bottomOffset+p.thickness/2,railBottom+p.dowelEdge,railBottom+p.railHeight-p.dowelEdge])body+=joint(x,by-z*s,x===fx+t?1:-1);
  body+=dh(fx,fx+p.width*s,top,36,f(p.width))+dh(fx+t,fx+(p.width-p.thickness)*s,by,135,`${f(L)} licht`)+dv(top,by,fx,12,f(p.height));
  body+=text(fx,top-3,`VORDERANSICHT · M ${ratio}`,'bold');
  // Left view: rear on left, front on right.
  body+=rect(side,top,p.depth*s,p.height*s,'body')+rect(side,by-(p.bottomOffset+p.thickness)*s,D*s,t,'hidden')+rect(side,by-(p.height-p.railTopOffset)*s,t,p.railHeight*s,'hidden');
- for(const [d,z] of [[p.frontSetback+p.dowelEdge,p.bottomOffset+p.thickness/2],[p.depth-p.dowelEdge,p.bottomOffset+p.thickness/2],[p.depth-p.thickness/2,railBottom+p.dowelEdge],[p.depth-p.thickness/2,railBottom+p.railHeight-p.dowelEdge]]){
+ if(!geometryOnly)for(const [d,z] of [[p.frontSetback+p.dowelEdge,p.bottomOffset+p.thickness/2],[p.depth-p.dowelEdge,p.bottomOffset+p.thickness/2],[p.depth-p.thickness/2,railBottom+p.dowelEdge],[p.depth-p.thickness/2,railBottom+p.railHeight-p.dowelEdge]]){
   const xx=side+(p.depth-d)*s,yy=by-z*s;body+=circle(xx,yy,p.dowelDiameter*s/2,'hidden')+cross(xx,yy,p.dowelDiameter*s/2);
  }
- body+=circle(side+(p.depth-p.cordFront)*s,by-p.cordHeight*s,p.cordDiameter*s/2)+text(side,top-3,'ANSICHT VON LINKS','bold')+dh(side,side+p.depth*s,by,138,f(p.depth));
- const depths=[0,p.dowelEdge,D-p.dowelEdge,D];for(let i=0;i<3;i++)body+=dh(side+depths[i]*s,side+depths[i+1]*s,by,129,f(depths[i+1]-depths[i]));
+ body+=circle(side+(p.depth-p.cordFront)*s,by-p.cordHeight*s,(p.cordHoleDiameter||p.cordDiameter)*s/2)+text(side,top-3,'ANSICHT VON LINKS','bold')+dh(side,side+p.depth*s,by,138,f(p.depth));
+ const depths=[0,p.dowelEdge,D-p.dowelEdge,D];if(!geometryOnly)for(let i=0;i<3;i++)body+=dh(side+depths[i]*s,side+depths[i+1]*s,by,129,f(depths[i+1]-depths[i]));
  body+=dv(by-(p.bottomOffset+p.thickness/2)*s,by,side,234,f(p.bottomOffset+p.thickness/2));
  const rz=[railBottom,railBottom+p.dowelEdge,railBottom+p.railHeight-p.dowelEdge,railBottom+p.railHeight];
- for(let i=0;i<3;i++)body+=dv(by-rz[i+1]*s,by-rz[i]*s,side,231,f(rz[i+1]-rz[i]));
+ if(!geometryOnly)for(let i=0;i<3;i++)body+=dv(by-rz[i+1]*s,by-rz[i]*s,side,231,f(rz[i+1]-rz[i]));
  // Top view, front below.
  body+=rect(fx,ty,t,p.depth*s,'body')+rect(fx+(p.width-p.thickness)*s,ty,t,p.depth*s,'body')+rect(fx+t,ty,L*s,D*s,'body')+line(fx+t,ty+t,fx+(p.width-p.thickness)*s,ty+t,'body');
  for(const pos of positions){const xx=fx+t+pos*s,yy=ty+D*s/2;body+=circle(xx,yy,p.pocketDiameter*s/2,'body')+cross(xx,yy,p.pocketDiameter*s/2);}
- for(const x of [fx+t,fx+(p.width-p.thickness)*s])for(const depth of [p.dowelEdge,D-p.dowelEdge,p.thickness/2])body+=joint(x,ty+depth*s,x===fx+t?1:-1);
+ if(!geometryOnly)for(const x of [fx+t,fx+(p.width-p.thickness)*s])for(const depth of [p.dowelEdge,D-p.dowelEdge,p.thickness/2])body+=joint(x,ty+depth*s,x===fx+t?1:-1);
  body+=text(fx,ty-3,'DRAUFSICHT','bold')+dh(fx,fx+p.width*s,ty+p.depth*s,197,f(p.width))+dv(ty,ty+p.depth*s,fx+p.width*s,227,f(p.depth));
- const notes=[`8 Dübel Ø ${f(p.dowelDiameter)} × ${f(p.dowelLength)}`,`Dübelachsen mittig: ${f(p.thickness/2)}`,`Fläche: ${f(p.faceDepth)} tief; Rest ${f(model.remaining)}`,`Kante: ${f(edgeDepth)} tief (${f(p.glueAllowance)} Leim)`,`Dübel-Kantenabstand: ${f(p.dowelEdge)}`,`Boden vorn / unten: ${f(p.frontSetback)} / ${f(p.bottomOffset)}`,`Rücksteg oben: ${f(p.railTopOffset)}; hinten bündig`,`Stropp Ø ${f(p.cordDiameter)}; Höhe ${f(p.cordHeight)}`,`Stropp: ${f(p.cordFront)} ab Vorderkante`];
+ const notes=geometryOnly?[`Boden vorn / unten: ${f(p.frontSetback)} / ${f(p.bottomOffset)}`,`Rücksteg oben: ${f(p.railTopOffset)}; hinten bündig`,`Stropp Ø ${f(p.cordDiameter)}; Bohrung Ø ${f(p.cordHoleDiameter)}`,`Stroppachse: ${f(p.cordHeight)} ab unten`, `Stropp: ${f(p.cordFront)} ab Vorderkante`,'Dübelbohrtiefen / Montage offen','Keine Fertigungsfreigabe']:[`8 Dübel Ø ${f(p.dowelDiameter)} × ${f(p.dowelLength)}`,`Dübelachsen mittig: ${f(p.thickness/2)}`,`Fläche: ${f(p.faceDepth)} tief; Rest ${f(model.remaining)}`,`Kante: ${f(edgeDepth)} tief (${f(p.glueAllowance)} Leim)`,`Dübel-Kantenabstand: ${f(p.dowelEdge)}`,`Boden vorn / unten: ${f(p.frontSetback)} / ${f(p.bottomOffset)}`,`Rücksteg oben: ${f(p.railTopOffset)}; hinten bündig`,`Stropp Ø ${f(p.cordDiameter)}; Höhe ${f(p.cordHeight)}`,`Stropp: ${f(p.cordFront)} ab Vorderkante`];
  notes.forEach((v,i)=>body+=text(side,146+i*4.5,v,'small'));
  body+=line(240,190,240+50*s,190)+line(240,188.8,240,191.2)+line(240+50*s,188.8,240+50*s,191.2)+text(240,186,`Kontrolle: 50 mm = ${f(50*s)} mm Papier`,'small');
  const first=frame(1,`Gewürzbord · Gesamtansichten · M ${ratio}`,body);
@@ -3092,7 +3094,7 @@ function drawingPages(model,{title='Werkzeichnung',status='Entwurf - Maße noch 
  const cuts=[0,...positions,L];for(let i=0;i<cuts.length-1;i++)b+=dh(hx+cuts[i]*hs,hx+cuts[i+1]*hs,hy+pd,hy+pd+11,f(cuts[i+1]-cuts[i]));
  b+=text(25,hy+pd+21,`BODEN · DRAUFSICHT · M 1:${f(1/hs)} · Endränder ${f(margin)}`,'bold');
  // Show all four shelf bores and mark only nearby volumes.
- for(const sideName of ['left','right'])for(const depth of [p.dowelEdge,D-p.dowelEdge]){
+ if(!geometryOnly)for(const sideName of ['left','right'])for(const depth of [p.dowelEdge,D-p.dowelEdge]){
   const xx=sideName==='left'?hx:hx+pw-edgeDepth*hs,yy=hy+depth*hs;
   b+=rect(xx,yy-p.dowelDiameter*hs/2,edgeDepth*hs,p.dowelDiameter*hs,'hidden');
   if(model.risk.some(r=>r.side===sideName&&r.depth===depth))b+=warn(sideName==='left'?hx-4:hx+pw+4,yy);
@@ -3109,8 +3111,7 @@ function drawingPages(model,{title='Werkzeichnung',status='Entwurf - Maße noch 
  [`${p.count} × Ø ${f(p.pocketDiameter)}; Tiefe ${f(p.pocketDepth)}`,`Freier Abstand: ${f(p.gap)}`,`Achse mittig: ${f(D/2)}`].forEach((v,i)=>b+=text(220,51+i*5,v,'small'));
  b+=text(220,80,'STÜCKLISTE · FERTIGMASSE','bold');
  parts.forEach((part,i)=>{b+=text(220,88+i*13,`${part.quantity} ${part.name}`,'bold')+text(220,93+i*13,`${f(part.length)} × ${f(part.width)} × ${f(part.thickness)}`,'small');});
- b+=text(220,133,`8 Dübel Ø ${f(p.dowelDiameter)} × ${f(p.dowelLength)}`,'small');
- b+=text(220,138,`Dübelachsen mittig: ${f(p.thickness/2)}`,'small');
+ if(!geometryOnly){b+=text(220,133,`8 Dübel Ø ${f(p.dowelDiameter)} × ${f(p.dowelLength)}`,'small');b+=text(220,138,`Dübelachsen mittig: ${f(p.thickness/2)}`,'small');}else b+=text(220,133,'Dübelbohrungen noch nicht dargestellt','small');
  if(model.risk.length){b+=rect(151,140,57,45)+warn(156,146)+text(161,147,'ACHTUNG - BOHRBEREICH','small bold');
  ['Dübelbohrung und äußeres Sackloch', 'liegen eng beieinander.', 'Positionen und Bohrtiefen einhalten.', 'Verlaufen / zu tiefes Bohren kann', 'zum Durchbruch führen.', 'Tiefenanschlag verwenden.'].forEach((v,i)=>b+=text(154,154+i*4.5,v,'small'));}
  return [first,frame(2,'Ablageboden · Bohrbild, Schnitt und Stückliste',b+'</g>')];
@@ -3707,11 +3708,12 @@ async function drawingPdfBlob(model,options={}){
 
 function wdIsCorpus(params){return ['carcass-v1','writing-carcass-v1'].includes(params?.kind)}
 // Per-project drafts retain typed values even while other panes refresh.
-function wdFields(params){if(isTrayBoard(params))return TRAY_FIELDS;if(isBoardAssembly(params))return ASSEMBLY_FIELDS;if(isSolidJoint(params))return solidFields(params);return wdIsCorpus(params)?[['jointType','Eckverbindung'],...corpusFields(params)]:params?.kind==='bread-frame-v1'?FRAME_FIELDS:DRAWING_FIELDS}
+function wdFields(params){if(isTrayBoard(params))return TRAY_FIELDS;if(isBoardAssembly(params))return ASSEMBLY_FIELDS;if(isSolidJoint(params))return solidFields(params);return wdIsCorpus(params)?[['jointType','Eckverbindung'],...corpusFields(params)]:params?.kind==='bread-frame-v1'?FRAME_FIELDS:[...DRAWING_FIELDS,['cordHoleDiameter','Stropp: Durchgangsbohrung Ø']]}
 function wdModelName(params){if(isTrayBoard(params))return 'Schneidebrett mit Auffangschale';if(isBoardAssembly(params))return 'Bauteilaufbau · Brett und Leisten';if(isSolidJoint(params))return SOLID_MODELS[params.kind].name;return params?.kind==='writing-carcass-v1'?'Schreibkorpus mit Schräge':params?.kind==='carcass-v1'?'Rechteckiger Korpus':params?.kind==='bread-frame-v1'?'Backrahmen':'Gewürzbord'}
 function wdParams(project=current){if(project?.construction)return constructionToDrawing(project.construction);return project.woodDrawingDraft||project.woodDrawing?.params||null}
 function wdCutlistForProject(project=current){
  if(project?.construction)return constructionPlan(project.construction).cutlist;
+ const preview=currentPreview(project);if(preview?.parts?.length)return preview.parts.map(p=>({part:p.name,qty:p.quantity,length_mm:p.length,width_mm:p.width,thickness_mm:p.thickness,material:'Holzart noch festlegen',direction_basis:'fiber',note:'Vorläufige Grundgeometrie – keine Fertigungsfreigabe'}));
  if(!project.woodDrawing||isSolidJoint(project.woodDrawing.params))return project.reconstruction?.cutlist||[];
  if(drawingStatus(project)==='stale')return [];
  const m=buildDrawing(project.woodDrawing.params);if(!m.ok||isBoardAssembly(m)&&!assemblyCanOutput(m))return [];
@@ -3760,13 +3762,14 @@ function wdSelectOptions(key,selected){
 function wdRender(){
  if(current?.construction)return cRender();
  const box=$('#woodDrawingBox');if(!box)return;
+ if(current.projectDrawingPreview&&!current.woodDrawingDraft&&!current.woodDrawingChoosing)return renderProjectGeometryPreview(current,box);
  let params=current.woodDrawingChoosing?null:wdParams();
  if(params&&(isTrayBoard(params)||isBoardAssembly(params))&&(params.edgeChamfer===undefined||params.edgeChamfer===null||params.edgeChamfer==='')){const inherited=drawingInheritedChamfer(current,params);if(inherited!==null){current.woodDrawingDraft={...params,edgeChamfer:inherited};params=wdParams();}}
  if(isTrayBoard(params)&&params.grooveOffset!==undefined&&Math.abs(drawingNumber(params.grooveOffset)-trayGrooveOffset(params))>1e-6){current.woodDrawingDraft={...params};delete current.woodDrawingDraft.grooveOffset;params=wdParams();}
  if(params&&['tray-board-v1','sliding-batten-v1'].includes(params.kind)&&params.gratWidth!==undefined&&drawingNumber(params.gratWidth)!==drawingNumber(params.battenThickness)){current.woodDrawingDraft={...params};delete current.woodDrawingDraft.gratWidth;params=wdParams();}
  if(isBoardAssembly(params)&&params.attachments?.some(a=>a.kind==='sliding_batten'&&a.gratWidth!==undefined&&drawingNumber(a.gratWidth)!==drawingNumber(a.cross))){current.woodDrawingDraft={...params,attachments:params.attachments.map(a=>{const v={...a};if(v.kind==='sliding_batten')delete v.gratWidth;return v;})};params=wdParams();}
  if(params?.kind==='bread-frame-v1'&&params.jointChamfer===undefined){current.woodDrawingDraft={...params,jointChamfer:params.chamfer};params=wdParams();}
- if(!params){wdRenderConstructionChooser();return;}
+ if(!params){if(current.drawingEntry==='construction'||current.woodDrawingChoosing){wdRenderConstructionChooser();return;}box.innerHTML='<h3>Werkzeichnung</h3><p>Die passende Zeichnungsfunktion wird aus dem Projektstand ausgewählt. Starte die Werkzeichnung im Werkstatt-Talk.</p>';return;}
  if(isTrayBoard(params)){wdRenderTray(params);return;}
  if(isBoardAssembly(params)){wdRenderBoardAssembly(params);return;}
  if(isSolidJoint(params)){wdRenderSolid(params);return;}
@@ -4318,10 +4321,167 @@ document.addEventListener('click',async e=>{
   const result=await cCommit(p.commands,{source:'choice',text:p.label});if(result){current.constructionProposals=[];current.chat.push({role:'user',text:'Ich übernehme den Vorschlag: '+p.label});current.chat.push({role:'assistant',text:'Übernommen: '+p.label+'. Gemeinsamer Stand '+current.construction.revision+'. Bitte die Vorschau und noch offenen Angaben prüfen.',drawingChange:true});renderRecord();await cPersist();}}
 });
 
-document.addEventListener('click',e=>{const b=e.target.closest?.('[data-c-family-legacy]');if(!b)return;resetProject('develop');renderRecord();show('record');switchTab('woodDrawingPane');wdBeginFromProject(b.dataset.cFamilyLegacy==='frame'?'bread-frame-v1':'carcass-v1');});
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-c-family-legacy]');if(!b)return;resetProject('develop');current.drawingEntry='construction';wdBeginFromProject(b.dataset.cFamilyLegacy==='frame'?'bread-frame-v1':'carcass-v1');renderRecord();show('record');switchTab('woodDrawingPane');});
 document.addEventListener('click',e=>{if(!cHas()||e.target?.id!=='applyProjectMeta')return;e.preventDefault();e.stopImmediatePropagation();current.customDescription=$('#projectDescriptionEdit').value;cCommit([{action:'set_title',value:$('#projectTitleEdit').value}]);},true);
 
 document.addEventListener('click',e=>{if(!cHas())return;const b=e.target.closest?.('.deletePurchasedPart');if(b&&current.purchasedParts?.[Number(b.dataset.i)]?.source==='construction'){e.stopImmediatePropagation();switchTab('woodDrawingPane');}},true);
+
+// Projektbezogene Zeichnungsbibliothek: ausschließlich vorhandene Modelle,
+// keine freie KI-Geometrie. Ein Treffer ist noch keine Fertigungsfreigabe.
+const PROJECT_DRAWING_LIBRARY=Object.freeze([
+ {kind:'spice-rack-v1',family:'Korpuskonstruktion',name:'Gewürzbord mit Wangen, Ablage und Rücksteg',match:/gewürz(?:bord|regal|brett)/i},
+ {kind:'writing-carcass-v1',family:'Korpuskonstruktion',name:'Schreibkorpus mit Schräge',match:/schreibkorpus/i},
+ {kind:'bread-frame-v1',family:'Rahmenkonstruktion',name:'Backrahmen',match:/backrahmen/i},
+ {kind:'carcass-v1',family:'Korpuskonstruktion',name:'Rechteckiger Plattenkorpus',match:/rechteckiger (?:platten)?korpus/i}
+]);
+function drawingTitle(project){return [project.customTitle,project.analysis?.object,project.title].filter(Boolean).join(' ');}
+function projectDrawingModel(project){
+ const existing=project.woodDrawing?.params||project.woodDrawingDraft;
+ if(existing)return {kind:existing.kind||'spice-rack-v1',name:wdModelName(existing),existing:true};
+ const title=drawingTitle(project);
+ return PROJECT_DRAWING_LIBRARY.find(x=>x.match.test(title))||null;
+}
+function rackProjectProposal(project){
+ const base=drawingImport(project,'spice-rack-v1'),values={...base.values},conflicts=[...base.conflicts],issues=[...base.issues],derived=[];
+ const facts=(project.analysis?.recognized||[]).filter(x=>typeof x==='string'&&!/\?|vorschlag|vorgeschlagen|unbestätigt|geschätzt|verworfen|stattdessen/i.test(x));
+ const user=(project.chat||[]).filter(x=>x.role==='user').map(x=>String(x.text||''));
+ const n='(\\d+(?:[.,]\\d+)?)',unit='(?:\\s*mm)?';
+ function matches(lines,pattern,convert=m=>drawingNumber(m[1])){return lines.flatMap(line=>[...line.matchAll(new RegExp(pattern,'giu'))].map(m=>({value:convert(m),source:line}))).filter(x=>x.value!==null);}
+ function read(key,pattern,convert){
+   const f=matches(facts,pattern,convert),u=matches(user,pattern,convert);
+   // Only the most recent explicit user value is eligible; current confirmed facts
+   // must agree. No assistant proposals or guessed photo dimensions.
+   const rows=[...f,...(u.length?[u.at(-1)]:[])];
+   if(key in values)rows.push({value:values[key],source:'Aktueller Zeichnungsimport'});
+   const distinct=[...new Map(rows.map(x=>[JSON.stringify(x.value),x.value])).values()];
+   if(distinct.length>1){conflicts.push({key,label:key,reason:'Maßangaben widersprechen sich.',sources:rows});delete values[key];return undefined;}
+   if(distinct.length===1){values[key]=distinct[0];return distinct[0];}
+   return undefined;
+ }
+ const part=(key,label)=>read(key,'(?:'+label+')\\s*(?:[:=]|(?:hat|haben|beträgt))?\\s*'+n+'\\s*[×x]\\s*'+n+'\\s*[×x]\\s*'+n+unit,m=>m.slice(1,4).map(drawingNumber));
+ const side=part('sidePart','Seitenwangen?|Seitenteile?'),rail=part('railPart','obere[rs]?\\s+(?:Querleiste|Traverse)|Rücksteg'),shelf=part('shelfPart','Ablage(?:boden)?');
+ function set(key,value,source){if(!Number.isFinite(value))return;if(key in values&&Math.abs(values[key]-value)>1e-7){conflicts.push({key,label:key,reason:'Bestätigte und abgeleitete Werte weichen ab.',sources:[{value:values[key],source:'Projektstand'},{value,source}]});delete values[key];return;}values[key]=value;derived.push(source);}
+ if(side&&rail&&shelf){
+   if(side[2]!==rail[2]||side[2]!==shelf[2]||rail[0]!==shelf[0])issues.push('Diese Vorlage erfordert gleiche Holzstärken und gleich lange Ablage und Traverse.');
+   else{set('width',shelf[0]+2*side[2],'Gesamtbreite aus Ablage und zwei Wangen');set('height',side[0],'Wangenlänge');set('depth',side[1],'Wangenbreite');set('thickness',side[2],'Einheitliche Holzstärke');set('railHeight',rail[1],'Breite der oberen Traverse');}
+ }
+ read('frontSetback','(?:Ablage(?:boden)?|Boden)[^.!?\\n]{0,80}(?:unten\\s+und\\s+vorne|vorn(?:e)?|Vorderkante)[^.!?\\n\\d]{0,35}'+n+'\\s*mm');
+ read('bottomOffset','(?:Ablage(?:boden)?|Boden)[^.!?\\n]{0,70}(?:unten\\s+und\\s+vorne|unten|Unterkante)[^.!?\\n\\d]{0,35}'+n+'\\s*mm');
+ if(shelf&&side&&Number.isFinite(values.frontSetback)&&Math.abs(shelf[1]-(side[1]-values.frontSetback))>1e-7)issues.push('Ablagentiefe und vorderer Rücksprung passen nicht zur Wangenbreite.');
+ read('railTopOffset','(?:Querleiste|Traverse|Rücksteg)[^.!?\\n]{0,100}(?:von oben|unter der Oberkante|oben|Oberkante)[^.!?\\n\\d]{0,30}'+n+'\\s*mm');
+ read('count','(?:Anzahl (?:der )?Gläser(?: nebeneinander)?[^\\d\\n]{0,30}(?:\\nDeine Antwort:\\s*)?|Anzahl Sacklöcher\\s*:\\s*)'+n+'\\s*(?:Stück)?');
+ // Question/answer cards carry the question followed by the user's literal answer.
+ read('count','Anzahl der Gläser nebeneinander\\s*\\nDeine Antwort:\\s*'+n);
+ read('pocketDiameter','(?:Bohrdurchmesser (?:für die )?Sacklochbohrungen|Sackloch(?:bohrungs)?durchmesser|Sackloch:\\s*Durchmesser)\\s*[:=]?\\s*(?:Ø\\s*)?'+n+'\\s*mm');
+ read('pocketDepth','(?:Tiefe der [^\\n]*?Sacklochbohrungen\\s*\\nDeine Antwort:\\s*|Sacklochtiefe\\s*[:=]?\\s*|Sackloch:\\s*Tiefe\\s*[:=]?\\s*)'+n+unit);
+ read('firstCenter','(?:Abstand lichtes Maß zwischen Wange und Bohrmitte|(?:Abstand|Randmaß)[^.!?\\n]{0,50}(?:inneren Wangenkante|Bohrungsmitte))\\s*[:=]?\\s*'+n+'\\s*mm');
+ read('gap','(?:Freier Abstand der Sacklöcher|freier Zwischenraum)\\s*[:=]?\\s*'+n+'\\s*mm');
+ const L=values.width-2*values.thickness;
+ if(Number.isFinite(values.firstCenter)&&values.count>1&&Number.isFinite(values.pocketDiameter)&&Number.isFinite(L)){
+   const pitch=(L-2*values.firstCenter)/(values.count-1);
+   set('gap',pitch-values.pocketDiameter,'Freier Bohrungsabstand aus erstem/letztem Mittelpunkt');
+   // The actual end margin is not a user-specified minimum.
+   values.actualEndMargin=values.firstCenter-values.pocketDiameter/2;
+ }
+ read('holeCenterDepth','(?:Abstand der (?:45er )?Sacklöcher zur Vorderkante der Ablage beträgt|Abstand der Bohrlochmitte zur Hinterkante Ablage\\s*=|Bohrungsmitte[^.!?\\n]{0,30}von der Vorderkante)\\s*'+n+'\\s*mm');
+ if(shelf&&Number.isFinite(values.holeCenterDepth)&&Math.abs(values.holeCenterDepth-shelf[1]/2)>1e-7)issues.push('Die vorhandene Vorlage unterstützt nur eine mittige Sacklochreihe.');
+ read('dowelPair','(?:Rund(?:holz)?dübel|Dübel)\\s*(?:Ø\\s*)?'+n+'\\s*[×x]\\s*'+n+unit,m=>m.slice(1,3).map(drawingNumber));
+ if(values.dowelPair){set('dowelDiameter',values.dowelPair[0],'Bestätigter Runddübel');set('dowelLength',values.dowelPair[1],'Bestätigter Runddübel');}
+ read('dowelEdge','(?:Pro Verbindung[^.!?\\n]{0,45}Abstand von der Außenkante|Dübelachse:\\s*Abstand zur Bauteilkante)\\s*[:=]?\\s*'+n+'\\s*mm');
+ read('cordDiameter','(?:einen\\s+|ein\\s+)?'+n+'\\s*[- ]?mm\\s*[- ]?Expanderstropp');
+ read('cordHoleDiameter','(?:Durchmesser der Durchgangsbohrungen für den [^\\n]*\\nDeine Antwort:\\s*|(?:Stroppbohrung|Durchgangsbohrung)\\s*(?:Ø|Durchmesser|:)\\s*)'+n+unit);
+ read('cordAboveShelf','Abstand Oberkante Ablage bis Mitte Bohrung\\s*[:=]?\\s*'+n+'\\s*mm');
+ read('cordFront','(?:Abstand Vorderkante Wange|Stroppachse:\\s*Abstand von vorn)\\s*[:=]?\\s*'+n+'\\s*mm');
+ read('cordLength','(?:Länge des Expanderstropps\\s*\\nDeine Antwort:\\s*|(?:Stropp|Expanderstropp)(?:länge|: Länge)\\s*[:=]?\\s*)'+n+unit);
+ if(Number.isFinite(values.cordAboveShelf)&&Number.isFinite(values.bottomOffset)&&Number.isFinite(values.thickness))set('cordHeight',values.bottomOffset+values.thickness+values.cordAboveShelf,'Stroppachse ab Wangenunterkante');
+ const params={kind:'spice-rack-v1'};for(const [k]of DRAWING_FIELDS)if(Number.isFinite(values[k]))params[k]=values[k];
+ if(Number.isFinite(values.cordHoleDiameter))params.cordHoleDiameter=values.cordHoleDiameter;
+ const notes=[];
+ if(Number.isFinite(values.cordLength)&&values.cordLength<values.width)notes.push('Stropp: '+values.cordLength+' mm ist kürzer als die Außenbreite '+values.width+' mm. Dehnung und Zugabe für die Außenknoten vor Ausführung prüfen.');
+ if(!Number.isFinite(values.holeCenterDepth))notes.push('Mittige Tiefenlage der Sacklochreihe noch bestätigen.');
+ if(!Number.isFinite(values.cordHoleDiameter))notes.push('Durchmesser der Stropp-Durchgangsbohrung noch offen.');
+ if(!Number.isFinite(values.faceDepth)||!Number.isFinite(values.glueAllowance))notes.push('Dübelbohrtiefen und Leimzugabe noch festlegen; Dübelbohrungen sind in der Grundgeometrie nicht dargestellt.');
+ if(!Number.isFinite(values.minEndMargin))notes.push('Mindest-Endrand noch nicht gesondert bestätigt; tatsächlicher Rand wird aus dem Bohrbild berechnet.');
+ return {params,conflicts,issues,notes,derived};
+}
+function rackGeometry(params){
+ const keys=['width','height','depth','thickness','frontSetback','bottomOffset','railHeight','railTopOffset','count','pocketDiameter','pocketDepth','gap','cordDiameter','cordHeight','cordFront','cordHoleDiameter'];
+ const p={...params},missing=keys.filter(k=>!Number.isFinite(p[k]));
+ if(missing.length)return {ok:false,missing,errors:[]};
+ const errors=[],warnings=[],clear=p.width-2*p.thickness,shelfDepth=p.depth-p.frontSetback,railBottom=p.height-p.railTopOffset-p.railHeight;
+ const margin=(clear-p.count*p.pocketDiameter-(p.count-1)*p.gap)/2;
+ if([p.width,p.height,p.depth,p.thickness,p.railHeight,p.pocketDiameter,p.pocketDepth,p.cordDiameter,p.cordHoleDiameter].some(x=>x<=0)||!Number.isSafeInteger(p.count)||p.count<1||p.count>12||[p.frontSetback,p.bottomOffset,p.railTopOffset,p.gap,margin].some(x=>x<0))errors.push('Grundmaße oder Bohrbild sind nicht plausibel.');
+ if(clear<=0||shelfDepth<p.pocketDiameter||p.pocketDepth>=p.thickness||railBottom<p.bottomOffset+p.thickness)errors.push('Bauteile oder Sacklöcher passen geometrisch nicht.');
+ if(p.cordHoleDiameter<p.cordDiameter||p.cordFront-p.cordHoleDiameter/2<0||p.cordFront+p.cordHoleDiameter/2>p.depth||p.cordHeight-p.cordHoleDiameter/2<p.bottomOffset+p.thickness||p.cordHeight+p.cordHoleDiameter/2>p.height)errors.push('Stroppbohrung liegt außerhalb des zulässigen Bereichs.');
+ const scale=[1,.5,.2].find(x=>p.width*x<=205&&p.height*x<=80&&p.depth*x<=45);
+ if(!scale)errors.push('Grundgeometrie passt nicht in das vorhandene A4-Layout.');
+ const positions=Array.from({length:Math.min(12,Math.max(0,Math.floor(p.count)))},(_,i)=>margin+p.pocketDiameter/2+i*(p.pocketDiameter+p.gap));
+ const parts=[{name:'Seitenteil',quantity:2,length:p.height,width:p.depth,thickness:p.thickness},{name:'Ablageboden',quantity:1,length:clear,width:shelfDepth,thickness:p.thickness},{name:'Rücksteg',quantity:1,length:clear,width:p.railHeight,thickness:p.thickness}];
+ return {ok:!errors.length,geometryOnly:true,p,clear,shelfDepth,railBottom,margin,positions,parts,scale,errors,warnings,risk:[],missing:[]};
+}
+function projectDrawingOffer(project){
+ if(cHas(project)||project.drawingEntry==='construction')return null;
+ const existing=project.woodDrawing?.params||project.woodDrawingDraft;
+ const model=projectDrawingModel(project);
+ if(!model)return null;
+ if(model.kind==='spice-rack-v1'){
+   const proposal=rackProjectProposal(project);
+   const full=buildDrawing(proposal.params);
+   const geometry=rackGeometry(proposal.params);
+   const blocked=proposal.conflicts.length||proposal.issues.length;
+   return {model,proposal,full,geometry,ready:!blocked&&(geometry.ok||full.ok),complete:!blocked&&full.ok&&Number.isFinite(proposal.params.cordHoleDiameter)};
+ }
+ if(existing&&!PROJECT_DRAWING_LIBRARY.some(x=>x.kind===model.kind))return null;
+ const proposal=drawingImport(project,model.kind),params={kind:model.kind,...proposal.values};
+ const full=buildDrawing(params);
+ return {model,proposal:{...proposal,params,notes:[]},full,ready:!proposal.conflicts.length&&!proposal.issues.length&&full.ok,complete:full.ok};
+}
+function currentPreview(project){const v=project.projectDrawingPreview;return v&&v.source===drawingSource(project)?v:null;}
+function projectTabAvailability(project){
+ const r=project.reconstruction||{},c=cHas(project),preview=currentPreview(project),saved=!!project.woodDrawing,editor=!!project.woodDrawingDraft;
+ const plan=sheetState(project).current,parts=c?!!r.cutlist?.length:!!(preview?.parts?.length||wdCutlistForProject(project).length);
+ const material=parts||!!(plan&&r.materials?.length);
+ return {talkPane:true,overview:true,photosPane:true,sketchPane:true,woodDrawingPane:c||saved||editor||!!project.projectDrawingPreview||project.drawingEntry==='construction',material,purchased:!!(project.purchasedParts?.length||material||plan&&r.purchased_parts?.length),tools:!!(plan&&r.tools?.length),steps:!!(plan&&!sheetState(project).open.length&&r.steps?.length),safety:!!(project.analysis?.safety_notes?.length||r.safety_notes?.length)};
+}
+function updateProjectTabs(){
+ const availability=projectTabAvailability(current);
+ $$('.tab[data-pane]').forEach(t=>{const enabled=availability[t.dataset.pane]!==false;t.disabled=!enabled;t.title=enabled?'':'Wird verfügbar, sobald die benötigten Projektangaben vorliegen';});
+ const active=$('.tab.on');if(active?.disabled)switchTab('talkPane');
+}
+function renderProjectDrawingAction(){
+ const box=$('#projectDrawingAction');if(!box)return;
+ if(cHas(current)||current.drawingEntry==='construction'){box.innerHTML='';return;}
+ const offer=projectDrawingOffer(current),has=!!(current.woodDrawing||current.projectDrawingPreview),stale=has&&(current.woodDrawing?drawingStatus(current)==='stale':!currentPreview(current));
+ if(!offer?.ready&&!has){
+   box.innerHTML=current.analysis?.stateVersion===2&&!current.analysis?.unknown?.length?'<div class="notice"><strong>Werkzeichnung</strong><p>'+(offer?'Die passende Vorlage benötigt noch eindeutig zugeordnete Maße. Kläre diese im Werkstatt-Talk.':'Für diese Konstruktion ist noch keine passende, geprüfte Zeichnungsfunktion verfügbar.')+'</p>'+(offer?.proposal?.conflicts?.length?'<p>'+esc(offer.proposal.conflicts.map(x=>x.label).join(', '))+'</p>':'')+'</div>':'';
+   return;
+ }
+ box.innerHTML='<div class="card"><strong>'+ (stale?'Werkzeichnung · Aktualisierung erforderlich':has?'Werkzeichnung':'Nächster Schritt')+'</strong><p>'+(stale?'Die bisherige Zeichnung bleibt erhalten.':has?'Die Zeichnung kann weiter geprüft werden.':'Die zugeordneten Projektmaße reichen für '+(offer.complete?'einen Zeichnungsentwurf.':'eine vorläufige Darstellung der Grundgeometrie.'))+'</p><button class="primary" type="button" id="projectCreateDrawing" '+(busy||reconstructionBusy?'disabled':'')+'>'+(has?(stale&&offer?.ready?'Werkzeichnung aktualisieren':'Werkzeichnung ansehen'):'Werkzeichnung anfertigen')+'</button></div>';
+}
+async function createProjectDrawing(){
+ if(busy||reconstructionBusy||wdSaving)return;
+ const project=current,offer=projectDrawingOffer(project);
+ if(!offer?.ready){if(project.woodDrawing||project.projectDrawingPreview)switchTab('woodDrawingPane');return;}
+ const prior={woodDrawing:project.woodDrawing,woodDrawingDraft:project.woodDrawingDraft,woodDrawingChoosing:project.woodDrawingChoosing,projectDrawingPreview:project.projectDrawingPreview};
+ if(offer.complete&&offer.full.ok){
+   project.woodDrawing={schemaVersion:1,type:offer.model.kind,params:offer.full.p,confirmed:false,source:drawingSource(project),revision:(project.woodDrawing?.revision||0)+1,updatedAt:new Date().toISOString()};
+   project.woodDrawingDraft={...offer.full.p};delete project.projectDrawingPreview;
+ }else if(offer.geometry?.ok){
+   // Store source and geometry, never dummy dimensions for unconfirmed details.
+   project.projectDrawingPreview={kind:offer.model.kind,params:offer.proposal.params,parts:offer.geometry.parts,notes:offer.proposal.notes,source:drawingSource(project)};
+   // A previous full drawing is retained, not replaced by an incomplete model.
+   delete project.woodDrawingDraft;
+ }
+ delete project.woodDrawingChoosing;
+ try{await dbPutProject(project);}catch(e){Object.assign(project,prior);alert('Zeichnungsentwurf konnte nicht gespeichert werden. Der bisherige Stand bleibt erhalten.');return;}
+ if(current===project){renderRecord();switchTab('woodDrawingPane');}
+}
+function renderProjectGeometryPreview(project,box){
+ const v=project.projectDrawingPreview,model=rackGeometry(v.params);
+ const stale=!currentPreview(project);
+ box.innerHTML='<h3>Werkzeichnung · '+esc(drawingTitle(project))+'</h3><div class="notice"><strong>'+(stale?'Aktualisierung erforderlich · bisherige Grundgeometrie':'Vorläufige Grundgeometrie · keine Fertigungsfreigabe')+'</strong><p>Die bestätigten Bauteilmaße und Bohrungspositionen sind übernommen. Nicht vollständig geklärte Verbindungsdetails werden nicht erfunden.</p><ul>'+v.notes.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>'+(model.ok?'<div class="wdPreview">'+drawingPages(model,{title:drawingTitle(project),status:'Vorläufig · Verbindung und Montage offen'}).map((svg,i)=>'<div><img alt="Vorläufige Werkzeichnung Blatt '+(i+1)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>').join('')+'</div>':'<p>Gespeicherte Grundgeometrie nicht darstellbar.</p>')+'<button class="secondary" type="button" data-return-talk>Im Werkstatt-Talk weiter klären</button>';
+ if(stale)box.innerHTML+='<button class="primary" type="button" data-refresh-project-drawing>Werkzeichnung aktualisieren</button>';
+}
 
 function renderRecord(){if(cHas(current))cSync(current);
   const drawingSave=arguments[0]?.drawingSave===true;
@@ -4367,9 +4527,9 @@ if(refreshBtn){
   $('#toolsBox').innerHTML=(r.tools||[]).map(x=>`<p>• ${escGerman(x)}</p>`).join('')||'<p>Noch keine Angaben.</p>';
   $('#stepsBox').innerHTML=wdSheetGeometry(current)+wdSolidGlueNote(current)+((sheetState(current).current&&!sheetState(current).open.length?(r.steps||[]):[]).map((s,i)=>`<div class="step"><div class="stepnum">${i+1}</div><p>${escGerman(s)}</p></div>`).join('')||'<p>Vor der Bauanleitung bitte die offenen Punkte im Werkstatt-Talk klären und den Entwurf aktualisieren.</p>');
   $('#safetyBox').innerHTML=(r.safety_notes||[]).map(x=>`<div class="notice">${escGerman(x)}</div>`).join('')||'<div class="ok notice">Keine besonderen Hinweise ermittelt.</div>';
-  $('#projectStatus').textContent=`${current.photos.length} Foto${current.photos.length===1?'':'s'} · ${(current.sketches||[]).length} Skizze${(current.sketches||[]).length===1?'':'n'} · ${sheetState(current).open.length} offene Punkte · ${current.chat.length} Talk-Beiträge`;cAfterRecord();
+  $('#projectStatus').textContent=`${current.photos.length} Foto${current.photos.length===1?'':'s'} · ${(current.sketches||[]).length} Skizze${(current.sketches||[]).length===1?'':'n'} · ${sheetState(current).open.length} offene Punkte · ${current.chat.length} Talk-Beiträge`;cAfterRecord();updateProjectTabs();renderProjectDrawingAction();
 }
-function switchTab(id){if(id==='material'&&cutPlannerNeedsRefresh){renderCutPlanner();cutPlannerNeedsRefresh=false;}$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.pane===id));$$('.pane').forEach(x=>x.classList.toggle('on',x.id===id));const ww=$('#workWindow');if(!ww)return;if(id==='talkPane'){requestAnimationFrame(()=>{ww.scrollTop=ww.scrollHeight})}else{ww.scrollTo({top:0,behavior:'smooth'})}}document.addEventListener('click',e=>{const t=e.target.closest?.('.tab[data-pane]');if(t) switchTab(t.dataset.pane)});
+function switchTab(id){if(current?.id&&projectTabAvailability(current)[id]===false)return;if(id==='material'&&cutPlannerNeedsRefresh){renderCutPlanner();cutPlannerNeedsRefresh=false;}$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.pane===id));$$('.pane').forEach(x=>x.classList.toggle('on',x.id===id));const ww=$('#workWindow');if(!ww)return;if(id==='talkPane'){requestAnimationFrame(()=>{ww.scrollTop=ww.scrollHeight})}else{ww.scrollTo({top:0,behavior:'smooth'})}}document.addEventListener('click',e=>{const t=e.target.closest?.('.tab[data-pane]');if(t) switchTab(t.dataset.pane)});
 function calcView(c){if(!c)return'';if(c.status&&c.status!=='ok')return `<div class="notice">${esc(c.message||'Rechnung bitte prüfen.')}</div>`;if(c.type==='linear_layout')return `<div class="calc"><strong>Werkstattrechnung</strong><br>${esc(c.count)} Plätze · Brettlänge ${esc(c.length_mm)} mm<br>Mitte zu Mitte: ${esc(c.spacing_mm)} mm · freier Zwischenraum: ${esc(c.edge_gap_mm)} mm<br>Freier Endrand: ${esc(c.end_margin_mm)} mm · Mittelpunkte ab links: ${esc(c.positions_mm?.join(' / '))} mm</div>`;if(c.type==='circle_pattern')return `<div class="calc"><strong>Werkstattrechnung</strong><br>Teilkreis Ø ${c.pitch_diameter_mm} mm · Umfang ${c.circumference_mm} mm<br><strong>${c.count} Bohrungen</strong> · tatsächliche Teilung ${c.actual_center_pitch_mm} mm · Winkel ${c.angle_deg}°${c.actual_edge_gap_mm!=null?` · freier Abstand ${c.actual_edge_gap_mm} mm`:''}</div>`;if(c.type==='equal_spacing')return `<div class="calc"><strong>Werkstattrechnung</strong><br>${esc(c.count)} Positionen · Abstand der äußeren Mittelpunkte ${esc(c.length_mm)} mm → ${esc(c.spacing_mm)} mm Mitte zu Mitte${c.mode!=='center_span'?' · Altrechnung: Bezug prüfen':''}</div>`;if(c.type==='rectangle')return `<div class="calc"><strong>Werkstattrechnung</strong><br>Fläche ${c.area_m2} m²${c.volume_l!=null?` · Volumen ${c.volume_l} l`:''}</div>`;return''}
 function deferredPanel(project=current,interactive=true){
  const items=deferredItems(project.analysis?.deferred);
@@ -4382,7 +4542,7 @@ function captureOpenAnswerDrafts(project=current){
  $$('.openAnswer').forEach(el=>{const question=questions[Number(el.dataset.i)];if(!question)return;const index=drafts.findIndex(x=>x.question===question),value={question,answer:el.value};if(index<0)drafts.push(value);else drafts[index]=value});
  project.openAnswerDrafts=drafts.filter(x=>x.answer.trim());
 }
-function renderTalk(){const log=$('#chatLog');log.innerHTML=current.chat.length?current.chat.map(m=>`<div class="chatmsg ${m.role==='assistant'?'ai':''}"><div class="chatname">${m.role==='assistant'?"look, talk ’n build":"Du"}</div><div>${(m.role==='assistant'?escGerman(m.text):esc(m.text)).replace(/\n/g,'<br>')}</div>${m.photoIds?.length?`<div class="photoStrip">${m.photoIds.map(id=>{const p=current.photos.find(x=>x.id===id);return p?`<img src="${p.dataUrl}" alt="Talk-Foto">`:''}).join('')}</div>`:''}${calcView(m.calculation)}${m.drawingChange?'<button class="ghost" data-talk-drawing>Werkzeichnung ansehen</button>':''}</div>`).join(''):'<p>Noch kein Werkstattgespräch. Stell eine Frage – oder antworte mit Text, Foto oder beidem.</p>';const u=talkVisibleQuestions(current),box=$('#editableOpen');box.innerHTML=u.length?u.map((q,i)=>`<div class="status"><span class="dot unknown"></span><div style="width:100%"><strong>${escGerman(q)}</strong><input class="openAnswer" data-i="${i}" value="${esc((current.openAnswerDrafts||[]).find(x=>x.question===q)?.answer||'')}" ${busy?'readonly aria-busy="true"':''} style="margin-top:7px" placeholder="Antwort optional …"><button type="button" class="ghost deferOpen" data-open="${i}" ${busy?'disabled':''}>Später klären</button></div></div>`).join('')+'<button class="secondary" id="acceptOpenAnswers">Ausgefüllte Antworten übernehmen</button>':`<div class="ok notice">${current.analysis?.deferred?.length?'Planung vorerst abgeschlossen. Die vorgemerkten Punkte klärst Du später.':'Keine offenen Punkte.'}</div>`;box.innerHTML+=deferredPanel();$$('.openAnswer').forEach(el=>el.oninput=()=>captureOpenAnswerDrafts());gallery($('#pendingTalkPhotos'),pendingTalkPhotos)}
+function renderTalk(){const log=$('#chatLog');log.innerHTML=current.chat.length?current.chat.map(m=>`<div class="chatmsg ${m.role==='assistant'?'ai':''}"><div class="chatname">${m.role==='assistant'?"look, talk ’n build":"Du"}</div><div>${(m.role==='assistant'?escGerman(m.text):esc(m.text)).replace(/\n/g,'<br>')}</div>${m.photoIds?.length?`<div class="photoStrip">${m.photoIds.map(id=>{const p=current.photos.find(x=>x.id===id);return p?`<img src="${p.dataUrl}" alt="Talk-Foto">`:''}).join('')}</div>`:''}${calcView(m.calculation)}${m.drawingChange?'<button class="ghost" data-talk-drawing>Werkzeichnung ansehen</button>':''}</div>`).join(''):'<p>Noch kein Werkstattgespräch. Stell eine Frage – oder antworte mit Text, Foto oder beidem.</p>';const u=talkVisibleQuestions(current),box=$('#editableOpen');box.innerHTML=u.length?u.map((q,i)=>`<div class="status"><span class="dot unknown"></span><div style="width:100%"><strong>${escGerman(q)}</strong><input class="openAnswer" data-i="${i}" value="${esc((current.openAnswerDrafts||[]).find(x=>x.question===q)?.answer||'')}" ${busy?'readonly aria-busy="true"':''} style="margin-top:7px" placeholder="Antwort optional …"><button type="button" class="ghost deferOpen" data-open="${i}" ${busy?'disabled':''}>Später klären</button></div></div>`).join('')+'<button class="secondary" id="acceptOpenAnswers">Ausgefüllte Antworten übernehmen</button>':`<div class="ok notice">${current.analysis?.deferred?.length?'Planung vorerst abgeschlossen. Die vorgemerkten Punkte klärst Du später.':'Keine offenen Punkte.'}</div>`;box.innerHTML+=deferredPanel();$$('.openAnswer').forEach(el=>el.oninput=()=>captureOpenAnswerDrafts());gallery($('#pendingTalkPhotos'),pendingTalkPhotos);renderProjectDrawingAction()}
 
 let mediaRecorder=null,speechRecording=false,speechChunks=[],speechStream=null,speechTimer=null,speechStartedAt=0;
 let speechTarget=null,speechSelStart=null,speechSelEnd=null,lastEditableTarget=null;
@@ -4489,10 +4649,11 @@ $('#developSpeech').onclick=()=>{if(!speechRecording){$('#developText').focus();
 if($('#backFloatBtn'))$('#backFloatBtn').onclick=goBackView;
 let busy=false;
 document.addEventListener('click',e=>{if(e.target?.closest?.('[data-talk-drawing]'))switchTab('woodDrawingPane')});
-function setTalkBusy(on){busy=on;if(on&&speechRecording)stopSpeech();const w=$('#talkWorking'),send=$('#sendChat'),accept=$('#acceptOpenAnswers'),speech=$('#speechBtn'),speechFloat=$('#speechFloatBtn');if(w)w.classList.toggle('on',on);if(send){send.disabled=on;send.textContent=on?'Wird geprüft …':'Beitrag senden'}if(accept)accept.disabled=on;$$('.reopenDeferred,.deferOpen').forEach(el=>el.disabled=on);$$('.openAnswer').forEach(el=>el.readOnly=on);if(speech)speech.disabled=on;if(speechFloat)speechFloat.disabled=on;['talkCameraInput','talkLibraryInput'].forEach(id=>$('#'+id).disabled=on)}
+function setTalkBusy(on){busy=on;if(on&&speechRecording)stopSpeech();const w=$('#talkWorking'),send=$('#sendChat'),accept=$('#acceptOpenAnswers'),speech=$('#speechBtn'),speechFloat=$('#speechFloatBtn');if(w)w.classList.toggle('on',on);if(send){send.disabled=on;send.textContent=on?'Wird geprüft …':'Beitrag senden'}if(accept)accept.disabled=on;$$('.reopenDeferred,.deferOpen').forEach(el=>el.disabled=on);$$('.openAnswer').forEach(el=>el.readOnly=on);if(speech)speech.disabled=on;if(speechFloat)speechFloat.disabled=on;['talkCameraInput','talkLibraryInput'].forEach(id=>$('#'+id).disabled=on);const create=$('#projectCreateDrawing');if(create)create.disabled=on}
 async function talk({openAnswers=[],message=null,reopenQuestion=null}={}){if(cHas(current))return cTalk({openAnswers,message,reopenQuestion});if(busy||reconstructionBusy)return;const project=current;const t=message===null?$('#chatInput').value.trim():String(message).trim(),pics=message===null?[...pendingTalkPhotos]:[];if(!t&&!pics.length&&!openAnswers.length)return alert('Bitte Text, Foto oder Antwort ergänzen.');const photoIds=pics.map(p=>p.id);if(pics.length){project.photos.push(...pics);pendingTalkPhotos=[];renderAllPhotos()}captureOpenAnswerDrafts(project);project.projectDirty=true;const answerText=openAnswers.map(x=>x.question+'\nDeine Antwort: '+x.answer).join('\n\n');const userText=[t,answerText].filter(Boolean).join('\n\n')||(pics.length?'Foto als Antwort hinzugefügt.':'Antworten zu offenen Punkten.');project.chat.push({role:'user',text:userText,photoIds});const drawingChange=wdApplyTalkDrawing(project,userText);if(message===null)$('#chatInput').value='';autoGrowChatInput();setTalkBusy(true);renderTalk();setTalkBusy(true);try{const r=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:project.photos.map(p=>p.dataUrl),knowledge:wdKnowledge(project),analysis:project.analysis||{},chat:project.chat,openAnswers,reopenQuestion,profile:projectProfile(project),sketches:sketchContext(),purchasedParts:project.purchasedParts||[]})});if(!r.ok)throw Error(await r.text());const d=await r.json();checkFreeWorkshopResponse(d,project);if(d.analysis?.stateVersion!==2||d.analysis?.deferralVersion!==1)throw Error('Entwickler-Server benötigt dev17; bisherige Projektdaten bleiben erhalten.');project.stateHistory=[...(project.stateHistory||[]),{analysis:project.analysis,at:new Date().toISOString()}].slice(-10);project.analysis=d.analysis;project.openAnswerDrafts=(project.openAnswerDrafts||[]).filter(draft=>!openAnswers.some(sent=>sent.question===draft.question&&sent.answer===draft.answer.trim()));if(Array.isArray(d.purchased_parts_updates))mergePurchasedParts(d.purchased_parts_updates,project);project.chat.push({role:'assistant',text:d.reply||'Projektstand aktualisiert.',calculation:d.calculation||null});if(project.reconstruction?.decision_support)project.reconstruction.decision_support=[];project.projectDirty=true;if(current===project)switchTab('talkPane')}catch(e){alert('Werkstatt-Talk fehlgeschlagen: '+e.message)}finally{wdFinalizeTalkDrawing(project,drawingChange);if(current===project)renderRecord();try{await dbPutProject(project);await updateSaved()}catch(e){alert('Gespräch konnte nicht gespeichert werden. Bitte erneut speichern.')}setTalkBusy(false)}}
 document.addEventListener('click',e=>{const button=e.target.closest?.('.deferOpen');if(!button||busy||reconstructionBusy)return;const question=current.analysis?.unknown?.[Number(button.dataset.open)];if(question)talk({openAnswers:[{question,answer:'Wird später geklärt.'}],message:''})});
 document.addEventListener('click',e=>{const button=e.target.closest?.('.reopenDeferred');if(!button||busy||reconstructionBusy)return;const item=deferredItems(current.analysis?.deferred)[Number(button.dataset.deferred)];if(item)talk({message:'Ich möchte diesen vorgemerkten Punkt erneut besprechen: '+item.question,reopenQuestion:item.question})});
+document.addEventListener('click',e=>{if(e.target?.closest?.('#projectCreateDrawing,[data-refresh-project-drawing]'))createProjectDrawing();if(e.target?.closest?.('[data-return-talk]'))switchTab('talkPane');});
 $('#sendChat').onclick=()=>talk();document.addEventListener('click',e=>{if(e.target?.id==='acceptOpenAnswers'){const u=talkVisibleQuestions(current);const answers=$$('.openAnswer').map(el=>({question:u[+el.dataset.i],answer:el.value.trim()})).filter(x=>x.answer);talk({openAnswers:answers})}});
 
 $('#addPurchasedPart').onclick=async()=>{const part=normalizePurchasedPart({item:$('#purchaseItem').value,supplier:$('#purchaseSupplier').value,product:$('#purchaseProduct').value,quantity:$('#purchaseQty').value,dimensions:$('#purchaseDimensions').value,use:$('#purchaseUse').value,link:$('#purchaseLink').value,source:'manual'});if(!part.item)return alert('Bitte eine Bezeichnung für das Zukaufteil eingeben.');current.removedPurchasedParts=(current.removedPurchasedParts||[]).filter(removed=>!purchasedPartsMatch(removed,part));mergePurchasedParts([part]);['purchaseItem','purchaseSupplier','purchaseProduct','purchaseQty','purchaseDimensions','purchaseUse','purchaseLink'].forEach(id=>$('#'+id).value='');renderPurchasedParts();await saveCurrent(true)};
