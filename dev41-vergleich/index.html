@@ -4392,7 +4392,20 @@ function rackProjectProposal(project){
  if(Number.isFinite(values.thickness)&&Number.isFinite(values.dowelLength)&&values.dowelLength>2*values.thickness/3){set('faceDepth',2*values.thickness/3,'Standard Flächenbohrung = 2/3 Brettdicke');set('glueAllowance',2,'Standard Kantenbohrung = Restdübellänge + 2 mm');}
  read('dowelEdge','(?:Pro Verbindung[^.!?\\n]{0,45}Abstand von der Außenkante|Dübelachse:\\s*Abstand zur Bauteilkante)\\s*[:=]?\\s*'+n+'\\s*mm');
  read('cordDiameter','(?:einen\\s+|ein\\s+)?'+n+'\\s*[- ]?mm\\s*[- ]?Expanderstropp');
- read('cordHoleDiameter','(?:Durchmesser der Durchgangsbohrungen für den [^\\n]*\\nDeine Antwort:\\s*|(?:Stroppbohrung|Durchgangsbohrung)\\s*(?:Ø|Durchmesser|:)\\s*)'+n+unit);
+ // Explicit user's answer has precedence over AI summaries and the
+ // diameter of the cord mentioned in the question. Never parse that question
+ // as a measurement. Multiple different values in the same latest answer block.
+ const cordHoleExplicit=String.raw`(?:Durchmesser der Durchgangsbohrungen? für den [^\n]*\nDeine Antwort:\s*|(?:Stroppbohrung|Durchgangsbohrung(?:en)? (?:für den (?:Expander)?stropp|in den Seitenwangen))\s*(?:beträgt|ist|Durchmesser)?\s*[:=]?\s*Ø?\s*)`+n+String.raw`(?:\s*mm)?(?=\s*(?:[.;,\n]|$))`;
+ const explicitRows=user.map(line=>matches([line],cordHoleExplicit)).filter(rows=>rows.length);
+ if(explicitRows.length){
+   const latest=explicitRows.at(-1),distinct=[...new Set(latest.map(x=>x.value))];
+   // Remove only obsolete conflicts for this one field; other conflicts stay.
+   for(let i=conflicts.length-1;i>=0;i--)if(conflicts[i].key==='cordHoleDiameter')conflicts.splice(i,1);
+   if(distinct.length===1){values.cordHoleDiameter=distinct[0];derived.push('Durchgangsbohrung: ausdrückliche Nutzerangabe');}
+   else{delete values.cordHoleDiameter;conflicts.push({key:'cordHoleDiameter',label:'Durchmesser der Stropp-Durchgangsbohrung',reason:'Mehrere Werte in der letzten Nutzerangabe.',sources:latest});}
+ }else{
+   read('cordHoleDiameter','(?:Stroppbohrung|Durchgangsbohrung(?:en)? (?:für den (?:Expander)?stropp|in den Seitenwangen))\\s*(?:beträgt|ist|Durchmesser)?\\s*[:=]?\\s*Ø?\\s*'+n+'\\s*mm');
+ }
  read('cordAboveShelf','Abstand Oberkante Ablage bis Mitte Bohrung\\s*[:=]?\\s*'+n+'\\s*mm');
  read('cordFront','(?:Abstand Vorderkante Wange|Stroppachse:\\s*Abstand von vorn)\\s*[:=]?\\s*'+n+'\\s*mm');
  read('cordLength','(?:Länge des Expanderstropps\\s*\\nDeine Antwort:\\s*|(?:Stropp|Expanderstropp)(?:länge|: Länge)\\s*[:=]?\\s*)'+n+unit);
@@ -4456,7 +4469,7 @@ function renderProjectDrawingAction(){
  if(cHas(current)||current.drawingEntry==='construction'){box.innerHTML='';return;}
  const offer=projectDrawingOffer(current),has=!!(current.woodDrawing||current.projectDrawingPreview),stale=has&&(current.projectDrawingPreview?!currentPreview(current):drawingStatus(current)==='stale');
  if(!offer?.ready&&!has){
-   box.innerHTML=current.analysis?.stateVersion===2&&!current.analysis?.unknown?.length?'<div class="notice"><strong>Werkzeichnung</strong><p>'+(offer?'Die passende Vorlage benötigt noch eindeutig zugeordnete Maße. Kläre diese im Werkstatt-Talk.':'Für diese Konstruktion ist noch keine passende, geprüfte Zeichnungsfunktion verfügbar.')+'</p>'+(offer?.proposal?.conflicts?.length?'<p>'+esc(offer.proposal.conflicts.map(x=>x.label).join(', '))+'</p>':'')+'</div>':'';
+   box.innerHTML=current.analysis?.stateVersion===2&&!current.analysis?.unknown?.length?'<div class="notice"><strong>Werkzeichnung</strong><p>'+(offer?'Die passende Vorlage benötigt noch eindeutig zugeordnete Maße. Kläre diese im Werkstatt-Talk.':'Für diese Konstruktion ist noch keine passende, geprüfte Zeichnungsfunktion verfügbar.')+'</p>'+(offer?.proposal?.conflicts?.length?'<p>'+esc(offer.proposal.conflicts.map(x=>{const labels={cordHoleDiameter:'Durchmesser der Stropp-Durchgangsbohrung',cordDiameter:'Stroppdurchmesser',firstCenter:'Abstand Wange bis erste Bohrungsmitte',holeCenterDepth:'Tiefenlage der Sacklochreihe',sidePart:'Maße der Seitenwangen',railPart:'Maße der oberen Traverse',shelfPart:'Maße der Ablage'};return labels[x.key]||DRAWING_FIELDS.find(f=>f[0]===x.key)?.[1]||x.label;}).join(', '))+'</p>':'')+'</div>':'';
    return;
  }
  box.innerHTML='<div class="card"><strong>'+ (stale?'Werkzeichnung · Aktualisierung erforderlich':has?'Werkzeichnung':'Nächster Schritt')+'</strong><p>'+(stale?'Die bisherige Zeichnung bleibt erhalten.':has?'Die Zeichnung kann weiter geprüft werden.':'Die zugeordneten Projektmaße reichen für '+(offer.complete?'einen Zeichnungsentwurf.':'eine vorläufige Darstellung der Grundgeometrie.'))+'</p><button class="primary" type="button" id="projectCreateDrawing" '+(busy||reconstructionBusy?'disabled':'')+'>'+(has?(stale&&offer?.ready?'Werkzeichnung aktualisieren':'Werkzeichnung ansehen'):'Werkzeichnung anfertigen')+'</button></div>';
