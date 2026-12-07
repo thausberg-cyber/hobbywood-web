@@ -3081,7 +3081,7 @@ function drawingPages(model,{title='Werkzeichnung',status='Entwurf - Maße noch 
  for(const pos of positions){const xx=fx+t+pos*s,yy=ty+D*s/2;body+=circle(xx,yy,p.pocketDiameter*s/2,'body')+cross(xx,yy,p.pocketDiameter*s/2);}
  if(!geometryOnly)for(const x of [fx+t,fx+(p.width-p.thickness)*s])for(const depth of [p.dowelEdge,D-p.dowelEdge,p.thickness/2])body+=joint(x,ty+depth*s,x===fx+t?1:-1);
  body+=text(fx,ty-3,'DRAUFSICHT','bold')+dh(fx,fx+p.width*s,ty+p.depth*s,197,f(p.width))+dv(ty,ty+p.depth*s,fx+p.width*s,227,f(p.depth));
- const notes=geometryOnly?[`Boden vorn / unten: ${f(p.frontSetback)} / ${f(p.bottomOffset)}`,`Rücksteg oben: ${f(p.railTopOffset)}; hinten bündig`,`Stropp Ø ${f(p.cordDiameter)}; Bohrung Ø ${f(p.cordHoleDiameter)}`,`Stroppachse: ${f(p.cordHeight)} ab unten`, `Stropp: ${f(p.cordFront)} ab Vorderkante`,'Dübelbohrtiefen / Montage offen','Keine Fertigungsfreigabe']:[`8 Dübel Ø ${f(p.dowelDiameter)} × ${f(p.dowelLength)}`,`Dübelachsen mittig: ${f(p.thickness/2)}`,`Fläche: ${f(p.faceDepth)} tief; Rest ${f(model.remaining)}`,`Kante: ${f(edgeDepth)} tief (${f(p.glueAllowance)} Leim)`,`Dübel-Kantenabstand: ${f(p.dowelEdge)}`,`Boden vorn / unten: ${f(p.frontSetback)} / ${f(p.bottomOffset)}`,`Rücksteg oben: ${f(p.railTopOffset)}; hinten bündig`,`Stropp Ø ${f(p.cordDiameter)}; Höhe ${f(p.cordHeight)}`,`Stropp: ${f(p.cordFront)} ab Vorderkante`];
+ const notes=geometryOnly?[`Boden vorn / unten: ${f(p.frontSetback)} / ${f(p.bottomOffset)}`,`Rücksteg oben: ${f(p.railTopOffset)}; hinten bündig`,`Stropp Ø ${f(p.cordDiameter)}; Bohrung Ø ${f(p.cordHoleDiameter)}`,`Stroppachse: ${f(p.cordHeight)} ab unten`, `Stropp: ${f(p.cordFront)} ab Vorderkante`,'Dübelbohrtiefen / Montage offen','Keine Fertigungsfreigabe']:[`8 Dübel Ø ${f(p.dowelDiameter)} × ${f(p.dowelLength)}`,`Dübelachsen mittig: ${f(p.thickness/2)}`,`Fläche: ${f(p.faceDepth)} tief; Rest ${f(model.remaining)}`,`Kante: ${f(edgeDepth)} tief (${f(p.glueAllowance)} Leim)`,`Dübel-Kantenabstand: ${f(p.dowelEdge)}`,`Boden vorn / unten: ${f(p.frontSetback)} / ${f(p.bottomOffset)}`,`Rücksteg oben: ${f(p.railTopOffset)}; hinten bündig`,`Stropp Ø ${f(p.cordDiameter)}; Bohrung Ø ${f(p.cordHoleDiameter||p.cordDiameter)}`,`Stroppachse: ${f(p.cordFront)} vorn / ${f(p.cordHeight)} unten`];
  notes.forEach((v,i)=>body+=text(side,146+i*4.5,v,'small'));
  body+=line(240,190,240+50*s,190)+line(240,188.8,240,191.2)+line(240+50*s,188.8,240+50*s,191.2)+text(240,186,`Kontrolle: 50 mm = ${f(50*s)} mm Papier`,'small');
  const first=frame(1,`Gewürzbord · Gesamtansichten · M ${ratio}`,body);
@@ -3732,7 +3732,7 @@ function wdKnowledge(project){
  if(m.kind==='writing-carcass-v1')return wdWritingKnowledge(project,m);
  if(wdIsCorpus(m))return wdCorpusKnowledge(project,m);
  if(m.kind==='bread-frame-v1')return wdFrameKnowledge(project,m);
- const dimensions=DRAWING_FIELDS.map(([k,label])=>label+': '+f(p[k])+(k==='count'?' Stück':' mm')+'.');
+ const dimensions=[...DRAWING_FIELDS,['cordHoleDiameter','Stropp: Durchgangsbohrung Ø']].map(([k,label])=>label+': '+f(p[k])+(k==='count'?' Stück':' mm')+'.');
  const references=[
   'Vorder- und Unterkanten beider Seitenteile sind die Bezugskanten.',
   'Die Vorderkante des Ablagebodens liegt '+f(p.frontSetback)+' mm hinter den Vorderkanten der Seitenteile.',
@@ -3750,7 +3750,7 @@ function wdKnowledge(project){
 }
 function wdSame(a,b){if([a,b].some(p=>isTrayBoard(p)&&p.grooveOffset!==undefined&&Math.abs(drawingNumber(p.grooveOffset)-trayGrooveOffset(p))>1e-6))return false;if([a,b].some(p=>['tray-board-v1','sliding-batten-v1'].includes(p?.kind)&&p.gratWidth!==undefined&&drawingNumber(p.gratWidth)!==drawingNumber(p.battenThickness)))return false;if(isTrayBoard(a)||isTrayBoard(b))return isTrayBoard(a)&&isTrayBoard(b)&&(a.baseConstruction||'')===(b.baseConstruction||'')&&String(a.viewScale??'auto')===String(b.viewScale??'auto')&&((a.edgeChamfer===undefined||a.edgeChamfer===null||a.edgeChamfer==='')&&(b.edgeChamfer===undefined||b.edgeChamfer===null||b.edgeChamfer==='')||drawingNumber(a.edgeChamfer)===drawingNumber(b.edgeChamfer))&&TRAY_FIELDS.every(([k])=>k==='entrySide'?a[k]===b[k]:drawingNumber(a[k])===drawingNumber(b[k]));if(isBoardAssembly(a)||isBoardAssembly(b))return isBoardAssembly(a)&&isBoardAssembly(b)&&assemblySignature(a)===assemblySignature(b);return (a?.kind||'spice-rack-v1')===(b?.kind||'spice-rack-v1')&&wdFields(a).every(([k])=>wdValueEqual(k,a?.[k],b?.[k],a?.kind))}
 function wdTitle(){return current.customTitle||current.title||'Gewürzbord'}
-function wdStateText(project=current){return {checked:'Maße bestätigt · Konstruktionsentwurf',draft:'Entwurf · Maße noch bestätigen',stale:'Projekt geändert · Zeichnungsmaße erneut abgleichen',missing:'Noch keine Werkzeichnung'}[drawingStatus(project)]}
+function wdStateText(project=current){return {checked:'Maße bestätigt · Konstruktionsentwurf',draft:'Entwurf · Maße noch bestätigen',stale:'Aktualisierung erforderlich · bisherige Werkzeichnung bleibt erhalten',missing:'Noch keine Werkzeichnung'}[drawingStatus(project)]}
 function wdSelectOptions(key,selected){
  const option=(value,label=value)=>'<option '+(value===selected?'selected':'')+' value="'+esc(value)+'">'+esc(label)+'</option>';
  if(key!=='boardMaterial'&&key!=='backMaterial')return CORPUS_OPTIONS[key].map(v=>option(v)).join('');
@@ -3813,7 +3813,7 @@ function wdPreview(){
  const stale=drawingStatus(current)==='stale';
  const status=unsaved?'Vorschau · Eingaben noch nicht übernommen':wdStateText();
  const checks=$('#wdChecks');const proposed=m.biscuit?biscuitRecommendation(m.p.thickness):null;
- checks.innerHTML=`${m.biscuit?'<p class="hint">'+(proposed?'Vorauswahl nach Materialstärke: Größe '+proposed+'. Gewählt: '+m.p.biscuitSize+'.':'Keine eindeutige Vorauswahl für diese Materialstärke; Größe manuell prüfen.')+' Restmaterial nach Flächenfräsung: '+drawingFormat(m.p.thickness-m.biscuit.cutDepth)+' mm.</p>':''}<div class="notice"><strong>${esc(status)}</strong></div>${!m.ok?'<div class="notice"><strong>Bitte korrigieren</strong><ul>'+m.errors.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':''}${m.pending?.length?'<div class="notice"><strong>Noch offen</strong><ul>'+m.pending.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':''}${m.adjustments?.length?'<div class="notice"><strong>Automatisch angepasst</strong><ul>'+m.adjustments.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':''}${m.warnings.length?'<div class="notice"><strong>'+(m.biscuit?'Vor dem Fräsen prüfen':'Vor dem Bohren prüfen')+'</strong><ul>'+m.warnings.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':''}`;
+ checks.innerHTML=`${(current.drawingHandoffNotes||[]).length?'<div class="notice"><strong>Vor Ausführung prüfen</strong><ul>'+current.drawingHandoffNotes.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':''}${m.biscuit?'<p class="hint">'+(proposed?'Vorauswahl nach Materialstärke: Größe '+proposed+'. Gewählt: '+m.p.biscuitSize+'.':'Keine eindeutige Vorauswahl für diese Materialstärke; Größe manuell prüfen.')+' Restmaterial nach Flächenfräsung: '+drawingFormat(m.p.thickness-m.biscuit.cutDepth)+' mm.</p>':''}<div class="notice"><strong>${esc(status)}</strong></div>${!m.ok?'<div class="notice"><strong>Bitte korrigieren</strong><ul>'+m.errors.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':''}${m.pending?.length?'<div class="notice"><strong>Noch offen</strong><ul>'+m.pending.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':''}${m.adjustments?.length?'<div class="notice"><strong>Automatisch angepasst</strong><ul>'+m.adjustments.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':''}${m.warnings.length?'<div class="notice"><strong>'+(m.biscuit?'Vor dem Fräsen prüfen':'Vor dem Bohren prüfen')+'</strong><ul>'+m.warnings.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':''}`;
  $('#wdSave').disabled=!m.ok||busy||reconstructionBusy||wdImportBlocks();
  $('#wdPrint').disabled=!m.ok||unsaved||stale||wdImportBlocks();
  $('#wdPreview').innerHTML=m.ok?`<p class="hint">${wdIsCorpus(m)?esc(wdCorpusSummary(m)):m.kind==='bread-frame-v1'?'Innenmaß: '+drawingFormat(m.insideWidth)+' × '+drawingFormat(m.clear)+' mm · 12 Schrauben · Außenfase '+drawingFormat(m.p.chamfer)+' × 45°':'Lichte Länge: '+drawingFormat(m.clear)+' mm · Boden: '+drawingFormat(m.shelfDepth)+' mm tief · Endränder: '+drawingFormat(m.margin)+' mm · Kantenbohrung: '+drawingFormat(m.edgeDepth)+' mm'}</p>${drawingPages(m,{title:wdTitle(),status}).map((svg,i)=>'<div class="wdSheet"><img class="wdDrawingImage" alt="Werkzeichnung Blatt '+(i+1)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>').join('')}`:m.profile?.ok?'<p class="hint">Formvorschau – noch keine Werkzeichnung. Speichern und PDF erst nach gültiger Verbindungsberechnung.</p><div class="wdSheet"><img class="wdDrawingImage" alt="Seitenprofil Formvorschau" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(corpusProfileSvg(m.profile))+'"></div>':'';
@@ -4365,10 +4365,10 @@ function rackProjectProposal(project){
    if(side[2]!==rail[2]||side[2]!==shelf[2]||rail[0]!==shelf[0])issues.push('Diese Vorlage erfordert gleiche Holzstärken und gleich lange Ablage und Traverse.');
    else{set('width',shelf[0]+2*side[2],'Gesamtbreite aus Ablage und zwei Wangen');set('height',side[0],'Wangenlänge');set('depth',side[1],'Wangenbreite');set('thickness',side[2],'Einheitliche Holzstärke');set('railHeight',rail[1],'Breite der oberen Traverse');}
  }
- read('frontSetback','(?:Ablage(?:boden)?|Boden)[^.!?\\n]{0,80}(?:unten\\s+und\\s+vorne|vorn(?:e)?|Vorderkante)[^.!?\\n\\d]{0,35}'+n+'\\s*mm');
- read('bottomOffset','(?:Ablage(?:boden)?|Boden)[^.!?\\n]{0,70}(?:unten\\s+und\\s+vorne|unten|Unterkante)[^.!?\\n\\d]{0,35}'+n+'\\s*mm');
+ read('frontSetback','(?:Ablage(?:boden)?|Boden)[^.!?\\n,;]{0,60}(?:unten\\s+und\\s+vorne|vorn(?:e)?|Vorderkante)[^.!?\\n,;\\d]{0,25}'+n+'\\s*mm(?=[^.!?\\n,;]{0,30}(?:zurück|Rücksprung|hinter)|\\s*[:;.]|\\s*$)');
+ read('bottomOffset','(?:Ablage(?:boden)?|Boden)[^.!?\\n,;]{0,60}(?:unten\\s+und\\s+vorne|unten|Unterkante)[^.!?\\n,;\\d]{0,25}'+n+'\\s*mm(?=[^.!?\\n,;]{0,30}(?:zurück|Rücksprung|hinter)|\\s*[:;.]|\\s*$)');
  if(shelf&&side&&Number.isFinite(values.frontSetback)&&Math.abs(shelf[1]-(side[1]-values.frontSetback))>1e-7)issues.push('Ablagentiefe und vorderer Rücksprung passen nicht zur Wangenbreite.');
- read('railTopOffset','(?:Querleiste|Traverse|Rücksteg)[^.!?\\n]{0,100}(?:von oben|unter der Oberkante|oben|Oberkante)[^.!?\\n\\d]{0,30}'+n+'\\s*mm');
+ read('railTopOffset','(?:Querleiste|Traverse|Rücksteg)[^.!?\\n,;]{0,90}(?:von oben|unter der Oberkante|oben|Oberkante)[^.!?\\n,;\\d]{0,25}'+n+'\\s*mm');
  read('count','(?:Anzahl (?:der )?Gläser(?: nebeneinander)?[^\\d\\n]{0,30}(?:\\nDeine Antwort:\\s*)?|Anzahl Sacklöcher\\s*:\\s*)'+n+'\\s*(?:Stück)?');
  // Question/answer cards carry the question followed by the user's literal answer.
  read('count','Anzahl der Gläser nebeneinander\\s*\\nDeine Antwort:\\s*'+n);
@@ -4382,11 +4382,14 @@ function rackProjectProposal(project){
    set('gap',pitch-values.pocketDiameter,'Freier Bohrungsabstand aus erstem/letztem Mittelpunkt');
    // The actual end margin is not a user-specified minimum.
    values.actualEndMargin=values.firstCenter-values.pocketDiameter/2;
+   if(!Number.isFinite(values.minEndMargin))set('minEndMargin',values.actualEndMargin,'Rechnerischer Endrand des festgelegten Bohrbilds (keine zusätzliche Mindestanforderung)');
  }
  read('holeCenterDepth','(?:Abstand der (?:45er )?Sacklöcher zur Vorderkante der Ablage beträgt|Abstand der Bohrlochmitte zur Hinterkante Ablage\\s*=|Bohrungsmitte[^.!?\\n]{0,30}von der Vorderkante)\\s*'+n+'\\s*mm');
  if(shelf&&Number.isFinite(values.holeCenterDepth)&&Math.abs(values.holeCenterDepth-shelf[1]/2)>1e-7)issues.push('Die vorhandene Vorlage unterstützt nur eine mittige Sacklochreihe.');
  read('dowelPair','(?:Rund(?:holz)?dübel|Dübel)\\s*(?:Ø\\s*)?'+n+'\\s*[×x]\\s*'+n+unit,m=>m.slice(1,3).map(drawingNumber));
  if(values.dowelPair){set('dowelDiameter',values.dowelPair[0],'Bestätigter Runddübel');set('dowelLength',values.dowelPair[1],'Bestätigter Runddübel');}
+ // Verbindliche Werkstattregel: Flächenbohrung 2/3 Brettdicke; Kantenbohrung Restdübellänge + 2 mm.
+ if(Number.isFinite(values.thickness)&&Number.isFinite(values.dowelLength)&&values.dowelLength>2*values.thickness/3){set('faceDepth',2*values.thickness/3,'Standard Flächenbohrung = 2/3 Brettdicke');set('glueAllowance',2,'Standard Kantenbohrung = Restdübellänge + 2 mm');}
  read('dowelEdge','(?:Pro Verbindung[^.!?\\n]{0,45}Abstand von der Außenkante|Dübelachse:\\s*Abstand zur Bauteilkante)\\s*[:=]?\\s*'+n+'\\s*mm');
  read('cordDiameter','(?:einen\\s+|ein\\s+)?'+n+'\\s*[- ]?mm\\s*[- ]?Expanderstropp');
  read('cordHoleDiameter','(?:Durchmesser der Durchgangsbohrungen für den [^\\n]*\\nDeine Antwort:\\s*|(?:Stroppbohrung|Durchgangsbohrung)\\s*(?:Ø|Durchmesser|:)\\s*)'+n+unit);
@@ -4400,8 +4403,8 @@ function rackProjectProposal(project){
  if(Number.isFinite(values.cordLength)&&values.cordLength<values.width)notes.push('Stropp: '+values.cordLength+' mm ist kürzer als die Außenbreite '+values.width+' mm. Dehnung und Zugabe für die Außenknoten vor Ausführung prüfen.');
  if(!Number.isFinite(values.holeCenterDepth))notes.push('Mittige Tiefenlage der Sacklochreihe noch bestätigen.');
  if(!Number.isFinite(values.cordHoleDiameter))notes.push('Durchmesser der Stropp-Durchgangsbohrung noch offen.');
- if(!Number.isFinite(values.faceDepth)||!Number.isFinite(values.glueAllowance))notes.push('Dübelbohrtiefen und Leimzugabe noch festlegen; Dübelbohrungen sind in der Grundgeometrie nicht dargestellt.');
- if(!Number.isFinite(values.minEndMargin))notes.push('Mindest-Endrand noch nicht gesondert bestätigt; tatsächlicher Rand wird aus dem Bohrbild berechnet.');
+ if(!Number.isFinite(values.faceDepth)||!Number.isFinite(values.glueAllowance))notes.push('Dübelbohrtiefen noch nicht berechenbar; Brettdicke und Dübellänge müssen eindeutig feststehen.');
+ if(!Number.isFinite(values.minEndMargin))notes.push('Endrand des Bohrbilds noch nicht eindeutig berechenbar.');
  return {params,conflicts,issues,notes,derived};
 }
 function rackGeometry(params){
@@ -4439,7 +4442,7 @@ function projectDrawingOffer(project){
 function currentPreview(project){const v=project.projectDrawingPreview;return v&&v.source===drawingSource(project)?v:null;}
 function projectTabAvailability(project){
  const r=project.reconstruction||{},c=cHas(project),preview=currentPreview(project),saved=!!project.woodDrawing,editor=!!project.woodDrawingDraft;
- const plan=sheetState(project).current,parts=c?!!r.cutlist?.length:!!(preview?.parts?.length||wdCutlistForProject(project).length);
+ const plan=sheetState(project).current,parts=c?!!r.cutlist?.length:!!(preview?.parts?.length||((saved||plan)&&wdCutlistForProject(project).length));
  const material=parts||!!(plan&&r.materials?.length);
  return {talkPane:true,overview:true,photosPane:true,sketchPane:true,woodDrawingPane:c||saved||editor||!!project.projectDrawingPreview||project.drawingEntry==='construction',material,purchased:!!(project.purchasedParts?.length||material||plan&&r.purchased_parts?.length),tools:!!(plan&&r.tools?.length),steps:!!(plan&&!sheetState(project).open.length&&r.steps?.length),safety:!!(project.analysis?.safety_notes?.length||r.safety_notes?.length)};
 }
@@ -4451,7 +4454,7 @@ function updateProjectTabs(){
 function renderProjectDrawingAction(){
  const box=$('#projectDrawingAction');if(!box)return;
  if(cHas(current)||current.drawingEntry==='construction'){box.innerHTML='';return;}
- const offer=projectDrawingOffer(current),has=!!(current.woodDrawing||current.projectDrawingPreview),stale=has&&(current.woodDrawing?drawingStatus(current)==='stale':!currentPreview(current));
+ const offer=projectDrawingOffer(current),has=!!(current.woodDrawing||current.projectDrawingPreview),stale=has&&(current.projectDrawingPreview?!currentPreview(current):drawingStatus(current)==='stale');
  if(!offer?.ready&&!has){
    box.innerHTML=current.analysis?.stateVersion===2&&!current.analysis?.unknown?.length?'<div class="notice"><strong>Werkzeichnung</strong><p>'+(offer?'Die passende Vorlage benötigt noch eindeutig zugeordnete Maße. Kläre diese im Werkstatt-Talk.':'Für diese Konstruktion ist noch keine passende, geprüfte Zeichnungsfunktion verfügbar.')+'</p>'+(offer?.proposal?.conflicts?.length?'<p>'+esc(offer.proposal.conflicts.map(x=>x.label).join(', '))+'</p>':'')+'</div>':'';
    return;
@@ -4461,11 +4464,11 @@ function renderProjectDrawingAction(){
 async function createProjectDrawing(){
  if(busy||reconstructionBusy||wdSaving)return;
  const project=current,offer=projectDrawingOffer(project);
- if(!offer?.ready){if(project.woodDrawing||project.projectDrawingPreview)switchTab('woodDrawingPane');return;}
- const prior={woodDrawing:project.woodDrawing,woodDrawingDraft:project.woodDrawingDraft,woodDrawingChoosing:project.woodDrawingChoosing,projectDrawingPreview:project.projectDrawingPreview};
+ if(!offer?.ready||((project.woodDrawing||project.projectDrawingPreview)&&(project.projectDrawingPreview?!!currentPreview(project):drawingStatus(project)!=='stale'))){if(project.woodDrawing||project.projectDrawingPreview)switchTab('woodDrawingPane');return;}
+ const prior={woodDrawing:project.woodDrawing,woodDrawingDraft:project.woodDrawingDraft,woodDrawingChoosing:project.woodDrawingChoosing,projectDrawingPreview:project.projectDrawingPreview,drawingHandoffNotes:project.drawingHandoffNotes};
  if(offer.complete&&offer.full.ok){
    project.woodDrawing={schemaVersion:1,type:offer.model.kind,params:offer.full.p,confirmed:false,source:drawingSource(project),revision:(project.woodDrawing?.revision||0)+1,updatedAt:new Date().toISOString()};
-   project.woodDrawingDraft={...offer.full.p};delete project.projectDrawingPreview;
+   project.woodDrawingDraft={...offer.full.p};project.drawingHandoffNotes=offer.proposal.notes||[];delete project.projectDrawingPreview;
  }else if(offer.geometry?.ok){
    // Store source and geometry, never dummy dimensions for unconfirmed details.
    project.projectDrawingPreview={kind:offer.model.kind,params:offer.proposal.params,parts:offer.geometry.parts,notes:offer.proposal.notes,source:drawingSource(project)};
