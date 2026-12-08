@@ -456,7 +456,7 @@ function mediaChange(project,{kind,id,action,name,replacement,now=new Date().toI
  if(!item)throw Error('Datei nicht gefunden.');
  const next={...project,[kind]:[...active],mediaArchive:[...archive],updatedAt:now};
  if(action==='rename'){
-  const label=String(name||'').trim();if(!label)throw Error('Name fehlt.');
+  let label=String(name||'').trim();if(!label)throw Error('Name fehlt.');if(kind==='photos'&&item.name?.startsWith('Skizze: ')&&!label.startsWith('Skizze: '))label='Skizze: '+label;
   if(archived)next.mediaArchive=archive.map(x=>x===archived?{...x,item:{...item,name:label}}:x);
   else next[kind]=active.map(x=>x===item?{...x,name:label}:x);
   return next;
@@ -468,7 +468,7 @@ function mediaChange(project,{kind,id,action,name,replacement,now=new Date().toI
  next[kind]=active.filter(x=>x.id!==id);
  if(action==='archive'||action==='replace')next.mediaArchive.push({kind,item,archivedAt:now});
  if(action==='restore'){next.mediaArchive=archive.filter(x=>x!==archived);next[kind].push(item);}
- if(action==='replace')next[kind].push(replacement);
+ if(action==='replace')next[kind].push(kind==='photos'&&item.name?.startsWith('Skizze: ')?{...replacement,name:'Skizze: '+replacement.name.replace(/^Skizze: /,'')}:replacement);
  if(kind==='photos'&&project.projectPhotoId===id&&action!=='restore')next.projectPhotoId=action==='replace'?replacement.id:null;
  if(action!=='restore')next.chat=(project.chat||[]).map(m=>{const key=kind==='photos'?'photoIds':'sketchIds';return Array.isArray(m[key])?{...m,[key]:m[key].filter(x=>x!==id)}:m;});
  next.mediaReviewRequired=true;next.projectDirty=true;next.mediaRevision=(Number.isSafeInteger(project.mediaRevision)?project.mediaRevision:0)+1;
@@ -517,13 +517,13 @@ document.addEventListener('click',async e=>{
 async function reviewMediaState(){
  const project=current;if(!project.mediaReviewRequired||mediaBusy||busy||reconstructionBusy||sketchBusy||universalDrawingBusy||wdSaving)return;
  if(cHas(project)){if(!confirm('Das strukturierte Brettmodell enthält unabhängig festgelegte Bauteildaten. Möchtest du diese nach Prüfung der aktuellen Fotos und Skizzen ausdrücklich beibehalten?'))return;
- const next={...project,mediaReviewRequired:false};await dbPutProject(next);Object.assign(project,next);renderRecord();return;}
+ mediaBusy=true;try{const next={...project,mediaReviewRequired:false};await dbPutProject(next);Object.assign(project,next);if(current===project)renderRecord();}catch(e){alert('Abgleich konnte nicht gespeichert werden. Die Sperre bleibt bestehen.');}finally{mediaBusy=false;}return;}
  if((project.sketches||[]).some(x=>!x.confirmedAt)){alert('Bitte zuerst die neue Skizze im Bereich Skizzen prüfen oder entfernen.');return;}
  mediaBusy=true;setTalkBusy(true);
  try{
  const source=drawingSource(project);
  const instruction='MEDIENABGLEICH: Frühere Fotos oder Skizzen wurden entfernt, ersetzt oder wieder aktiviert. Prüfe den vollständigen Projektstand ausschließlich anhand aktuell übergebener Fotos und bestätigter Skizzen sowie ausdrücklicher Nutzerfestlegungen. Frühere KI-Deutungen im Gespräch sind keine gültigen Fakten. Erhalte unabhängig bestätigte Nutzerangaben; wenn deren Gültigkeit nach Medienwechsel unklar ist, führe sie als offen, nicht als bestätigt. Widersprüche oder nicht mehr belegte Aussagen nicht stillschweigend übernehmen.';
- const response=await secureFetch(API+'/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:(project.photos||[]).map(p=>p.dataUrl),knowledge:(project.knowledge||'')+'\n'+instruction,previousState:null,chat:project.chat||[],round:project.round,profile:projectProfile(project),sketches:sketchContext(project)})});
+ const response=await secureFetch(API+'/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:(project.photos||[]).map(p=>p.dataUrl),knowledge:(project.knowledge||'')+'\n'+(project.customDescription?'Eigene Projektbeschreibung: '+project.customDescription+'\n':'')+instruction,previousState:null,chat:project.chat||[],round:project.round,profile:projectProfile(project),sketches:sketchContext(project)})});
  if(!response.ok)throw Error('Serverantwort '+response.status);
  const a=await response.json();checkFreeWorkshopResponse(a,project);
  if(a.stateVersion!==2||a.deferralVersion!==1||!Array.isArray(a.recognized)||!Array.isArray(a.unknown))throw Error('Projektstand nicht vollständig.');
@@ -531,7 +531,9 @@ async function reviewMediaState(){
  // The AI's reconciliation is shown explicitly for user inspection, never silently accepted.
  const summary='Abgleich der aktuellen Medien:\n'+a.summary+'\n\nErkannt:\n'+a.recognized.join('\n')+'\n\nOffen:\n'+a.unknown.join('\n')+'\n\nDiesen Stand als neuen Planungsentwurf übernehmen?';
  if(!confirm(summary))return;
- const next={...project,analysis:a,sketchRequest:validSketchRequest(a),mediaReviewRequired:false,projectDirty:true,reconstruction:null,woodDrawing:null,woodDrawingDraft:null,projectDrawingPreview:null,woodDrawingChoosing:false,openAnswerDrafts:[],updatedAt:new Date().toISOString(),stateHistory:[...(project.stateHistory||[]),{analysis:project.analysis,reconstruction:project.reconstruction,at:new Date().toISOString()}].slice(-10)};
+ const reconciledAt=new Date().toISOString();
+ const mediaNote='Medienabgleich abgeschlossen. Ausschließlich die aktuell vorhandenen Fotos und bestätigten Skizzen sowie der neue abgeglichene Projektstand sind Grundlage für weitere geometrische Ableitungen. Frühere KI-Deutungen im Gespräch sind historisch; ausdrücklich bestätigte, weiterhin gültige Nutzermaße bleiben erhalten.';
+ const next={...project,analysis:a,sketchRequest:validSketchRequest(a),mediaReviewRequired:false,projectDirty:true,reconstruction:null,woodDrawing:null,woodDrawingDraft:null,projectDrawingPreview:null,woodDrawingChoosing:false,openAnswerDrafts:[],updatedAt:reconciledAt,mediaPreviousOutput:{at:reconciledAt,woodDrawing:project.woodDrawing||null,woodDrawingDraft:project.woodDrawingDraft||null,projectDrawingPreview:project.projectDrawingPreview||null},chat:[...(project.chat||[]),{role:'assistant',text:mediaNote+'\n'+a.summary}],stateHistory:[...(project.stateHistory||[]),{analysis:project.analysis,reconstruction:project.reconstruction,at:new Date().toISOString()}].slice(-10)};
  await dbPutProject(next);Object.assign(project,next);if(current===project)renderRecord();
  }catch(e){alert('Abgleich nicht abgeschlossen. Die alten Ausgaben bleiben gesperrt: '+e.message);}
  finally{mediaBusy=false;setTalkBusy(false);if(current===project)renderRecord();}
