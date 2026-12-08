@@ -3811,6 +3811,7 @@ function wdSelectOptions(key,selected){
 function wdRender(){
  if(current?.construction)return cRender();
  const box=$('#woodDrawingBox');if(!box)return;
+ if(current.projectDrawingPreview?.kind==='universal-draft-v1'&&!current.woodDrawingDraft&&!current.woodDrawingChoosing)return renderUniversalDrawing(current,box);
  if(current.projectDrawingPreview&&!current.woodDrawingDraft&&!current.woodDrawingChoosing)return renderProjectGeometryPreview(current,box);
  let params=current.woodDrawingChoosing?null:wdParams();
  if(params&&(isTrayBoard(params)||isBoardAssembly(params))&&(params.edgeChamfer===undefined||params.edgeChamfer===null||params.edgeChamfer==='')){const inherited=drawingInheritedChamfer(current,params);if(inherited!==null){current.woodDrawingDraft={...params,edgeChamfer:inherited};params=wdParams();}}
@@ -4522,10 +4523,46 @@ function updateProjectTabs(){
  $$('.tab[data-pane]').forEach(t=>{const enabled=availability[t.dataset.pane]!==false;t.disabled=!enabled;t.title=enabled?'':'Wird verfügbar, sobald die benötigten Projektangaben vorliegen';});
  const active=$('.tab.on');if(active?.disabled)switchTab('talkPane');
 }
+let universalDrawingBusy=false;
+function universalDrawingEligible(project,offer=projectDrawingOffer(project)){
+ return !cHas(project)&&project.drawingEntry!=='construction'&&!project.sketchRequest&&!offer&&!project.woodDrawing&&!project.woodDrawingDraft&&!project.woodDrawingChoosing&&(!project.projectDrawingPreview||project.projectDrawingPreview.kind==='universal-draft-v1')&&project.analysis?.stateVersion===2;
+}
+async function createUniversalDrawing(project){
+ if(universalDrawingBusy||!universalDrawingEligible(project))return;
+ universalDrawingBusy=true;
+ const source=drawingSource(project),prior=project.projectDrawingPreview;
+ renderProjectDrawingAction();
+ try{
+  const {renderDraft}=await import('./universal-drawing.mjs');
+  const response=await secureFetch(API+'/geometry/draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({protocol:1,project:{title:project.title,analysis:project.analysis,knowledge:project.knowledge,chat:project.chat,sketches:sketchContext(project).filter(s=>s.confirmed)}})});
+  if(!response.ok)throw Error('Die neue Geometrie-Schnittstelle ist nicht verfügbar oder konnte den Entwurf nicht erstellen.');
+  const result=await response.json();
+  if(result.protocol!==1||result.manufacturingApproved!==false||!Array.isArray(result.parts)||!Array.isArray(result.open)||!Array.isArray(result.recommendations))throw Error('Ungültige Geometrieübergabe.');
+  if(current!==project||source!==drawingSource(project))return;
+  const draft=result.parts.length?renderDraft(result.parts,{title:project.title||'Planungszeichnung',view:result.view}):null;
+  const notes=[...result.open,...(draft?.unresolved||[]).map(x=>x.id+': '+x.reason)];
+  if(!draft?.svg)notes.unshift('Noch keine vollständig definierte Brettkontur darstellbar.');
+  if(draft?.svg)notes.unshift('Gesamtmaße beziehen sich nur auf die dargestellten Bauteile.');
+  project.projectDrawingPreview={kind:'universal-draft-v1',source,parts:[],geometryParts:result.parts,view:result.view,notes,recommendations:result.recommendations,svg:draft?.svg||null,legend:draft?.legend||[],manufacturingApproved:false};
+  try{await dbPutProject(project);}catch(e){if(prior===undefined)delete project.projectDrawingPreview;else project.projectDrawingPreview=prior;throw e;}
+  if(current===project){renderRecord();switchTab('woodDrawingPane');}
+ }catch(e){if(current===project)alert(e.message+' Der bisherige Projektstand bleibt erhalten.');}
+ finally{universalDrawingBusy=false;if(current===project)renderProjectDrawingAction();}
+}
+function renderUniversalDrawing(project,box){
+ const v=project.projectDrawingPreview,stale=!currentPreview(project);
+ const list=items=>'<ul>'+items.map(x=>'<li>'+esc(String(x))+'</li>').join('')+'</ul>';
+ const svg=typeof v.svg==='string'?v.svg:'';
+ box.innerHTML='<h3>Werkzeichnung · Planungsentwurf</h3><div class="notice"><strong>'+(stale?'Veralteter Entwurf – bitte aktualisieren':'Keine Fertigungsfreigabe')+'</strong><p>Geometrie und Maßbezüge müssen vor der Fertigung geprüft werden. Keine Zuschnittfreigabe.</p>'+list(v.notes||[])+'</div>'+(svg?'<div class="wdPreview"><img alt="Vorläufige Planungszeichnung" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>':'')+'<h4>Bauteile und Maßbezüge</h4>'+list((v.legend||[]).map(x=>{const p=(v.geometryParts||[]).find(p=>p.id===x.id);return x.number+' · '+x.name+' · '+(p?.status==='proposal'?'Vorschlag':'Rechnerischer Entwurf')+' · '+(p?.basis||'Maßbezug offen');}))+'<h4>Konstruktive Empfehlungen</h4>'+list(v.recommendations||[])+'<button class="secondary" type="button" data-return-talk>Im Werkstatt-Talk weiterarbeiten</button> <button class="primary" type="button" data-refresh-project-drawing>Planungszeichnung erneut erzeugen</button>';
+}
 function renderProjectDrawingAction(){
  const box=$('#projectDrawingAction');if(!box)return;
  if(cHas(current)||current.drawingEntry==='construction'){box.innerHTML='';return;}
  const offer=projectDrawingOffer(current),has=!!(current.woodDrawing||current.projectDrawingPreview);if(current.sketchRequest&&!has){box.innerHTML='';return;}const stale=has&&(current.projectDrawingPreview?!currentPreview(current):drawingStatus(current)==='stale');
+ if(universalDrawingEligible(current,offer)){
+   box.innerHTML='<div class="card"><strong>Universelle Planungszeichnung</strong><p>Geometrie aus dem Werkstatt-Talk ableiten; offene Details und Vorschläge sichtbar kennzeichnen.</p><button class="primary" type="button" id="projectCreateDrawing" '+(busy||reconstructionBusy||universalDrawingBusy?'disabled':'')+'>'+(universalDrawingBusy?'Geometrie wird ermittelt …':has?'Planungszeichnung erneut erzeugen':'Werkzeichnung anfertigen')+'</button></div>';
+   return;
+ }
  if(!offer?.ready&&!has){
    box.innerHTML=current.analysis?.stateVersion===2&&!current.analysis?.unknown?.length?'<div class="notice"><strong>Werkzeichnung</strong><p>'+(offer?'Die passende Vorlage benötigt noch eindeutig zugeordnete Maße. Kläre diese im Werkstatt-Talk.':'Für diese Konstruktion ist noch keine passende, geprüfte Zeichnungsfunktion verfügbar.')+'</p>'+(offer?.proposal?.conflicts?.length?'<p>'+esc(offer.proposal.conflicts.map(x=>{const labels={cordHoleDiameter:'Durchmesser der Stropp-Durchgangsbohrung',cordDiameter:'Stroppdurchmesser',firstCenter:'Abstand Wange bis erste Bohrungsmitte',holeCenterDepth:'Tiefenlage der Sacklochreihe',sidePart:'Maße der Seitenwangen',railPart:'Maße der oberen Traverse',shelfPart:'Maße der Ablage'};return labels[x.key]||DRAWING_FIELDS.find(f=>f[0]===x.key)?.[1]||x.label;}).join(', '))+'</p>':'')+'</div>':'';
    return;
@@ -4534,7 +4571,7 @@ function renderProjectDrawingAction(){
 }
 async function createProjectDrawing(){
  if(busy||reconstructionBusy||wdSaving||sketchBusy)return;
- const project=current,offer=projectDrawingOffer(project);if(project.sketchRequest){if(project.woodDrawing||project.projectDrawingPreview)switchTab('woodDrawingPane');return;}
+ const project=current,offer=projectDrawingOffer(project);if(universalDrawingBusy)return;if(universalDrawingEligible(project,offer))return createUniversalDrawing(project);if(project.sketchRequest){if(project.woodDrawing||project.projectDrawingPreview)switchTab('woodDrawingPane');return;}
  if(!offer?.ready||((project.woodDrawing||project.projectDrawingPreview)&&(project.projectDrawingPreview?!!currentPreview(project):drawingStatus(project)!=='stale'))){if(project.woodDrawing||project.projectDrawingPreview)switchTab('woodDrawingPane');return;}
  const prior={woodDrawing:project.woodDrawing,woodDrawingDraft:project.woodDrawingDraft,woodDrawingChoosing:project.woodDrawingChoosing,projectDrawingPreview:project.projectDrawingPreview,drawingHandoffNotes:project.drawingHandoffNotes,woodDrawingImportStamp:project.woodDrawingImportStamp};
  if(offer.complete&&offer.full.ok){
