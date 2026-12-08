@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {intersection,offsetLine,boardProfile,draftView} from './universal-geometry.mjs';
+assert.deepEqual(intersection([0,0],[10,10],[0,10],[10,0]),[5,5]);
+assert.deepEqual(offsetLine([0,0],[100,0],20),[[0,20],[100,20]]);
+const board={id:'a',edge:[[0,0],[100,0]],thickness:20,side:1,startCut:[[0,-10],[0,30]],endCut:[[100,-10],[100,30]]};
+assert.deepEqual(boardProfile(board),[[0,0],[100,0],[100,20],[0,20]]);
+const sloped={...board,edge:[[0,0],[100,100]],endCut:[[100,0],[100,200]],startCut:[[-100,0],[100,0]]};
+const p=boardProfile(sloped);
+assert.ok(Math.abs((p[3][1]-p[3][0])/Math.sqrt(2)-20)<1e-8);
+assert.throws(()=>boardProfile({...board,thickness:0}));
+assert.throws(()=>boardProfile({...board,endCut:[[0,10],[100,10]]}));
+assert.throws(()=>boardProfile({...board,endCut:[[-10,0],[-10,30]]}));
+assert.equal(draftView([board,{id:'missing'}]).unresolved.length,1);
+assert.equal(draftView([{id:'missing'}]).status,'insufficient');
+console.log('9 assertions passed');
