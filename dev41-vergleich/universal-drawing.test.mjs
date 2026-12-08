@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {renderDraft} from './universal-drawing.mjs';
+const a={id:'a',name:'<Brett>',edge:[[0,0],[100,0]],thickness:20,side:1,startCut:[[0,-10],[0,30]],endCut:[[100,-10],[100,30]]};
+const r=renderDraft([a,{id:'b'}],{title:'A & B'});
+assert.equal(r.status,'draft');
+assert.equal(r.dimensions.width,100);
+assert.equal(r.dimensions.height,20);
+assert.equal(r.unresolved.length,1);
+assert.equal(r.manufacturingApproved,false);
+assert.ok(r.svg.includes('A &amp; B'));
+assert.ok(r.svg.includes('keine Fertigungsfreigabe'));
+assert.equal(renderDraft([{id:'b'}]).svg,null);
+assert.equal(r.legend[0].name,'<Brett>');
