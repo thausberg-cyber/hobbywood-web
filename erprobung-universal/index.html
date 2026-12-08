@@ -210,7 +210,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
       <div id="woodDrawingPane" class="pane"><div class="card" id="woodDrawingBox"></div></div><div id="material" class="pane"><div class="card" id="materialBox"></div><div class="card" id="cutPlanner"></div></div><div id="purchased" class="pane"><div class="card"><h3 style="margin-top:0">Zukaufteile</h3><p class="hint">Hier auch Dübel, Schrauben, Beschläge und Verbrauchsgüter wie Leim, Öl, Wachs oder Lack ergänzen. Vor dem Einkauf prüfen, was in ausreichender Menge vorhanden ist.</p><div id="inventoryBox"></div><div id="purchasedPartsList" class="purchaseGrid"></div><h3>Teil ergänzen</h3><div class="purchaseForm"><div><label class="field" for="purchaseItem">Bezeichnung</label><input id="purchaseItem" placeholder="z. B. Holzleim, Schrauben oder Metallschüssel"></div><div><label class="field" for="purchaseSupplier">Hersteller / Händler</label><input id="purchaseSupplier" placeholder="z. B. IKEA"></div><div><label class="field" for="purchaseProduct">Produkt / Artikel</label><input id="purchaseProduct" placeholder="optional"></div><div><label class="field" for="purchaseQty">Menge</label><input id="purchaseQty" placeholder="z. B. 1 Stück"></div><div><label class="field" for="purchaseDimensions">Wichtige Maße</label><input id="purchaseDimensions" placeholder="z. B. Ø 28 cm"></div><div><label class="field" for="purchaseUse">Verwendung</label><input id="purchaseUse" placeholder="z. B. Dach, umgedreht"></div><div class="wide"><label class="field" for="purchaseLink">Produktlink</label><input id="purchaseLink" type="url" placeholder="https://…"></div></div><button class="secondary" id="addPurchasedPart">Zukaufteil hinzufügen</button></div></div><div id="tools" class="pane"><div class="card" id="toolsBox"></div></div><div id="steps" class="pane"><div class="card" id="stepsBox"></div></div><div id="safety" class="pane"><div id="safetyBox"></div></div>
     </div>
   </div>
-  <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.9.21-dev41 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
+  <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Universal 02 · Medienverwaltung · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
 </section>
 </main>
 <dialog id="photoDialog"><div class="dialogbar"><button id="closeDialog">Schließen</button></div><img id="dialogImg" alt="Projektfoto"></dialog>
@@ -242,10 +242,10 @@ async function secureFetch(url,options={}){
 }
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const APP_VERSION='0.9.21-universal-01';
+const APP_VERSION='0.9.21-universal-02-medien';
 let projectFilter='all';
-const LEGACY_STORAGE='ltnb_developer_legacy_universal_01', PROFILE='ltnb_developer_profile_universal_01', TESTER_ID='ltnb_developer_id_universal_01';
-const DB_NAME='ltnb_developer_db_universal_01', DB_VERSION=3, PROJECT_STORE='projects', SETTINGS_STORE='settings', TESTER_STORE='testerProjects';
+const LEGACY_STORAGE='ltnb_developer_legacy_universal_02', PROFILE='ltnb_developer_profile_universal_02', TESTER_ID='ltnb_developer_id_universal_02';
+const DB_NAME='ltnb_developer_db_universal_02', DB_VERSION=3, PROJECT_STORE='projects', SETTINGS_STORE='settings', TESTER_STORE='testerProjects';
 let current={id:null,title:'',mode:'copy',photos:[],sketches:[],purchasedParts:[],knowledge:'',analysis:null,reconstruction:null,chat:[],round:0,createdAt:null,updatedAt:null};
 let pendingTalkPhotos=[];
 let pendingSketch=null, sketchReturnScreen='record', sketchBusy=false, sketchProject=null;
@@ -333,7 +333,7 @@ function numericInput(value) {
 
 function sheetState(project = {}) {
   const a=project.analysis||{}, r=project.reconstruction||{};
-  const current=a.stateVersion===2&&r.planSchemaVersion===2&&!project.projectDirty&&r.sourceRevision===a.revision;
+  const current=!project.mediaReviewRequired&&a.stateVersion===2&&r.planSchemaVersion===2&&!project.projectDirty&&r.sourceRevision===a.revision;
   const deferred=deferredItems(a.deferred);
   const open=[...new Set([...(a.unknown||[]),...(r.open_points||[])].map(String))].filter(q=>!isDeferredQuestion(q,deferred));
   return {current,open,deferred,dimensions:current&&Array.isArray(r.main_dimensions)?r.main_dimensions:[],
@@ -446,12 +446,103 @@ function selectedProjectPhoto(project){
   const photos=project.photos||[];
   return photos.find(p=>p.id&&p.id===project.projectPhotoId)||photos[0]||null;
 }
+// Media lifecycle: archived files live outside the active image/sketch arrays.
+function mediaChange(project,{kind,id,action,name,replacement,now=new Date().toISOString()}){
+ if(!['photos','sketches'].includes(kind))throw Error('Medientyp ungültig.');
+ const archive=Array.isArray(project.mediaArchive)?project.mediaArchive:[];
+ const active=Array.isArray(project[kind])?project[kind]:[];
+ const archived=archive.find(x=>x.kind===kind&&x.item?.id===id);
+ const item=active.find(x=>x.id===id)||archived?.item;
+ if(!item)throw Error('Datei nicht gefunden.');
+ const next={...project,[kind]:[...active],mediaArchive:[...archive],updatedAt:now};
+ if(action==='rename'){
+  const label=String(name||'').trim();if(!label)throw Error('Name fehlt.');
+  if(archived)next.mediaArchive=archive.map(x=>x===archived?{...x,item:{...item,name:label}}:x);
+  else next[kind]=active.map(x=>x===item?{...x,name:label}:x);
+  return next;
+ }
+ if(!['delete','archive','restore','replace'].includes(action))throw Error('Aktion ungültig.');
+ if(action==='restore'&&!archived||['archive','replace'].includes(action)&&archived)throw Error('Aktion nicht verfügbar.');
+ if(action==='delete'&&archived){next.mediaArchive=archive.filter(x=>x!==archived);return next;}
+ if(action==='replace'&&(!replacement?.id||replacement.id===id||active.some(x=>x.id===replacement.id)||archive.some(x=>x.item?.id===replacement.id)||!replacement.dataUrl))throw Error('Ersatzdatei ungültig.');
+ next[kind]=active.filter(x=>x.id!==id);
+ if(action==='archive'||action==='replace')next.mediaArchive.push({kind,item,archivedAt:now});
+ if(action==='restore'){next.mediaArchive=archive.filter(x=>x!==archived);next[kind].push(item);}
+ if(action==='replace')next[kind].push(replacement);
+ if(kind==='photos'&&project.projectPhotoId===id&&action!=='restore')next.projectPhotoId=action==='replace'?replacement.id:null;
+ if(action!=='restore')next.chat=(project.chat||[]).map(m=>{const key=kind==='photos'?'photoIds':'sketchIds';return Array.isArray(m[key])?{...m,[key]:m[key].filter(x=>x!==id)}:m;});
+ next.mediaReviewRequired=true;next.projectDirty=true;next.mediaRevision=(Number.isSafeInteger(project.mediaRevision)?project.mediaRevision:0)+1;
+ next.mediaChanges=[...(project.mediaChanges||[]),{kind,id,action,at:now}].slice(-50);
+ return next;
+}
+
+let mediaBusy=false;
+function mediaControls(kind,item,archived=false){
+ const attr=' data-media-kind="'+kind+'" data-media-id="'+esc(item.id)+'" ';
+ const button=(action,label)=>'<button type="button" class="ghost small" data-media-action="'+action+'"'+attr+'>'+label+'</button>';
+ return '<details class="mediaMenu"><summary>Datei verwalten</summary><div class="composerActions">'+button('view','Anzeigen')+button('rename','Umbenennen')+(archived?button('restore','Wieder verwenden'):button('replace','Ersetzen')+button('archive','Als überholt kennzeichnen'))+button('delete','Löschen')+'</div></details>';
+}
+function mediaArchiveHtml(kind){
+ const items=(current.mediaArchive||[]).filter(x=>x.kind===kind);
+ return items.length?'<details class="card"><summary>Überholte Dateien ('+items.length+')</summary><p class="hint">Diese Dateien sind nicht Teil der aktiven Bildauswertung.</p>'+items.map(x=>'<div class="card"><strong>'+esc(x.item.name||'Datei')+'</strong>'+mediaControls(kind,x.item,true)+'</div>').join('')+'</details>':'';
+}
+function mediaReviewNotice(){
+ return current.mediaReviewRequired?'<div class="notice"><strong>Medien geändert – Projektstand erneut prüfen</strong><p>Alte Zeichnungen und abgeleitete Angaben sind bis zum Abgleich nicht freigegeben. Der Gesprächsverlauf bleibt erhalten.</p><button class="primary" type="button" data-media-review>Projektstand abgleichen</button></div>':'';
+}
+async function applyMediaAction(kind,id,action,name,replacement){
+ const project=current;
+ if(mediaBusy||busy||reconstructionBusy||sketchBusy||universalDrawingBusy||wdSaving)return;
+ mediaBusy=true;
+ try{
+  const next=mediaChange(project,{kind,id,action,name,replacement});
+  await dbPutProject(next);Object.assign(project,next);
+  if(current===project){renderRecord();await updateSaved();}
+ }catch(e){alert('Dateiänderung konnte nicht abgeschlossen werden: '+e.message);}
+ finally{mediaBusy=false;}
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest?.('[data-media-action]');if(!b||mediaBusy||busy||reconstructionBusy||sketchBusy||universalDrawingBusy||wdSaving)return;
+ const kind=b.dataset.mediaKind,id=b.dataset.mediaId,action=b.dataset.mediaAction,project=current;
+ const item=(project[kind]||[]).find(x=>x.id===id)||(project.mediaArchive||[]).find(x=>x.kind===kind&&x.item?.id===id)?.item;if(!item)return;
+ if(action==='view'){openPhoto(item.dataUrl);return;}
+ if(action==='rename'){const name=prompt('Neuer Dateiname:',item.name||'');if(name?.trim())await applyMediaAction(kind,id,action,name);return;}
+ if(action==='delete'&&!confirm('Diese Datei endgültig aus diesem Projekt löschen? Frühere Angaben bleiben bis zum erneuten Abgleich ungeprüft.'))return;
+ if(action==='replace'){
+  const input=document.createElement('input');input.type='file';input.accept='image/*';
+  input.onchange=async()=>{const f=input.files?.[0];if(!f||current!==project)return;try{const dataUrl=await fileToDataUrl(f);if(current!==project)return;const replacement={id:newId(),name:f.name,dataUrl,addedAt:new Date().toISOString()};if(kind==='sketches'){replacement.analysis=null;replacement.confirmedAt=null;}await applyMediaAction(kind,id,action,null,replacement);}catch(err){alert('Ersatzdatei konnte nicht gelesen werden: '+err.message);}};
+  input.click();return;
+ }
+ await applyMediaAction(kind,id,action);
+});
+async function reviewMediaState(){
+ const project=current;if(!project.mediaReviewRequired||mediaBusy||busy||reconstructionBusy||sketchBusy||universalDrawingBusy||wdSaving)return;
+ if(cHas(project)){if(!confirm('Das strukturierte Brettmodell enthält unabhängig festgelegte Bauteildaten. Möchtest du diese nach Prüfung der aktuellen Fotos und Skizzen ausdrücklich beibehalten?'))return;
+ const next={...project,mediaReviewRequired:false};await dbPutProject(next);Object.assign(project,next);renderRecord();return;}
+ if((project.sketches||[]).some(x=>!x.confirmedAt)){alert('Bitte zuerst die neue Skizze im Bereich Skizzen prüfen oder entfernen.');return;}
+ mediaBusy=true;setTalkBusy(true);
+ try{
+ const source=drawingSource(project);
+ const instruction='MEDIENABGLEICH: Frühere Fotos oder Skizzen wurden entfernt, ersetzt oder wieder aktiviert. Prüfe den vollständigen Projektstand ausschließlich anhand aktuell übergebener Fotos und bestätigter Skizzen sowie ausdrücklicher Nutzerfestlegungen. Frühere KI-Deutungen im Gespräch sind keine gültigen Fakten. Erhalte unabhängig bestätigte Nutzerangaben; wenn deren Gültigkeit nach Medienwechsel unklar ist, führe sie als offen, nicht als bestätigt. Widersprüche oder nicht mehr belegte Aussagen nicht stillschweigend übernehmen.';
+ const response=await secureFetch(API+'/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:(project.photos||[]).map(p=>p.dataUrl),knowledge:(project.knowledge||'')+'\n'+instruction,previousState:null,chat:project.chat||[],round:project.round,profile:projectProfile(project),sketches:sketchContext(project)})});
+ if(!response.ok)throw Error('Serverantwort '+response.status);
+ const a=await response.json();checkFreeWorkshopResponse(a,project);
+ if(a.stateVersion!==2||a.deferralVersion!==1||!Array.isArray(a.recognized)||!Array.isArray(a.unknown))throw Error('Projektstand nicht vollständig.');
+ if(current!==project||source!==drawingSource(project))throw Error('Projekt wurde inzwischen geändert.');
+ // The AI's reconciliation is shown explicitly for user inspection, never silently accepted.
+ const summary='Abgleich der aktuellen Medien:\n'+a.summary+'\n\nErkannt:\n'+a.recognized.join('\n')+'\n\nOffen:\n'+a.unknown.join('\n')+'\n\nDiesen Stand als neuen Planungsentwurf übernehmen?';
+ if(!confirm(summary))return;
+ const next={...project,analysis:a,sketchRequest:validSketchRequest(a),mediaReviewRequired:false,projectDirty:true,reconstruction:null,woodDrawing:null,woodDrawingDraft:null,projectDrawingPreview:null,woodDrawingChoosing:false,openAnswerDrafts:[],updatedAt:new Date().toISOString(),stateHistory:[...(project.stateHistory||[]),{analysis:project.analysis,reconstruction:project.reconstruction,at:new Date().toISOString()}].slice(-10)};
+ await dbPutProject(next);Object.assign(project,next);if(current===project)renderRecord();
+ }catch(e){alert('Abgleich nicht abgeschlossen. Die alten Ausgaben bleiben gesperrt: '+e.message);}
+ finally{mediaBusy=false;setTalkBusy(false);if(current===project)renderRecord();}
+}
+document.addEventListener('click',e=>{if(e.target.closest?.('[data-media-review]'))reviewMediaState();});
 function renderProjectPhotos(){
   const box=$('#recordPhotos');if(!box)return;
   const photos=current.photos||[];
   photos.forEach(p=>{if(!p.id)p.id=newId()});
   const selected=selectedProjectPhoto(current);
-  box.innerHTML=photos.map((p,i)=>`<div class="projectPhotoCard ${p===selected?'selected':''}"><img src="${esc(p.dataUrl||'')}" data-photo-index="${i}" alt="Projektfoto ${i+1}">${p===selected?'<div class="photoBadge">Aktuelles Projektbild</div>':''}<button type="button" class="secondary chooseProjectPhoto" data-photo-index="${i}" ${p===selected?'disabled':''}>Als Projektbild verwenden</button></div>`).join('');
+  box.innerHTML=photos.map((p,i)=>`<div class="projectPhotoCard ${p===selected?'selected':''}"><img src="${esc(p.dataUrl||'')}" data-photo-index="${i}" alt="Projektfoto ${i+1}">${p===selected?'<div class="photoBadge">Aktuelles Projektbild</div>':''}<button type="button" class="secondary chooseProjectPhoto" data-photo-index="${i}" ${p===selected?'disabled':''}>Als Projektbild verwenden</button><p class="hint">${esc(p.name||'Projektfoto')}</p>${mediaControls('photos',p)}</div>`).join('')+mediaArchiveHtml('photos');
   box.querySelectorAll('img').forEach(img=>img.onclick=()=>openPhoto(photos[Number(img.dataset.photoIndex)].dataUrl));
   box.querySelectorAll('.chooseProjectPhoto').forEach(button=>button.onclick=async()=>{
     const project=current,photo=project.photos[Number(button.dataset.photoIndex)];
@@ -575,7 +666,8 @@ async function projectToPortable(project){
   return JSON.parse(JSON.stringify(copy));
 }
 function validatePortableMedia(project){
-  for(const item of [...(project.photos||[]),...(project.sketches||[])]){
+  if(project.mediaArchive!=null&&(!Array.isArray(project.mediaArchive)||project.mediaArchive.some(x=>!['photos','sketches'].includes(x?.kind)||!x.item)))throw Error('Medienarchiv ungültig.');
+  for(const item of [...(project.photos||[]),...(project.sketches||[]),...(project.mediaArchive||[]).map(x=>x.item)]){
     if(!item?.dataUrl)throw Error('Die Projektdatei enthält ein unvollständiges Foto oder eine unvollständige Skizze.');
     if(!/^data:image\/(jpeg|jpg|png|gif|webp);base64,/i.test(item.dataUrl))throw Error('Die Datei enthält ein nicht unterstütztes Bildformat.');
   }
@@ -744,7 +836,7 @@ $('#recordPhotoInput').onchange=async e=>{await addFiles(e.target.files);renderA
 
 
 function sketchContext(project=current,additional=null){
-  const list=(project.sketches||[]).filter(s=>!additional||s.id!==additional.id);
+  const list=(project.sketches||[]).filter(s=>s.confirmedAt&&(!additional||s.id!==additional.id));
   return [...list,...(additional?[additional]:[])].map(s=>({
     id:s.id,confirmed:!!s.confirmedAt,confirmedAt:s.confirmedAt||null,
     title:s.analysis?.title||'Werkstattskizze',
@@ -977,7 +1069,7 @@ function returnFromSketch(){
  else {renderAllPhotos();show(sketchReturnScreen);}
 }
 async function startSketch(file,returnScreen='record',stored=null){
- if((!file&&!stored)||sketchBusy||busy||reconstructionBusy)return;
+ if((!file&&!stored)||sketchBusy||busy||reconstructionBusy||mediaBusy)return;
  const project=current;
  sketchProject=project;sketchReturnScreen=returnScreen;pendingSketch=null;sketchBusy=true;
  show('sketchWorking');$('#sketchBar').style.width='35%';
@@ -1003,7 +1095,7 @@ function mergeSketchIntoAnalysis(s){
 function renderSketches(){
   const box=$('#sketchList');if(!box)return;
   const ss=current.sketches||[];
-  box.innerHTML=ss.length?ss.map((s,i)=>`<div class="card sketchCard"><div class="sketchGrid"><div><img class="sketchSource" src="${s.dataUrl}" alt="Handskizze ${i+1}"><p><strong>${esc(s.analysis?.title||s.name||'Werkstattskizze')}</strong></p><p class="hint">${esc(s.analysis?.summary||'')}</p></div><div><h3 style="margin-top:0">Übernommene Angaben</h3>${sketchDataSummary(s.analysis||{})}${!cHas(current)?'<button class="secondary" type="button" data-review-sketch="'+i+'">Erneut im Werkstatt-Talk abgleichen</button>':''}</div></div></div>`).join(''):'<p>Noch keine Skizze im Projekt.</p>';
+  box.innerHTML=(ss.length?ss.map((s,i)=>`<div class="card sketchCard"><div class="sketchGrid"><div><img class="sketchSource" src="${s.dataUrl}" alt="Handskizze ${i+1}"><p><strong>${esc(s.name||s.analysis?.title||'Werkstattskizze')}</strong></p><p class="hint">${esc(s.analysis?.summary||'')}</p></div><div><h3 style="margin-top:0">Übernommene Angaben</h3>${s.confirmedAt?sketchDataSummary(s.analysis||{}):'<p class="notice">Neue Skizze – noch nicht geprüft.</p>'}${!cHas(current)?'<button class="secondary" type="button" data-review-sketch="'+i+'">'+(s.confirmedAt?'Erneut im Werkstatt-Talk abgleichen':'Skizze prüfen')+'</button>':''}${mediaControls('sketches',s)}</div></div></div>`).join(''):'<p>Noch keine Skizze im Projekt.</p>')+mediaArchiveHtml('sketches');
 }
 $('#applySketchDimensions').onclick=()=>{applyDimensionEdits();renderSketchReview();};
 
@@ -1064,7 +1156,7 @@ $('#confirmSketch').onclick=async()=>{
  }
  applyDimensionEdits();
  if((sketch.analysis?.confirmation_questions||[]).length)return alert('Bitte bestätige zuerst die noch unklaren Angaben.');
- sketch.confirmedAt=new Date().toISOString();project.sketches=project.sketches||[];project.sketches.push(sketch);mergeSketchIntoAnalysis(sketch);project.projectDirty=true;project.chat=project.chat||[];project.chat.push({role:'assistant',text:'Skizze übernommen: '+(sketch.analysis?.summary||'Die erkannten Maße und Angaben sind jetzt Teil des Projektstands.')});
+ sketch.confirmedAt=new Date().toISOString();project.sketches=project.sketches||[];project.sketches=project.sketches.filter(x=>x.id!==sketch.id);project.sketches.push(sketch);mergeSketchIntoAnalysis(sketch);project.projectDirty=true;project.chat=project.chat||[];project.chat.push({role:'assistant',text:'Skizze übernommen: '+(sketch.analysis?.summary||'Die erkannten Maße und Angaben sind jetzt Teil des Projektstands.')});
  pendingSketch=null;renderRecord();await saveCurrent(true);returnFromSketch();
 };
 $('#retrySketch').onclick=()=>{if(sketchBusy)return;pendingSketch=null;returnFromSketch();};
@@ -1107,7 +1199,7 @@ $('#analyzeBtn').onclick=()=>analyze();$('#developGo').onclick=()=>analyze();
 function renderAnalysis(){const a=current.analysis||{},list=(t,x,c='')=>`<h3>${t}</h3>${(x||[]).map(v=>`<div class="status"><span class="dot ${c}"></span><div>${escGerman(v)}</div></div>`).join('')||'<p>Keine Angaben.</p>'}`;$('#analysisCard').innerHTML=`<h2 style="margin-top:0">${esc(a.object||'Projekt')}</h2><p>${escGerman(a.summary||'')}</p>${list('Erkannt',a.recognized)}${list('Vermutet',a.assumptions,'mid')}${list('Offen',a.unknown,'unknown')}`;const nr=a.next_request||{},enough=!(a.unknown||[]).length&&a.enough_information===true;$('#acceptAnalysis').classList.remove('hidden');if(enough){$('#nextRequest').classList.add('hidden');$('#detailPhotoActions').classList.add('hidden')}else{$('#nextRequest').textContent=nr.prompt||'Was sollten wir noch klären?';$('#nextRequest').classList.remove('hidden');$('#detailPhotoActions').classList.toggle('hidden',nr.type!=='detail_photo')}show('analysis')}
 $('#acceptAnalysis').onclick=()=>show('ready');$('#talkFirst').onclick=()=>{current.reconstruction=current.reconstruction||{title:current.analysis?.object,summary:current.analysis?.summary};renderRecord();show('record');switchTab('talkPane')};
 let reconstructionBusy=false;
-async function reconstruct(){if(cHas(current))return cRefresh();
+async function reconstruct(){if(current.mediaReviewRequired)return reviewMediaState();if(mediaBusy)return;if(cHas(current))return cRefresh();
   if(reconstructionBusy||busy)return;
   const project=current, previous=project.reconstruction;
   reconstructionBusy=true;show('reconstructing');$('#bar2').style.width='35%';
@@ -3022,7 +3114,7 @@ function trayBoardPages(m,{title='Schneidebrett mit Auffangschale',status='Entwu
 const DRAWING_DEFAULTS=Object.freeze({width:386,height:160,depth:90,thickness:18,frontSetback:5,bottomOffset:5,railHeight:70,railTopOffset:20,count:6,pocketDiameter:45,pocketDepth:5,gap:10,minEndMargin:15,dowelDiameter:6,dowelLength:30,dowelEdge:20,faceDepth:12,glueAllowance:2,cordDiameter:6,cordHeight:85,cordFront:12});
 const DRAWING_FIELDS=[['width','Gesamtbreite'],['height','Gesamthöhe'],['depth','Gesamttiefe'],['thickness','Materialdicke'],['frontSetback','Boden: Rücksprung vorn'],['bottomOffset','Boden: Abstand unten'],['railHeight','Rücksteg: Höhe'],['railTopOffset','Rücksteg: Abstand oben'],['count','Anzahl Gläser / Sacklöcher'],['pocketDiameter','Sackloch: Durchmesser'],['pocketDepth','Sackloch: Tiefe'],['gap','Freier Abstand der Sacklöcher'],['minEndMargin','Mindestens freier Endrand'],['dowelDiameter','Dübel: Durchmesser'],['dowelLength','Dübel: Länge'],['dowelEdge','Dübelachse: Abstand zur Bauteilkante'],['faceDepth','Flächenbohrung: Tiefe'],['glueAllowance','Kantenbohrung: Leimzugabe'],['cordDiameter','Stropp: Durchmesser'],['cordHeight','Stroppachse: Höhe ab unten'],['cordFront','Stroppachse: Abstand von vorn']];
 function drawingNumber(x){return typeof x==='number'?x:typeof x==='string'&&x.trim()?Number(x.replace(',','.')):NaN;}
-function drawingSource(project={}){return JSON.stringify({analysis:project.analysis||null,reconstruction:project.reconstruction||null,knowledge:project.knowledge||'',description:project.customDescription||'',photos:(project.photos||[]).map(p=>p.id),sketches:(project.sketches||[]).map(s=>({id:s.id,analysis:s.analysis})),chat:project.chat||[]});}
+function drawingSource(project={}){return JSON.stringify({...(project.mediaRevision?{mediaRevision:project.mediaRevision}:{}),analysis:project.analysis||null,reconstruction:project.reconstruction||null,knowledge:project.knowledge||'',description:project.customDescription||'',photos:(project.photos||[]).map(p=>p.id),sketches:(project.sketches||[]).map(s=>({id:s.id,analysis:s.analysis})),chat:project.chat||[]});}
 function drawingStatus(project){const d=project.woodDrawing;if(!d)return 'missing';if(d.source!==drawingSource(project))return 'stale';return d.confirmed?'checked':'draft';}
 function buildDrawing(input){
  if(isTrayBoard(input))return buildTrayBoard(input,{drawingNumber,drawingFormat});
@@ -3809,7 +3901,7 @@ function wdSelectOptions(key,selected){
   CORPUS_OPTIONS[key].filter(v=>!['Vollholz','Leimholzplatte',...plywood].includes(v)).map(v=>option(v,v==='Holzwerkstoffplatte'?'Holzwerkstoffplatte (allgemein)':v)).join('');
 }
 function wdRender(){
- if(current?.construction)return cRender();
+ if(current.mediaReviewRequired){$('#woodDrawingBox').innerHTML=mediaReviewNotice();return;}if(current?.construction)return cRender();
  const box=$('#woodDrawingBox');if(!box)return;
  if(current.projectDrawingPreview?.kind==='universal-draft-v1'&&!current.woodDrawingDraft&&!current.woodDrawingChoosing)return renderUniversalDrawing(current,box);
  if(current.projectDrawingPreview&&!current.woodDrawingDraft&&!current.woodDrawingChoosing)return renderProjectGeometryPreview(current,box);
@@ -4513,6 +4605,7 @@ function projectDrawingOffer(project){
 }
 function currentPreview(project){const v=project.projectDrawingPreview;return v&&v.source===drawingSource(project)?v:null;}
 function projectTabAvailability(project){
+ if(project.mediaReviewRequired)return {talkPane:true,overview:true,photosPane:true,sketchPane:true,woodDrawingPane:false,material:false,purchased:false,tools:false,steps:false,safety:false};
  const r=project.reconstruction||{},c=cHas(project),preview=currentPreview(project),saved=!!project.woodDrawing,editor=!!project.woodDrawingDraft;
  const plan=sheetState(project).current,parts=c?!!r.cutlist?.length:!!(preview?.parts?.length||((saved||plan)&&wdCutlistForProject(project).length));
  const material=parts||!!(plan&&r.materials?.length);
@@ -4557,6 +4650,7 @@ function renderUniversalDrawing(project,box){
 }
 function renderProjectDrawingAction(){
  const box=$('#projectDrawingAction');if(!box)return;
+ if(current.mediaReviewRequired){box.innerHTML=mediaReviewNotice();return;}
  if(cHas(current)||current.drawingEntry==='construction'){box.innerHTML='';return;}
  const offer=projectDrawingOffer(current),has=!!(current.woodDrawing||current.projectDrawingPreview);if(current.sketchRequest&&!has){box.innerHTML='';return;}const stale=has&&(current.projectDrawingPreview?!currentPreview(current):drawingStatus(current)==='stale');
  if(universalDrawingEligible(current,offer)){
@@ -4570,7 +4664,7 @@ function renderProjectDrawingAction(){
  box.innerHTML='<div class="card"><strong>'+ (stale?'Werkzeichnung · Aktualisierung erforderlich':has?'Werkzeichnung':'Nächster Schritt')+'</strong><p>'+(stale?'Die bisherige Zeichnung bleibt erhalten.':has?'Die Zeichnung kann weiter geprüft werden.':'Die zugeordneten Projektmaße reichen für '+(offer.complete?'einen Zeichnungsentwurf.':'eine vorläufige Darstellung der Grundgeometrie.'))+'</p><button class="primary" type="button" id="projectCreateDrawing" '+(busy||reconstructionBusy?'disabled':'')+'>'+(has?(stale&&offer?.ready&&!current.sketchRequest?'Werkzeichnung aktualisieren':'Werkzeichnung ansehen'):'Werkzeichnung anfertigen')+'</button></div>';
 }
 async function createProjectDrawing(){
- if(busy||reconstructionBusy||wdSaving||sketchBusy)return;
+ if(busy||reconstructionBusy||wdSaving||sketchBusy||mediaBusy||current.mediaReviewRequired)return;
  const project=current,offer=projectDrawingOffer(project);if(universalDrawingBusy)return;if(universalDrawingEligible(project,offer))return createUniversalDrawing(project);if(project.sketchRequest){if(project.woodDrawing||project.projectDrawingPreview)switchTab('woodDrawingPane');return;}
  if(!offer?.ready||((project.woodDrawing||project.projectDrawingPreview)&&(project.projectDrawingPreview?!!currentPreview(project):drawingStatus(project)!=='stale'))){if(project.woodDrawing||project.projectDrawingPreview)switchTab('woodDrawingPane');return;}
  const prior={woodDrawing:project.woodDrawing,woodDrawingDraft:project.woodDrawingDraft,woodDrawingChoosing:project.woodDrawingChoosing,projectDrawingPreview:project.projectDrawingPreview,drawingHandoffNotes:project.drawingHandoffNotes,woodDrawingImportStamp:project.woodDrawingImportStamp};
@@ -4594,7 +4688,7 @@ function renderProjectGeometryPreview(project,box){
  if(stale)box.innerHTML+='<button class="primary" type="button" data-refresh-project-drawing>Werkzeichnung aktualisieren</button>';
 }
 
-function renderRecord(){if(cHas(current))cSync(current);
+function renderRecord(){if(cHas(current)&&!current.mediaReviewRequired)cSync(current);
   const drawingSave=arguments[0]?.drawingSave===true;
   const r=current.reconstruction||{};
   const refreshBtn=$('#refreshProject');
@@ -4638,7 +4732,7 @@ if(refreshBtn){
   $('#toolsBox').innerHTML=(r.tools||[]).map(x=>`<p>• ${escGerman(x)}</p>`).join('')||'<p>Noch keine Angaben.</p>';
   $('#stepsBox').innerHTML=wdSheetGeometry(current)+wdSolidGlueNote(current)+((sheetState(current).current&&!sheetState(current).open.length?(r.steps||[]):[]).map((s,i)=>`<div class="step"><div class="stepnum">${i+1}</div><p>${escGerman(s)}</p></div>`).join('')||'<p>Vor der Bauanleitung bitte die offenen Punkte im Werkstatt-Talk klären und den Entwurf aktualisieren.</p>');
   $('#safetyBox').innerHTML=(r.safety_notes||[]).map(x=>`<div class="notice">${escGerman(x)}</div>`).join('')||'<div class="ok notice">Keine besonderen Hinweise ermittelt.</div>';
-  $('#projectStatus').textContent=`${current.photos.length} Foto${current.photos.length===1?'':'s'} · ${(current.sketches||[]).length} Skizze${(current.sketches||[]).length===1?'':'n'} · ${sheetState(current).open.length} offene Punkte · ${current.chat.length} Talk-Beiträge`;cAfterRecord();updateProjectTabs();renderProjectDrawingAction();
+  $('#projectStatus').textContent=`${current.photos.length} Foto${current.photos.length===1?'':'s'} · ${(current.sketches||[]).length} Skizze${(current.sketches||[]).length===1?'':'n'} · ${sheetState(current).open.length} offene Punkte · ${current.chat.length} Talk-Beiträge`;cAfterRecord();if(current.mediaReviewRequired){$('#overviewBox').insertAdjacentHTML('afterbegin',mediaReviewNotice());$('#recordSummary').textContent='Projektstand nach Medienänderung noch nicht abgeglichen.';$('#refreshProject').textContent='Projektstand abgleichen';}$('#printWorkshopSheet').disabled=!!current.mediaReviewRequired;updateProjectTabs();renderProjectDrawingAction();
 }
 function switchTab(id){if(current?.id&&projectTabAvailability(current)[id]===false)return;if(id==='material'&&cutPlannerNeedsRefresh){renderCutPlanner();cutPlannerNeedsRefresh=false;}$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.pane===id));$$('.pane').forEach(x=>x.classList.toggle('on',x.id===id));const ww=$('#workWindow');if(!ww)return;if(id==='talkPane'){requestAnimationFrame(()=>{ww.scrollTop=ww.scrollHeight})}else{ww.scrollTo({top:0,behavior:'smooth'})}}document.addEventListener('click',e=>{const t=e.target.closest?.('.tab[data-pane]');if(t) switchTab(t.dataset.pane)});
 function calcView(c){if(!c)return'';if(c.status&&c.status!=='ok')return `<div class="notice">${esc(c.message||'Rechnung bitte prüfen.')}</div>`;if(c.type==='linear_layout')return `<div class="calc"><strong>Werkstattrechnung</strong><br>${esc(c.count)} Plätze · Brettlänge ${esc(c.length_mm)} mm<br>Mitte zu Mitte: ${esc(c.spacing_mm)} mm · freier Zwischenraum: ${esc(c.edge_gap_mm)} mm<br>Freier Endrand: ${esc(c.end_margin_mm)} mm · Mittelpunkte ab links: ${esc(c.positions_mm?.join(' / '))} mm</div>`;if(c.type==='circle_pattern')return `<div class="calc"><strong>Werkstattrechnung</strong><br>Teilkreis Ø ${c.pitch_diameter_mm} mm · Umfang ${c.circumference_mm} mm<br><strong>${c.count} Bohrungen</strong> · tatsächliche Teilung ${c.actual_center_pitch_mm} mm · Winkel ${c.angle_deg}°${c.actual_edge_gap_mm!=null?` · freier Abstand ${c.actual_edge_gap_mm} mm`:''}</div>`;if(c.type==='equal_spacing')return `<div class="calc"><strong>Werkstattrechnung</strong><br>${esc(c.count)} Positionen · Abstand der äußeren Mittelpunkte ${esc(c.length_mm)} mm → ${esc(c.spacing_mm)} mm Mitte zu Mitte${c.mode!=='center_span'?' · Altrechnung: Bezug prüfen':''}</div>`;if(c.type==='rectangle')return `<div class="calc"><strong>Werkstattrechnung</strong><br>Fläche ${c.area_m2} m²${c.volume_l!=null?` · Volumen ${c.volume_l} l`:''}</div>`;return''}
@@ -4761,7 +4855,7 @@ if($('#backFloatBtn'))$('#backFloatBtn').onclick=goBackView;
 let busy=false;
 document.addEventListener('click',e=>{if(e.target?.closest?.('[data-talk-drawing]'))switchTab('woodDrawingPane')});
 function setTalkBusy(on){busy=on;if(on&&speechRecording)stopSpeech();const w=$('#talkWorking'),send=$('#sendChat'),accept=$('#acceptOpenAnswers'),speech=$('#speechBtn'),speechFloat=$('#speechFloatBtn');if(w)w.classList.toggle('on',on);if(send){send.disabled=on;send.textContent=on?'Wird geprüft …':'Beitrag senden'}if(accept)accept.disabled=on;$$('.reopenDeferred,.deferOpen').forEach(el=>el.disabled=on);$$('.openAnswer').forEach(el=>el.readOnly=on);if(speech)speech.disabled=on;if(speechFloat)speechFloat.disabled=on;['talkCameraInput','talkLibraryInput','talkSketchInput','talkSketchCamera'].forEach(id=>$('#'+id).disabled=on);const create=$('#projectCreateDrawing');if(create)create.disabled=on}
-async function talk({openAnswers=[],message=null,reopenQuestion=null}={}){if(sketchBusy)return;if(cHas(current))return cTalk({openAnswers,message,reopenQuestion});if(busy||reconstructionBusy)return;const project=current;const t=message===null?$('#chatInput').value.trim():String(message).trim(),pics=message===null?[...pendingTalkPhotos]:[];if(!t&&!pics.length&&!openAnswers.length)return alert('Bitte Text, Foto oder Antwort ergänzen.');const photoIds=pics.map(p=>p.id);if(pics.length){project.photos.push(...pics);pendingTalkPhotos=[];renderAllPhotos()}captureOpenAnswerDrafts(project);project.projectDirty=true;const answerText=openAnswers.map(x=>x.question+'\nDeine Antwort: '+x.answer).join('\n\n');const userText=[t,answerText].filter(Boolean).join('\n\n')||(pics.length?'Foto als Antwort hinzugefügt.':'Antworten zu offenen Punkten.');project.chat.push({role:'user',text:userText,photoIds});const drawingChange=wdApplyTalkDrawing(project,userText);if(message===null)$('#chatInput').value='';autoGrowChatInput();setTalkBusy(true);renderTalk();setTalkBusy(true);try{const r=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:project.photos.map(p=>p.dataUrl),knowledge:wdKnowledge(project),analysis:project.analysis||{},chat:project.chat,openAnswers,reopenQuestion,profile:projectProfile(project),sketches:sketchContext(),purchasedParts:project.purchasedParts||[]})});if(!r.ok)throw Error(await r.text());const d=await r.json();checkFreeWorkshopResponse(d,project);if(d.analysis?.stateVersion!==2||d.analysis?.deferralVersion!==1)throw Error('Entwickler-Server benötigt dev17; bisherige Projektdaten bleiben erhalten.');project.stateHistory=[...(project.stateHistory||[]),{analysis:project.analysis,at:new Date().toISOString()}].slice(-10);project.analysis=d.analysis;project.sketchRequest=validSketchRequest(d);project.openAnswerDrafts=(project.openAnswerDrafts||[]).filter(draft=>!openAnswers.some(sent=>sent.question===draft.question&&sent.answer===draft.answer.trim()));if(Array.isArray(d.purchased_parts_updates))mergePurchasedParts(d.purchased_parts_updates,project);project.chat.push({role:'assistant',text:d.reply||'Projektstand aktualisiert.',calculation:d.calculation||null});if(project.reconstruction?.decision_support)project.reconstruction.decision_support=[];project.projectDirty=true;if(current===project)switchTab('talkPane')}catch(e){alert('Werkstatt-Talk fehlgeschlagen: '+e.message)}finally{wdFinalizeTalkDrawing(project,drawingChange);if(current===project)renderRecord();try{await dbPutProject(project);await updateSaved()}catch(e){alert('Gespräch konnte nicht gespeichert werden. Bitte erneut speichern.')}setTalkBusy(false)}}
+async function talk({openAnswers=[],message=null,reopenQuestion=null}={}){if(mediaBusy||sketchBusy)return;if(current.mediaReviewRequired)return alert('Bitte zuerst den Projektstand nach der Medienänderung abgleichen.');if(cHas(current))return cTalk({openAnswers,message,reopenQuestion});if(busy||reconstructionBusy)return;const project=current;const t=message===null?$('#chatInput').value.trim():String(message).trim(),pics=message===null?[...pendingTalkPhotos]:[];if(!t&&!pics.length&&!openAnswers.length)return alert('Bitte Text, Foto oder Antwort ergänzen.');const photoIds=pics.map(p=>p.id);if(pics.length){project.photos.push(...pics);pendingTalkPhotos=[];renderAllPhotos()}captureOpenAnswerDrafts(project);project.projectDirty=true;const answerText=openAnswers.map(x=>x.question+'\nDeine Antwort: '+x.answer).join('\n\n');const userText=[t,answerText].filter(Boolean).join('\n\n')||(pics.length?'Foto als Antwort hinzugefügt.':'Antworten zu offenen Punkten.');project.chat.push({role:'user',text:userText,photoIds});const drawingChange=wdApplyTalkDrawing(project,userText);if(message===null)$('#chatInput').value='';autoGrowChatInput();setTalkBusy(true);renderTalk();setTalkBusy(true);try{const r=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:project.photos.map(p=>p.dataUrl),knowledge:wdKnowledge(project),analysis:project.analysis||{},chat:project.chat,openAnswers,reopenQuestion,profile:projectProfile(project),sketches:sketchContext(),purchasedParts:project.purchasedParts||[]})});if(!r.ok)throw Error(await r.text());const d=await r.json();checkFreeWorkshopResponse(d,project);if(d.analysis?.stateVersion!==2||d.analysis?.deferralVersion!==1)throw Error('Entwickler-Server benötigt dev17; bisherige Projektdaten bleiben erhalten.');project.stateHistory=[...(project.stateHistory||[]),{analysis:project.analysis,at:new Date().toISOString()}].slice(-10);project.analysis=d.analysis;project.sketchRequest=validSketchRequest(d);project.openAnswerDrafts=(project.openAnswerDrafts||[]).filter(draft=>!openAnswers.some(sent=>sent.question===draft.question&&sent.answer===draft.answer.trim()));if(Array.isArray(d.purchased_parts_updates))mergePurchasedParts(d.purchased_parts_updates,project);project.chat.push({role:'assistant',text:d.reply||'Projektstand aktualisiert.',calculation:d.calculation||null});if(project.reconstruction?.decision_support)project.reconstruction.decision_support=[];project.projectDirty=true;if(current===project)switchTab('talkPane')}catch(e){alert('Werkstatt-Talk fehlgeschlagen: '+e.message)}finally{wdFinalizeTalkDrawing(project,drawingChange);if(current===project)renderRecord();try{await dbPutProject(project);await updateSaved()}catch(e){alert('Gespräch konnte nicht gespeichert werden. Bitte erneut speichern.')}setTalkBusy(false)}}
 document.addEventListener('click',e=>{const button=e.target.closest?.('.deferOpen');if(!button||busy||reconstructionBusy)return;const question=current.analysis?.unknown?.[Number(button.dataset.open)];if(question)talk({openAnswers:[{question,answer:'Wird später geklärt.'}],message:''})});
 document.addEventListener('click',e=>{const button=e.target.closest?.('.reopenDeferred');if(!button||busy||reconstructionBusy)return;const item=deferredItems(current.analysis?.deferred)[Number(button.dataset.deferred)];if(item)talk({message:'Ich möchte diesen vorgemerkten Punkt erneut besprechen: '+item.question,reopenQuestion:item.question})});
 document.addEventListener('click',e=>{if(e.target?.closest?.('#projectCreateDrawing,[data-refresh-project-drawing]'))createProjectDrawing();if(e.target?.closest?.('[data-return-talk]'))switchTab('talkPane');});
@@ -4828,6 +4922,7 @@ function openPrintableHtml(html){
   const cleanup=setInterval(()=>{if(w.closed){clearInterval(cleanup);URL.revokeObjectURL(url)}},1000);
 }
 function printWorkshopSheet(){
+ if(current.mediaReviewRequired)return alert('Bitte zuerst den Projektstand nach der Medienänderung abgleichen.');
   try{openPrintableHtml(workshopSheetHtml())}catch(e){console.error('Werkstattbogen konnte nicht erstellt werden',e);alert('Der Werkstattbogen konnte nicht erstellt werden. Bitte das Projekt speichern und die Seite neu laden.')}
 }
 $('#printWorkshopSheet').onclick=printWorkshopSheet;
