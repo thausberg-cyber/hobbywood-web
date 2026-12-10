@@ -261,7 +261,7 @@ function updateSpeechFloatVisibility(){const btn=$('#speechFloatBtn'),screen=$('
 function updateMainNav(id){
   const items={navStart:id==='start',navProjects:id==='projects',navProfile:id==='profile',navTalk:id==='record'};
   Object.entries(items).forEach(([key,on])=>{const el=$('#'+key);if(el)el.classList.toggle('on',on)});
-  const talk=$('#navTalk');if(talk)talk.disabled=!current?.id;
+  const talk=$('#navTalk');if(talk)talk.disabled=!current?.id||!!current.classicalCabinet;
 }
 function updateBackFloatVisibility(){const btn=$('#backFloatBtn'),active=$('.screen.active')?.id;if(!btn)return;btn.classList.toggle('hiddenBack',active==='start'||viewHistory.length===0)}
 function show(id,{fromBack=false}={}){
@@ -560,7 +560,7 @@ async function renderProjects(){
     $('#projectList').innerHTML='<div class="danger notice">Projektablage konnte nicht geöffnet werden.</div>';
   }
 }
-async function loadProject(id){try{if(!await cpFlushDraft(current))return alert('Rohmaterial-Eingaben konnten noch nicht gespeichert werden. Bitte erst erneut speichern.');const p=await dbGetProject(id);if(!p)return;current=p;current.sketches=current.sketches||[];current.purchasedParts=current.purchasedParts||[];pendingTalkPhotos=[];renderRecord();show('record');switchTab('talkPane')}catch(e){alert('Projekt konnte nicht geöffnet werden: '+e.message)}}
+async function loadProject(id){try{if(!await cpFlushDraft(current))return alert('Rohmaterial-Eingaben konnten noch nicht gespeichert werden. Bitte erst erneut speichern.');const p=await dbGetProject(id);if(!p)return;if(p.classicalCabinet){await openClassicalCabinet(p);return;}current=p;current.sketches=current.sketches||[];current.purchasedParts=current.purchasedParts||[];pendingTalkPhotos=[];renderRecord();show('record');switchTab('talkPane')}catch(e){alert('Projekt konnte nicht geöffnet werden: '+e.message)}}
 
 function getTesterId(){return ($('#testerId')?.value||localStorage.getItem(TESTER_ID)||'').trim()}
 function rememberTesterId(v){try{localStorage.setItem(TESTER_ID,String(v||'').trim())}catch{}}
@@ -4857,8 +4857,23 @@ document.addEventListener('click',async e=>{
   if(e.target?.classList.contains('delP')){if(confirm('Projekt wirklich löschen?')){const id=e.target.dataset.id;try{await cpFlushDraft(current);await projectWriteQueue.catch(()=>{});await dbDeleteProject(id);for(const [project,record] of cpDraftPending){if(project.id===id){clearTimeout(record.timer);cpDraftPending.delete(project)}}if(current.id===id)resetProject();await updateSaved();await renderProjects()}catch(error){alert('Projekt konnte nicht gelöscht werden. Bitte erneut versuchen.')}}}
 });
 (async()=>{await loadProfile();await migrateLegacyProjects();await updateSaved()})();updateSpeechFloatVisibility();autoGrowChatInput();
-// Korpus 01: isolierter Entwicklungsbereich, keine Änderung an alten Projekten.
-$('#openClassicalCabinet').onclick=async()=>{try{const {mountCabinet}=await import('./cabinet-ui.mjs');show('classicalCabinet');mountCabinet($('#classicalCabinet'),{load:()=>{try{return JSON.parse(localStorage.getItem('ltnb_korpus_01_state')||'null')}catch{return null}},save:async s=>localStorage.setItem('ltnb_korpus_01_state',JSON.stringify(s)),back:()=>show('constructionStart')});}catch(e){alert('Korpusmodul konnte nicht geöffnet werden: '+e.message)}};
+// Korpus 01: gemeinsame Projektablage, separate bestätigte Konstruktionsrevision.
+async function openClassicalCabinet(project=null){
+ const {mountCabinet}=await import('./cabinet-ui.mjs');
+ if(!project){if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');resetProject('Korpus');project=current;}
+ current=project;
+ show('classicalCabinet');
+ mountCabinet($('#classicalCabinet'),{
+  load:()=>project.classicalCabinet||null,
+  save:async state=>{
+   const input=state.input,now=new Date().toISOString();
+   const draft={...project,classicalCabinet:state,title:state.title,customTitle:state.title,mode:'Korpus',customDescription:'Korpus '+input.width+' × '+input.height+' × '+input.depth+' mm · '+input.material,updatedAt:now};
+   await dbPutProject(draft);Object.assign(project,draft);await updateSaved();
+  },
+  back:()=>show('start')
+ });
+}
+$('#openClassicalCabinet').onclick=()=>openClassicalCabinet().catch(e=>alert('Korpusmodul: '+e.message));
 
 </script>
 </body>
