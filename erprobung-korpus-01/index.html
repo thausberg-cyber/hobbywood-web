@@ -261,7 +261,7 @@ function updateSpeechFloatVisibility(){const btn=$('#speechFloatBtn'),screen=$('
 function updateMainNav(id){
   const items={navStart:id==='start',navProjects:id==='projects',navProfile:id==='profile',navTalk:id==='record'};
   Object.entries(items).forEach(([key,on])=>{const el=$('#'+key);if(el)el.classList.toggle('on',on)});
-  const talk=$('#navTalk');if(talk)talk.disabled=!current?.id||!!current.classicalCabinet;
+  const talk=$('#navTalk');if(talk)talk.disabled=!current?.id;
 }
 function updateBackFloatVisibility(){const btn=$('#backFloatBtn'),active=$('.screen.active')?.id;if(!btn)return;btn.classList.toggle('hiddenBack',active==='start'||viewHistory.length===0)}
 function show(id,{fromBack=false}={}){
@@ -708,7 +708,7 @@ async function goStart(){
 }
 async function goProfile(){await loadProfile();show('profile')}
 async function goProjects(){const ti=$('#testerId');if(ti)ti.value=localStorage.getItem(TESTER_ID)||'';await renderProjects();await renderTesterProjects();show('projects')}
-function goTalk(){if(!current?.id)return;renderRecord();show('record');switchTab('talkPane')}
+function goTalk(){if(!current?.id)return;if(current.classicalCabinet){openClassicalCabinet(current).catch(e=>alert(e.message));return;}renderRecord();show('record');switchTab('talkPane')}
 $('#navStart').onclick=()=>{viewHistory=[];goStart()};
 $('#navProjects').onclick=goProjects;
 $('#navProfile').onclick=goProfile;
@@ -4870,6 +4870,17 @@ async function openClassicalCabinet(project=null){
    const draft={...project,classicalCabinet:state,title:state.title,customTitle:state.title,mode:'Korpus',customDescription:'Korpus '+input.width+' × '+input.height+' × '+input.depth+' mm · '+input.material,updatedAt:now};
    await dbPutProject(draft);Object.assign(project,draft);await updateSaved();
   },
+  talk:async body=>{
+   const r=await secureFetch(API+'/cabinet/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   const data=await r.json();if(!r.ok)throw Error(data.message||'Korpus-Talk derzeit nicht verfügbar.');return data;
+  },
+  historyLoad:()=>project.cabinetTalkHistory||[],
+  historySave:async history=>{
+   if(current!==project)throw Error('Projekt wurde gewechselt.');
+   const draft={...project,cabinetTalkHistory:history,updatedAt:new Date().toISOString()};
+   await dbPutProject(draft);Object.assign(project,draft);
+  },
+  active:()=>current===project&&$('.screen.active')?.id==='classicalCabinet',
   back:()=>show('start')
  });
 }
