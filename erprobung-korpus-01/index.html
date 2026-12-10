@@ -4859,7 +4859,7 @@ document.addEventListener('click',async e=>{
 (async()=>{await loadProfile();await migrateLegacyProjects();await updateSaved()})();updateSpeechFloatVisibility();autoGrowChatInput();
 // Korpus 01: gemeinsame Projektablage, separate bestätigte Konstruktionsrevision.
 async function openClassicalCabinet(project=null){
- const {mountCabinet}=await import('./cabinet-ui.mjs');
+ const {mountCabinet}=await import('./cabinet-ui.mjs?v=0.10.0-korpus-01.1');
  if(!project){if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');resetProject('Korpus');project=current;}
  current=project;
  show('classicalCabinet');
