@@ -6,8 +6,8 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=member-count';
-import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxis, addFrameMembers} from './core/frame-members.mjs?v=member-count';
+} from './core/frame-construction.mjs?v=member-groups';
+import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers} from './core/frame-members.mjs?v=member-groups';
 import {frameFieldSolids} from './core/frame-fields.mjs';
 
 export {frameNew, buildFrameConstruction};
@@ -157,10 +157,9 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
  function refresh() {
   state = load();
   model = buildFrameConstruction(state.params);
+  const axes=frameMemberAxes(state.params);
   for(const control of form.querySelectorAll('[data-member-axis]')){
-   const member=state.params.members?.[Number(control.dataset.memberAxis)];
-   if(!member)continue;
-   const axis=frameMemberAxis(state.params,{...member,axis:''});
+   const axis=axes[Number(control.dataset.memberAxis)];
    control.placeholder=axis>0?'Automatisch: '+f(axis)+' mm':'Automatisch';
   }
   const design = frameSignature(state.params);
@@ -274,6 +273,36 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   const extensions=el('details',{class:'frame-extensions'},[el('summary',{text:'Erweiterungen'+(memberInputs.length?' ('+memberInputs.length+')':'')})]);
   extensions.open=!!form.querySelector('.frame-extensions[open]');
   const choices={horizontal:'Waagerecht',vertical:'Senkrecht'};
+  const plurals={traverse:'Traversen',sprosse:'Sprossen',steg:'Stege'};
+  for(const [kind,name] of Object.entries(plurals)){
+   const group=memberInputs.filter(m=>m?.kind===kind);
+   if(!group.length)continue;
+   const shared=key=>group.every(m=>String(m[key]??'')===String(group[0][key]??''));
+   const measure=(key,label)=>field(key,label,{values:shared(key)?group[0]:{},decimal:true,change:value=>{
+    const params=load().params;
+    draft({...params,members:params.members.map(m=>m?.kind===kind?{...m,[key]:value}:m)},!shared(key));
+   }});
+   extensions.append(el('div',{class:'card'},[el('h4',{text:name+' · gemeinsame Maße'}),grid([
+    measure('width','Breite '+name+' (mm)'),measure('thickness','Dicke '+name+' (mm)')
+   ]),button(name+' automatisch verteilen',()=>{
+    const params=load().params;
+    draft({...params,members:params.members.map(m=>m?.kind===kind?{...m,axis:'',autoSpace:true}:m)},true);
+   }),...(['width','thickness'].some(key=>!shared(key))?[el('p',{class:'hint',text:'Im Projekt sind unterschiedliche Einzelmaße gespeichert. Eine Eingabe hier vereinheitlicht das betreffende Maß.'})]:[])]));
+  }
+  if(memberInputs.some(m=>m?.direction==='horizontal')&&memberInputs.some(m=>m?.direction==='vertical')){
+   const edit=(key,value,rebuild)=>{
+    const params=load().params;
+    draft({...params,memberCrossing:{dowelDiameter:'6',dowelLength:'20',...params.memberCrossing,[key]:value}},rebuild);
+   };
+   const crossing=p.memberCrossing||{through:''};
+   extensions.append(el('div',{class:'card'},[el('h4',{text:'Kreuzungen'}),grid([
+    field('through','Verbindung an Kreuzungen',{values:crossing,choices:{'':'Halbseitige Überplattung',horizontal:'Runddübel · waagerecht durchlaufend',vertical:'Runddübel · senkrecht durchlaufend'},change:value=>edit('through',value,true)}),
+    ...(crossing.through?[
+     field('dowelDiameter','Dübeldurchmesser Kreuzung (mm)',{values:crossing,decimal:true,change:value=>edit('dowelDiameter',value,false)}),
+     field('dowelLength','Dübellänge Kreuzung (mm)',{values:crossing,decimal:true,change:value=>edit('dowelLength',value,false)})
+    ]:[])
+   ])]));
+  }
   memberInputs.forEach((member,index)=>{
    const title=(FRAME_MEMBER_NAMES[member?.kind]||'Erweiterung')+' E'+(index+1);
    const edit=(key,value,rebuild)=>{
@@ -287,20 +316,20 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
     const params=load().params;
     draft({...params,members:params.members.filter((_,i)=>i!==index)},true);
    });
+   const divergent=['width','thickness'].some(key=>memberInputs.some(m=>m?.kind===member?.kind&&String(m?.[key]??'')!==String(member?.[key]??'')));
    const axis=memberField('axis',member?.direction==='vertical'?'Achse ab lichter Innenkante links (mm)':'Achse ab lichter Innenkante unten (mm)');
    axis.querySelector('input').dataset.memberAxis=index;
    extensions.append(el('div',{class:'card'},[el('h4',{text:title}),grid([
     ...(member?.kind==='traverse'?[]:[memberField('direction','Ausrichtung',choices)]),
     axis,
-    memberField('width','Bauteilbreite (mm)'),
-    memberField('thickness','Bauteildicke (mm)'),
-    memberField('joint','Anschluss an die Friese',{butt:'Stumpf',tenon:'Zapfen'}),
+    memberField('joint','Anschluss an die Friese',{butt:'Stumpf',tenon:'Zapfen',dowel:'Runddübel',biscuit:'Flachdübel'}),
+    ...(member?.joint==='dowel'?[memberField('dowelDiameter','Dübeldurchmesser (mm)'),memberField('dowelLength','Dübellänge (mm)')]:[]),
+    ...(member?.joint==='biscuit'?[memberField('biscuitSize','Flachdübelgröße',{'':'Bitte wählen','0':'0','10':'10','20':'20'})]:[]),
     ...(member?.joint==='tenon'?[memberField('tenonDepth','Zapfenlänge je Ende (mm)')]:[])
-   ]),remove]));
+   ]),...(divergent?[el('p',{class:'hint',text:'Gespeicherte Einzelmaße '+(member?.width||'offen')+' × '+(member?.thickness||'Rahmendicke')+' mm'})]:[]),remove]));
   });
   const remaining=Math.max(0,FRAME_MEMBER_LIMIT-memberInputs.length);
   const addStatus=el('p',{class:'hint',role:'status'});
-  const plurals={traverse:'Traversen',sprosse:'Sprossen',steg:'Stege'};
   const add=Object.entries(FRAME_MEMBER_NAMES).map(([kind,name])=>{
    const label='Anzahl '+plurals[kind];
    const options=Array.from({length:remaining},(_,index)=>{
@@ -325,7 +354,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    setActionLabel();
    return el('div',{},[el('label',{class:'wdField'},[el('span',{text:label}),amount]),action]);
   });
-  extensions.append(el('p',{class:'hint',text:'Ein leeres Achsmaß verwendet die automatische Position. Ohne Dickenmaß übernimmt das Teil die Rahmendicke. Kreuzungen gleicher Dicke werden halbseitig überplattet.'}),
+  extensions.append(el('p',{class:'hint',text:'Die App berechnet bei leeren Achsmaßen gleich große lichte Felder im freien Bereich. Eigene Achsmaße haben Vorrang. Ohne Dickenmaß gilt die Rahmendicke.'}),
    remaining?grid(add):el('p',{class:'hint',text:'Alle '+FRAME_MEMBER_LIMIT+' Plätze für Rahmenerweiterungen sind belegt.'}),addStatus);
   children.push(extensions);
   const filling = p.filling;

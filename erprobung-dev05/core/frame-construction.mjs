@@ -1,4 +1,4 @@
-import {frameMemberModel, frameMemberPart, frameMemberSheet} from './frame-members.mjs?v=member-count';
+import {frameMemberModel, frameMemberPart, frameMemberSheet, frameMemberPieces} from './frame-members.mjs?v=member-groups';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
@@ -360,7 +360,7 @@ function frameRoundSizeChoice(p){
 
 function frameDerivedParams(input){const p=frameBiscuitParams(input);if(FRAME_JOINTS[p.joint]?.connector==='dowel')p.glueAir=FRAME_ROUND_GLUE_AIR;return p;}
 
-function frameSignature(input){const p=frameDerivedParams(input||{});return JSON.stringify([FRAME_KIND,...FRAME_TEXT_FIELDS.map(k=>p[k]??''),...FCON_FIELDS.map(([k])=>Number.isFinite(fn(p[k]))?fn(p[k]):String(p[k]??'')),frameFillingSignature(p.filling),p.hardwareMachining||null,p.members||[]]);}
+function frameSignature(input){const p=frameDerivedParams(input||{});return JSON.stringify([FRAME_KIND,...FRAME_TEXT_FIELDS.map(k=>p[k]??''),...FCON_FIELDS.map(([k])=>Number.isFinite(fn(p[k]))?fn(p[k]):String(p[k]??'')),frameFillingSignature(p.filling),p.hardwareMachining||null,p.members||[],p.memberCrossing||null]);}
 
 function frameSheetRows(p,def,d){
  const f=ff,W=p.width,H=p.height,V=p.verticalWidth,B=p.horizontalWidth,D=p.thickness;
@@ -413,6 +413,7 @@ function buildFrameConstruction(input){
  if(input?.hardwareMachining)p.hardwareMachining=JSON.parse(JSON.stringify(input.hardwareMachining));
  if(input?.filling)p.filling=JSON.parse(JSON.stringify(input.filling));
  if(input?.members!==undefined)p.members=input.members;
+ if(input?.memberCrossing)p.memberCrossing=input.memberCrossing;
  p.connectorPlacement=framePlacementMode(input);p.biscuitPlacement=framePlacementMode(input,'biscuit');
  for(const k of ['connectorPlacement','biscuitPlacement'])if(!['centered','manual'].includes(p[k]))errors.push('Unbekannte Lage der Verbinder.');
  const def=FRAME_JOINTS[p.joint];
@@ -491,8 +492,11 @@ function buildFrameConstruction(input){
   parts.unshift({id:'vertical',name:'Aufrechtes Rahmenholz',quantity:2,length:vLength,width:V,thickness:D,material:p.material,note:'Längsfaser; '+(butt&&!throughVertical?'Schultermaß '+ff(H-2*B)+' mm; Nutzapfen im Zuschnitt enthalten.':'Außenlänge einschließlich Eckverbindung.')},{id:'horizontal',name:'Waagerechtes Rahmenholz',quantity:2,length:hLength,width:B,thickness:D,material:p.material,note:'Längsfaser; '+(butt&&throughVertical?'Schultermaß '+ff(W-2*V)+' mm; '+(extension?'Nutzapfen im Zuschnitt enthalten.':'stumpfer Anschluss.'):'Außenlänge einschließlich Eckverbindung.')});
  }
  errors.push(...hwMachiningCheck(p));
- const extensions=frameMemberModel(p,d.profile,frameProfileInterval({p,d}));
+ const extensions=frameMemberModel(p,d.profile,frameProfileInterval({p,d}),frameBiscuitProfile);
  d.members=extensions.members;
+ d.memberBores=extensions.bores;
+ d.memberCrossing=extensions.validCrossing;
+ purchased.push(...extensions.purchased);
  const splitRequested=Array.isArray(p.members)&&p.members.length>0;
  d.splitFilling=!!(d.filling?.ok&&splitRequested);
  d.fillingFields=[];
@@ -517,9 +521,9 @@ function buildFrameConstruction(input){
    notes.push('Jedes Feld erhält eine eigene Füllung und vier Halteleisten. Falze rückseitig umlaufend je Feld anzeichnen. Falzenden an den Kreuzungen und Anschlüssen aufeinander abstimmen. Befestigung prüfen und die fertigen Falzmaße vor dem Zuschnitt nachmessen.');
   }
  }
- parts.push(...d.members.map(member=>frameMemberPart(member,p.material)));
+ parts.push(...d.members.flatMap(frameMemberPieces).map(member=>frameMemberPart(member,p.material)));
  pending.push(...extensions.pending);
- if(d.members.length)notes.push('Erweiterungen nach Kennzeichnung und Achsmaß auf Blatt „Rahmenerweiterungen“ einpassen. Bei Kreuzungen die angegebenen Überplattungen zunächst trocken zusammenstecken.');
+ if(d.members.length)notes.push('Erweiterungen nach Kennzeichnung und Achsmaß auf Blatt „Rahmenerweiterungen“ einpassen. Kreuzungen und Friesanschlüsse zunächst trocken zusammenstecken.');
  return {kind:FRAME_KIND,p,def,d,scale,layout,parts,purchased,notes,errors:[...new Set(errors)],pending:[...new Set(pending)],warnings,ok:!errors.length,confirmable:!errors.length&&!pending.length};
 }
 
@@ -683,18 +687,23 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
    a+=rect(x+field.x*s-inset,belowY+offset,field.cutWidth*s,panelDepth,'hidden');
  }
  const members=d.members||[];
- for(const m of [...members].sort((a,b)=>Number(a.horizontal)-Number(b.horizontal))){
+ const pieces=members.flatMap(frameMemberPieces);
+ for(const m of [...pieces].sort((a,b)=>Number(a.horizontal)-Number(b.horizontal))){
   const left=x+m.x*s,top=y+(H-m.y-m.h)*s,wide=m.w*s,high=m.h*s;
   a+=`<g data-frame-member="${m.mark}">`+rect(left,top,wide,high,'wood');
   if(m.tenon){
    const depth=m.tenon*s;
-   a+=m.horizontal
-    ? rect(left-depth,top,depth,high,'hidden')+rect(left+wide,top,depth,high,'hidden')
-    : rect(left,top-depth,wide,depth,'hidden')+rect(left,top+high,wide,depth,'hidden');
+   if(m.outerStart)a+=m.horizontal?rect(left-depth,top,depth,high,'hidden'):rect(left,top+high,wide,depth,'hidden');
+   if(m.outerEnd)a+=m.horizontal?rect(left+wide,top,depth,high,'hidden'):rect(left,top-depth,wide,depth,'hidden');
   }
   a+='</g>';
  }
- for(const m of members){
+ for(const {horizontal,face,center,connector} of d.memberBores||[]){
+  const depth=connector.depth*s,slot=connector.slot*s;
+  a+=horizontal?rect(x+face*s-depth,y+(H-center)*s-slot/2,2*depth,slot,'hidden'):
+   rect(x+center*s-slot/2,y+(H-face)*s-depth,slot,2*depth,'hidden');
+ }
+ for(const m of pieces){
   const firstNotch=Math.min(m.length,...m.notches.map(notch=>notch.start));
   const position=(firstNotch>0?firstNotch:m.length)/2;
   const u=m.x+(m.horizontal?position:m.w/2), z=m.y+(m.horizontal?m.h/2:position);
@@ -805,7 +814,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
  const total=1+Number(!!machining)+Number(!!members.length)+Number(!!fields.length);
  const pages=[total===1?main:main.replace(' · 1/1',' · 1/'+total)];
  if(machining)pages.push(hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,status,pageLabel:'2/'+total}));
- if(members.length)pages.push(frameMemberSheet(members,{title,status,page:pages.length+1,total}));
+ if(members.length)pages.push(frameMemberSheet(members,{title,status,page:pages.length+1,total,crossing:d.memberCrossing}));
  if(fields.length)pages.push(frameFieldsSheet(fields,d.filling,{title,status,page:pages.length+1,total}));
  return pages;
 }

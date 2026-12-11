@@ -11,56 +11,88 @@ function memberSpan(params,direction) {
   : number(params.height)-2*number(params.horizontalWidth);
 }
 
-export function frameMemberAxis(params,member) {
+function fixedAxis(params,member) {
  if(String(member.axis??'').trim())return number(member.axis);
- const fraction=member.axisFraction??0.5;
- return memberSpan(params,member.direction)*fraction;
+ return memberSpan(params,member.direction)*(member.axisFraction??0.5);
+}
+
+export function frameMemberAxes(params) {
+ const members=Array.isArray(params.members)?params.members:[];
+ const axes=members.map(member=>!member?NaN:fixedAxis(params,member));
+ for(const direction of ['horizontal','vertical']){
+  const span=memberSpan(params,direction);
+  if(!(span>0))continue;
+  const fixed=[],automatic=[];
+  members.forEach((member,index)=>{
+   if(member?.direction!==direction)return;
+   const width=number(member.width)>0?number(member.width):0;
+   if(member.autoSpace&&!String(member.axis??'').trim())automatic.push({index,width});
+   else if(axes[index]>0&&axes[index]<span)fixed.push([axes[index]-width/2,axes[index]+width/2]);
+  });
+  fixed.sort((a,b)=>a[0]-b[0]);
+  const gaps=[];
+  let edge=0;
+  for(const [start,end] of fixed){
+   if(start>edge)gaps.push({start,end:start,items:[],used:0});
+   edge=Math.max(end,edge);
+  }
+  if(span>edge)gaps.push({start:edge,end:span,items:[],used:0});
+  for(const item of automatic){
+   const score=gap=>(gap.end-gap.start-gap.used-item.width)/(gap.items.length+2);
+   const gap=gaps.reduce((best,candidate)=>!best||score(candidate)>score(best)?candidate:best,null);
+   if(!gap||score(gap)<=0){axes[item.index]=NaN;continue;}
+   gap.items.push(item);
+   gap.used+=item.width;
+  }
+  for(const gap of gaps){
+   const clear=(gap.end-gap.start-gap.used)/(gap.items.length+1);
+   let start=gap.start+clear;
+   for(const {index,width} of gap.items){
+    axes[index]=start+width/2;
+    start+=width+clear;
+   }
+  }
+ }
+ return axes;
 }
 
 export function addFrameMembers(params,kind,count) {
  const members=Array.isArray(params.members)?params.members:[];
  if(!Object.hasOwn(FRAME_MEMBER_NAMES,kind)||!Number.isInteger(count)||count<1||members.length+count>FRAME_MEMBER_LIMIT)
   throw new Error('Anzahl der Rahmenerweiterungen prüfen.');
+ const same=members.filter(member=>member?.kind===kind);
+ const shared=key=>same.length&&same.every(m=>String(m[key]??'')===String(same[0][key]??''))?same[0][key]??'':'';
  const direction=kind==='sprosse'?'vertical':'horizontal';
- const span=memberSpan(params,direction);
- // Keep existing parts in place. Distribute new axes in the free intervals.
- const occupied=[];
- for(const member of members){
-  if(member?.direction!==direction)continue;
-  const hasSpan=Number.isFinite(span)&&span>0;
-  const automatic=!String(member.axis??'').trim();
-  const axis=hasSpan?frameMemberAxis(params,member)/span:automatic?member.axisFraction??0.5:NaN;
-  const width=number(member.width);
-  const halfWidth=hasSpan&&width>0?width/(2*span):0;
-  if(axis>0&&axis<1)occupied.push([Math.max(0,axis-halfWidth),Math.min(1,axis+halfWidth)]);
- }
- occupied.sort((a,b)=>a[0]-b[0]);
- const gaps=[];
- let edge=0;
- for(const [start,end] of occupied){
-  if(start>edge)gaps.push({start:edge,end:start,count:0});
-  edge=Math.max(end,edge);
- }
- if(edge<1)gaps.push({start:edge,end:1,count:0});
- if(!gaps.length)throw new Error('Für weitere Bauteile ist in dieser Ausrichtung kein Platz.');
- for(let i=0;i<count;i++){
-  const gap=gaps.reduce((best,candidate)=>
-   (candidate.end-candidate.start)/(candidate.count+2)>(best.end-best.start)/(best.count+2)?candidate:best);
-  gap.count++;
- }
- const added=gaps.flatMap(({start,end,count})=>Array.from({length:count},(_,i)=>({
-  kind,direction,joint:'butt',axis:'',width:'',thickness:'',axisFraction:start+(end-start)*(i+1)/(count+1)
- })));
+ const added=Array.from({length:count},()=>({
+  kind,direction,joint:'butt',axis:'',width:shared('width'),thickness:shared('thickness'),autoSpace:true
+ }));
  return {...params,members:[...members,...added]};
 }
 
-export function frameMemberModel(params,profile,profileInterval) {
- const members=[],pending=[];
+function roundDowel(input) {
+ const diameter=number(input.dowelDiameter),length=number(input.dowelLength);
+ return {diameter,length,depth:length>0?length/2+2:NaN,slot:diameter,height:diameter,
+  item:'Rundholzdübel',spec:'Ø '+mm(diameter)+' × '+mm(length)+' mm'};
+}
+
+function connectorFits(connector,width,thickness,receiving,profileInterval) {
+ const {height,slot,depth}=connector;
+ const center=thickness/2;
+ return height>0&&height<thickness&&slot>0&&slot<width&&depth>0&&depth<receiving
+  &&!(profileInterval&&profileInterval[0]<center+height/2&&profileInterval[1]>center-height/2);
+}
+
+export function frameMemberModel(params,profile,profileInterval,biscuitProfile=()=>null) {
+ const members=[],pending=[],bores=[],purchased=[];
+ const axes=frameMemberAxes(params);
+ const crossing=params.memberCrossing||{};
+ const splitCrossings=['horizontal','vertical'].includes(crossing.through);
+ const crossDowel=roundDowel(crossing);
  const inputs=params.members||[];
- if(!Array.isArray(inputs))return {members,pending:['Die Liste der Rahmenerweiterungen ist ungültig.']};
+ if(!Array.isArray(inputs))return {members,bores,purchased,pending:['Die Liste der Rahmenerweiterungen ist ungültig.']};
  if(inputs.length>FRAME_MEMBER_LIMIT)pending.push('Höchstens '+FRAME_MEMBER_LIMIT+' Rahmenerweiterungen eintragen.');
  const {width:W,height:H,verticalWidth:V,horizontalWidth:B,thickness:D}=params;
- if(![W,H,V,B,D].every(v=>Number.isFinite(v)&&v>0)||W<=2*V||H<=2*B)return {members,pending};
+ if(![W,H,V,B,D].every(v=>Number.isFinite(v)&&v>0)||W<=2*V||H<=2*B)return {members,bores,purchased,pending};
  for(const [index,input] of inputs.slice(0,FRAME_MEMBER_LIMIT).entries()) {
   const name=Object.hasOwn(FRAME_MEMBER_NAMES,input?.kind)?FRAME_MEMBER_NAMES[input.kind]:null;
   const mark='E'+(index+1), label=(name||'Erweiterung')+' '+mark;
@@ -73,14 +105,14 @@ export function frameMemberModel(params,profile,profileInterval) {
   const innerSpan=horizontal?H-2*B:W-2*V;
   const width=number(input.width);
   const thickness=String(input.thickness??'').trim()?number(input.thickness):D;
-  const axis=frameMemberAxis(params,input);
+  const axis=axes[index];
   const start=axis-width/2, end=axis+width/2;
   if(!(width>0&&thickness>0&&thickness<=D&&start>0&&end<innerSpan)){
    reject('Breite, Achslage und Dicke prüfen. Das Bauteil muss innerhalb der lichten Öffnung und der Rahmendicke liegen.');
    continue;
   }
   const joint=input.joint||'butt', tenon=joint==='tenon'?number(input.tenonDepth):0;
-  if(!['butt','tenon'].includes(joint)||joint==='tenon'&&!(tenon>0&&tenon<(horizontal?V:B))){
+  if(!['butt','tenon','dowel','biscuit'].includes(joint)||joint==='tenon'&&!(tenon>0&&tenon<(horizontal?V:B))){
    reject('Zapfenlänge je Ende eingeben. Sie muss kleiner als die Breite des aufnehmenden Frieses sein.');
    continue;
   }
@@ -88,34 +120,103 @@ export function frameMemberModel(params,profile,profileInterval) {
    reject('Der Zapfen liegt im Bereich von Nut oder Falz. Anschluss ändern.');
    continue;
   }
+  const connector=joint==='dowel'?roundDowel(input):joint==='biscuit'?(()=>{
+   const p=biscuitProfile(input.biscuitSize);
+   return p&&{item:'Flachdübel Größe '+input.biscuitSize,spec:mm(p.length)+' × '+mm(p.width)+' × 4 mm',
+    depth:p.cutDepth,slot:p.slotLength,height:p.thickness};
+  })():null;
+  if((joint==='dowel'||joint==='biscuit')&&(!connector||!connectorFits(connector,width,thickness,horizontal?V:B,profileInterval))){
+   reject('Verbinder prüfen. Die Bearbeitung muss in Holzbreite, Dicke und Anschlusstiefe passen und Profilen ausweichen.');
+   continue;
+  }
   const x=horizontal?V:V+start, y=horizontal?B+start:B;
   const length=horizontal?W-2*V:H-2*B;
+  if(connector&&2*connector.depth>=length){
+   reject('Die gegenüberliegenden Bearbeitungen passen nicht in das Bauteil.');
+   continue;
+  }
   const w=horizontal?length:width, h=horizontal?width:length;
   const intersecting=members.filter(m=>x<m.x+m.w&&x+w>m.x&&y<m.y+m.h&&y+h>m.y);
-  if(intersecting.some(m=>m.horizontal===horizontal||Math.abs(m.thickness-thickness)>1e-7)){
+  if(intersecting.some(m=>m.horizontal===horizontal||!splitCrossings&&Math.abs(m.thickness-thickness)>1e-7)){
    reject('Überlagerung prüfen. Sich kreuzende Teile brauchen für die halbseitige Überplattung dieselbe Dicke.');
    continue;
   }
-  const member={mark,label,horizontal,axis,x,y,w,h,length,width,thickness,tenon,notches:[]};
+  const member={mark,label,horizontal,axis,x,y,w,h,length,width,thickness,tenon,joint,connector,notches:[],splits:[]};
+  if(connector){
+   purchased.push({...connector,quantity:2});
+   const center=horizontal?y+h/2:x+w/2;
+   for(const face of horizontal?[x,x+w]:[y,y+h])bores.push({horizontal,face,center,connector});
+  }
   for(const other of intersecting){
+   if(splitCrossings){
+    const through=member.horizontal===(crossing.through==='horizontal')?member:other;
+    const divided=through===member?other:member;
+    const start=divided.horizontal?through.x-divided.x:through.y-divided.y;
+    divided.splits.push({start,width:through.width,other:through.mark});
+    const depthCenter=Math.min(divided.thickness,through.thickness)/2;
+    if(!connectorFits(crossDowel,divided.width,depthCenter*2,through.width/2,profileInterval)){
+     pending.push(divided.label+' / '+through.label+' · Bohrungen passen nicht. Durchmesser, Länge und Falz prüfen.');
+     continue;
+    }
+    const center=divided.horizontal?divided.y+divided.h/2:divided.x+divided.w/2;
+    const face=divided.horizontal?through.x:through.y;
+    for(const offset of [0,through.width])bores.push({horizontal:divided.horizontal,face:face+offset,center,connector:crossDowel});
+    purchased.push({...crossDowel,quantity:2});
+    continue;
+   }
    // Waagerechtes Teil bleibt vorne, senkrechtes Teil hinten.
    member.notches.push({start:horizontal?other.x-x:other.y-y,width:other.width,other:other.mark});
    other.notches.push({start:horizontal?y-other.y:x-other.x,width,other:mark});
   }
   members.push(member);
  }
- return {members,pending};
+ for(const m of members){
+  if(!m.splits.length)continue;
+  for(const piece of frameMemberPieces(m)){
+   const innerEnds=Number(!piece.outerStart)+Number(!piece.outerEnd);
+   const required=innerEnds*crossDowel.depth+(2-innerEnds)*(m.connector?.depth||0);
+   if(piece.length<=required)pending.push(piece.label+' · Das Teilstück ist für die gegenüberliegenden Bohrungen zu kurz.');
+  }
+ }
+ const grouped=new Map();
+ for(const item of purchased){
+  const key=item.item+item.spec;
+  const previous=grouped.get(key);
+  grouped.set(key,{...item,quantity:item.quantity+(previous?.quantity||0)});
+ }
+ return {members,bores,purchased:[...grouped.values()],pending,validCrossing:splitCrossings&&!pending.length?crossing:null};
+}
+
+export function frameMemberPieces(member) {
+ if(!member.splits?.length)return [{...member,outerStart:true,outerEnd:true}];
+ const ranges=[];
+ let start=0;
+ for(const split of [...member.splits].sort((a,b)=>a.start-b.start)){
+  ranges.push([start,split.start]);
+  start=split.start+split.width;
+ }
+ ranges.push([start,member.length]);
+ return ranges.map(([start,end],i)=>{
+  const length=end-start,mark=member.mark+String.fromCharCode(97+i);
+  return {...member,mark,label:member.label+String.fromCharCode(97+i),length,
+   x:member.x+(member.horizontal?start:0),y:member.y+(member.horizontal?0:start),
+   w:member.horizontal?length:member.w,h:member.horizontal?member.h:length,
+   outerStart:i===0,outerEnd:i===ranges.length-1};
+ });
 }
 
 export function frameMemberPart(member,material) {
- const {mark,label,length,width,thickness,tenon,notches}=member;
- return {id:mark,name:label,quantity:1,length:length+2*tenon,width,thickness,material,
-  note:[tenon?'Schultermaß '+mm(length)+' mm, Zapfen je '+mm(tenon)+' mm.':'Stumpf zwischen den Friesen.',
+ const {mark,label,length,width,thickness,tenon,notches,outerStart,outerEnd}=member;
+ const ends=Number(outerStart!==false)+Number(outerEnd!==false);
+ return {id:mark,name:label,quantity:1,length:length+ends*tenon,width,thickness,material,
+  note:[tenon&&ends?'Schultermaß '+mm(length)+' mm, '+ends+' × Zapfen je '+mm(tenon)+' mm.':
+   member.connector&&ends?'Friesanschluss: '+member.connector.item+'.':'Stumpfer Anschluss.',
+   ends<2?'Runddübel an der Kreuzung.':'',
    notches.length?'Halbseitig überplattet mit '+notches.map(n=>n.other).join(', ')+'.':''].filter(Boolean).join(' ')};
 }
 
 export function frameMemberSolids(members,frameThickness) {
- return members.map(m=>{
+ return members.flatMap(frameMemberPieces).map(m=>{
   const {x,y,w,h,thickness,horizontal,length,notches}=m;
   const top=frameThickness,bottom=top-thickness,mid=top-thickness/2;
   const body=(start,end)=>horizontal?[x+start,y,x+end,y+h]:[x,y+start,x+w,y+end];
@@ -137,18 +238,22 @@ export function frameMemberSolids(members,frameThickness) {
  });
 }
 
-export function frameMemberSheet(members,{title,status,page,total}) {
+export function frameMemberSheet(members,{title,status,page,total,crossing}) {
  const line=(y,cells)=>cells.map(([x,value])=>`<text x="${x}" y="${y}">${escape(value)}</text>`).join('');
  const rows=members.map((m,i)=>{
   const y=49+i*26;
-  const data=line(y,[[12,m.label],[48,(m.horizontal?'von unten ':'von links ')+mm(m.axis)],[105,[m.length+2*m.tenon,m.width,m.thickness].map(mm).join(' × ')],[163,m.tenon?'Zapfen':'stumpf']]);
-  const joint=m.tenon?'Schultermaß '+mm(m.length)+' · Zapfen an beiden Enden '+mm(m.tenon)+' lang, '+mm(m.thickness/3)+' dick, mittig und über die volle Bauteilbreite.':'Schultermaß entspricht dem Zuschnitt.';
+  const data=line(y,[[12,m.label],[48,(m.horizontal?'von unten ':'von links ')+mm(m.axis)],[105,[m.length+2*m.tenon,m.width,m.thickness].map(mm).join(' × ')],[163,m.tenon?'Zapfen':m.connector?m.connector.item:'stumpf']]);
+  const joint=m.tenon?'Zapfen am Fries: '+mm(m.tenon)+' lang, '+mm(m.thickness/3)+' dick, mittig und über die volle Bauteilbreite.':'Schultermaß entspricht dem Zuschnitt.';
   const notches=m.notches.slice().sort((a,b)=>a.start-b.start);
   const notes=notches.length?'Überplattung '+(m.horizontal?'von hinten':'von vorne')+' · Tiefe '+mm(m.thickness/2)+' · Bezug ab '+(m.horizontal?'linker':'unterer')+' Schulter.':'';
   const locations=notches.map(n=>n.other+': '+mm(n.start)+' / '+mm(n.width));
+  const pieces=m.splits.length?frameMemberPieces(m).map(piece=>piece.mark+': '+mm(piece.length+(Number(piece.outerStart)+Number(piece.outerEnd))*piece.tenon)):[];
+  const splitRows=pieces.length?line(y+9,[[12,'Teilstücke · Zuschnittlänge: '+pieces.slice(0,4).join(' · ')]])
+   +(pieces.length>4?line(y+13,[[12,pieces.slice(4).join(' · ')]]) : ''):'';
+  const drill=m.connector?line(y+17,[[12,m.connector.spec+' · Bearbeitungstiefe '+mm(m.connector.depth)+' mm je Teil, mittig.']]):'';
   const laps=notes?line(y+10,[[12,notes]])+line(y+15,[[12,'Beginn / Breite: '+locations.slice(0,4).join('  ·  ')]])
    +(locations.length>4?line(y+19,[[12,locations.slice(4).join('  ·  ')]]) : ''):'';
-  return data+line(y+5,[[12,joint]])+laps+`<path d="M12 ${y+22}H198"/>`;
+  return data+(pieces.length?splitRows+(m.tenon?line(y+17,[[12,joint]]):''):line(y+5,[[12,joint]]))+laps+(laps?'':drill)+`<path d="M12 ${y+22}H198"/>`;
  }).join('');
- return `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-label="Rahmenerweiterungen mit Lage und Zuschnittmaßen"><style>text{font:3mm Arial,sans-serif;fill:#25372e}path,rect{fill:none;stroke:#56655c;stroke-width:.2}</style><rect x="7" y="6" width="196" height="285"/>${line(15,[[12,title]])}${line(23,[[12,'Rahmenerweiterungen · Maße in mm']])}${line(31,[[12,'Achslage ab lichter Innenkante. Die Kennzeichen E1, E2 usw. stehen in der Vorderansicht.']])}${line(41,[[12,'Bauteil'],[48,'Achslage'],[105,'Zuschnitt L × B × D'],[163,'Anschluss']])}${rows}${line(282,[[12,status+' · '+page+'/'+total]])}</svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-label="Rahmenerweiterungen mit Lage und Zuschnittmaßen"><style>text{font:3mm Arial,sans-serif;fill:#25372e}path,rect{fill:none;stroke:#56655c;stroke-width:.2}</style><rect x="7" y="6" width="196" height="285"/>${line(15,[[12,title]])}${line(23,[[12,'Rahmenerweiterungen · Maße in mm']])}${line(31,[[12,'Achslage ab lichter Innenkante. Die Kennzeichen E1, E2 usw. stehen in der Vorderansicht.']])}${line(41,[[12,'Bauteil'],[48,'Achslage'],[105,'Zuschnitt L × B × D'],[163,'Anschluss']])}${rows}${crossing?.through&&members.some(m=>m.splits.length)?line(269,[[12,'Kreuzung: '+(crossing.through==='horizontal'?'waagerecht':'senkrecht')+' durchlaufend; je Stoß 1 Runddübel Ø '+mm(number(crossing.dowelDiameter))+' × '+mm(number(crossing.dowelLength))+' mm.']])+line(275,[[12,'Bohrung mittig in der Überdeckung; Tiefe je Teil '+mm(roundDowel(crossing).depth)+' mm.']]):''}${line(282,[[12,status+' · '+page+'/'+total]])}</svg>`;
 }
