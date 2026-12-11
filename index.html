@@ -27,9 +27,6 @@ input,textarea,select{width:100%;border:1px solid var(--line);border-radius:12px
 .photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.photos img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:pointer}.photoStrip{display:flex;gap:7px;overflow:auto;margin:8px 0}.photoStrip img{width:76px;height:76px;border-radius:10px;object-fit:cover;border:1px solid var(--line)}
 .notice{border-radius:14px;padding:12px 14px;margin:10px 0;background:var(--warn);line-height:1.45}.ok{background:var(--ok)}.danger{background:var(--danger)}
 .tabs{display:flex;gap:6px;overflow:auto;padding:3px 0 7px}.tab{white-space:nowrap;background:#fff;border:1px solid var(--line);padding:9px 12px;border-radius:999px;font-size:13px;font-weight:760}.tab.on{background:var(--accent);color:#fff}.pane{display:none}.pane.on{display:block}
-.frameLayoutOnly{display:none}.frameRecord .frameLayoutOnly{display:block}.frameRecord .tabs [data-frame-extra]{display:none}
-.frameStatusFigure{margin:0 0 12px}.frameStatusFigure img{width:100%;max-width:360px;height:auto}
-.frameProjectSummary{font-weight:600;margin:6px 0}.frameExtraViews{margin:0 0 12px;color:var(--muted);font-size:13px}.frameExtraViews summary{cursor:pointer}
 .status{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #edf0ed}.status:last-child{border:0}.dot{width:10px;height:10px;border-radius:50%;background:#5e906c;margin-top:5px;flex:none}.dot.mid{background:#d2a340}.dot.unknown{background:#9b9f9b}
 .chatmsg{border-left:3px solid #bdc8c0;padding:9px 12px;margin:10px 0;background:#fafafa;border-radius:0 12px 12px 0}.chatmsg.ai{border-left-color:var(--accent);background:var(--ok)}.chatname{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:5px}.calc{font-variant-numeric:tabular-nums;background:#f5f7f5;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}
 .talkComposer{position:sticky;bottom:8px;background:rgba(247,246,241,.96);backdrop-filter:blur(14px);padding:10px;border:1px solid var(--line);border-radius:16px;margin-top:16px}.composerActions{display:flex;gap:8px;flex-wrap:wrap}.composerActions .button,.composerActions button{width:auto;margin:3px 0}.pending{font-size:13px;color:var(--muted)}
@@ -194,27 +191,19 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 <section id="record" class="screen"><div id="ensembleReturn" class="notice hidden"><strong id="ensembleReturnTitle"></strong><p>Du bearbeitest eine Baugruppe. Eigene Maße sind hier änderbar; verknüpfte Maße werden im Projekt geführt.</p><button id="ensembleBack" class="secondary">Zur Projektübersicht</button></div><div class="notice hidden" id="projectGrowPanel"></div>
   <div class="workspace">
     <aside class="side">
-      <div class="eyebrow">Mein Projekt</div><h1 id="recordTitle">Projekt</h1><figure id="frameStatusFigure" hidden class="frameStatusFigure"><img id="frameStatusImage" hidden alt="Räumliche Vorschau der Rahmenkonstruktion"><figcaption id="frameStatusCaption" class="hint"></figcaption></figure><p id="recordSummary"></p><div id="enDimensionSummary"></div>
+      <div class="eyebrow">Mein Projekt</div><h1 id="recordTitle">Projekt</h1><p id="recordSummary"></p><div id="enDimensionSummary"></div>
       <div class="card metaEditor"><strong>Projekt bearbeiten</strong><label class="field" for="projectTitleEdit">Titel</label><input id="projectTitleEdit" placeholder="z. B. Würzkiste"><label class="field" for="projectDescriptionEdit">Beschreibung</label><textarea id="projectDescriptionEdit" placeholder="Kurze Projektbeschreibung …"></textarea><button class="secondary" id="applyProjectMeta">Titel & Beschreibung übernehmen</button><div id="projectOrigin" class="hint"></div></div>
       <div id="sidePhotos" class="photos"></div>
       <div class="card"><strong>Projektstatus</strong><p id="projectStatus" class="hint"></p><button class="secondary" id="saveProject">Projekt speichern</button><button class="secondary" id="printWorkshopSheet">Werkstattbogen öffnen</button><button class="ghost" id="exportCurrentProject">Projekt exportieren (.ltnb)</button></div>
     </aside>
     <div class="workWindow" id="workWindow">
-      <div class="frameLayoutOnly">
-        <div class="eyebrow">RAHMENKONSTRUKTION</div>
-        <p id="frameProjectSummary" class="frameProjectSummary"></p>
-      </div>
-      <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-frame-extra data-pane="overview">Mein Projekt</button><button class="tab" data-frame-extra data-pane="photosPane">Fotos</button><button class="tab" data-frame-extra data-pane="sketchPane">Skizzen</button><button class="tab" id="frameProjectTab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab frameLayoutOnly" data-pane="frameDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-frame-extra data-pane="tools">Werkzeug</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-frame-extra data-pane="safety">Hinweise</button></div>
-      <div class="frameLayoutOnly">
-        <p id="frameProjectStatus" class="notice" role="status"></p>
-        <details class="frameExtraViews"><summary>Weitere Projektansichten</summary><div class="composerActions"><button class="tab ghost small" data-pane="overview">Projektübersicht</button><button class="tab ghost small" data-pane="photosPane">Fotos</button><button class="tab ghost small" data-pane="sketchPane">Skizzen</button><button class="tab ghost small" data-pane="tools">Werkzeug</button><button class="tab ghost small" data-pane="safety">Hinweise</button></div></details>
-      </div>
+      <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-pane="overview">Mein Projekt</button><button class="tab" data-pane="photosPane">Fotos</button><button class="tab" data-pane="sketchPane">Skizzen</button><button class="tab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-pane="tools">Werkzeug</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-pane="safety">Hinweise</button></div>
       <div id="talkPane" class="pane on"><div class="card"><div id="chatLog"></div><h3>Noch offen</h3><div id="editableOpen"></div></div>
         <div class="talkComposer"><textarea id="chatInput" placeholder="Frag mich etwas, lass etwas berechnen, korrigiere Maße oder diskutiere eine andere Lösung …"></textarea><div id="pendingTalkPhotos" class="photoStrip"></div><div class="composerActions"><button class="secondary small" id="speechBtn" type="button">🎙 Sprechen</button><label class="button secondary small" for="talkCameraInput">Foto aufnehmen</label><input class="hidden" id="talkCameraInput" type="file" accept="image/*" capture="environment" multiple><label class="button secondary small" for="talkLibraryInput">Aus Mediathek auswählen</label><input class="hidden" id="talkLibraryInput" type="file" accept="image/*" multiple><label class="button ghost small" for="talkSketchInput">Skizze ergänzen</label><input class="hidden" id="talkSketchInput" type="file" accept="image/*"><button class="primary small" id="sendChat">Beitrag senden</button></div><div id="speechStatus" class="speechStatus"><span class="speechDot" aria-hidden="true"></span><span id="speechStatusText">Ich höre zu …</span></div><div id="talkWorking" class="talkWorking"><span class="spinner" aria-hidden="true"></span><span>Ich schaue mir das an …</span></div><div class="hint">Sprechen, tippen, Foto oder Skizze – vor dem Senden bleibt alles editierbar.</div></div>
       </div>
       <div id="overview" class="pane"><details id="ideaBridgeSource" class="notice hidden"><summary>Meine ursprüngliche Idee</summary><p id="ideaBridgeSourceText" style="white-space:pre-wrap"></p></details><div id="ideaBridgeEntry" class="notice hidden"><strong>Deine Idee mit einer Grundkonstruktion ausarbeiten</strong><p id="ideaBridgeSuggestion"></p><button id="ideaBridgeOpen" class="secondary">Grundkonstruktion zuordnen</button></div><div class="card" id="overviewBox"></div><button class="secondary" id="refreshProject">Mein Projekt erstellen</button></div>
       <div id="photosPane" class="pane"><div class="card"><h3 style="margin-top:0">Projektfotos</h3><div id="recordPhotos" class="photos"></div><label class="button secondary" for="recordPhotoInput">Weitere Fotos hinzufügen</label><input class="hidden" id="recordPhotoInput" type="file" accept="image/*" multiple></div></div><div id="sketchPane" class="pane"><div class="card"><h3 style="margin-top:0">Werkstattskizzen</h3><p class="hint">Eine schnelle Handskizze kann Maße und Aufbau oft besser klären als ein weiteres Foto.</p><div id="sketchList"></div><div class="composerActions"><label class="button secondary small" for="recordSketchCamera">Skizze fotografieren</label><input class="hidden" id="recordSketchCamera" type="file" accept="image/*" capture="environment"><label class="button secondary small" for="recordSketchLibrary">Skizze auswählen</label><input class="hidden" id="recordSketchLibrary" type="file" accept="image/*"></div></div></div>
-      <div id="woodDrawingPane" class="pane"><div class="card" id="woodDrawingBox"></div></div><div id="frameDrawingPane" class="pane"><button id="frameDrawingPdf" class="secondary" type="button">A4-PDF herunterladen</button></div><div id="material" class="pane"><div class="card" id="materialBox"></div><div class="card" id="cutPlanner"></div></div><div id="purchased" class="pane"><div class="card"><h3 style="margin-top:0">Zukaufteile</h3><p class="hint">Hier auch Dübel, Schrauben, Beschläge und Verbrauchsgüter wie Leim, Öl, Wachs oder Lack ergänzen. Vor dem Einkauf prüfen, was in ausreichender Menge vorhanden ist.</p><div id="inventoryBox"></div><div id="purchasedPartsList" class="purchaseGrid"></div><h3>Teil ergänzen</h3><div class="purchaseForm"><div><label class="field" for="purchaseItem">Bezeichnung</label><input id="purchaseItem" placeholder="z. B. Holzleim, Schrauben oder Metallschüssel"></div><div><label class="field" for="purchaseSupplier">Hersteller / Händler</label><input id="purchaseSupplier" placeholder="z. B. IKEA"></div><div><label class="field" for="purchaseProduct">Produkt / Artikel</label><input id="purchaseProduct" placeholder="optional"></div><div><label class="field" for="purchaseQty">Menge</label><input id="purchaseQty" placeholder="z. B. 1 Stück"></div><div><label class="field" for="purchaseDimensions">Wichtige Maße</label><input id="purchaseDimensions" placeholder="z. B. Ø 28 cm"></div><div><label class="field" for="purchaseUse">Verwendung</label><input id="purchaseUse" placeholder="z. B. Dach, umgedreht"></div><div class="wide"><label class="field" for="purchaseLink">Produktlink</label><input id="purchaseLink" type="url" placeholder="https://…"></div></div><button class="secondary" id="addPurchasedPart">Zukaufteil hinzufügen</button></div></div><div id="tools" class="pane"><div class="card" id="toolsBox"></div></div><div id="steps" class="pane"><div class="card" id="stepsBox"></div></div><div id="safety" class="pane"><div id="safetyBox"></div></div>
+      <div id="woodDrawingPane" class="pane"><div class="card" id="woodDrawingBox"></div></div><div id="material" class="pane"><div class="card" id="materialBox"></div><div class="card" id="cutPlanner"></div></div><div id="purchased" class="pane"><div class="card"><h3 style="margin-top:0">Zukaufteile</h3><p class="hint">Hier auch Dübel, Schrauben, Beschläge und Verbrauchsgüter wie Leim, Öl, Wachs oder Lack ergänzen. Vor dem Einkauf prüfen, was in ausreichender Menge vorhanden ist.</p><div id="inventoryBox"></div><div id="purchasedPartsList" class="purchaseGrid"></div><h3>Teil ergänzen</h3><div class="purchaseForm"><div><label class="field" for="purchaseItem">Bezeichnung</label><input id="purchaseItem" placeholder="z. B. Holzleim, Schrauben oder Metallschüssel"></div><div><label class="field" for="purchaseSupplier">Hersteller / Händler</label><input id="purchaseSupplier" placeholder="z. B. IKEA"></div><div><label class="field" for="purchaseProduct">Produkt / Artikel</label><input id="purchaseProduct" placeholder="optional"></div><div><label class="field" for="purchaseQty">Menge</label><input id="purchaseQty" placeholder="z. B. 1 Stück"></div><div><label class="field" for="purchaseDimensions">Wichtige Maße</label><input id="purchaseDimensions" placeholder="z. B. Ø 28 cm"></div><div><label class="field" for="purchaseUse">Verwendung</label><input id="purchaseUse" placeholder="z. B. Dach, umgedreht"></div><div class="wide"><label class="field" for="purchaseLink">Produktlink</label><input id="purchaseLink" type="url" placeholder="https://…"></div></div><button class="secondary" id="addPurchasedPart">Zukaufteil hinzufügen</button></div></div><div id="tools" class="pane"><div class="card" id="toolsBox"></div></div><div id="steps" class="pane"><div class="card" id="stepsBox"></div></div><div id="safety" class="pane"><div id="safetyBox"></div></div>
     </div>
   </div>
   <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.9.21-dev66.33 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
@@ -643,9 +632,6 @@ $('#copyPreviousProjects').onclick=copyPreviousProjects;
 async function updateSaved(){try{const n=(await dbGetProjects()).length;const s=$('#savedCount');if(s)s.textContent=n?`${n} Projekt${n===1?'':'e'} auf diesem Gerät gespeichert.`:'Noch keine Projekte gespeichert.';await renderStartProjects()}catch(e){const s=$('#savedCount');if(s)s.textContent='Lokale Projektablage nicht verfügbar.'}}
 async function saveCurrent(silent=false){current.updatedAt=new Date().toISOString();current.title=current.reconstruction?.title||current.analysis?.object||current.title||'Unbenanntes Projekt';try{await dbPutProject(current);await updateSaved();if(!silent)alert('Projekt gespeichert.');return true}catch(e){console.error(e);alert('Projekt konnte nicht gespeichert werden. Bitte prüfe den freien Gerätespeicher und versuche es erneut.');return false}}
 async function projectPreview(p){
-  const frame=frameOverviewParams(p);
-  if(frame){try{const image=await frameSpatialImage(buildFrameConstruction(frame));if(image)return image;}
-   catch(e){console.warn('Rahmenvorschau konnte nicht geladen werden',e);}}
   const first=selectedProjectPhoto(p)||(p.sketches||[])[0];
   if(!first)return '';
   try{
@@ -5142,7 +5128,6 @@ function wdSelectOptions(key,selected){
   CORPUS_OPTIONS[key].filter(v=>!['Vollholz','Leimholzplatte',...plywood].includes(v)).map(v=>option(v,v==='Holzwerkstoffplatte'?'Holzwerkstoffplatte (allgemein)':v)).join('');
 }
 function wdRender(){
- setFrameRecordLayout(!current.woodDrawingChoosing&&!current.ensemble&&isFrameConstruction(wdParams(current)));
  if(!current.woodDrawingChoosing&&sockelIs(wdParams(current)))return sockelRender(wdParams(current));
  if(current.ensemble)return ensembleRenderDrawing();
  if(current?.construction)return cRender();
@@ -5981,79 +5966,7 @@ function frameMemberAnswer(question,params){
  const terms=FRAME_MEMBER_TERMS.filter(term=>term.match.test(question));
  return terms.length?terms.map(term=>term.name+' — '+term.description).join('\n'):null;
 }
-function frameOverviewParams(project){
- const params=wdParams(project);
- if(isFrameConstruction(params))return params;
- const modules=project.ensemble?.modules;
- if(modules?.length!==1||modules[0].family!=='frame'||!modules[0].project)return null;
- const child=wdParams(modules[0].project);
- return isFrameConstruction(child)?child:null;
-}
-function setFrameRecordLayout(active){
- const record=$('#record'),tab=$('#frameProjectTab');
- record.classList.toggle('frameRecord',active);tab.textContent=active?'Projekt':'Werkzeichnung';
- if(active)return;
- $('#frameDrawingPane #wdPreview')?.remove();
- $('#frameStatusFigure').hidden=true;
- $('#frameStatusImage').removeAttribute('src');
- frameImageRequest=null;
- if($('#frameDrawingPane').classList.contains('on'))switchTab('woodDrawingPane');
-}
-function framePreviewSolids(model){
- const {p,def}=model,{width:W,height:H,verticalWidth:V,horizontalWidth:B,thickness:D}=p;
- const parts=['linker Fries','rechter Fries','unterer Fries','oberer Fries'].map((id,i)=>({
-  id,origin:[0,0,0],previewColor:i<2?[224,192,146]:[188,139,92],solid:{axis:'Z',uvAxes:['X','Y'],layers:[]}
- }));
- const rect=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
- if(def.mitre){
-  const outlines=[[[0,0],[V,B],[V,H-B],[0,H]],[[W,0],[W,H],[W-V,H-B],[W-V,B]],
-   [[0,0],[W,0],[W-V,B],[V,B]],[[0,H],[V,H-B],[W-V,H-B],[W,H]]];
-  parts.forEach((part,i)=>part.solid.layers.push({low:0,high:D,cells:[outlines[i]]}));
-  return parts;
- }
- const g=frameGeometry(model);
- for(let k=0;k<g.nz;k++){
-  const layers=parts.map(()=>({low:D-g.zs[k+1],high:D-g.zs[k],cells:[]}));
-  for(let i=0;i<g.nx;i++)for(let j=0;j<g.ny;j++){
-   const material=g.at(i,j,k);
-   if(!material)continue;
-   const side=material==='vertical'?(g.xs[i]<W/2?0:1):(g.ys[j]<H/2?2:3);
-   layers[side].cells.push(rect(g.xs[i],g.ys[j],g.xs[i+1],g.ys[j+1]));
-  }
-  layers.forEach((layer,i)=>{if(layer.cells.length)parts[i].solid.layers.push(layer);});
- }
- return parts;
-}
-async function frameSpatialImage(model){
- if(!model.ok)return '';
- const {render}=await import('./erprobung-dev05/core/renderer.mjs?v=board-preview-v4');
- const canvas=document.createElement('canvas'),width=480,height=300;
- canvas.width=width;canvas.height=height;
- const picture=render({parts:framePreviewSolids(model)},{width,height,view:'axonometric',background:[250,249,245]});
- canvas.getContext('2d').putImageData(new ImageData(picture.pixels,width,height),0,0);
- return canvas.toDataURL('image/png');
-}
-let frameImageRequest=null;
-function setFramePreviewStatus(project,model,draft){
- const {p,def}=model,figure=$('#frameStatusFigure'),img=$('#frameStatusImage');
- const saved=project.woodDrawing,confirmed=!draft&&saved?.confirmed;
- const caption=confirmed?'Statusbild · bestätigte Revision '+saved.revision:'Statusbild · Entwurf';
- figure.hidden=false;
- $('#frameProjectSummary').textContent=[def?.name,...(p.width>0&&p.height>0?[ff(p.width)+' × '+ff(p.height)+' mm']:[])].filter(Boolean).join(' · ');
- $('#frameProjectStatus').textContent=!model.ok?'Entwurf · Grundmaße oder Verbindung prüfen':confirmed?'Bestätigte Revision '+saved.revision:'Entwurf · '+model.pending.length+' offene Angaben';
- $('#frameStatusCaption').textContent=model.ok?caption:'Die Vorschau erscheint nach vollständigen Grundmaßen.';
- const key=model.ok?frameSignature(p):'';
- if(frameImageRequest?.project===project&&frameImageRequest.key===key)return;
- const request={project,key};frameImageRequest=request;img.hidden=true;img.removeAttribute('src');
- if(!key)return;
- frameSpatialImage(model).then(src=>{
-  if(frameImageRequest!==request||current!==project||!src)return;
-  img.src=src;img.hidden=false;
- }).catch(e=>{if(frameImageRequest===request){frameImageRequest=null;$('#frameStatusCaption').textContent='Rahmenvorschau konnte nicht geladen werden.';}console.warn(e);});
-}
 function frameRender(p){
- $('#frameDrawingPane #wdPreview')?.remove();
- setFrameRecordLayout(true);
  const def=FRAME_JOINTS[p.joint],box=$('#woodDrawingBox');
  p={...p,connectorPlacement:framePlacementMode(p),biscuitPlacement:framePlacementMode(p,'biscuit')};
  const field=(k,label,options=null)=>'<label class="wdField"><span>'+esc(label)+'</span>'+(options?'<select data-frame="'+k+'">'+Object.entries(options).map(([v,l])=>'<option value="'+v+'" '+(String(p[k])===v?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select>':'<input data-frame="'+k+'" value="'+esc(p[k]??'')+'" '+(k==='material'?'':'inputmode="decimal"')+'>')+'</label>';
@@ -6189,10 +6102,6 @@ function framePreview(){
  $('#wdPrint').textContent=m.confirmable&&saved?.confirmed?'A4-PDF herunterladen':'A4-Entwurf herunterladen';
  $('#wdPreview').innerHTML=m.ok?frameConstructionPages(m,{title:wdTitle(),status:'Konstruktionsentwurf · '+(unsaved?'nicht übernommen':saved?.confirmed?'fachlich bestätigt':'noch nicht bestätigt')}).map((svg,i)=>'<div class="wdSheet"><img class="wdDrawingImage" alt="Rahmenkonstruktion Blatt '+(i+1)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>').join(''):'<p>Die Vorschau erscheint nach vollständigen, widerspruchsfreien Grundmaßen.</p>';
  if(typeof hwShowIndependentDrawing==='function')hwShowIndependentDrawing(current,m);
- const drawing=$('#wdPreview'),pane=$('#frameDrawingPane'),pdf=$('#frameDrawingPdf'),print=$('#wdPrint');
- if(drawing.parentElement!==pane)pane.prepend(drawing);
- pdf.disabled=print.disabled;pdf.textContent=print.textContent;pdf.onclick=()=>print.click();
- setFramePreviewStatus(current,m,unsaved||stale);
 }
 async function frameSave(){
  if(wdSaving)return;const project=current,m=buildFrameConstruction(wdParams(project));if(!m.ok)return;
@@ -9208,10 +9117,6 @@ if(refreshBtn){
   if(hasSource&&profileChoice)profileChoice.onchange=async()=>{const project=current,old=project.profileChoice,dirty=project.projectDirty;project.profileChoice=profileChoice.value;project.projectDirty=true;try{await dbPutProject(project);if(current===project)renderRecord()}catch(e){project.profileChoice=old;project.projectDirty=dirty;if(current===project)renderRecord();alert('Profilauswahl konnte nicht gespeichert werden.')}};
 
   if(!drawingSave){renderAllPhotos();renderSketches();renderTalk();}wdRender();
-  if(current.ensemble){
-   const params=frameOverviewParams(current);
-   if(params)setFramePreviewStatus(current,buildFrameConstruction(params),true);
-  }
   const cutlistHtml=renderCutlist(wdCutlistForProject(current));
   const materialHtml=renderTable(sockelIs(wdParams(current))&&drawingStatus(current)==='stale'?[]:r.materials||[]);
   $('#materialBox').innerHTML=(cutlistHtml?`${cutlistHtml}<h3>Material / Einkauf</h3>`:'')+materialHtml+'<p class="hint">Vor dem Einkauf unter „Zukaufteile“ den Bestand prüfen. Dort steht die bereinigte Einkaufsliste.</p>';renderPurchasedParts();if(drawingSave){cutPlannerNeedsRefresh=true}else{renderCutPlanner();cutPlannerNeedsRefresh=false}
