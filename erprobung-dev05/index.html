@@ -1751,7 +1751,7 @@ function constructionPartDefaults(type,id){
  if(!Object.hasOwn(C_PART_TYPES,type))throw Error('Unbekannte Erweiterung.');
  const p={id,type,name:C_PART_TYPES[type],cross:null,height:null,runLength:null,edge:null,endShape:'none',endSize:null,endPlane:type==='end_strip'?'plan':'elevation'};
  if(type==='sliding_batten')Object.assign(p,{edgeDistance:50,endInset:null,entrySide:null});
- if(type==='end_strip')Object.assign(p,{joint:'breadboard-end-v1',tenonWidth:60,wedgeMode:null});
+ if(type==='end_strip')Object.assign(p,{joint:'breadboard-end-v1',tenonWidth:null,wedgeMode:null});
  if(type==='stop_strip')Object.assign(p,{mount:'surface',direction:null,span:'body',joint:'glue',dowelLength:null,panelInsertion:null,biscuitSize:''});
  return p;
 }
@@ -1840,9 +1840,22 @@ function constructionMachining(m,tools,P){
  return out+'</g>';
 }
 
+function resolveBoardPart(part,base){
+ if(part.type==='end_strip'){
+  const length=base.grain==='width'?base.length:base.width;
+  const suggestedTenon=cKnown(length)&&length<=60?Math.round(length*5)/10:60;
+  return {...part,height:part.height??base.thickness,joint:part.joint||'breadboard-end-v1',
+   tenonWidth:part.tenonWidth??suggestedTenon,wedgeMode:part.wedgeMode||'plain'};
+ }
+ if(part.type==='stop_strip'){
+  const mount=part.mount||'surface';
+  return {...part,mount,span:part.span||'body',joint:part.joint||(mount==='surface'?'glue':null)};
+ }
+ return part;
+}
 function constructionToDrawing(input){
  const c=constructionValidate(input),b=boardResolvedBase(c);
- const p={kind:'board-assembly-v1',battenFrontToBack:true,baseConstruction:b.stock==='laminated'?'edge-glued':'',length:b.length,width:b.width,thickness:b.thickness,grain:b.grain,basis:'tip',edgeChamfer:0,viewScale:c.viewScale||'auto',machine:'',attachments:(boardUsesContour(c)?[]:c.parts).map(a=>({id:a.id,name:a.name||C_PART_TYPES[a.type],kind:a.type,edge:a.edge||'',cross:a.cross,height:a.height,battenLength:a.runLength,edgeDistance:a.edgeDistance,endInset:a.endInset,entrySide:a.entrySide||'',mount:a.mount||'',direction:a.direction||'',span:a.span||'',joint:a.joint||'',tenonWidth:a.tenonWidth,wedgeMode:a.wedgeMode||'',dowelLength:a.dowelLength,panelInsertion:a.panelInsertion,biscuitSize:a.biscuitSize||'',endShape:a.endShape||'none',endSize:a.endSize,endPlane:a.endPlane||(a.type==='end_strip'?'plan':'elevation')}))};
+ const p={kind:'board-assembly-v1',battenFrontToBack:true,baseConstruction:b.stock==='laminated'?'edge-glued':'',length:b.length,width:b.width,thickness:b.thickness,grain:b.grain,basis:'tip',edgeChamfer:0,viewScale:c.viewScale||'auto',machine:'',attachments:(boardUsesContour(c)?[]:c.parts).map(part=>resolveBoardPart(part,b)).map(a=>({id:a.id,name:a.name||C_PART_TYPES[a.type],kind:a.type,edge:a.edge||'',cross:a.cross,height:a.height,battenLength:a.runLength,edgeDistance:a.edgeDistance,endInset:a.endInset,entrySide:a.entrySide||'',mount:a.mount||'',direction:a.direction||'',span:a.span||'',joint:a.joint||'',tenonWidth:a.tenonWidth,wedgeMode:a.wedgeMode||'',dowelLength:a.dowelLength,panelInsertion:a.panelInsertion,biscuitSize:a.biscuitSize||'',endShape:a.endShape||'none',endSize:a.endSize,endPlane:a.endPlane||(a.type==='end_strip'?'plan':'elevation')}))};
  for(const op of c.operations.filter(o=>o.type==='end')){const a=p.attachments.find(a=>a.id===op.target);if(a){a.endShape=op.treatment==='round'?'round':'chamfer';a.endSize=op.value;a.endPlane='elevation';}}
  p.layoutReview=assemblyLayoutSignature(p);return p;
 }
@@ -1873,7 +1886,8 @@ function constructionComputeRect(input){
   if(cKnown(b.lamellaCount))notes.push('Lamellenanzahl '+b.lamellaCount+'; einzelne Lamellenbreiten und Verbinderachsen sind nicht durch die Anzahl allein festgelegt.');
  }
  let model=null;try{model=buildDrawing(constructionToDrawing(c));}catch(e){errors.push(e.message);}
- for(const a of c.parts){
+ for(const part of c.parts){
+  const a=resolveBoardPart(part,b);
   const name=a.name||C_PART_TYPES[a.type]||'Bauteil';
   if(!Object.hasOwn(C_PART_TYPES,a.type)){errors.push(name+': Bauteilart ist nicht unterstützt.');continue;}
   for(const [key,label]of [['edge','Bezugskante'],['cross','Querdicke / Breite'],['height','Höhe / Dicke']])if(key==='edge'?!a[key]:!cKnown(a[key]))ask(a.id+'-'+key,name+': '+label+' festlegen.');
@@ -1883,7 +1897,6 @@ function constructionComputeRect(input){
    const run=b.width;if(cKnown(a.runLength)&&a.endInset>0&&a.endInset+a.runLength<run&&!a.entrySide)ask(a.id+'-entrySide',name+': Zu welcher Seite wird die Gratnut zum Einschieben geöffnet?');
    notes.push(name+': Grattiefe = Brettdicke / 3; Gratwinkel 75°; Gratbreite = Leistendicke.');
   }
-  if(a.type==='end_strip'&&!a.wedgeMode)ask(a.id+'-wedgeMode',name+': Zapfen ohne Keile, mit seitlichen Keilen oder eingesägten Keilen sichern?');
   if(a.type==='stop_strip'&&!a.direction)ask(a.id+'-direction',name+': Soll der Anleimer nach oben oder unten überstehen? Für beidseitigen Überstand zwei getrennte Anbauteile festlegen.');
  }
  const geometryReady=!!(model?.ok&&assemblyCanOutput(model));
@@ -4447,8 +4460,16 @@ function cGrainFields(c){const b=c.base,mode=b.grainReference||'axis';return cIn
 const BOARD_EDGE_LETTERS={front:'A',right:'B',back:'C',left:'D'};
 const BOARD_EDGE_SIDES={A:'vorn',B:'rechts',C:'hinten',D:'links'};
 function boardUsesNamedSides(c){return ['rectangle','square'].includes(c.base.shape||'rectangle');}
-function boardPartEdgeOptions(c,isBatten){
- const sides=isBatten?['left','right']:Object.keys(C_EDGES);
+function breadboardEndSides(c){
+ return c.base.grain==='length'?['left','right']:c.base.grain==='width'?['front','back']:[];
+}
+function boardPartEdgeOptions(c,part){
+ let sides=Object.keys(C_EDGES);
+ if(part.type==='sliding_batten')sides=['left','right'];
+ if(part.type==='end_strip'){
+  sides=breadboardEndSides(c);
+  if(part.edge&&!sides.includes(part.edge))sides=[...sides,part.edge];
+ }
  return Object.fromEntries(sides.map(side=>[side,(boardUsesNamedSides(c)?'Kante '+BOARD_EDGE_LETTERS[side]+' · ':'')+C_EDGES[side]]));
 }
 function cOrientationSvg(c){
@@ -4524,7 +4545,7 @@ function cRender(){
  const qhtml=o.errors.map(t=>'<li class="notice">Widerspruch: '+esc(t)+'</li>').join('')+o.questions.map(q=>'<li>'+esc(q.text)+((c.deferred||[]).includes(q.id)?' <em>· später klären</em>':'')+'</li>').join('');
  box.innerHTML='<h3>Brettkonstruktion · gemeinsamer Stand '+c.revision+'</h3><p>Grundbrett festlegen, danach im Werkstatt-Talk ausarbeiten. Zeichnung, Materialliste und Anleitung verwenden dieselben Angaben.</p><p id="cStatus" role="status">'+esc(current.constructionSaveError||'Änderungen werden auf diesem Gerät gespeichert.')+'</p><h4>1 · Brettfläche</h4><div class="wdFields">'+cShapeFields(c)+field('thickness','Dicke Z (mm)')+field('material','Holzart / Material')+cGrainFields(c)+field('stock','Aufbau',{options:{single:'Einzelbrett',laminated:'Aus mehreren Brettern verleimt'}})+(b.stock==='laminated'?field('positioning','Verleimung und Positionierung',{options:C_POSITIONING}):'')+'</div>'+
  (b.stock==='laminated'&&b.positioning!=='plain'?'<div class="wdFields">'+field('lamellaCount','Anzahl der verleimten Bretter')+(b.positioning==='round'||b.positioning==='domino'?field('positionerDiameter',b.positioning==='domino'?'Domino-Dicke (mm)':'Runddübel-Ø (mm)')+field('positionerLength','Verbinderlänge (mm)'):field('positionerSize','Flachdübelgröße',{options:{0:'0',10:'10',20:'20'}}))+'</div><p class="hint">Die genaue Lamellenaufteilung und Verbinderachsen werden erst aus tatsächlichen Einzelmaßen festgelegt. Werkzeugmaße nach Hersteller prüfen.</p>':'')+
- cOrientationSvg(c)+'<details data-c-section="edges"><summary>2 · Freie Kanten</summary><div class="wdFields">'+(edge?cInput('treatment','Ausführung',edge.treatment,{operation:edge.id,options:{none:'Ohne Bearbeitung',break:'Kanten brechen',chamfer:'Fasen bei 45°',round:'Runden'}})+(['chamfer','round'].includes(edge.treatment)?cInput('value',edge.treatment==='round'?'Radius R (mm)':'Fasenmaß (mm)',edge.value,{operation:edge.id}):''):'')+'</div><p class="hint">Gemeinsame Vorgabe: 3-mm-Fase. Eine Projektentscheidung ersetzt die Vorgabe. Anschlussflächen und Passungen bleiben ausgenommen.</p><h4>Einzelne Kanten abweichend bearbeiten</h4><p>Eine allgemeine Kantenvorgabe gilt weiter. Hier nur gewünschte Abweichungen ergänzen.</p>'+boardOutline(c.base).edges.map(edge=>'<button class="ghost" data-c-edge-finish="'+edge.id+'">Kante '+edge.id+' bearbeiten</button>').join('')+'</details><details data-c-section="parts"><summary>3 · Erweiterungen</summary>'+c.parts.map(p=>cPartHtml(p,c)).join('')+'<div class="composerActions">'+Object.entries(C_PART_TYPES).map(([k,label])=>'<button class="ghost" data-c-add-part="'+k+'">'+esc(label)+' ergänzen</button>').join('')+'<button class="secondary" data-c-discuss>Passende Erweiterungen besprechen</button></div></details><details data-c-section="operations"><summary>4 · Bearbeitungen und Zubehör</summary>'+c.operations.filter(op=>op.type!=='edge'||op.target!=='*').map(op=>cOperationHtml(op,c)).join('')+'<div class="composerActions"><button class="ghost" data-c-add-operation="circular_cut">Durchgangsbohrung / Randausschnitt ergänzen</button><button class="ghost" data-c-add-operation="bore">Sackloch ergänzen</button><button class="ghost" data-c-add-operation="groove">Nut ergänzen</button><button class="ghost" data-c-add-accessory>Zubehör ergänzen</button></div>'+c.accessories.map(a=>cAccessoryHtml(a)).join('')+'</details><h4>Gemeinsamer Stand prüfen</h4>'+(qhtml?'<ul>'+qhtml+'</ul>':'<p class="ok notice">Maße und unterstützte Bearbeitungen sind vollständig zugeordnet.</p>')+c.questions.map(q=>'<p>'+esc(q.text)+' <button class="ghost" data-c-resolve="'+q.id+'">Als abgeglichen markieren</button></p>').join('')+'<div class="composerActions"><button class="secondary" id="cConfirm" '+(!o.ready?'disabled':'')+'>Konstruktion prüfen und übernehmen</button><button id="cPdf" '+(!o.ready||c.confirmedRevision!==c.revision?'disabled':'')+'>A4-PDF herunterladen</button><button class="ghost" data-c-go-talk>Im Werkstatt-Talk weiterarbeiten</button></div><p class="hint">'+(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:'Entwurf · noch nicht bestätigt')+' · Längen in mm · PDF-Druck 100 % / Originalgröße.</p><label>Maßstab der Gesamtansichten<select id="cScale">'+Object.entries(DRAWING_SCALES).map(([k,v])=>'<option value="'+k+'" '+((c.viewScale||'auto')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="wdPreview" id="cPreview"></div><details data-c-section="history"><summary>Änderungen nachvollziehen</summary>'+c.history.slice(-8).reverse().map(h=>'<p>Stand '+h.revision+' · '+esc(h.source==='talk'?'Werkstatt-Talk':h.source==='choice'?'Vorschlag ausgewählt':h.source==='migration'?'Übernommener Altstand':'Eingabe')+' · '+esc(h.text||constructionChangesText(c,h.changes||[])||'')+'</p>').join('')+'</details>';
+ cOrientationSvg(c)+'<details data-c-section="edges"><summary>2 · Freie Kanten</summary><div class="wdFields">'+(edge?cInput('treatment','Ausführung',edge.treatment,{operation:edge.id,options:{none:'Ohne Bearbeitung',break:'Kanten brechen',chamfer:'Fasen bei 45°',round:'Runden'}})+(['chamfer','round'].includes(edge.treatment)?cInput('value',edge.treatment==='round'?'Radius R (mm)':'Fasenmaß (mm)',edge.value,{operation:edge.id}):''):'')+'</div><p class="hint">Gemeinsame Vorgabe: 3-mm-Fase. Eine Projektentscheidung ersetzt die Vorgabe. Anschlussflächen und Passungen bleiben ausgenommen.</p><h4>Einzelne Kanten abweichend bearbeiten</h4><p>Eine allgemeine Kantenvorgabe gilt weiter. Hier nur gewünschte Abweichungen ergänzen.</p>'+boardOutline(c.base).edges.map(edge=>'<button class="ghost" data-c-edge-finish="'+edge.id+'">Kante '+edge.id+' bearbeiten</button>').join('')+'</details><details data-c-section="parts"><summary>3 · Erweiterungen</summary>'+c.parts.map(p=>cPartHtml(p,c,o.model)).join('')+'<div class="composerActions">'+Object.entries(C_PART_TYPES).map(([k,label])=>'<button class="ghost" data-c-add-part="'+k+'">'+esc(label)+' ergänzen</button>').join('')+'<button class="secondary" data-c-discuss>Passende Erweiterungen besprechen</button></div></details><details data-c-section="operations"><summary>4 · Bearbeitungen und Zubehör</summary>'+c.operations.filter(op=>op.type!=='edge'||op.target!=='*').map(op=>cOperationHtml(op,c)).join('')+'<div class="composerActions"><button class="ghost" data-c-add-operation="circular_cut">Durchgangsbohrung / Randausschnitt ergänzen</button><button class="ghost" data-c-add-operation="bore">Sackloch ergänzen</button><button class="ghost" data-c-add-operation="groove">Nut ergänzen</button><button class="ghost" data-c-add-accessory>Zubehör ergänzen</button></div>'+c.accessories.map(a=>cAccessoryHtml(a)).join('')+'</details><h4>Gemeinsamer Stand prüfen</h4>'+(qhtml?'<ul>'+qhtml+'</ul>':'<p class="ok notice">Maße und unterstützte Bearbeitungen sind vollständig zugeordnet.</p>')+c.questions.map(q=>'<p>'+esc(q.text)+' <button class="ghost" data-c-resolve="'+q.id+'">Als abgeglichen markieren</button></p>').join('')+'<div class="composerActions"><button class="secondary" id="cConfirm" '+(!o.ready?'disabled':'')+'>Konstruktion prüfen und übernehmen</button><button id="cPdf" '+(!o.ready||c.confirmedRevision!==c.revision?'disabled':'')+'>A4-PDF herunterladen</button><button class="ghost" data-c-go-talk>Im Werkstatt-Talk weiterarbeiten</button></div><p class="hint">'+(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:'Entwurf · noch nicht bestätigt')+' · Längen in mm · PDF-Druck 100 % / Originalgröße.</p><label>Maßstab der Gesamtansichten<select id="cScale">'+Object.entries(DRAWING_SCALES).map(([k,v])=>'<option value="'+k+'" '+((c.viewScale||'auto')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="wdPreview" id="cPreview"></div><details data-c-section="history"><summary>Änderungen nachvollziehen</summary>'+c.history.slice(-8).reverse().map(h=>'<p>Stand '+h.revision+' · '+esc(h.source==='talk'?'Werkstatt-Talk':h.source==='choice'?'Vorschlag ausgewählt':h.source==='migration'?'Übernommener Altstand':'Eingabe')+' · '+esc(h.text||constructionChangesText(c,h.changes||[])||'')+'</p>').join('')+'</details>';
  const edgeEditors=box.querySelectorAll('[data-board-edge-selector]');
  if(![...edgeEditors].some(el=>el.dataset.boardEdgeSelector===box.dataset.boardEdgeEditor)){
   box.dataset.boardEdgeEditor=edgeEditors.length===1?edgeEditors[0].dataset.boardEdgeSelector:'';
@@ -4542,9 +4563,54 @@ function cRender(){
  $('#cPdf').onclick=cDownloadPdf;
  if(editorState)restoreBoardEditorState(box,editorState);
 }
-function cPartHtml(p,c){const f=(k,l,opts={})=>cInput(k,l,p[k],{part:p.id,...opts});const isBatten=p.type==='sliding_batten';
- return '<section class="card" data-board-edge-editor="part-'+p.id+'"><h4>'+esc(p.name||C_PART_TYPES[p.type])+'</h4><div class="wdFields">'+f('name','Bezeichnung')+f('edge',isBatten?'Seitliche Bezugskante':'Bezugskante',{options:boardPartEdgeOptions(c,isBatten),edgeSelector:'part-'+p.id})+f('cross',isBatten?'Querdicke der Gratleiste (mm)':p.type==='end_strip'?'Hirnleistenbreite ab Schulter (mm)':'Leistenbreite auf der Fläche (mm)')+f('height',isBatten?'Gesamthöhe einschließlich Grat (mm)':p.type==='end_strip'?'Hirnleistendicke (mm)':'Überstand (mm)')+
- (isBatten?f('runLength','Leistenlänge von vorn nach hinten (mm)')+f('edgeDistance','Seitlicher Abstand ab Nutbegrenzung (mind. 50 mm)')+f('endInset','Anfangsabstand ab Vorderkante (mm)')+f('entrySide','Gratnut zum Einschieben öffnen',{options:{start:'nach vorn',end:'nach hinten'}}):p.type==='end_strip'?f('tenonWidth','Mittlerer Zapfen: Breite (mm)')+f('wedgeMode','Zapfensicherung',{options:{plain:'Ohne Keile',side:'Zwei seitliche Keile',sawn:'Eingesägte Keile · weitere Details nötig'}}):f('direction','Überstand',{options:{above:'nach oben',below:'nach unten'}})+f('span','Leistenlänge folgt',{options:{body:'Brettfläche',overall:'Gesamter Kante'}})+f('joint','Positionierung',{options:{glue:'Stumpf verleimt','round-6':'Runddübel Ø 6 mm und verleimt',biscuit:'Flachdübel und verleimt'}})+(p.joint==='round-6'?f('dowelLength','Dübellänge (mm)')+f('panelInsertion','Einstand ins Grundbrett (mm)'):p.joint==='biscuit'?f('biscuitSize','Flachdübelgröße',{options:{0:'0',10:'10',20:'20'}}):''))+'</div><p class="hint">'+(isBatten?'Die Gratleiste läuft von vorn nach hinten. Seitlich bleiben mindestens 50 mm ab Nutbegrenzung. Gratgeometrie aus Brettdicke/3, 75° und Leistendicke.':'Bekannte Anschlussregeln werden wiederverwendet.')+'</p><button class="ghost" data-c-remove-part="'+p.id+'">Dieses Bauteil entfernen</button></section>';
+const STOP_STRIP_JOINT_OPTIONS={glue:'Stumpf verleimt','round-6':'Runddübel Ø 6 mm und verleimt',biscuit:'Flachdübel und verleimt'};
+const BREADBOARD_WEDGE_OPTIONS={plain:'Ohne Keile',side:'Zwei seitliche Keile',sawn:'Eingesägte Keile · weitere Details nötig'};
+const OPPOSITE_BOARD_SIDE={left:'right',right:'left',front:'back',back:'front'};
+function oppositeBreadboardEnd(part,c){
+ const edge=OPPOSITE_BOARD_SIDE[part.edge];
+ return part.type==='end_strip'&&breadboardEndSides(c).includes(part.edge)&&edge&&
+  !c.parts.some(a=>a.type!=='sliding_batten'&&a.edge===edge)?edge:null;
+}
+function cPartHtml(p,c,model){
+ const part=resolveBoardPart(p,c.base);
+ const f=(k,l,opts={})=>cInput(k,l,part[k],{part:p.id,...opts});
+ const isBatten=p.type==='sliding_batten',isEnd=p.type==='end_strip';
+ const edge=f('edge',isBatten?'Seitliche Bezugskante':isEnd?'Brettende':'Bezugskante',{options:boardPartEdgeOptions(c,p),edgeSelector:'part-'+p.id});
+ const remove='<button class="ghost" data-c-remove-part="'+p.id+'">Dieses Bauteil entfernen</button>';
+ const card='<section class="card" data-board-edge-editor="part-'+p.id+'"><h4>'+esc(p.name||C_PART_TYPES[p.type])+'</h4>';
+ if(isBatten){
+  return card+'<div class="wdFields">'+f('name','Bezeichnung')+edge+f('cross','Querdicke der Gratleiste (mm)')+f('height','Gesamthöhe einschließlich Grat (mm)')+
+   f('runLength','Leistenlänge von vorn nach hinten (mm)')+f('edgeDistance','Seitlicher Abstand ab Nutbegrenzung (mind. 50 mm)')+
+   f('endInset','Anfangsabstand ab Vorderkante (mm)')+f('entrySide','Gratnut zum Einschieben öffnen',{options:{start:'nach vorn',end:'nach hinten'}})+
+   '</div><p class="hint">Die Gratleiste läuft von vorn nach hinten. Seitlich bleiben mindestens 50 mm ab Nutbegrenzung. Gratgeometrie aus Brettdicke/3, 75° und Leistendicke.</p>'+remove+'</section>';
+ }
+ const g=model?.components.find(item=>item.id===p.id&&!item.unresolved);
+ const span=g||(p.edge?(part.span==='overall'?model?.outer:model?.body):null);
+ const length=span?.[['front','back'].includes(p.edge)?'length':'width'];
+ const summary=[cKnown(length)?'Länge aus dem Brett '+cShort(length)+' mm':'Die Länge folgt dem Brett.'];
+ let fields=edge;
+ let details=f('name','Bezeichnung');
+ if(isEnd){
+  fields+=f('cross','Hirnleistenbreite ab Schulter (mm)');
+  summary.push(p.height==null&&cKnown(part.height)?'Dicke wie Grundbrett '+cShort(part.height)+' mm':cKnown(part.height)?'Dicke '+cShort(part.height)+' mm':'Dicke folgt dem Grundbrett.');
+  if(cKnown(c.base.thickness))summary.push('Feder- und Zapfendicke '+cShort(Number((c.base.thickness/3).toFixed(2)))+' mm');
+  details+=cInput('height','Abweichende Dicke (mm), leer = wie Grundbrett',p.height,{part:p.id})+
+   cInput('tenonWidth','Zapfenbreite (mm), leer = Vorschlag '+cShort(part.tenonWidth)+' mm',p.tenonWidth,{part:p.id})+
+   f('wedgeMode','Zapfensicherung',{options:BREADBOARD_WEDGE_OPTIONS});
+  summary.push('Zapfenbreite '+cShort(part.tenonWidth)+' mm',BREADBOARD_WEDGE_OPTIONS[part.wedgeMode]);
+ }else{
+  fields+=f('cross','Leistenbreite auf der Fläche (mm)')+f('height','Überstand (mm)')+
+   f('direction','Überstand zeigt',{options:{above:'nach oben',below:'nach unten'}});
+  summary.push(part.span==='overall'?'Über die gesamte Kante':'Länge folgt der Brettfläche');
+  if(part.joint)summary.push(STOP_STRIP_JOINT_OPTIONS[part.joint]);
+  details+=f('span','Leistenlänge folgt',{options:{body:'Brettfläche',overall:'Gesamter Kante'}})+
+   f('joint','Positionierung',{options:STOP_STRIP_JOINT_OPTIONS});
+  if(part.joint==='round-6')details+=f('dowelLength','Dübellänge (mm)')+f('panelInsertion','Einstand ins Grundbrett (mm)');
+  if(part.joint==='biscuit')details+=f('biscuitSize','Flachdübelgröße',{options:{0:'0',10:'10',20:'20'}});
+ }
+ const opposite=oppositeBreadboardEnd(p,c)?'<button class="secondary" data-c-copy-end="'+p.id+'">Gegenüberliegende Hirnleiste ergänzen</button>':'';
+ return card+'<div class="wdFields">'+fields+'</div><p class="hint">'+summary.filter(Boolean).map(esc).join(' · ')+'</p>'+
+  '<details data-c-section="part-'+p.id+'"><summary>Details ändern</summary><div class="wdFields">'+details+'</div></details>'+opposite+remove+'</section>';
 }
 function cOperationHtml(op,c){
  if(op.type==='circular_cut'){
@@ -4601,10 +4667,17 @@ document.addEventListener('change',e=>{const el=e.target;if(!cHas()||!el.dataset
  const positions=[];for(const row of rows){const m=/^\s*(\d+(?:[.,]\d+)?)\s*[/|]\s*(\d+(?:[.,]\d+)?)\s*$/.exec(row);if(!m){$('#cStatus').textContent='Bohrpositionen als U / V eingeben, beispielsweise 20 / 10.';return;}positions.push({u:Number(m[1].replace(',','.')),v:Number(m[2].replace(',','.'))});}
  cCommit([{action:'update_operation',id:el.dataset.cPositions,values:{positions,count:current.construction.operations.find(op=>op.id===el.dataset.cPositions)?.count??(positions.length||null)}}],{afterInput:true});});
 document.addEventListener('click',async e=>{
- const button=e.target.closest?.('[data-c-migrate],[data-c-new],[data-c-add-part],[data-c-remove-part],[data-c-add-operation],[data-c-remove-operation],[data-c-add-accessory],[data-c-remove-accessory],[data-c-discuss],[data-c-go-talk],[data-c-go-drawing],[data-c-choice],[data-c-resolve],[data-c-edge-finish]');if(!button)return;
+ const button=e.target.closest?.('[data-c-migrate],[data-c-new],[data-c-add-part],[data-c-copy-end],[data-c-remove-part],[data-c-add-operation],[data-c-remove-operation],[data-c-add-accessory],[data-c-remove-accessory],[data-c-discuss],[data-c-go-talk],[data-c-go-drawing],[data-c-choice],[data-c-resolve],[data-c-edge-finish]');if(!button)return;
  if(button.hasAttribute('data-c-new'))return cNewBoard();if(button.hasAttribute('data-c-migrate'))return cMigrate();if(!cHas())return;
  if(button.dataset.cEdgeFinish){const id='edge-'+button.dataset.cEdgeFinish;if(current.construction.operations.some(op=>op.id===id))return;const edge=constructionEdge(current.construction,'base');return cCommit([{action:'add_operation',id,values:{type:'edge',target:'base',edgeRef:button.dataset.cEdgeFinish,treatment:edge.treatment,value:edge.value}}]);}
  if(button.dataset.cResolve)return cCommit([{action:'resolve_question',id:button.dataset.cResolve}]);
+ if(button.dataset.cCopyEnd){
+  const c=current.construction,part=c.parts.find(item=>item.id===button.dataset.cCopyEnd);
+  const edge=part&&oppositeBreadboardEnd(part,c);
+  if(!edge)return;
+  const {id,...values}=part;
+  return cCommit([{action:'add_part',id:newId(),values:{...values,edge}}]);
+ }
  if(button.dataset.cAddPart){const p=constructionPartDefaults(button.dataset.cAddPart,newId());delete p.id;return cCommit([{action:'add_part',id:newId(),values:p}]);}
  for(const[k,action]of [['cRemovePart','remove_part'],['cRemoveOperation','remove_operation'],['cRemoveAccessory','remove_accessory']])if(button.dataset[k])return cCommit([{action,id:button.dataset[k]}]);
  if(button.dataset.cAddOperation){const type=button.dataset.cAddOperation;if(type==='circular_cut')return cCommit([{action:'add_operation',id:newId(),values:{type,target:'base',cutMode:'edge',edgeRef:null,diameter:null,along:null,normalOffset:0}}]);return cCommit([{action:'add_operation',id:newId(),values:{type,target:current.construction.parts[0]?.id||'base',face:type==='bore'?'bottom':'inner',...(type==='groove'?{run:'through',offset:null,width:null,depth:null}:{diameter:null,depth:null,positions:[],count:null})}}]);}
