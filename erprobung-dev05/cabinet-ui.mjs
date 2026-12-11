@@ -1,15 +1,16 @@
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=full-talk';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs';
-import {render} from './core/renderer.mjs';
+import {render} from './core/renderer.mjs?v=cabinet-front';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthPages,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs';
+export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
 export function cabinetStatusImage(result){
  const canvas=document.createElement('canvas');canvas.width=360;canvas.height=260;
- const image=render(result,{width:360,height:260,view:'axonometric'});
+ const image=render(result,{width:360,height:260,view:'cabinetFront'});
  canvas.getContext('2d').putImageData(new ImageData(image.pixels,360,260),0,0);
  return canvas.toDataURL('image/png');
 }
@@ -117,7 +118,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  function present(result){
   output.replaceChildren();output.hidden=false;materialPane.replaceChildren();materialPane.hidden=false;
   const card=el('div',{class:'card'},[el('h3',{text:'Werkzeichnung · Planungsentwurf'}),el('p',{text:'Keine Fertigungsfreigabe. Bearbeitungen, Einschubwege und Passung prüfen.'})]);
-  const select=el('select');for(const [v,n] of [['axonometric','Räumlich'],['front','Vorne'],['side','Rechts'],['top','Oben'],['back','Hinten'],['left','Links'],['bottom','Unten']])select.append(el('option',{value:v,text:n}));
+  const select=el('select',{'aria-label':'Ansicht der Werkzeichnung'});for(const [v,n] of [['cabinetFront','Schräg von vorne'],['front','Gerade von vorne'],['side','Rechts'],['top','Oben'],['back','Hinten'],['left','Links'],['bottom','Unten']])select.append(el('option',{value:v,text:n}));
   const canvas=el('canvas',{width:'760',height:'520',style:'width:100%;height:auto;max-width:760px'});
   const draw=()=>{const image=render(result,{width:760,height:520,view:select.value});canvas.getContext('2d').putImageData(new ImageData(image.pixels,760,520),0,0);};select.onchange=draw;card.append(select,canvas);draw();
   const svg=(data,alt)=>el('img',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data),alt,style:'width:100%'});

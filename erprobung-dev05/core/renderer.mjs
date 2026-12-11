@@ -47,7 +47,7 @@ function createRenderer(){
     const {width=640,height=480,view='axonometric',mode='orthographic',hidePurchased=false,hiddenIds=[],background=[248,247,243]}=opts;
     check(Number.isInteger(width)&&Number.isInteger(height)&&width>=64&&height>=64&&width<=1600&&height<=1600,'Ungültige Bildgröße');
     check(['orthographic','perspective'].includes(mode),'Unbekannte Projektionsart');
-    const directions={axonometric:[1,1,.8],front:[0,1,0],side:[1,0,0],top:[0,0,1],underside:[1,1,-.8],undersideFront:[1,-1,-.8],back:[0,-1,0],left:[-1,0,0],bottom:[0,0,-1]};
+    const directions={axonometric:[1,1,.8],cabinetFront:[.25,1,.2],front:[0,1,0],side:[1,0,0],top:[0,0,1],underside:[1,1,-.8],undersideFront:[1,-1,-.8],back:[0,-1,0],left:[-1,0,0],bottom:[0,0,-1]};
     const d=Object.hasOwn(directions,view)?directions[view]:null;check(d,'Unbekannte Ansicht');
     const facing=norm(d),reference=Math.abs(facing[2])>.999?[0,1,0]:[0,0,1];
     // Front image: X increases to the right, top image: Y increases downwards.

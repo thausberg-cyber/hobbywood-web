@@ -5409,7 +5409,7 @@ async function openBoardShell(project,initial='talk'){
 async function openClassicalCabinet(project=null){
  restoreBoardShell();
  const previous=current;
- const {mountCabinet,cabinetStatusImage,confirmCabinet}=await import('./cabinet-ui.mjs?v=dev05-plinth-project-hint');
+ const {mountCabinet,cabinetStatusImage,confirmCabinet,CABINET_STATUS_VIEW}=await import('./cabinet-ui.mjs?v=dev05-cabinet-front');
  if(current!==previous)return;
  if(!project){if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');resetProject('Korpus');project=current;}
  if(project===cabinetProject&&$('#classicalCabinet').childElementCount){
@@ -5417,7 +5417,7 @@ async function openClassicalCabinet(project=null){
  }
  current=project;cabinetProject=project;
  cabinetStatusText=project.classicalCabinet?'Bestätigte Revision '+project.classicalCabinet.revision:'Entwurf · Grunddaten festlegen';
- if(project.classicalCabinet&&!statusImageForProject(project)){try{const dataUrl=cabinetStatusImage(confirmCabinet(project.classicalCabinet.input).result);if(validStatusImage(dataUrl)){const draft={...project,statusImage:{revision:project.classicalCabinet.revision,dataUrl}};await dbPutProject(draft);Object.assign(project,draft);}}catch(e){console.warn('Korpus-Statusbild:',e);}}
+ if(project.classicalCabinet&&(project.statusImage?.view!==CABINET_STATUS_VIEW||!statusImageForProject(project))){try{const dataUrl=cabinetStatusImage(confirmCabinet(project.classicalCabinet.input).result);if(validStatusImage(dataUrl)){const draft={...project,statusImage:{revision:project.classicalCabinet.revision,dataUrl,view:CABINET_STATUS_VIEW}};await dbPutProject(draft);Object.assign(project,draft);}}catch(e){console.warn('Korpus-Statusbild:',e);}}
  if(current!==project)return;
  renderRecord();show('record');
  mountCabinet($('#classicalCabinet'),{
@@ -5434,7 +5434,7 @@ async function openClassicalCabinet(project=null){
    const now=new Date().toISOString();
    if(current!==project)throw Error('Projekt wurde gewechselt.');
    const draft={...project,classicalCabinet:state,title:state.title,customTitle:state.title,mode:'Korpus',updatedAt:now};
-   try{const dataUrl=cabinetStatusImage(result);if(validStatusImage(dataUrl))draft.statusImage={revision:state.revision,dataUrl};}catch(e){console.warn('Korpus-Statusbild:',e);}
+   try{const dataUrl=cabinetStatusImage(result);if(validStatusImage(dataUrl))draft.statusImage={revision:state.revision,dataUrl,view:CABINET_STATUS_VIEW};}catch(e){console.warn('Korpus-Statusbild:',e);}
    await dbPutProject(draft);Object.assign(project,draft);if(current===project)renderRecord();await updateSaved();
   },
   talk:async body=>{
