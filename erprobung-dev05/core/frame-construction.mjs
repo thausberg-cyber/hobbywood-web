@@ -1,3 +1,5 @@
+import {frameMemberModel, frameMemberPart, frameMemberSheet} from './frame-members.mjs';
+
 // Frame construction rules and drawing geometry carried over from the frame workbench.
 
 
@@ -354,7 +356,7 @@ function frameRoundSizeChoice(p){
 
 function frameDerivedParams(input){const p=frameBiscuitParams(input);if(FRAME_JOINTS[p.joint]?.connector==='dowel')p.glueAir=FRAME_ROUND_GLUE_AIR;return p;}
 
-function frameSignature(input){const p=frameDerivedParams(input||{});return JSON.stringify([FRAME_KIND,...FRAME_TEXT_FIELDS.map(k=>p[k]??''),...FCON_FIELDS.map(([k])=>Number.isFinite(fn(p[k]))?fn(p[k]):String(p[k]??'')),frameFillingSignature(p.filling),p.hardwareMachining||null]);}
+function frameSignature(input){const p=frameDerivedParams(input||{});return JSON.stringify([FRAME_KIND,...FRAME_TEXT_FIELDS.map(k=>p[k]??''),...FCON_FIELDS.map(([k])=>Number.isFinite(fn(p[k]))?fn(p[k]):String(p[k]??'')),frameFillingSignature(p.filling),p.hardwareMachining||null,p.members||[]]);}
 
 function frameSheetRows(p,def,d){
  const f=ff,W=p.width,H=p.height,V=p.verticalWidth,B=p.horizontalWidth,D=p.thickness;
@@ -406,6 +408,7 @@ function buildFrameConstruction(input){
  p.biscuitSize=String(input?.biscuitSize??'');
  if(input?.hardwareMachining)p.hardwareMachining=JSON.parse(JSON.stringify(input.hardwareMachining));
  if(input?.filling)p.filling=JSON.parse(JSON.stringify(input.filling));
+ if(input?.members!==undefined)p.members=input.members;
  p.connectorPlacement=framePlacementMode(input);p.biscuitPlacement=framePlacementMode(input,'biscuit');
  for(const k of ['connectorPlacement','biscuitPlacement'])if(!['centered','manual'].includes(p[k]))errors.push('Unbekannte Lage der Verbinder.');
  const def=FRAME_JOINTS[p.joint];
@@ -492,6 +495,11 @@ function buildFrameConstruction(input){
   parts.push({id:'bead-horizontal',name:beadLabel+' waagerecht · auf Gehrung',quantity:2,length:a.outerWidth,width:f.p.beadWidth,thickness:f.p.beadInnerThickness,material:p.material,note},{id:'bead-vertical',name:beadLabel+' aufrecht · auf Gehrung',quantity:2,length:a.outerHeight,width:f.p.beadWidth,thickness:f.p.beadInnerThickness,material:p.material,note},{id:'mirror',name:(f.fillingType==='mirror'?'Spiegelglas':f.fillingLabel)+' · Entwurfsmaß',quantity:1,length:f.mirrorHeight,width:f.mirrorWidth,thickness:f.p.mirrorThickness,material:f.fillingType==='panel'?(f.p.panelMaterial.trim()||'Material offen'):f.fillingType==='glass'?'Glas':'Spiegelglas',note:'Mit eingegebenem Randspiel; vor Zuschnitt oder Bestellung am fertigen Rahmen prüfen.'});
  }
  if(d.filling?.ok){const f=d.filling;if(f.fillingType==='panel'&&!f.p.panelMaterial.trim())pending.push('Material der Füllung festlegen.');notes.push('Rückseitiger Falz '+ff(f.rebateDepth)+' mm tief × '+ff(f.p.rebateWidth)+' mm breit. '+f.fillingLabel+': Rücksprung '+ff(f.mirrorFront)+' mm. Halteleisten '+(f.beadType==='plain'?'einfach, rechteckig':'überfälzt')+'; '+(f.rearProjection<0?'hinten '+ff(-f.rearProjection)+' mm zurückliegend':f.rearProjection===0?'hinten bündig':ff(f.rearProjection)+' mm hinterer Überstand')+'. Rechnerisches Füllungsmaß '+ff(f.mirrorWidth)+' × '+ff(f.mirrorHeight)+' mm; vor Zuschnitt prüfen. Vier Halteleisten, an beiden Enden 45° auf Gehrung; die Rahmeneckverbindung bleibt erhalten. Auflage und Befestigung offen.');}
+ const extensions=frameMemberModel(p,d.profile,frameProfileInterval({p,d}));
+ d.members=extensions.members;
+ parts.push(...d.members.map(member=>frameMemberPart(member,p.material)));
+ pending.push(...extensions.pending);
+ if(d.members.length)notes.push('Erweiterungen nach Kennzeichnung und Achsmaß auf Blatt „Rahmenerweiterungen“ einpassen. Bei Kreuzungen die angegebenen Überplattungen zunächst trocken zusammenstecken.');
  return {kind:FRAME_KIND,p,def,d,scale,layout,parts,purchased,notes,errors:[...new Set(errors)],pending:[...new Set(pending)],warnings,ok:!errors.length,confirmable:!errors.length&&!pending.length};
 }
 
@@ -641,6 +649,24 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   a+=rect(x+rx*s,belowY+f.beadFront*s,(W-2*rx)*s,(Math.min(D,f.beadBack)-f.beadFront)*s,'hidden');
   if(f.rearProjection>0)a+=rect(x+assembly.outerInset.x*s,belowY+D*s,assembly.outerWidth*s,f.rearProjection*s,'bead-projection');a+='</g>';
  }
+ const members=d.members||[];
+ for(const m of [...members].sort((a,b)=>Number(a.horizontal)-Number(b.horizontal))){
+  const left=x+m.x*s,top=y+(H-m.y-m.h)*s,wide=m.w*s,high=m.h*s;
+  a+=`<g data-frame-member="${m.mark}">`+rect(left,top,wide,high,'wood');
+  if(m.tenon){
+   const depth=m.tenon*s;
+   a+=m.horizontal
+    ? rect(left-depth,top,depth,high,'hidden')+rect(left+wide,top,depth,high,'hidden')
+    : rect(left,top-depth,wide,depth,'hidden')+rect(left,top+high,wide,depth,'hidden');
+  }
+  a+='</g>';
+ }
+ for(const m of members){
+  const firstNotch=Math.min(m.length,...m.notches.map(notch=>notch.start));
+  const position=(firstNotch>0?firstNotch:m.length)/2;
+  const u=m.x+(m.horizontal?position:m.w/2), z=m.y+(m.horizontal?m.h/2:position);
+  a+=text(x+u*s,y+(H-z)*s,m.mark,'measure','middle');
+ }
  a+=text(sideX-2,y+h+6,'Seite','tiny')+(L.id==='tall'?text(x+w+2,belowY+t/2+1,'Draufsicht','tiny'):text(x,belowY+t+5,'Draufsicht · M 1:'+f(1/s),'tiny'));
  // Schema 3: cuts in clear stock, looking toward the neighbouring corner.
  // Offsets position the plane only; they are deliberately not workpiece dimensions.
@@ -742,7 +768,12 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
  if(d.filling?.ok)a+=rect(lx,ly+25,4,3,'filling-bead')+text(lx+7,ly+27.5,'Halteleiste','tiny');
 
  const main=`<svg xmlns="http://www.w3.org/2000/svg" width="${L.width}mm" height="${L.height}mm" viewBox="0 0 ${L.width} ${L.height}" role="img" data-frame-schema="${frameGeometryVersion(p)}" data-frame-layout="${L.id}" aria-label="Rahmenzeichnung mit Schnitten im freien Rahmenholz"><defs><pattern id="frame-hatch" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M-1,1 L1,-1 M0,2 L2,0 M1,3 L3,1" class="hatchline"/></pattern><pattern id="frame-bead-hatch" width="1.8" height="1.8" patternUnits="userSpaceOnUse"><path d="M-1,.8 L.8,2.6 M0,0 L1.8,1.8 M1,-.8 L2.6,.8" class="hatchline"/></pattern>${detailDefs}</defs><style>text{font-family:Arial,sans-serif;fill:#25372e}text.small{font-size:2.65px}.tiny{font-size:2.3px}.bold{font-size:3.15px;font-weight:bold}.title{font-size:4px;font-weight:bold}path,rect,circle,ellipse{stroke:#25372e;stroke-width:.22;fill:none}.wood{fill:#f3eee3}.white{fill:white}.hatched{fill:url(#frame-hatch)}.hatchline{stroke:#5e6b63;stroke-width:.12}.dim{stroke:#5e6b63;stroke-width:.13}.connector-note{font-size:2.25px;paint-order:stroke;stroke:white;stroke-width:.7px}.measure{font-size:2.5px;paint-order:stroke;stroke:white;stroke-width:.5px}.plan-edges .hidden{stroke-width:${n(.12/s)};stroke-dasharray:${n(1.3/s)} ${n(1/s)}}.plan-edges .axis{stroke-width:${n(.1/s)};stroke-dasharray:${n(3/s)} ${n(1/s)}}.axis{stroke-dasharray:4 1 .5 1;stroke-width:.12}.visible-edge{stroke-width:.22}.hidden{stroke-dasharray:1.3 1;stroke-width:.12}.section-axis{stroke-dasharray:3 1 .5 1}.cutmark{stroke-width:.35}.arrow{fill:#25372e;stroke:none}.break{stroke-width:.2}.connector{fill:#eef0e9;stroke-width:.18}.mirror-face{fill:#f9fcfd}.filling-glass{fill:#e1edf0;stroke-width:.25}.filling-panel{fill:#eadcc0;stroke-width:.25}.filling-padding{fill:#c5ccc7;stroke-width:.13}.filling-bead-mask{fill:white;stroke:none}.filling-bead{fill:url(#frame-bead-hatch);stroke-width:.3}.bead-projection{fill:#f3eee3;stroke-width:.22}</style><rect width="${L.width}" height="${L.height}" style="fill:white;stroke:none"/>${rect(7,6,L.width-14,L.height-12)}${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,'Nr. '+def.number+' · '+def.name)}${line(7,26,L.width-7,26)}${a}${d.profile?text(L.id==='tall'?110:12,L.footer-2,'Nut/Falz: Brüstungen fachlich prüfen','tiny'):''}${line(7,L.footer,L.width-7,L.footer)}${text(12,L.footer+6,'mm · Druck 100 % · Gesamt 1:'+f(1/s)+' · Schnitte 1:'+f(1/q),'tiny')}${text(L.width-9,L.footer+6,status+' · 1/1','tiny','end')}</svg>`;
- return p.hardwareMachining?.operations?.length?[main.replace(' · 1/1',' · 1/2'),hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,status,pageLabel:'2/2'})]:[main];
+ const machining=p.hardwareMachining?.operations?.length;
+ const total=1+Number(!!machining)+Number(!!members.length);
+ const pages=[total===1?main:main.replace(' · 1/1',' · 1/'+total)];
+ if(machining)pages.push(hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,status,pageLabel:'2/'+total}));
+ if(members.length)pages.push(frameMemberSheet(members,{title,status,page:pages.length+1,total}));
+ return pages;
 }
 
 const BISCUIT_PROFILES=Object.freeze(Object.fromEntries([

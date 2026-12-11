@@ -6,7 +6,8 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs';
+} from './core/frame-construction.mjs?v=members';
+import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids} from './core/frame-members.mjs';
 
 export {frameNew, buildFrameConstruction};
 
@@ -34,12 +35,13 @@ export function framePreviewSolids(model) {
   id, origin:[0,0,0], previewColor:i<2?[224,192,146]:[188,139,92],
   solid:{axis:'Z', uvAxes:['X','Y'], layers:[]}
  }));
+ const finish=()=>parts.concat(frameMemberSolids(model.d.members||[],D));
  const mitres = [[[0,0],[V,B],[V,H-B],[0,H]],[[W,0],[W,H],[W-V,H-B],[W-V,B]],
   [[0,0],[W,0],[W-V,B],[V,B]],[[0,H],[V,H-B],[W-V,H-B],[W,H]]];
  const layeredMitre = p.joint==='lap_mitre'||p.joint==='tenon_mitre';
  if (def.mitre&&!layeredMitre) {
   parts.forEach((part,i)=>part.solid.layers.push({low:0,high:D,cells:[mitres[i]]}));
-  return parts;
+  return finish();
  }
  const g = frameGeometry(layeredMitre?{...model,def:{...def,mitre:false}}:model);
  for (let k=0;k<g.nz;k++) {
@@ -59,7 +61,7 @@ export function framePreviewSolids(model) {
   }
   layers.forEach((layer,i)=>{if(layer.cells.length)parts[i].solid.layers.push(layer);});
  }
- return parts;
+ return finish();
 }
 
 export function frameStatusImage(model) {
@@ -162,7 +164,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    rendered = key;
    image = key ? frameStatusImage(model) : '';
    preview.replaceChildren(image
-    ? el('img',{src:image,alt:'Räumliche Vorschau der vier Rahmenfriese',style:'display:block;width:100%;height:auto'})
+    ? el('img',{src:image,alt:'Räumliche Vorschau der Rahmenkonstruktion',style:'display:block;width:100%;height:auto'})
     : el('p',{class:'hint',text:'Die Vorschau erscheint, sobald die Rahmenmaße feststehen.'}));
    if (image && model.d.filling?.enabled) preview.append(el('p',{class:'hint',text:'Die Füllung ist in der Werkzeichnung dargestellt.'}));
   }
@@ -259,6 +261,45 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    draft({...before,...defaults},true);
   });
   const children = [el('h3',{text:'Rahmenkonstruktion'}),grid(fields),advanced,glossary];
+  const memberInputs=Array.isArray(p.members)?p.members:[];
+  const extensions=el('details',{class:'frame-extensions'},[el('summary',{text:'Erweiterungen'+(memberInputs.length?' ('+memberInputs.length+')':'')})]);
+  extensions.open=!!form.querySelector('.frame-extensions[open]');
+  const choices={horizontal:'Waagerecht',vertical:'Senkrecht'};
+  memberInputs.forEach((member,index)=>{
+   const title=(FRAME_MEMBER_NAMES[member?.kind]||'Erweiterung')+' E'+(index+1);
+   const edit=(key,value,rebuild)=>{
+    const params=load().params;
+    const members=params.members.map((item,i)=>i===index?{...item,[key]:value}:item);
+    draft({...params,members},rebuild);
+   };
+   const memberField=(key,label,options)=>field(key,label,{values:member||{},choices:options,decimal:!options,
+    change:value=>edit(key,value,!!options)});
+   const remove=button(title+' entfernen',()=>{
+    const params=load().params;
+    draft({...params,members:params.members.filter((_,i)=>i!==index)},true);
+   });
+   extensions.append(el('div',{class:'card'},[el('h4',{text:title}),grid([
+    ...(member?.kind==='traverse'?[]:[memberField('direction','Ausrichtung',choices)]),
+    memberField('axis',member?.direction==='vertical'?'Achse ab lichter Innenkante links (mm)':'Achse ab lichter Innenkante unten (mm)'),
+    memberField('width','Bauteilbreite (mm)'),
+    memberField('thickness','Bauteildicke (mm)'),
+    memberField('joint','Anschluss an die Friese',{butt:'Stumpf',tenon:'Zapfen'}),
+    ...(member?.joint==='tenon'?[memberField('tenonDepth','Zapfenlänge je Ende (mm)')]:[])
+   ]),remove]));
+  });
+  const add=Object.entries(FRAME_MEMBER_NAMES).map(([kind,name])=>{
+   const action=button(name+' hinzufügen',()=>{
+    const params=load().params;
+    const members=Array.isArray(params.members)?params.members:[];
+    if(members.length<FRAME_MEMBER_LIMIT)draft({...params,members:[...members,
+     {kind,direction:kind==='sprosse'?'vertical':'horizontal',joint:'butt',axis:'',width:'',thickness:''}]},true);
+   });
+   action.disabled=memberInputs.length>=FRAME_MEMBER_LIMIT;
+   return action;
+  });
+  extensions.append(el('p',{class:'hint',text:'Ohne Achsmaß sitzt das Teil mittig. Ohne Dickenmaß übernimmt es die Rahmendicke. Alle Teile liegen vorne bündig. Kreuzungen gleicher Dicke werden halbseitig überplattet.'}),
+   el('div',{class:'composerActions'},add));
+  children.push(extensions);
   const filling = p.filling;
   if (filling||['tenon','tenon_rebate1','tenon_rebate2','biscuit','loose_tenon','dowel_mitre','angle_dowel'].includes(p.joint)) {
    const box = el('details',{},[el('summary',{text:'Füllung und Halteleisten'})]);
