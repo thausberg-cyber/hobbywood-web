@@ -93,6 +93,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
     <button class="choice" type="button" data-c-new><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 15-5 3 6-15 5zM3 9v5l3 5 15-5v-4M6 15v4"/></svg></span><strong>Brettkonstruktion</strong><p>Brettfläche, Anbauteile und Bearbeitungen.</p></button>
     <button class="choice" type="button" id="openFrameConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18"/><rect x="7" y="7" width="10" height="10"/></svg></span><strong>Rahmenkonstruktion</strong><p>Längs- und Querfriese mit wählbarer Eckverbindung.</p></button>
     <button class="choice" type="button" id="chooseCorpusConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5zM3 7v10l9 5 9-5V7M12 12v10M7.5 4.5l9 5"/></svg></span><strong>Korpuskonstruktion</strong><p>Klassischer Korpus oder offener, stumpf verschraubter Backrahmen.</p></button>
+    <button class="choice" type="button" id="openPlinthConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v7H3zM6 9V6h12v3M5 16v2m14-2v2"/></svg></span><strong>Sockel und Untergestelle</strong><p>Plattensockel zum losen Aufstecken.</p></button>
   </div>
 </section>
 
@@ -218,7 +219,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
       <div id="sidePhotos" class="photos"></div>
       <div class="card"><strong>Projektstatus</strong><p id="projectStatus" class="hint"></p><button class="secondary" id="saveProject">Projekt speichern</button><button class="secondary" id="printWorkshopSheet">Werkstattbogen öffnen</button><button class="ghost" id="exportCurrentProject">Projekt exportieren (.ltnb)</button></div>
     </aside>
-    <div id="classicalCabinet" class="workshopArea" hidden></div><div id="frameWorkshop" class="workshopArea" hidden></div><div id="boardWorkshop" class="workshopArea" hidden></div><div class="workWindow" id="workWindow">
+    <div id="classicalCabinet" class="workshopArea" hidden></div><div id="frameWorkshop" class="workshopArea" hidden></div><div id="plinthWorkshop" class="workshopArea" hidden></div><div id="boardWorkshop" class="workshopArea" hidden></div><div class="workWindow" id="workWindow">
       <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-pane="overview">Mein Projekt</button><button class="tab" data-pane="photosPane">Fotos</button><button class="tab" data-pane="sketchPane">Skizzen</button><button class="tab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-pane="tools">Werkzeug</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-pane="safety">Hinweise</button></div>
       <div id="talkPane" class="pane on"><div class="card"><div id="chatLog"></div><h3>Noch offen</h3><div id="editableOpen"></div><div id="projectSketchRequest"></div><div id="projectDrawingAction"></div></div>
         <div class="talkComposer"><textarea id="chatInput" placeholder="Frag mich etwas, lass etwas berechnen, korrigiere Maße oder diskutiere eine andere Lösung …"></textarea><div id="pendingTalkPhotos" class="photoStrip"></div><div class="composerActions"><button class="secondary small" id="speechBtn" type="button">🎙 Sprechen</button><label class="button secondary small" for="talkCameraInput">Foto aufnehmen</label><input class="hidden" id="talkCameraInput" type="file" accept="image/*" capture="environment" multiple><label class="button secondary small" for="talkLibraryInput">Aus Mediathek auswählen</label><input class="hidden" id="talkLibraryInput" type="file" accept="image/*" multiple><label class="button ghost small" for="talkSketchInput">Skizze ergänzen</label><input class="hidden" id="talkSketchInput" type="file" accept="image/*"><input class="hidden" id="talkSketchCamera" type="file" accept="image/*" capture="environment"><button class="primary small" id="sendChat">Beitrag senden</button></div><div id="speechStatus" class="speechStatus"><span class="speechDot" aria-hidden="true"></span><span id="speechStatusText">Ich höre zu …</span></div><div id="talkWorking" class="talkWorking"><span class="spinner" aria-hidden="true"></span><span>Ich schaue mir das an …</span></div><div class="hint">Sprechen, tippen, Foto oder Skizze – vor dem Senden bleibt alles editierbar.</div></div>
@@ -359,7 +360,7 @@ function sheetState(project = {}) {
 }
 
 function projectSummary(project = {}) {
-  return (isFrameProject(project)&&frameProjectSummary(project))||(project.projectDirty&&project.analysis?.summary)||project.reconstruction?.summary || project.analysis?.summary || project.customDescription || project.knowledge || '';
+  return (isPlinthProject(project)&&plinthProjectSummary(project))||(isFrameProject(project)&&frameProjectSummary(project))||(project.projectDirty&&project.analysis?.summary)||project.reconstruction?.summary || project.analysis?.summary || project.customDescription || project.knowledge || '';
 }
 
 // Keep an imported project's workshop context until the user explicitly selects their own.
@@ -524,10 +525,10 @@ async function copyPreviousProjects(){
 $('#copyPreviousProjects').onclick=copyPreviousProjects;
 
 async function updateSaved(){try{const n=(await dbGetProjects()).length;const s=$('#savedCount');if(s)s.textContent=n?`${n} Projekt${n===1?'':'e'} auf diesem Gerät gespeichert.`:'Noch keine Projekte gespeichert.';await renderStartProjects()}catch(e){const s=$('#savedCount');if(s)s.textContent='Lokale Projektablage nicht verfügbar.'}}
-async function saveCurrent(silent=false){current.updatedAt=new Date().toISOString();current.title=(isFrameProject(current)&&(current.customTitle||current.title))||current.reconstruction?.title||current.analysis?.object||current.title||'Unbenanntes Projekt';try{await dbPutProject(current);await updateSaved();if(!silent)alert('Projekt gespeichert.');return true}catch(e){console.error(e);alert('Projekt konnte nicht gespeichert werden. Bitte prüfe den freien Gerätespeicher und versuche es erneut.');return false}}
+async function saveCurrent(silent=false){current.updatedAt=new Date().toISOString();current.title=((isFrameProject(current)||isPlinthProject(current))&&(current.customTitle||current.title))||current.reconstruction?.title||current.analysis?.object||current.title||'Unbenanntes Projekt';try{await dbPutProject(current);await updateSaved();if(!silent)alert('Projekt gespeichert.');return true}catch(e){console.error(e);alert('Projekt konnte nicht gespeichert werden. Bitte prüfe den freien Gerätespeicher und versuche es erneut.');return false}}
 function renderRecordStatusImage(project){
  const figure=$('#recordStatusFigure'),image=$('#recordStatusImage'),note=$('#recordStatusNote'),insertion=$('#recordStatusInsertion');
- const isBoard=cHas(project),isFrame=project===frameWorkshopProject,hasConstruction=isBoard||isFrame||project===cabinetProject;
+ const isBoard=cHas(project),isFrame=project===frameWorkshopProject,isPlinth=project===plinthWorkshopProject,hasConstruction=isBoard||isFrame||isPlinth||project===cabinetProject;
  const board=isBoard&&boardShellProject===project?boardShellParts:null;
  const showInsertion=!!(board?.showInsertion&&board.insertionImage);
  insertion.hidden=!board?.hasInsertion;
@@ -535,12 +536,13 @@ function renderRecordStatusImage(project){
  insertion.textContent=showInsertion?'Eingeschobene Lage zeigen':'Einschub zeigen';
  const imageNote=isFrame?frameView?.imageNote:board?.imageNote;
  const setImageNote=src=>{note.textContent=[imageNote,src?'Planungsentwurf · keine Fertigungsfreigabe':''].filter(Boolean).join(' ');note.hidden=!note.textContent;};
- if(isFrame){
-  const src=frameView?.image||'';
+ if(isFrame||isPlinth){
+  const src=isFrame?frameView?.image||'':plinthView?.image||'';
   figure.hidden=false;image.hidden=!src;setImageNote(src);
-  image.alt='Räumliche Vorschau der Rahmenkonstruktion';
+  image.alt=isFrame?'Räumliche Vorschau der Rahmenkonstruktion':'Räumliche Vorschau des Plattensockels';
   if(src){if(image.getAttribute('src')!==src)image.src=src;}else image.removeAttribute('src');
-  $('#recordStatusCaption').textContent=src?'Statusbild · '+frameView.status:'Die Vorschau erscheint, sobald die Rahmenmaße feststehen.';
+  $('#recordStatusCaption').textContent=src?'Statusbild · '+(isFrame?frameView.status:plinthView.status):
+   isFrame?'Die Vorschau erscheint, sobald die Rahmenmaße feststehen.':'Die Vorschau erscheint, sobald die Sockelangaben vollständig sind.';
   return;
  }
  image.alt=isBoard?'Räumliche Brettvorschau mit farblich unterschiedenen Bauteilen':'Räumliche Vorschau der Konstruktion';
@@ -560,7 +562,7 @@ function renderRecordStatusImage(project){
     : isBoard?'Die Vorschau erscheint, sobald die Brettmaße feststehen.':'Das Statusbild erscheint nach der ersten Bestätigung.';
 }
 function validStatusImage(value){return typeof value==='string'&&value.length<=1500000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);}
-function statusRevision(p){return p.classicalCabinet?.revision??p.construction?.confirmedRevision??p.frameRevision??null;}
+function statusRevision(p){return p.classicalCabinet?.revision??p.construction?.confirmedRevision??p.frameRevision??p.plinthRevision??null;}
 function statusImageForProject(p){const v=p.statusImage,r=statusRevision(p);return v&&Number.isSafeInteger(v.revision)&&v.revision>=0&&(v.revision===r||p.construction&&r===null&&v.revision<p.construction.revision)&&validStatusImage(v.dataUrl)?v.dataUrl:'';}
 function previewRectangle(x,y,w,d){return [[x,y],[x+w,y],[x+w,y+d],[x,y+d]];}
 function boardTrayPreview({accessories=[],operations=[],model},drawOut=false){
@@ -704,6 +706,13 @@ async function projectPreview(p){
     }catch(error){console.warn('Rahmenvorschau:',error);}
   }
   if(generated)return generated;
+  if(isPlinthProject(p)){
+    try{
+      const {sockelModel,plinthStatusImage}=await plinthModule();
+      const image=plinthStatusImage(sockelModel(p.woodDrawingDraft??p.woodDrawing?.params));
+      if(image)return image;
+    }catch(error){console.warn('Sockelvorschau:',error);}
+  }
   const first=selectedProjectPhoto(p)||(p.sketches||[])[0];
   if(!first)return '';
   try{
@@ -755,7 +764,7 @@ async function renderProjects(){
     $('#projectList').innerHTML='<div class="danger notice">Projektablage konnte nicht geöffnet werden.</div>';
   }
 }
-async function loadProject(id){try{if(busy||reconstructionBusy)return alert('Bitte die laufende Projektanfrage abschließen.');if(current?.id&&cSaveQueues.has(current.id))await cSaveQueues.get(current.id);if(!await cpFlushDraft(current))return alert('Rohmaterial-Eingaben konnten noch nicht gespeichert werden. Bitte erst erneut speichern.');const p=await dbGetProject(id);if(!p)return;if(isFrameProject(p)){await openFrameWorkshop(p,'talk');return;}if(p.classicalCabinet||p.mode==='Korpus'){restoreBoardShell();await openClassicalCabinet(p);return;}current=p;current.sketches=current.sketches||[];current.purchasedParts=current.purchasedParts||[];pendingTalkPhotos=[];renderRecord();show('record');if(cHas(current))await openBoardShell(current,'talk');else switchTab('talkPane')}catch(e){alert('Projekt konnte nicht geöffnet werden: '+e.message)}}
+async function loadProject(id){try{if(busy||reconstructionBusy)return alert('Bitte die laufende Projektanfrage abschließen.');if(isPlinthProject(current))await projectWriteQueue;if(current?.id&&cSaveQueues.has(current.id))await cSaveQueues.get(current.id);if(!await cpFlushDraft(current))return alert('Rohmaterial-Eingaben konnten noch nicht gespeichert werden. Bitte erst erneut speichern.');const p=await dbGetProject(id);if(!p)return;if(isPlinthProject(p)){await openPlinthWorkshop(p,'talk');return;}if(isFrameProject(p)){await openFrameWorkshop(p,'talk');return;}if(p.classicalCabinet||p.mode==='Korpus'){restoreBoardShell();await openClassicalCabinet(p);return;}current=p;current.sketches=current.sketches||[];current.purchasedParts=current.purchasedParts||[];pendingTalkPhotos=[];renderRecord();show('record');if(cHas(current))await openBoardShell(current,'talk');else switchTab('talkPane')}catch(e){alert('Projekt konnte nicht geöffnet werden: '+e.message)}}
 
 function getTesterId(){return ($('#testerId')?.value||localStorage.getItem(TESTER_ID)||'').trim()}
 function rememberTesterId(v){try{localStorage.setItem(TESTER_ID,String(v||'').trim())}catch{}}
@@ -898,14 +907,15 @@ $('#startDevelop').onclick=()=>{resetProject('develop');$('#developText').value=
 $('#startConstruction').onclick=()=>show('constructionStart');
 $('#startIdeas').onclick=()=>show('ideas');
 async function goStart(){
+  if(isPlinthProject(current))await projectWriteQueue.catch(plinthError);
   if(current?.id&&cSaveQueues.has(current.id))try{await cSaveQueues.get(current.id);}catch(e){return alert('Projekt konnte nicht gespeichert werden: '+e.message);}
   // Projektzustand bleibt erhalten; gespeicherte Projekte bleiben ohnehin in IndexedDB.
   await renderStartProjects();
   show('start');
 }
 async function goProfile(){await loadProfile();show('profile')}
-async function goProjects(){if(current?.id&&cSaveQueues.has(current.id))try{await cSaveQueues.get(current.id);}catch(e){return alert('Projekt konnte nicht gespeichert werden: '+e.message);}const ti=$('#testerId');if(ti)ti.value=localStorage.getItem(TESTER_ID)||'';await renderProjects();await renderTesterProjects();show('projects')}
-function goTalk(){if(!current?.id)return;if(isFrameProject(current)){openFrameWorkshop(current,'talk').catch(frameError);return;}if(cHas(current)){openBoardShell(current,'talk').catch(e=>alert(e.message));return;}if(current===cabinetProject||current.classicalCabinet){openClassicalCabinet(current).catch(e=>alert(e.message));return;}renderRecord();show('record');switchTab('talkPane')}
+async function goProjects(){if(isPlinthProject(current))await projectWriteQueue.catch(plinthError);if(current?.id&&cSaveQueues.has(current.id))try{await cSaveQueues.get(current.id);}catch(e){return alert('Projekt konnte nicht gespeichert werden: '+e.message);}const ti=$('#testerId');if(ti)ti.value=localStorage.getItem(TESTER_ID)||'';await renderProjects();await renderTesterProjects();show('projects')}
+function goTalk(){if(!current?.id)return;if(isPlinthProject(current)){openPlinthWorkshop(current,'talk').catch(plinthError);return;}if(isFrameProject(current)){openFrameWorkshop(current,'talk').catch(frameError);return;}if(cHas(current)){openBoardShell(current,'talk').catch(e=>alert(e.message));return;}if(current===cabinetProject||current.classicalCabinet){openClassicalCabinet(current).catch(e=>alert(e.message));return;}renderRecord();show('record');switchTab('talkPane')}
 $('#navStart').onclick=()=>{viewHistory=[];goStart()};
 $('#navProjects').onclick=goProjects;
 $('#navProfile').onclick=goProfile;
@@ -5027,11 +5037,20 @@ function renderProjectGeometryPreview(project,box){
 function renderRecord(){if(boardShell&&boardShellProject!==current)restoreBoardShell();
   const frameOpen=current===frameWorkshopProject;
   if(!frameOpen&&frameWorkshopProject)restoreFrameWorkshop();
+  const plinthOpen=current===plinthWorkshopProject;
+  if(!plinthOpen&&plinthWorkshopProject)restorePlinthWorkshop();
   const cabinetOpen=current===cabinetProject;
   $('#classicalCabinet').hidden=!cabinetOpen;
   $('#frameWorkshop').hidden=!frameOpen;
-  $('#workWindow').hidden=cabinetOpen||frameOpen||!!boardShell;
-  $('#printWorkshopSheet').hidden=cabinetOpen||frameOpen;
+  $('#plinthWorkshop').hidden=!plinthOpen;
+  $('#workWindow').hidden=cabinetOpen||frameOpen||plinthOpen||!!boardShell;
+  $('#printWorkshopSheet').hidden=cabinetOpen||frameOpen||plinthOpen;
+  if(plinthOpen){
+   renderWorkshopOverview(current,plinthProjectSummary(current),plinthView?.status||'', 'Neuer Plattensockel');
+   plinthWorkshop?.refresh();
+   renderRecordStatusImage(current);
+   return;
+  }
   if(frameOpen){
    renderWorkshopOverview(current,frameProjectSummary(current),frameView?.status||'', 'Neuer Rahmen');
    frameWorkshop?.refresh();
@@ -5285,6 +5304,7 @@ $('#applyProjectMeta').onclick=async()=>{
   current.customTitle=t;current.customDescription=d;
   if(current===cabinetProject)current.title=t||'Neuer Korpus';
   if(isFrameProject(current))current.title=t||'Neuer Rahmen';
+  if(isPlinthProject(current))current.title=t||'Neuer Plattensockel';
   renderRecord();if(await saveCurrent(true))alert('Titel und Beschreibung gespeichert.');
 };
 $('#saveProject').onclick=async()=>{
@@ -5510,6 +5530,80 @@ async function openFrameWorkshop(project=null,initial='project'){
 }
 $('#openFrameConstruction').onclick=()=>openFrameWorkshop().catch(frameError);
 
+
+var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null,plinthModulePromise=null;
+const PLINTH_DRAWING_KIND='panel-plinth-v1';
+function isPlinthProject(project){return (project?.woodDrawingDraft??project?.woodDrawing?.params)?.kind===PLINTH_DRAWING_KIND;}
+function plinthProjectSummary(project){
+ const p=project.woodDrawingDraft??project.woodDrawing?.params;
+ const dims=[p.width,p.height,p.depth];
+ return ['Plattensockel',dims.every(v=>Number(String(v??'').replace(',','.'))>0)?dims.join(' × ')+' mm':'Grunddaten festlegen',p.material].filter(Boolean).join(' · ');
+}
+function plinthError(error){alert('Plattensockel: '+error.message);}
+function plinthModule(){
+ return plinthModulePromise??=import('./plinth-ui.mjs?v=dev05-plinth').catch(error=>{plinthModulePromise=null;throw error;});
+}
+function restorePlinthWorkshop(){
+ const root=$('#plinthWorkshop');
+ root.replaceChildren();root.hidden=true;
+ plinthWorkshop=null;plinthWorkshopProject=null;plinthView=null;
+}
+async function openPlinthWorkshop(project=null,initial='project'){
+ const previous=current,screen=$('.screen.active')?.id;
+ if(project===plinthWorkshopProject&&plinthWorkshop){show('record');plinthWorkshop.select(initial);return;}
+ const {mountPlinth,sockelNew}=await plinthModule();
+ if(current!==previous||$('.screen.active')?.id!==screen)return;
+ if(!await cpFlushDraft(previous))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
+ if(current!==previous||$('.screen.active')?.id!==screen)return;
+ if(!project){resetProject('Plattensockel');project=current;project.woodDrawingDraft=sockelNew();}
+ project.title||=project.customTitle||'Neuer Plattensockel';
+ restoreBoardShell();restorePlinthWorkshop();
+ current=project;plinthWorkshopProject=project;
+ pendingTalkPhotos=[];
+ const title=()=>project.customTitle||project.title||'Neuer Plattensockel';
+ const update=patch=>{
+  Object.assign(project,patch,{updatedAt:new Date().toISOString()});
+  return dbPutProject(project);
+ };
+ const root=$('#plinthWorkshop');
+ renderRecord();show('record');
+ plinthWorkshop=mountPlinth(root,{
+  title,initial,back:goStart,
+  load:()=>({params:project.woodDrawingDraft??project.woodDrawing?.params,saved:project.woodDrawing?.confirmed?project.woodDrawing.params:null,revision:project.plinthRevision||1,history:project.plinthTalkHistory||project.chat||[]}),
+  onStatus:(status,image)=>{
+   if(current!==project)return;
+   plinthView={status,image};
+   $('#projectStatus').textContent=status;$('#recordSummary').textContent=plinthProjectSummary(project);
+   renderRecordStatusImage(project);
+  },
+  save:async (params,image)=>{
+   if(!image){await update({woodDrawingDraft:params,statusImage:null});return;}
+   const next=(project.plinthRevision||0)+1;
+   const patch={
+    plinthRevision:next,
+    woodDrawing:{type:PLINTH_DRAWING_KIND,schemaVersion:1,params,confirmed:true},
+    woodDrawingDraft:params,statusImage:validStatusImage(image)?{revision:next,dataUrl:image,view:'plinth-assembly'}:null
+   };
+   const before={plinthRevision:project.plinthRevision,woodDrawing:project.woodDrawing,woodDrawingDraft:project.woodDrawingDraft,statusImage:project.statusImage};
+   try{await update(patch);}
+   catch(error){
+    if(project.woodDrawing===patch.woodDrawing){
+     project.plinthRevision=before.plinthRevision;project.woodDrawing=before.woodDrawing;
+     if(project.woodDrawingDraft===params){project.woodDrawingDraft=before.woodDrawingDraft;project.statusImage=before.statusImage;}
+    }
+    throw Error('Sockelstand konnte nicht gespeichert werden.');
+   }
+  },
+  saveChat:async history=>update({plinthTalkHistory:history}),
+  download:async pages=>{
+   const pdf=await drawingPagesPdfBlob(pages);
+   const url=URL.createObjectURL(pdf),a=document.createElement('a');
+   a.href=url;a.download=safeProjectFilename(title()).replace(/\.ltnb$/,'')+'-Sockel-A4.pdf';
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+ });
+}
+$('#openPlinthConstruction').onclick=()=>openPlinthWorkshop().catch(plinthError);
 </script>
 </body>
 </html>
