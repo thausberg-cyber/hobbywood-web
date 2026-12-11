@@ -508,7 +508,19 @@ $('#copyPreviousProjects').onclick=copyPreviousProjects;
 
 async function updateSaved(){try{const n=(await dbGetProjects()).length;const s=$('#savedCount');if(s)s.textContent=n?`${n} Projekt${n===1?'':'e'} auf diesem Gerät gespeichert.`:'Noch keine Projekte gespeichert.';await renderStartProjects()}catch(e){const s=$('#savedCount');if(s)s.textContent='Lokale Projektablage nicht verfügbar.'}}
 async function saveCurrent(silent=false){current.updatedAt=new Date().toISOString();current.title=current.reconstruction?.title||current.analysis?.object||current.title||'Unbenanntes Projekt';try{await dbPutProject(current);await updateSaved();if(!silent)alert('Projekt gespeichert.');return true}catch(e){console.error(e);alert('Projekt konnte nicht gespeichert werden. Bitte prüfe den freien Gerätespeicher und versuche es erneut.');return false}}
+function validStatusImage(value){return typeof value==='string'&&value.length<=1500000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);}
+function statusRevision(p){return p.classicalCabinet?.revision??p.construction?.confirmedRevision??null;}
+function statusImageForProject(p){const v=p.statusImage,r=statusRevision(p);return v&&Number.isSafeInteger(v.revision)&&v.revision>=0&&(v.revision===r||p.construction&&r===null&&v.revision<p.construction.revision)&&validStatusImage(v.dataUrl)?v.dataUrl:'';}
+async function boardStatusImage(c){
+ const pages=constructionPages(c);if(!pages.length)return '';
+ const img=new Image();const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pages[0]);
+ await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Statusbild konnte nicht erzeugt werden.'));img.src=src;});
+ const canvas=document.createElement('canvas');canvas.width=360;canvas.height=260;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,360,260);
+ const w=img.naturalWidth,h=img.naturalHeight;if(!(w>0&&h>0))return '';const scale=Math.min(360/w,260/h);ctx.drawImage(img,(360-w*scale)/2,(260-h*scale)/2,w*scale,h*scale);
+ return canvas.toDataURL('image/png');
+}
 async function projectPreview(p){
+  const generated=statusImageForProject(p);if(generated)return generated;
   const first=selectedProjectPhoto(p)||(p.sketches||[])[0];
   if(!first)return '';
   try{
@@ -611,6 +623,7 @@ function parseImportPayload(text){
   payload.project.sketches=Array.isArray(payload.project.sketches)?payload.project.sketches:[];
   payload.project.chat=Array.isArray(payload.project.chat)?payload.project.chat:[];
   validatePortableMedia(payload.project);
+  if(payload.project.statusImage&&!statusImageForProject(payload.project))delete payload.project.statusImage;
   return payload;
 }
 function showImportPreview(payload,file){
@@ -4257,7 +4270,13 @@ function cSync(project=current){
 function cArchive(project){if(!project.constructionLegacy)project.constructionLegacy={analysis:project.analysis||null,reconstruction:project.reconstruction||null,woodDrawing:project.woodDrawing||null,woodDrawingDraft:project.woodDrawingDraft||null,purchasedParts:project.purchasedParts||[],at:new Date().toISOString()};}
 async function cPersist(project=current){
  const snapshot=JSON.parse(JSON.stringify(project)),key=project.id;
- const next=(cSaveQueues.get(key)||Promise.resolve()).catch(()=>{}).then(()=>dbPutProject(snapshot));cSaveQueues.set(key,next);
+ const next=(cSaveQueues.get(key)||Promise.resolve()).catch(()=>{}).then(async()=>{
+  const c=snapshot.construction;
+  if(c&&c.confirmedRevision===c.revision&&!statusImageForProject(snapshot)){
+   try{const dataUrl=await boardStatusImage(c);if(validStatusImage(dataUrl)){snapshot.statusImage={revision:c.revision,dataUrl};if(project.construction?.revision===c.revision&&project.construction.confirmedRevision===c.revision)project.statusImage=snapshot.statusImage;}}catch(e){console.warn('Brett-Statusbild:',e);}
+  }
+  await dbPutProject(snapshot);
+ });cSaveQueues.set(key,next);
  try{await next;delete project.constructionSaveError;return true;}catch(e){project.constructionSaveError='Der Stand ist noch nicht auf diesem Gerät gespeichert: '+e.message;if(current===project&&$('#cStatus'))$('#cStatus').textContent=project.constructionSaveError;return false;}
 }
 async function cCommit(commands,{project=current,source='form',text=''}={}){
@@ -4896,19 +4915,23 @@ async function openBoardShell(project,initial='talk'){
  boardShellProject=project;boardShellParts={summary,status,preview,output};
  boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,preview,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:o.geometryReady,material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
  refreshBoardShell();
+ if(project.construction.confirmedRevision===project.construction.revision&&!statusImageForProject(project))await cPersist(project);
 }
 
 async function openClassicalCabinet(project=null){
  restoreBoardShell();
- const {mountCabinet}=await import('./cabinet-ui.mjs?v=0.10.0-korpus-01.1');
+ const {mountCabinet,cabinetStatusImage,confirmCabinet}=await import('./cabinet-ui.mjs?v=dev05');
  if(!project){if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');resetProject('Korpus');project=current;}
  current=project;
+ if(project.classicalCabinet&&!statusImageForProject(project)){try{const dataUrl=cabinetStatusImage(confirmCabinet(project.classicalCabinet.input).result);if(validStatusImage(dataUrl)){const draft={...project,statusImage:{revision:project.classicalCabinet.revision,dataUrl}};await dbPutProject(draft);Object.assign(project,draft);}}catch(e){console.warn('Korpus-Statusbild:',e);}}
+ if(current!==project)return;
  show('classicalCabinet');
  mountCabinet($('#classicalCabinet'),{
   load:()=>project.classicalCabinet||null,
-  save:async state=>{
+  save:async (state,result)=>{
    const input=state.input,now=new Date().toISOString();
    const draft={...project,classicalCabinet:state,title:state.title,customTitle:state.title,mode:'Korpus',customDescription:'Korpus '+input.width+' × '+input.height+' × '+input.depth+' mm · '+input.material,updatedAt:now};
+   try{const dataUrl=cabinetStatusImage(result);if(validStatusImage(dataUrl))draft.statusImage={revision:state.revision,dataUrl};}catch(e){console.warn('Korpus-Statusbild:',e);}
    await dbPutProject(draft);Object.assign(project,draft);await updateSaved();
   },
   talk:async body=>{
