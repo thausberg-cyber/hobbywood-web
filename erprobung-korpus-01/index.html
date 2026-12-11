@@ -201,7 +201,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
       <div id="sidePhotos" class="photos"></div>
       <div class="card"><strong>Projektstatus</strong><p id="projectStatus" class="hint"></p><button class="secondary" id="saveProject">Projekt speichern</button><button class="secondary" id="printWorkshopSheet">Werkstattbogen öffnen</button><button class="ghost" id="exportCurrentProject">Projekt exportieren (.ltnb)</button></div>
     </aside>
-    <div class="workWindow" id="workWindow">
+    <div id="boardWorkshop" hidden></div><div class="workWindow" id="workWindow">
       <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-pane="overview">Mein Projekt</button><button class="tab" data-pane="photosPane">Fotos</button><button class="tab" data-pane="sketchPane">Skizzen</button><button class="tab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-pane="tools">Werkzeug</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-pane="safety">Hinweise</button></div>
       <div id="talkPane" class="pane on"><div class="card"><div id="chatLog"></div><h3>Noch offen</h3><div id="editableOpen"></div><div id="projectSketchRequest"></div><div id="projectDrawingAction"></div></div>
         <div class="talkComposer"><textarea id="chatInput" placeholder="Frag mich etwas, lass etwas berechnen, korrigiere Maße oder diskutiere eine andere Lösung …"></textarea><div id="pendingTalkPhotos" class="photoStrip"></div><div class="composerActions"><button class="secondary small" id="speechBtn" type="button">🎙 Sprechen</button><label class="button secondary small" for="talkCameraInput">Foto aufnehmen</label><input class="hidden" id="talkCameraInput" type="file" accept="image/*" capture="environment" multiple><label class="button secondary small" for="talkLibraryInput">Aus Mediathek auswählen</label><input class="hidden" id="talkLibraryInput" type="file" accept="image/*" multiple><label class="button ghost small" for="talkSketchInput">Skizze ergänzen</label><input class="hidden" id="talkSketchInput" type="file" accept="image/*"><input class="hidden" id="talkSketchCamera" type="file" accept="image/*" capture="environment"><button class="primary small" id="sendChat">Beitrag senden</button></div><div id="speechStatus" class="speechStatus"><span class="speechDot" aria-hidden="true"></span><span id="speechStatusText">Ich höre zu …</span></div><div id="talkWorking" class="talkWorking"><span class="spinner" aria-hidden="true"></span><span>Ich schaue mir das an …</span></div><div class="hint">Sprechen, tippen, Foto oder Skizze – vor dem Senden bleibt alles editierbar.</div></div>
@@ -439,7 +439,7 @@ function closingMessage(snapshot){
 
 
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
-function resetProject(mode='copy'){current={id:newId(),title:'',mode,photos:[],sketches:[],purchasedParts:[],knowledge:'',analysis:null,reconstruction:null,chat:[],round:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};pendingTalkPhotos=[];pendingSketch=null;updateMainNav(document.querySelector('.screen.active')?.id||'start')}
+function resetProject(mode='copy'){if(boardShell)restoreBoardShell();current={id:newId(),title:'',mode,photos:[],sketches:[],purchasedParts:[],knowledge:'',analysis:null,reconstruction:null,chat:[],round:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};pendingTalkPhotos=[];pendingSketch=null;updateMainNav(document.querySelector('.screen.active')?.id||'start')}
 async function fileToDataUrl(file){const u=URL.createObjectURL(file);try{const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(Error('Bild konnte nicht gelesen werden: '+file.name));img.src=u});const max=1800,s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*s));c.height=Math.max(1,Math.round(img.naturalHeight*s));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.88)}finally{URL.revokeObjectURL(u)}}
 async function addFiles(files,target=current.photos){for(const f of [...files])target.push({id:newId(),name:f.name,dataUrl:await fileToDataUrl(f),addedAt:new Date().toISOString()})}
 function gallery(el,arr){if(!el)return;el.innerHTML=arr.map((p,i)=>`<img src="${p.dataUrl}" data-i="${i}" alt="Projektfoto ${i+1}">`).join('');el.querySelectorAll('img').forEach(img=>img.onclick=()=>openPhoto(arr[+img.dataset.i].dataUrl))}
@@ -560,7 +560,7 @@ async function renderProjects(){
     $('#projectList').innerHTML='<div class="danger notice">Projektablage konnte nicht geöffnet werden.</div>';
   }
 }
-async function loadProject(id){try{if(!await cpFlushDraft(current))return alert('Rohmaterial-Eingaben konnten noch nicht gespeichert werden. Bitte erst erneut speichern.');const p=await dbGetProject(id);if(!p)return;if(p.classicalCabinet){await openClassicalCabinet(p);return;}current=p;current.sketches=current.sketches||[];current.purchasedParts=current.purchasedParts||[];pendingTalkPhotos=[];renderRecord();show('record');switchTab('talkPane')}catch(e){alert('Projekt konnte nicht geöffnet werden: '+e.message)}}
+async function loadProject(id){try{if(!await cpFlushDraft(current))return alert('Rohmaterial-Eingaben konnten noch nicht gespeichert werden. Bitte erst erneut speichern.');const p=await dbGetProject(id);if(!p)return;if(p.classicalCabinet){restoreBoardShell();await openClassicalCabinet(p);return;}current=p;current.sketches=current.sketches||[];current.purchasedParts=current.purchasedParts||[];pendingTalkPhotos=[];renderRecord();show('record');if(cHas(current))await openBoardShell(current,'talk');else switchTab('talkPane')}catch(e){alert('Projekt konnte nicht geöffnet werden: '+e.message)}}
 
 function getTesterId(){return ($('#testerId')?.value||localStorage.getItem(TESTER_ID)||'').trim()}
 function rememberTesterId(v){try{localStorage.setItem(TESTER_ID,String(v||'').trim())}catch{}}
@@ -708,7 +708,7 @@ async function goStart(){
 }
 async function goProfile(){await loadProfile();show('profile')}
 async function goProjects(){const ti=$('#testerId');if(ti)ti.value=localStorage.getItem(TESTER_ID)||'';await renderProjects();await renderTesterProjects();show('projects')}
-function goTalk(){if(!current?.id)return;if(current.classicalCabinet){openClassicalCabinet(current).catch(e=>alert(e.message));return;}renderRecord();show('record');switchTab('talkPane')}
+function goTalk(){if(!current?.id)return;if(cHas(current)){openBoardShell(current,'talk').catch(e=>alert(e.message));return;}if(current.classicalCabinet){openClassicalCabinet(current).catch(e=>alert(e.message));return;}renderRecord();show('record');switchTab('talkPane')}
 $('#navStart').onclick=()=>{viewHistory=[];goStart()};
 $('#navProjects').onclick=goProjects;
 $('#navProfile').onclick=goProfile;
@@ -4266,10 +4266,10 @@ async function cCommit(commands,{project=current,source='form',text=''}={}){
 }
 function cBeginBoard(){
  if(current.woodDrawing&&!cHas())return cOfferMigration(true);
- if(!current.id)resetProject('develop');cArchive(current);current.construction=constructionNew();current.construction.title=current.customTitle||'Meine Brettkonstruktion';cSync();renderRecord();show('record');switchTab('woodDrawingPane');cPersist();
+ if(!current.id)resetProject('develop');cArchive(current);current.construction=constructionNew();current.construction.title=current.customTitle||'Meine Brettkonstruktion';cSync();renderRecord();show('record');cPersist();openBoardShell(current,'project').catch(e=>alert(e.message));
 }
-function cNewBoard(){resetProject('develop');current.construction=constructionNew();current.construction.title='Meine Brettkonstruktion';cSync();renderRecord();show('record');switchTab('woodDrawingPane');cPersist();}
-function cMigrate(){try{const c=constructionMigrate(current);cArchive(current);current.construction=c;cSync();renderRecord();switchTab('woodDrawingPane');cPersist();}catch(e){alert(e.message);}}
+function cNewBoard(){resetProject('develop');current.construction=constructionNew();current.construction.title='Meine Brettkonstruktion';cSync();renderRecord();show('record');cPersist();openBoardShell(current,'project').catch(e=>alert(e.message));}
+function cMigrate(){try{const c=constructionMigrate(current);cArchive(current);current.construction=c;cSync();renderRecord();cPersist();openBoardShell(current,'project').catch(e=>alert(e.message));}catch(e){alert(e.message);}}
 function cOfferMigration(inDrawing=false){
  if(cHas()||!isBoardAssembly(current.woodDrawingDraft||current.woodDrawing?.params))return;
  const html='<section class="notice"><h3>Gemeinsamer Konstruktionsstand</h3><p>Dieser Entwurf stammt aus dem bisherigen Zeichenbereich. Übernimm seine gespeicherten Maße in den allgemeinen Brettbaukasten. Frühere Texte bleiben im Archiv zum Abgleich erhalten.</p><button class="secondary" data-c-migrate>In den Brettbaukasten übernehmen</button></section>';
@@ -4376,7 +4376,7 @@ document.addEventListener('click',async e=>{
  if(button.dataset.cAddOperation){const type=button.dataset.cAddOperation;if(type==='circular_cut')return cCommit([{action:'add_operation',id:newId(),values:{type,target:'base',cutMode:'edge',edgeRef:null,diameter:null,along:null,normalOffset:0}}]);return cCommit([{action:'add_operation',id:newId(),values:{type,target:current.construction.parts[0]?.id||'base',face:type==='bore'?'bottom':'inner',...(type==='groove'?{run:'through',offset:null,width:null,depth:null}:{diameter:null,depth:null,positions:[],count:null})}}]);}
  if(button.hasAttribute('data-c-add-accessory'))return cCommit([{action:'add_accessory',id:newId(),values:{name:'Zubehör',length:null,width:null,height:null,longAxis:null,insertionAxis:null,leadingEdge:null,fullyInside:null,centered:null,topBelow:null}}]);
  if(button.hasAttribute('data-c-go-talk')||button.hasAttribute('data-c-discuss')){switchTab('talkPane');if(button.hasAttribute('data-c-discuss'))$('#chatInput').value='Welche Erweiterungen passen zu meiner vorhandenen Brettkonstruktion? Bitte erkläre mir die Möglichkeiten und schlage passende Varianten zur Auswahl vor.';$('#chatInput').focus();return;}
- if(button.hasAttribute('data-c-go-drawing'))return switchTab('woodDrawingPane');
+ if(button.hasAttribute('data-c-go-drawing'))return boardShell?boardShell.select('project'):switchTab('woodDrawingPane');
  if(button.dataset.cChoice!==undefined){const p=current.constructionProposals?.[Number(button.dataset.cChoice)];if(!p)return;if(p.revision!==current.construction.revision){$('#chatInput').value='Bitte passe deine Vorschläge an meinen aktuellen Konstruktionsstand an.';switchTab('talkPane');return;}
   const result=await cCommit(p.commands,{source:'choice',text:p.label});if(result){current.constructionProposals=[];current.chat.push({role:'user',text:'Ich übernehme den Vorschlag: '+p.label});current.chat.push({role:'assistant',text:'Übernommen: '+p.label+'. Gemeinsamer Stand '+current.construction.revision+'. Bitte die Vorschau und noch offenen Angaben prüfen.',drawingChange:true});renderRecord();await cPersist();}}
 });
@@ -4595,7 +4595,7 @@ function renderProjectGeometryPreview(project,box){
  if(stale)box.innerHTML+='<button class="primary" type="button" data-refresh-project-drawing>Werkzeichnung aktualisieren</button>';
 }
 
-function renderRecord(){if(cHas(current))cSync(current);
+function renderRecord(){if(boardShell&&boardShellProject!==current)restoreBoardShell();if(cHas(current))cSync(current);
   const drawingSave=arguments[0]?.drawingSave===true;
   const r=current.reconstruction||{};
   const refreshBtn=$('#refreshProject');
@@ -4639,9 +4639,9 @@ if(refreshBtn){
   $('#toolsBox').innerHTML=(r.tools||[]).map(x=>`<p>• ${escGerman(x)}</p>`).join('')||'<p>Noch keine Angaben.</p>';
   $('#stepsBox').innerHTML=wdSheetGeometry(current)+wdSolidGlueNote(current)+((sheetState(current).current&&!sheetState(current).open.length?(r.steps||[]):[]).map((s,i)=>`<div class="step"><div class="stepnum">${i+1}</div><p>${escGerman(s)}</p></div>`).join('')||'<p>Vor der Bauanleitung bitte die offenen Punkte im Werkstatt-Talk klären und den Entwurf aktualisieren.</p>');
   $('#safetyBox').innerHTML=(r.safety_notes||[]).map(x=>`<div class="notice">${escGerman(x)}</div>`).join('')||'<div class="ok notice">Keine besonderen Hinweise ermittelt.</div>';
-  $('#projectStatus').textContent=`${current.photos.length} Foto${current.photos.length===1?'':'s'} · ${(current.sketches||[]).length} Skizze${(current.sketches||[]).length===1?'':'n'} · ${sheetState(current).open.length} offene Punkte · ${current.chat.length} Talk-Beiträge`;cAfterRecord();updateProjectTabs();renderProjectDrawingAction();
+  $('#projectStatus').textContent=`${current.photos.length} Foto${current.photos.length===1?'':'s'} · ${(current.sketches||[]).length} Skizze${(current.sketches||[]).length===1?'':'n'} · ${sheetState(current).open.length} offene Punkte · ${current.chat.length} Talk-Beiträge`;cAfterRecord();updateProjectTabs();renderProjectDrawingAction();if(boardShell&&boardShellProject===current)refreshBoardShell();
 }
-function switchTab(id){if(current?.id&&projectTabAvailability(current)[id]===false)return;if(id==='material'&&cutPlannerNeedsRefresh){renderCutPlanner();cutPlannerNeedsRefresh=false;}$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.pane===id));$$('.pane').forEach(x=>x.classList.toggle('on',x.id===id));const ww=$('#workWindow');if(!ww)return;if(id==='talkPane'){requestAnimationFrame(()=>{ww.scrollTop=ww.scrollHeight})}else{ww.scrollTo({top:0,behavior:'smooth'})}}document.addEventListener('click',e=>{const t=e.target.closest?.('.tab[data-pane]');if(t) switchTab(t.dataset.pane)});
+function switchTab(id){if(boardShell&&cHas(current)&&boardShellProject===current){const key=({talkPane:'talk',overview:'project',woodDrawingPane:'drawing',material:'material',purchased:'purchase',steps:'guide'})[id];if(key){boardShell.select(key);return;}restoreBoardShell();}if(current?.id&&projectTabAvailability(current)[id]===false)return;if(id==='material'&&cutPlannerNeedsRefresh){renderCutPlanner();cutPlannerNeedsRefresh=false;}$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.pane===id));$$('.pane').forEach(x=>x.classList.toggle('on',x.id===id));const ww=$('#workWindow');if(!ww)return;if(id==='talkPane'){requestAnimationFrame(()=>{ww.scrollTop=ww.scrollHeight})}else{ww.scrollTo({top:0,behavior:'smooth'})}}document.addEventListener('click',e=>{const t=e.target.closest?.('.tab[data-pane]');if(t) switchTab(t.dataset.pane)});
 function calcView(c){if(!c)return'';if(c.status&&c.status!=='ok')return `<div class="notice">${esc(c.message||'Rechnung bitte prüfen.')}</div>`;if(c.type==='linear_layout')return `<div class="calc"><strong>Werkstattrechnung</strong><br>${esc(c.count)} Plätze · Brettlänge ${esc(c.length_mm)} mm<br>Mitte zu Mitte: ${esc(c.spacing_mm)} mm · freier Zwischenraum: ${esc(c.edge_gap_mm)} mm<br>Freier Endrand: ${esc(c.end_margin_mm)} mm · Mittelpunkte ab links: ${esc(c.positions_mm?.join(' / '))} mm</div>`;if(c.type==='circle_pattern')return `<div class="calc"><strong>Werkstattrechnung</strong><br>Teilkreis Ø ${c.pitch_diameter_mm} mm · Umfang ${c.circumference_mm} mm<br><strong>${c.count} Bohrungen</strong> · tatsächliche Teilung ${c.actual_center_pitch_mm} mm · Winkel ${c.angle_deg}°${c.actual_edge_gap_mm!=null?` · freier Abstand ${c.actual_edge_gap_mm} mm`:''}</div>`;if(c.type==='equal_spacing')return `<div class="calc"><strong>Werkstattrechnung</strong><br>${esc(c.count)} Positionen · Abstand der äußeren Mittelpunkte ${esc(c.length_mm)} mm → ${esc(c.spacing_mm)} mm Mitte zu Mitte${c.mode!=='center_span'?' · Altrechnung: Bezug prüfen':''}</div>`;if(c.type==='rectangle')return `<div class="calc"><strong>Werkstattrechnung</strong><br>Fläche ${c.area_m2} m²${c.volume_l!=null?` · Volumen ${c.volume_l} l`:''}</div>`;return''}
 function deferredPanel(project=current,interactive=true){
  const items=deferredItems(project.analysis?.deferred);
@@ -4858,7 +4858,48 @@ document.addEventListener('click',async e=>{
 });
 (async()=>{await loadProfile();await migrateLegacyProjects();await updateSaved()})();updateSpeechFloatVisibility();autoGrowChatInput();
 // Korpus 01: gemeinsame Projektablage, separate bestätigte Konstruktionsrevision.
+
+var boardShell=null,boardShellProject=null,boardShellNodes=[],boardShellParts=null;
+function restoreBoardShell(){
+ if(!boardShell)return;
+ for(const [node,marker] of boardShellNodes){marker.replaceWith(node);node.hidden=false;if(['material','purchased','steps'].includes(node.id))node.classList.add('pane');if(node.id==='chatLog')node.classList.remove('kc-transcript');}
+ boardShellNodes=[];boardShell=null;boardShellProject=null;boardShellParts=null;
+ $('#boardWorkshop').replaceChildren();$('#boardWorkshop').hidden=true;$('#workWindow').hidden=false;
+ const tabs=$('#record .tabs');if(tabs)tabs.hidden=false;
+}
+function refreshBoardShell(){
+ if(!boardShell||boardShellProject!==current)return;
+ const c=current.construction,o=constructionCompute(c),p=boardShellParts;
+ p.summary.textContent=(c.title||'Brettkonstruktion')+' · '+constructionSummary(c)+' · Revision '+c.revision;
+ p.status.textContent=current.constructionSaveError||(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:o.errors.length?'Konstruktive Widersprüche prüfen.':'Entwurf · '+o.questions.length+' offene Angaben');
+ const source=$('#cPreview');p.output.replaceChildren();
+ if(source){const copy=source.cloneNode(true);copy.removeAttribute('id');p.output.append(copy);}
+ const pdf=document.createElement('button');pdf.textContent='A4-PDF herunterladen';pdf.className='secondary';pdf.disabled=!o.ready||c.confirmedRevision!==c.revision;pdf.onclick=cDownloadPdf;p.output.append(pdf);
+ p.preview.replaceChildren();const image=source?.querySelector('img');if(image){const copy=image.cloneNode(true);copy.style.width='100%';copy.style.height='auto';p.preview.append(copy);}
+ if(source)source.hidden=true;
+ const details=$('#woodDrawingBox');if(details){for(const node of details.querySelectorAll('h4')){if(!/^[234] ·/.test(node.textContent))continue;const section=document.createElement('details'),head=document.createElement('summary');head.textContent=node.textContent;section.append(head);node.before(section);let next=node.nextSibling;node.remove();while(next&&!(next.nodeType===1&&next.matches('h4,details,#cPreview'))){const after=next.nextSibling;section.append(next);next=after;}}}
+ boardShell.refresh();
+}
+async function openBoardShell(project,initial='talk'){
+ if(current!==project)return;
+ if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
+ const {workshopShell,workshopElement:el}=await import('./workshop-shell.mjs?v=dev05');
+ if(current!==project)return;
+ restoreBoardShell();renderRecord();show('record');
+ const root=$('#boardWorkshop'),summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'}),preview=el('div',{class:'kc-preview'}),output=el('div'),projectPane=el('div'),talkBox=el('div',{class:'card'}),proposalBox=el('div'),exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});
+ const move=(node)=>{const marker=document.createComment('board-shell-slot');node.before(marker);boardShellNodes.push([node,marker]);return node;};
+ const log=move($('#chatLog')),composer=move($('#talkPane .talkComposer')),form=move($('#woodDrawingBox')),material=move($('#material')),purchase=move($('#purchased')),guide=move($('#steps'));
+ material.classList.remove('pane');purchase.classList.remove('pane');guide.classList.remove('pane');
+ const open=el('details',{},[el('summary',{text:'Offene Angaben und Werkstattskizzen'}),move($('#editableOpen')),move($('#projectSketchRequest')),move($('#projectDrawingAction'))]);proposalBox.append(open);
+ projectPane.append(form);exit.onclick=()=>goStart();root.hidden=false;$('#workWindow').hidden=true;
+ const tabs=$('#record .tabs');if(tabs)tabs.hidden=true;
+ boardShellProject=project;boardShellParts={summary,status,preview,output};
+ boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,preview,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:o.geometryReady,material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
+ refreshBoardShell();
+}
+
 async function openClassicalCabinet(project=null){
+ restoreBoardShell();
  const {mountCabinet}=await import('./cabinet-ui.mjs?v=0.10.0-korpus-01.1');
  if(!project){if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');resetProject('Korpus');project=current;}
  current=project;
