@@ -66,6 +66,8 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 body:has(#develop.active) #speechFloatBtn{display:none}
 @media(max-width:420px){.entryMedia{gap:6px}.entryMediaButton{font-size:12px}}
 .tab:disabled{opacity:.42;cursor:default;background:var(--accent2);color:var(--muted)}.tab:disabled:hover{background:var(--accent2)}#projectDrawingAction:empty{display:none}
+.workshopArea[hidden]{display:none}
+@media(min-width:760px){.workspace .workshopArea{flex:1 1 0;min-width:0}}
 </style>
 </head>
 <body>
@@ -93,7 +95,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
     <button class="choice" type="button" id="openClassicalCabinet"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5zM3 7v10l9 5 9-5V7M12 12v10M7.5 4.5l9 5"/></svg></span><strong>Korpuskonstruktion</strong><p>Korpus mit dem neuen klassischen Konstruktionskern entwickeln.</p></button>
   </div>
 </section>
-<section id="classicalCabinet" class="screen"></section>
+
 <section id="photos" class="screen">
   <div class="eyebrow">Objekt nachbauen</div><h1>Zeig mir dein Objekt.</h1><p><span id="photoCount">0</span> Fotos hinzugefügt.</p>
   <div id="photoGrid" class="photos"></div>
@@ -196,12 +198,15 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 <section id="record" class="screen">
   <div class="workspace">
     <aside class="side">
-      <div class="eyebrow">Mein Projekt</div><h1 id="recordTitle">Projekt</h1><p id="recordSummary"></p>
+      <div class="eyebrow">Mein Projekt</div><h1 id="recordTitle">Projekt</h1><figure id="recordStatusFigure" hidden style="margin:0 0 12px">
+        <img id="recordStatusImage" alt="Darstellung der bestätigten Konstruktion" style="width:100%;max-width:360px;height:auto">
+        <figcaption id="recordStatusCaption" class="hint"></figcaption>
+      </figure><p id="recordSummary"></p>
       <div class="card metaEditor"><strong>Projekt bearbeiten</strong><label class="field" for="projectTitleEdit">Titel</label><input id="projectTitleEdit" placeholder="z. B. Würzkiste"><label class="field" for="projectDescriptionEdit">Beschreibung</label><textarea id="projectDescriptionEdit" placeholder="Kurze Projektbeschreibung …"></textarea><button class="secondary" id="applyProjectMeta">Titel & Beschreibung übernehmen</button><div id="projectOrigin" class="hint"></div></div>
       <div id="sidePhotos" class="photos"></div>
       <div class="card"><strong>Projektstatus</strong><p id="projectStatus" class="hint"></p><button class="secondary" id="saveProject">Projekt speichern</button><button class="secondary" id="printWorkshopSheet">Werkstattbogen öffnen</button><button class="ghost" id="exportCurrentProject">Projekt exportieren (.ltnb)</button></div>
     </aside>
-    <div id="boardWorkshop" hidden></div><div class="workWindow" id="workWindow">
+    <div id="classicalCabinet" class="workshopArea" hidden></div><div id="boardWorkshop" class="workshopArea" hidden></div><div class="workWindow" id="workWindow">
       <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-pane="overview">Mein Projekt</button><button class="tab" data-pane="photosPane">Fotos</button><button class="tab" data-pane="sketchPane">Skizzen</button><button class="tab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-pane="tools">Werkzeug</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-pane="safety">Hinweise</button></div>
       <div id="talkPane" class="pane on"><div class="card"><div id="chatLog"></div><h3>Noch offen</h3><div id="editableOpen"></div><div id="projectSketchRequest"></div><div id="projectDrawingAction"></div></div>
         <div class="talkComposer"><textarea id="chatInput" placeholder="Frag mich etwas, lass etwas berechnen, korrigiere Maße oder diskutiere eine andere Lösung …"></textarea><div id="pendingTalkPhotos" class="photoStrip"></div><div class="composerActions"><button class="secondary small" id="speechBtn" type="button">🎙 Sprechen</button><label class="button secondary small" for="talkCameraInput">Foto aufnehmen</label><input class="hidden" id="talkCameraInput" type="file" accept="image/*" capture="environment" multiple><label class="button secondary small" for="talkLibraryInput">Aus Mediathek auswählen</label><input class="hidden" id="talkLibraryInput" type="file" accept="image/*" multiple><label class="button ghost small" for="talkSketchInput">Skizze ergänzen</label><input class="hidden" id="talkSketchInput" type="file" accept="image/*"><input class="hidden" id="talkSketchCamera" type="file" accept="image/*" capture="environment"><button class="primary small" id="sendChat">Beitrag senden</button></div><div id="speechStatus" class="speechStatus"><span class="speechDot" aria-hidden="true"></span><span id="speechStatusText">Ich höre zu …</span></div><div id="talkWorking" class="talkWorking"><span class="spinner" aria-hidden="true"></span><span>Ich schaue mir das an …</span></div><div class="hint">Sprechen, tippen, Foto oder Skizze – vor dem Senden bleibt alles editierbar.</div></div>
@@ -508,6 +513,18 @@ $('#copyPreviousProjects').onclick=copyPreviousProjects;
 
 async function updateSaved(){try{const n=(await dbGetProjects()).length;const s=$('#savedCount');if(s)s.textContent=n?`${n} Projekt${n===1?'':'e'} auf diesem Gerät gespeichert.`:'Noch keine Projekte gespeichert.';await renderStartProjects()}catch(e){const s=$('#savedCount');if(s)s.textContent='Lokale Projektablage nicht verfügbar.'}}
 async function saveCurrent(silent=false){current.updatedAt=new Date().toISOString();current.title=current.reconstruction?.title||current.analysis?.object||current.title||'Unbenanntes Projekt';try{await dbPutProject(current);await updateSaved();if(!silent)alert('Projekt gespeichert.');return true}catch(e){console.error(e);alert('Projekt konnte nicht gespeichert werden. Bitte prüfe den freien Gerätespeicher und versuche es erneut.');return false}}
+function renderRecordStatusImage(project){
+ const figure=$('#recordStatusFigure'),image=$('#recordStatusImage');
+ const hasConstruction=cHas(project)||project===cabinetProject;
+ const src=hasConstruction?statusImageForProject(project):'';
+ figure.hidden=!hasConstruction;
+ image.hidden=!src;
+ if(src){if(image.getAttribute('src')!==src)image.src=src;}
+ else image.removeAttribute('src');
+ $('#recordStatusCaption').textContent=src
+  ? 'Statusbild · bestätigte Revision '+project.statusImage.revision
+  : 'Das Statusbild erscheint nach der ersten Bestätigung.';
+}
 function validStatusImage(value){return typeof value==='string'&&value.length<=1500000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);}
 function statusRevision(p){return p.classicalCabinet?.revision??p.construction?.confirmedRevision??null;}
 function statusImageForProject(p){const v=p.statusImage,r=statusRevision(p);return v&&Number.isSafeInteger(v.revision)&&v.revision>=0&&(v.revision===r||p.construction&&r===null&&v.revision<p.construction.revision)&&validStatusImage(v.dataUrl)?v.dataUrl:'';}
@@ -572,7 +589,7 @@ async function renderProjects(){
     $('#projectList').innerHTML='<div class="danger notice">Projektablage konnte nicht geöffnet werden.</div>';
   }
 }
-async function loadProject(id){try{if(busy||reconstructionBusy)return alert('Bitte die laufende Projektanfrage abschließen.');if(current?.id&&cSaveQueues.has(current.id))await cSaveQueues.get(current.id);if(!await cpFlushDraft(current))return alert('Rohmaterial-Eingaben konnten noch nicht gespeichert werden. Bitte erst erneut speichern.');const p=await dbGetProject(id);if(!p)return;if(p.classicalCabinet){restoreBoardShell();await openClassicalCabinet(p);return;}current=p;current.sketches=current.sketches||[];current.purchasedParts=current.purchasedParts||[];pendingTalkPhotos=[];renderRecord();show('record');if(cHas(current))await openBoardShell(current,'talk');else switchTab('talkPane')}catch(e){alert('Projekt konnte nicht geöffnet werden: '+e.message)}}
+async function loadProject(id){try{if(busy||reconstructionBusy)return alert('Bitte die laufende Projektanfrage abschließen.');if(current?.id&&cSaveQueues.has(current.id))await cSaveQueues.get(current.id);if(!await cpFlushDraft(current))return alert('Rohmaterial-Eingaben konnten noch nicht gespeichert werden. Bitte erst erneut speichern.');const p=await dbGetProject(id);if(!p)return;if(p.classicalCabinet||p.mode==='Korpus'){restoreBoardShell();await openClassicalCabinet(p);return;}current=p;current.sketches=current.sketches||[];current.purchasedParts=current.purchasedParts||[];pendingTalkPhotos=[];renderRecord();show('record');if(cHas(current))await openBoardShell(current,'talk');else switchTab('talkPane')}catch(e){alert('Projekt konnte nicht geöffnet werden: '+e.message)}}
 
 function getTesterId(){return ($('#testerId')?.value||localStorage.getItem(TESTER_ID)||'').trim()}
 function rememberTesterId(v){try{localStorage.setItem(TESTER_ID,String(v||'').trim())}catch{}}
@@ -722,7 +739,7 @@ async function goStart(){
 }
 async function goProfile(){await loadProfile();show('profile')}
 async function goProjects(){if(current?.id&&cSaveQueues.has(current.id))try{await cSaveQueues.get(current.id);}catch(e){return alert('Projekt konnte nicht gespeichert werden: '+e.message);}const ti=$('#testerId');if(ti)ti.value=localStorage.getItem(TESTER_ID)||'';await renderProjects();await renderTesterProjects();show('projects')}
-function goTalk(){if(!current?.id)return;if(cHas(current)){openBoardShell(current,'talk').catch(e=>alert(e.message));return;}if(current.classicalCabinet){openClassicalCabinet(current).catch(e=>alert(e.message));return;}renderRecord();show('record');switchTab('talkPane')}
+function goTalk(){if(!current?.id)return;if(cHas(current)){openBoardShell(current,'talk').catch(e=>alert(e.message));return;}if(current===cabinetProject||current.classicalCabinet){openClassicalCabinet(current).catch(e=>alert(e.message));return;}renderRecord();show('record');switchTab('talkPane')}
 $('#navStart').onclick=()=>{viewHistory=[];goStart()};
 $('#navProjects').onclick=goProjects;
 $('#navProfile').onclick=goProfile;
@@ -4280,7 +4297,7 @@ async function cPersist(project=current){
   await dbPutProject(snapshot);
   if(snapshot.statusImage&&(!project.statusImage||snapshot.statusImage.revision>=project.statusImage.revision)&&snapshot.statusImage.revision<=(project.construction?.revision??-1))project.statusImage=snapshot.statusImage;
  });cSaveQueues.set(key,next);
- try{await next;delete project.constructionSaveError;return true;}catch(e){project.constructionSaveError='Der Stand ist noch nicht auf diesem Gerät gespeichert: '+e.message;if(current===project&&$('#cStatus'))$('#cStatus').textContent=project.constructionSaveError;return false;}
+ try{await next;delete project.constructionSaveError;if(current===project)renderRecordStatusImage(project);return true;}catch(e){project.constructionSaveError='Der Stand ist noch nicht auf diesem Gerät gespeichert: '+e.message;if(current===project&&$('#cStatus'))$('#cStatus').textContent=project.constructionSaveError;return false;}
 }
 async function cCommit(commands,{project=current,source='form',text=''}={}){
  try{const result=constructionApply(project.construction,commands,{source,text});project.construction=result.construction;cSync(project);if(current===project)renderRecord();await cPersist(project);return result;}
@@ -4319,7 +4336,7 @@ function cRender(){
  const qhtml=o.errors.map(t=>'<li class="notice">Widerspruch: '+esc(t)+'</li>').join('')+o.questions.map(q=>'<li>'+esc(q.text)+((c.deferred||[]).includes(q.id)?' <em>· später klären</em>':'')+'</li>').join('');
  box.innerHTML='<h3>Brettkonstruktion · gemeinsamer Stand '+c.revision+'</h3><p>Grundbrett festlegen, danach im Werkstatt-Talk ausarbeiten. Zeichnung, Materialliste und Anleitung verwenden dieselben Angaben.</p><p id="cStatus" role="status">'+esc(current.constructionSaveError||'Änderungen werden auf diesem Gerät gespeichert.')+'</p><h4>1 · Brettfläche</h4><div class="wdFields">'+cShapeFields(c)+field('thickness','Dicke Z (mm)')+field('material','Holzart / Material')+cGrainFields(c)+field('stock','Aufbau',{options:{single:'Einzelbrett',laminated:'Aus mehreren Brettern verleimt'}})+(b.stock==='laminated'?field('positioning','Verleimung und Positionierung',{options:C_POSITIONING}):'')+'</div>'+
  (b.stock==='laminated'&&b.positioning!=='plain'?'<div class="wdFields">'+field('lamellaCount','Anzahl der verleimten Bretter')+(b.positioning==='round'||b.positioning==='domino'?field('positionerDiameter',b.positioning==='domino'?'Domino-Dicke (mm)':'Runddübel-Ø (mm)')+field('positionerLength','Verbinderlänge (mm)'):field('positionerSize','Flachdübelgröße',{options:{0:'0',10:'10',20:'20'}}))+'</div><p class="hint">Die genaue Lamellenaufteilung und Verbinderachsen werden erst aus tatsächlichen Einzelmaßen festgelegt. Werkzeugmaße nach Hersteller prüfen.</p>':'')+
- cOrientationSvg(c)+'<h4>2 · Freie Kanten</h4><div class="wdFields">'+(edge?cInput('treatment','Ausführung',edge.treatment,{operation:edge.id,options:{none:'Ohne Bearbeitung',break:'Kanten brechen',chamfer:'Fasen bei 45°',round:'Runden'}})+(['chamfer','round'].includes(edge.treatment)?cInput('value',edge.treatment==='round'?'Radius R (mm)':'Fasenmaß (mm)',edge.value,{operation:edge.id}):''):'')+'</div><p class="hint">Gemeinsame Vorgabe: 3-mm-Fase. Eine Projektentscheidung ersetzt die Vorgabe. Anschlussflächen und Passungen bleiben ausgenommen.</p><h4>Einzelne Kanten abweichend bearbeiten</h4><p>Eine allgemeine Kantenvorgabe gilt weiter. Hier nur gewünschte Abweichungen ergänzen.</p>'+boardOutline(c.base).edges.map(edge=>'<button class="ghost" data-c-edge-finish="'+edge.id+'">Kante '+edge.id+' bearbeiten</button>').join('')+'<h4>3 · Erweiterungen</h4>'+c.parts.map(p=>cPartHtml(p)).join('')+'<div class="composerActions">'+Object.entries(C_PART_TYPES).map(([k,label])=>'<button class="ghost" data-c-add-part="'+k+'">'+esc(label)+' ergänzen</button>').join('')+'<button class="secondary" data-c-discuss>Passende Erweiterungen besprechen</button></div><h4>4 · Bearbeitungen und Zubehör</h4>'+c.operations.filter(op=>op.type!=='edge'||op.target!=='*').map(op=>cOperationHtml(op,c)).join('')+'<div class="composerActions"><button class="ghost" data-c-add-operation="circular_cut">Durchgangsbohrung / Randausschnitt ergänzen</button><button class="ghost" data-c-add-operation="bore">Sackloch ergänzen</button><button class="ghost" data-c-add-operation="groove">Nut ergänzen</button><button class="ghost" data-c-add-accessory>Zubehör ergänzen</button></div>'+c.accessories.map(a=>cAccessoryHtml(a)).join('')+'<h4>Gemeinsamer Stand prüfen</h4>'+(qhtml?'<ul>'+qhtml+'</ul>':'<p class="ok notice">Maße und unterstützte Bearbeitungen sind vollständig zugeordnet.</p>')+c.questions.map(q=>'<p>'+esc(q.text)+' <button class="ghost" data-c-resolve="'+q.id+'">Als abgeglichen markieren</button></p>').join('')+'<div class="composerActions"><button class="secondary" id="cConfirm" '+(!o.ready?'disabled':'')+'>Stand prüfen und bestätigen</button><button id="cPdf" '+(!o.ready||c.confirmedRevision!==c.revision?'disabled':'')+'>A4-PDF herunterladen</button><button class="ghost" data-c-go-talk>Im Werkstatt-Talk weiterarbeiten</button></div><p class="hint">'+(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:'Entwurf · noch nicht bestätigt')+' · Längen in mm · PDF-Druck 100 % / Originalgröße.</p><label>Maßstab der Gesamtansichten<select id="cScale">'+Object.entries(DRAWING_SCALES).map(([k,v])=>'<option value="'+k+'" '+((c.viewScale||'auto')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="wdPreview" id="cPreview"></div><details><summary>Änderungen nachvollziehen</summary>'+c.history.slice(-8).reverse().map(h=>'<p>Stand '+h.revision+' · '+esc(h.source==='talk'?'Werkstatt-Talk':h.source==='choice'?'Vorschlag ausgewählt':h.source==='migration'?'Übernommener Altstand':'Eingabe')+' · '+esc(h.text||constructionChangesText(c,h.changes||[])||'')+'</p>').join('')+'</details>';
+ cOrientationSvg(c)+'<h4>2 · Freie Kanten</h4><div class="wdFields">'+(edge?cInput('treatment','Ausführung',edge.treatment,{operation:edge.id,options:{none:'Ohne Bearbeitung',break:'Kanten brechen',chamfer:'Fasen bei 45°',round:'Runden'}})+(['chamfer','round'].includes(edge.treatment)?cInput('value',edge.treatment==='round'?'Radius R (mm)':'Fasenmaß (mm)',edge.value,{operation:edge.id}):''):'')+'</div><p class="hint">Gemeinsame Vorgabe: 3-mm-Fase. Eine Projektentscheidung ersetzt die Vorgabe. Anschlussflächen und Passungen bleiben ausgenommen.</p><h4>Einzelne Kanten abweichend bearbeiten</h4><p>Eine allgemeine Kantenvorgabe gilt weiter. Hier nur gewünschte Abweichungen ergänzen.</p>'+boardOutline(c.base).edges.map(edge=>'<button class="ghost" data-c-edge-finish="'+edge.id+'">Kante '+edge.id+' bearbeiten</button>').join('')+'<h4>3 · Erweiterungen</h4>'+c.parts.map(p=>cPartHtml(p)).join('')+'<div class="composerActions">'+Object.entries(C_PART_TYPES).map(([k,label])=>'<button class="ghost" data-c-add-part="'+k+'">'+esc(label)+' ergänzen</button>').join('')+'<button class="secondary" data-c-discuss>Passende Erweiterungen besprechen</button></div><h4>4 · Bearbeitungen und Zubehör</h4>'+c.operations.filter(op=>op.type!=='edge'||op.target!=='*').map(op=>cOperationHtml(op,c)).join('')+'<div class="composerActions"><button class="ghost" data-c-add-operation="circular_cut">Durchgangsbohrung / Randausschnitt ergänzen</button><button class="ghost" data-c-add-operation="bore">Sackloch ergänzen</button><button class="ghost" data-c-add-operation="groove">Nut ergänzen</button><button class="ghost" data-c-add-accessory>Zubehör ergänzen</button></div>'+c.accessories.map(a=>cAccessoryHtml(a)).join('')+'<h4>Gemeinsamer Stand prüfen</h4>'+(qhtml?'<ul>'+qhtml+'</ul>':'<p class="ok notice">Maße und unterstützte Bearbeitungen sind vollständig zugeordnet.</p>')+c.questions.map(q=>'<p>'+esc(q.text)+' <button class="ghost" data-c-resolve="'+q.id+'">Als abgeglichen markieren</button></p>').join('')+'<div class="composerActions"><button class="secondary" id="cConfirm" '+(!o.ready?'disabled':'')+'>Konstruktion prüfen und übernehmen</button><button id="cPdf" '+(!o.ready||c.confirmedRevision!==c.revision?'disabled':'')+'>A4-PDF herunterladen</button><button class="ghost" data-c-go-talk>Im Werkstatt-Talk weiterarbeiten</button></div><p class="hint">'+(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:'Entwurf · noch nicht bestätigt')+' · Längen in mm · PDF-Druck 100 % / Originalgröße.</p><label>Maßstab der Gesamtansichten<select id="cScale">'+Object.entries(DRAWING_SCALES).map(([k,v])=>'<option value="'+k+'" '+((c.viewScale||'auto')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="wdPreview" id="cPreview"></div><details><summary>Änderungen nachvollziehen</summary>'+c.history.slice(-8).reverse().map(h=>'<p>Stand '+h.revision+' · '+esc(h.source==='talk'?'Werkstatt-Talk':h.source==='choice'?'Vorschlag ausgewählt':h.source==='migration'?'Übernommener Altstand':'Eingabe')+' · '+esc(h.text||constructionChangesText(c,h.changes||[])||'')+'</p>').join('')+'</details>';
  box.querySelectorAll('[data-c-field]').forEach(el=>el.onchange=()=>{
   const key=el.dataset.cField;let value=el.value;if(['fullyInside','centered'].includes(key))value=value===''?null:value==='true';
   const action=el.dataset.cPart?'update_part':el.dataset.cOperation?'update_operation':el.dataset.cAccessory?'update_accessory':'set_base';
@@ -4617,7 +4634,14 @@ function renderProjectGeometryPreview(project,box){
  if(stale)box.innerHTML+='<button class="primary" type="button" data-refresh-project-drawing>Werkzeichnung aktualisieren</button>';
 }
 
-function renderRecord(){if(boardShell&&boardShellProject!==current)restoreBoardShell();if(cHas(current))cSync(current);
+function renderRecord(){if(boardShell&&boardShellProject!==current)restoreBoardShell();
+  const cabinetOpen=current===cabinetProject;
+  $('#classicalCabinet').hidden=!cabinetOpen;
+  $('#workWindow').hidden=cabinetOpen||!!boardShell;
+  $('#printWorkshopSheet').hidden=cabinetOpen;
+  renderRecordStatusImage(current);
+  if(cabinetOpen){renderCabinetOverview(current);return;}
+  if(cHas(current))cSync(current);
   const drawingSave=arguments[0]?.drawingSave===true;
   const r=current.reconstruction||{};
   const refreshBtn=$('#refreshProject');
@@ -4860,6 +4884,7 @@ function isGenericProjectTitle(v=''){return /^(mein projekt|projekt|unbenanntes 
 $('#applyProjectMeta').onclick=async()=>{
   const t=$('#projectTitleEdit').value.trim(),d=$('#projectDescriptionEdit').value.trim();
   current.customTitle=t;current.customDescription=d;
+  if(current===cabinetProject)current.title=t||'Neuer Korpus';
   renderRecord();if(await saveCurrent(true))alert('Titel und Beschreibung gespeichert.');
 };
 $('#saveProject').onclick=async()=>{
@@ -4880,6 +4905,19 @@ document.addEventListener('click',async e=>{
 });
 (async()=>{await loadProfile();await migrateLegacyProjects();await updateSaved()})();updateSpeechFloatVisibility();autoGrowChatInput();
 // Korpus 01: gemeinsame Projektablage, separate bestätigte Konstruktionsrevision.
+
+var cabinetProject=null,cabinetStatusText='';
+function renderCabinetOverview(project){
+ const title=project.customTitle||project.title||'Neuer Korpus';
+ const input=project.classicalCabinet?.input;
+ $('#recordTitle').textContent=title;
+ $('#recordSummary').textContent=input?'Korpus · '+[input.width,input.height,input.depth].join(' × ')+' mm · '+input.material:'Korpus · Grunddaten festlegen';
+ $('#projectTitleEdit').value=title;
+ $('#projectDescriptionEdit').value=project.customDescription||'';
+ $('#projectOrigin').textContent=project.transferMeta?.imported?'Importiert':'Eigenes Projekt';
+ $('#sidePhotos').replaceChildren();
+ $('#projectStatus').textContent=cabinetStatusText;
+}
 
 var boardShell=null,boardShellProject=null,boardShellNodes=[],boardShellParts=null;
 function restoreBoardShell(){
@@ -4923,20 +4961,28 @@ async function openBoardShell(project,initial='talk'){
 
 async function openClassicalCabinet(project=null){
  restoreBoardShell();
- const {mountCabinet,cabinetStatusImage,confirmCabinet}=await import('./cabinet-ui.mjs?v=dev05');
+ const previous=current;
+ const {mountCabinet,cabinetStatusImage,confirmCabinet}=await import('./cabinet-ui.mjs?v=dev05-oberflaeche');
+ if(current!==previous)return;
  if(!project){if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');resetProject('Korpus');project=current;}
- current=project;
+ if(project===cabinetProject&&$('#classicalCabinet').childElementCount){
+  renderRecord();show('record');return;
+ }
+ current=project;cabinetProject=project;
+ cabinetStatusText=project.classicalCabinet?'Bestätigte Revision '+project.classicalCabinet.revision:'Entwurf · Grunddaten festlegen';
  if(project.classicalCabinet&&!statusImageForProject(project)){try{const dataUrl=cabinetStatusImage(confirmCabinet(project.classicalCabinet.input).result);if(validStatusImage(dataUrl)){const draft={...project,statusImage:{revision:project.classicalCabinet.revision,dataUrl}};await dbPutProject(draft);Object.assign(project,draft);}}catch(e){console.warn('Korpus-Statusbild:',e);}}
  if(current!==project)return;
- show('classicalCabinet');
+ renderRecord();show('record');
  mountCabinet($('#classicalCabinet'),{
   load:()=>project.classicalCabinet||null,
+  title:()=>project.customTitle||project.title||'Neuer Korpus',
+  onStatus:text=>{if(current===project){cabinetStatusText=text;$('#projectStatus').textContent=text;}},
   save:async (state,result)=>{
-   const input=state.input,now=new Date().toISOString();
+   const now=new Date().toISOString();
    if(current!==project)throw Error('Projekt wurde gewechselt.');
-   const draft={...project,classicalCabinet:state,title:state.title,customTitle:state.title,mode:'Korpus',customDescription:'Korpus '+input.width+' × '+input.height+' × '+input.depth+' mm · '+input.material,updatedAt:now};
+   const draft={...project,classicalCabinet:state,title:state.title,customTitle:state.title,mode:'Korpus',updatedAt:now};
    try{const dataUrl=cabinetStatusImage(result);if(validStatusImage(dataUrl))draft.statusImage={revision:state.revision,dataUrl};}catch(e){console.warn('Korpus-Statusbild:',e);}
-   await dbPutProject(draft);Object.assign(project,draft);await updateSaved();
+   await dbPutProject(draft);Object.assign(project,draft);if(current===project)renderRecord();await updateSaved();
   },
   talk:async body=>{
    const r=await secureFetch(API+'/cabinet/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -4948,8 +4994,8 @@ async function openClassicalCabinet(project=null){
    const draft={...project,cabinetTalkHistory:history,updatedAt:new Date().toISOString()};
    await dbPutProject(draft);Object.assign(project,draft);
   },
-  active:()=>current===project&&$('.screen.active')?.id==='classicalCabinet',
-  back:()=>show('start')
+  active:()=>current===project&&$('.screen.active')?.id==='record',
+  back:goStart
  });
 }
 $('#openClassicalCabinet').onclick=()=>openClassicalCabinet().catch(e=>alert('Korpusmodul: '+e.message));

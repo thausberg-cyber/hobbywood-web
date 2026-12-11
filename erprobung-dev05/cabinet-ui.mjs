@@ -47,18 +47,19 @@ function valueText(v){
 export function proposalSummary(p){
  return (p.affected||[]).map(c=>({name:partName(c.name),before:valueText(c.before),after:valueText(c.after)}));
 }
-export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true}){
+export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
  const el=workshopElement;
  let state=load()||null,dirty=false,proposal=null,busy=false,history=historyLoad().slice(-20);const session=Symbol();root.__cabinetSession=session;const isActive=()=>active()&&root.__cabinetSession===session;
  const form=el('div',{class:'card'}), status=el('div',{class:'notice',role:'status'}),output=el('div'),fields={},rows=[];
- const changed=()=>{dirty=true;preview.style.opacity='0.45';proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;status.textContent='Änderungen noch nicht übernommen. Bitte Konstruktion prüfen.';refreshTabs();};
+ function setStatus(text){status.textContent=text;onStatus(text);}
+ setStatus(state?'Bestätigte Revision '+state.revision:'Entwurf · Grunddaten festlegen');
+ const changed=()=>{dirty=true;preview.style.opacity='0.45';proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;setStatus('Änderungen noch nicht übernommen. Bitte Konstruktion prüfen.');refreshTabs();};
  function field(parent,group,key,label,initial,choices,type='number'){
   const x=choices?el('select'):el('input',{type,step:'any'});
   if(choices)for(const [v,n] of choices)x.append(el('option',{value:v,text:n}));
   x.value=initial??'';x.oninput=changed;group[key]=x;parent.append(el('label',{class:'field',text:label},[x]));return x;
  }
  const current={...defaults,...state?.input};
- field(form,fields,'title','Projektname',state?.title??'Neuer Korpus',null,'text');
  for(const [key,label] of [['width','Korpusbreite'],['height','Korpushöhe'],['depth','Korpustiefe'],['thickness','Materialdicke']])field(form,fields,key,label+' (mm)',current[key]);
  field(form,fields,'material','Werkstoffbezeichnung',current.material,null,'text');
  field(form,fields,'materialKind','Werkstoffgruppe',current.materialKind,[['wood','Massivholz'],['technicalWood','Technisches Massivholz · Multiplex / Dreischichtplatte'],['panel','Plattenwerkstoff · Tischlerplatte / Spanplatte / MDF']]);
@@ -128,7 +129,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  fields.materialKind.onchange=()=>{refresh();changed();};fields.layout.onchange=()=>{if(fields.layout.value==='KO-04')fields.corner.value='Gehrung';else if(fields.corner.value==='Gehrung')fields.corner.value='Runddübel';changed();};
  const ap=el('button',{class:'secondary',type:'button',text:'Mittelwand / Stummelseite hinzufügen'}),as=el('button',{class:'secondary',type:'button',text:'Fachboden hinzufügen'});ap.onclick=()=>{addRow('partition');refresh();changed();};as.onclick=()=>{addRow('shelf');refresh();changed();};interiors.append(partitionList,ap,shelfList,as);
  const update=el('button',{class:'primary',type:'button',text:'Konstruktion prüfen und übernehmen'}),exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});exit.onclick=()=>{if(!dirty||confirm('Nicht übernommene Änderungen verwerfen?'))back();};
- update.onclick=async()=>{if(busy||!isActive())return;proposal=null;proposalBox.replaceChildren();busy=true;update.disabled=true;try{const next=confirmCabinet(read(),state);next.state.title=fields.title.value.trim()||'Neuer Korpus';await save(next.state,next.result);state=next.state;dirty=false;if(!isActive())return;shell.select('talk');present(next.result);status.textContent='Bestätigte Revision '+state.revision+' · Planungsentwurf.';}catch(e){output.hidden=true;status.textContent='Prüfung / Darstellung: '+e.message;}finally{busy=false;update.disabled=false;}};
+ update.onclick=async()=>{if(busy||!isActive())return;proposal=null;proposalBox.replaceChildren();busy=true;update.disabled=true;try{const next=confirmCabinet(read(),state);next.state.title=title();await save(next.state,next.result);state=next.state;dirty=false;if(!isActive())return;shell.select('talk');present(next.result);setStatus('Bestätigte Revision '+state.revision+' · Planungsentwurf.');}catch(e){output.hidden=true;setStatus('Prüfung / Darstellung: '+e.message);}finally{busy=false;update.disabled=false;}};
  const talkBox=el('div',{class:'card'}), transcript=el('div'), proposalBox=el('div'), question=el('textarea',{rows:'3',placeholder:'Was möchtest du ändern oder besprechen?'}), send=el('button',{class:'primary',type:'button',text:'Fachsimpeln'});
  const paintHistory=()=>{transcript.replaceChildren(...history.map(h=>el('div',{class:'kc-message '+(h.role==='user'?'kc-user':'kc-assistant')},[el('strong',{text:h.role==='user'?'Du':'Werkstatt-Talk'}),el('p',{text:h.text})])));transcript.scrollTop=transcript.scrollHeight;};
  const record=async(role,text)=>{history=[...history,{role,text}].slice(-20);paintHistory();await historySave(history);};
@@ -145,14 +146,14 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const yes=el('button',{class:'primary',type:'button',text:'Änderung übernehmen'}),no=el('button',{class:'secondary',type:'button',text:'Verwerfen'});
   no.onclick=async()=>{proposal=null;proposalBox.replaceChildren();await record('assistant','Vorschlag verworfen. Bestätigter Stand unverändert.');};
   yes.onclick=async()=>{if(busy||dirty||!isActive())return;busy=true;yes.disabled=no.disabled=send.disabled=update.disabled=true;try{
-   const next=acceptCabinetProposal(state,proposal);await save(next.state,next.result);state=next.state;proposal=null;
+   const next=acceptCabinetProposal(state,proposal);next.state.title=title();await save(next.state,next.result);state=next.state;proposal=null;
    await record('assistant','Änderung übernommen. Bestätigte Revision '+state.revision+'.');
    if(!isActive())return;
-   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active});
-  }catch(e){status.textContent='Übernahme: '+e.message;}finally{busy=false;yes.disabled=no.disabled=send.disabled=update.disabled=false;}};
+   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,title,onStatus});
+  }catch(e){setStatus('Übernahme: '+e.message);}finally{busy=false;yes.disabled=no.disabled=send.disabled=update.disabled=false;}};
   proposalBox.append(yes,no);
  }
- send.onclick=async()=>{if(busy||!isActive())return;if(!state||dirty){status.textContent='Bitte zuerst die aktuellen Korpusdaten bestätigen.';return;}const message=question.value.trim();if(!message)return;if(message.length>4000){status.textContent='Bitte Nachricht kürzen.';return;}if(proposal){status.textContent='Bitte den vorhandenen Vorschlag zuerst übernehmen oder verwerfen.';return;}
+ send.onclick=async()=>{if(busy||!isActive())return;if(!state||dirty){setStatus('Bitte zuerst die aktuellen Korpusdaten bestätigen.');return;}const message=question.value.trim();if(!message)return;if(message.length>4000){setStatus('Bitte Nachricht kürzen.');return;}if(proposal){setStatus('Bitte den vorhandenen Vorschlag zuerst übernehmen oder verwerfen.');return;}
   busy=true;send.disabled=update.disabled=true;const base=state.revision,context=history.slice(-20);try{
    await record('user',message);question.value='';
    const response=await talk({protocol:1,input:state.input,revision:base,message,history:context});
@@ -161,11 +162,11 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    await record('assistant',response.message);
    if(!isActive()||dirty||state.revision!==base)return;
    if(response.proposal){acceptCabinetProposal(state,response);proposal=response;showProposal();}
-  }catch(e){status.textContent='Werkstatt-Talk: '+e.message;}finally{busy=false;send.disabled=update.disabled=false;}};
+  }catch(e){setStatus('Werkstatt-Talk: '+e.message);}finally{busy=false;send.disabled=update.disabled=false;}};
  const summary=el('p',{class:'kc-summary',text:'Neuer Korpus · Grunddaten festlegen'}),preview=el('div',{class:'kc-preview'}),materialPane=el('div'),projectPane=el('div');
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,update);
  const shell=workshopShell(root,{version:VERSION,summary,status,preview,talkBox,projectPane,output,materialPane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
  function refreshTabs(){shell.refresh();}
  refreshTabs();paintHistory();
- if(state)try{present(classicalCarcass(state.input).result);status.textContent='Gespeicherte Revision '+state.revision;}catch(e){status.textContent='Gespeicherte Daten nicht auswertbar: '+e.message;}
+ if(state)try{present(classicalCarcass(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}
 }
