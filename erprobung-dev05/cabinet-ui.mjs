@@ -4,6 +4,7 @@ import {render} from './core/renderer.mjs';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs';
+import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthPages,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
 export function cabinetStatusImage(result){
@@ -14,12 +15,14 @@ export function cabinetStatusImage(result){
 }
 export function confirmCabinet(input,previous=null){
  const {result}=classicalCarcass(input);
+ const plinth=cabinetPlinth(input);
+ if(plinth)result.parts=[...result.parts,...cabinetPlinthParts(plinth)];
  return {state:{version:VERSION,revision:(previous?.revision??0)+1,input:JSON.parse(JSON.stringify(input)),fabricationReleased:false},result};
 }
 export function allowedJoints(kind){return Object.entries(interiorJointTypes).filter(([id])=>interiorJointAllowed(id,kind,kind));}
 export function acceptCabinetProposal(state,response){
  if(!state||response?.protocol!==1||response.baseRevision!==state.revision||!response.proposal?.input)throw Error('Vorschlag fehlt oder ist veraltet.');
- const next=confirmCabinet(response.proposal.input,state);
+ const next=confirmCabinet({...response.proposal.input,plinth:response.proposal.input.plinth??state.input.plinth},state);
  next.state.title=state.title;return next;
 }
 export const warningLabels={
@@ -47,7 +50,7 @@ function valueText(v){
 export function proposalSummary(p){
  return (p.affected||[]).map(c=>({name:partName(c.name),before:valueText(c.before),after:valueText(c.after)}));
 }
-export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
+export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,download,title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
  const el=workshopElement;
  let state=load()||null,dirty=false,proposal=null,busy=false,history=historyLoad().slice(-20);const session=Symbol();root.__cabinetSession=session;const isActive=()=>active()&&root.__cabinetSession===session;
  const form=el('div',{class:'card'}), status=el('div',{class:'notice',role:'status'}),output=el('div'),fields={},rows=[];
@@ -100,7 +103,12 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const input={};const value=x=>x.type==='number'?(x.value.trim()===''?NaN:Number(x.value)):x.value;
   for(const [k,x] of Object.entries(fields))if(k!=='title')input[k]=value(x);
   const extra=JSON.parse(cornerDetails.value||'{}');if(!extra||typeof extra!=='object'||Array.isArray(extra)||Object.keys(extra).some(k=>!extraKeys.includes(k)))throw Error('Unbekannte Konstruktionsparameter');
-  Object.assign(input,extra);input.interior={partitions:[],shelves:[]};
+  Object.assign(input,extra);
+  if(plinthEnabled.checked){
+   input.plinth={...state?.input.plinth};
+   for(const [key,control] of Object.entries(plinthFields))input.plinth[key]=value(control);
+  }
+  input.interior={partitions:[],shelves:[]};
   for(const r of rows){const o={};for(const [k,x] of Object.entries(r.fields)){
    if(k.endsWith('Joint')){if(!x.value||r.type==='partition'&&k==='bottomJoint'&&r.fields.kind.value==='top'||r.type==='shelf'&&r.fields.kind.value==='adjustable')continue;const spec=JSON.parse(r.specs[k].value||'{}');if(!spec||typeof spec!=='object'||Array.isArray(spec))throw Error('Zusatzangaben müssen ein JSON-Objekt sein');o[k]={...spec,type:x.value};}
    else if(!(r.type==='partition'&&k==='height'&&r.fields.kind.value==='full'))o[k]=value(x);
@@ -115,13 +123,27 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const svg=(data,alt)=>el('img',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data),alt,style:'width:100%'});
   if(state.input.corner==='Schwalbenschwanzzinken')try{card.append(svg(dovetailViewsSvg(result),'Schwalbenschwanz-Detail'));}catch(e){card.append(el('p',{text:e.message}));}
   const mitre=result.connectionChecks.find(q=>q.kind==='mitre');if(mitre)try{card.append(svg(mitreSectionSvg(mitre),'Gehrungsschnitt'));}catch(e){card.append(el('p',{text:e.message}));}
+  const plinth=cabinetPlinth(state.input);
+  if(plinth){
+   const pages=cabinetPlinthPages(state.input,plinth,state.title||title());
+   card.append(el('h3',{text:'Plattensockel · Gesamthöhe '+deNumber(plinth.totalHeight)+' mm'}),
+    ...pages.map((data,index)=>svg(data,'Plattensockel, Blatt '+(index+1))));
+   if(download){
+    const pdf=el('button',{class:'secondary',type:'button',text:'Korpus und Sockel als A4-PDF'});
+    pdf.onclick=async()=>{pdf.disabled=true;try{await download(pages);}catch(e){setStatus('PDF: '+e.message);}finally{pdf.disabled=false;}};
+    card.append(pdf);
+   }
+  }
   output.append(card);
-  const cut=el('div',{class:'card'},[el('h3',{text:'Zuschnitt · Nennmaße in mm'})]),list=el('ul');for(const p of result.cutlist)list.append(el('li',{text:partName(p.name)+' · '+p.grainFirstDimensions.map(deNumber).join(' × ')}));cut.append(list);materialPane.append(cut);
+  const cut=el('div',{class:'card'},[el('h3',{text:'Zuschnitt · Nennmaße in mm'})]),list=el('ul');for(const p of result.cutlist)list.append(el('li',{text:partName(p.name)+' · '+p.grainFirstDimensions.map(deNumber).join(' × ')}));  if(plinth)for(const p of plinth.model.parts)list.append(el('li',{text:p.quantity+' × '+p.name+' · '+[p.length,p.width,p.thickness].map(deNumber).join(' × ')+' mm · '+p.material}));
+  cut.append(list);materialPane.append(cut);
+  purchasePane.replaceChildren();
+  if(plinth)purchasePane.append(el('h3',{text:'Zukaufteile für den Sockel'}),el('ul',{},plinth.model.purchased.map(p=>el('li',{text:p.quantity+' '+p.item+' · '+p.spec}))));
   const con=el('details',{class:'card'},[el('summary',{text:'Verbindungsdetails und Prüfhinweise'})]);
   const groups=new Map();for(const q of result.connectionChecks){const name=q.kind==='dowel'?'Runddübel':jointNames[q.type]||q.name||({mitre:'Gehrung',biscuit:'Flachdübel',interior:'Innenverbindung'})[q.kind]||'Verbindung';if(!groups.has(name))groups.set(name,[]);groups.get(name).push(q);}
   for(const [name,qs] of groups){const box=el('details',{},[el('summary',{text:name+' · '+qs.length+' Anschlüsse'})]);for(const q of qs){for(const p of [...(q.pending||[]),...(q.steps||[])])box.append(el('p',{text:p}));for(const p of q.materials||[])box.append(el('p',{text:p.name+' · '+p.quantity+' Stück'}));}con.append(box);}
   for(const w of groupWarnings(result.warnings))con.append(el('p',{text:w.text+' ('+w.count+'×)'}));output.append(con);
-  summary.textContent=state.title+' · '+[state.input.width,state.input.height,state.input.depth].map(deNumber).join(' × ')+' mm · '+state.input.material+' · Revision '+state.revision;
+  summary.textContent=state.title+' · '+[state.input.width,state.input.height,state.input.depth].map(deNumber).join(' × ')+' mm · '+state.input.material+' · Revision '+state.revision+(plinth?' · Gesamthöhe mit Sockel '+deNumber(plinth.totalHeight)+' mm':'');
   refreshTabs();
  }
  for(const p of current.interior?.partitions||[])addRow('partition',p);for(const p of current.interior?.shelves||[])addRow('shelf',p);
@@ -148,24 +170,42 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const next=acceptCabinetProposal(state,proposal);next.state.title=title();await save(next.state,next.result);state=next.state;proposal=null;
    await record('assistant','Änderung übernommen. Bestätigte Revision '+state.revision+'.');
    if(!isActive())return;
-   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,title,onStatus});
+   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,download,title,onStatus});
   }catch(e){setStatus('Übernahme: '+e.message);}finally{busy=false;yes.disabled=no.disabled=send.disabled=update.disabled=false;}};
   proposalBox.append(yes,no);
  }
  send.onclick=async()=>{if(busy||!isActive())return;if(!state||dirty){setStatus('Bitte zuerst die aktuellen Korpusdaten bestätigen.');return;}const message=question.value.trim();if(!message)return;if(message.length>4000){setStatus('Bitte Nachricht kürzen.');return;}if(proposal){setStatus('Bitte den vorhandenen Vorschlag zuerst übernehmen oder verwerfen.');return;}
   busy=true;send.disabled=update.disabled=true;const base=state.revision,context=history.slice(-20);try{
    await record('user',message);question.value='';
-   const response=await talk({protocol:1,input:state.input,revision:base,message,history:context});
+   if(!isActive()||dirty||state.revision!==base)return;
+   const local=cabinetPlinthProposal(state,message);
+   const {plinth,...cabinetInput}=state.input;
+   const response=local||await talk({protocol:1,input:cabinetInput,revision:base,message,history:context});
    if(!isActive()||dirty||state.revision!==base)return;
    if(response.protocol!==1||response.baseRevision!==base||typeof response.message!=='string')throw Error('Serverstand oder Antwort nicht kompatibel.');
    await record('assistant',response.message);
    if(!isActive()||dirty||state.revision!==base)return;
-   if(response.proposal){acceptCabinetProposal(state,response);proposal=response;showProposal();}
+   if(response.proposal){
+    if(!local){
+     delete response.proposal.input.plinth;
+    }
+    acceptCabinetProposal(state,response);proposal=response;showProposal();
+   }
   }catch(e){setStatus('Werkstatt-Talk: '+e.message);}finally{busy=false;send.disabled=update.disabled=false;}};
- const summary=el('p',{class:'kc-summary',text:'Neuer Korpus · Grunddaten festlegen'}),materialPane=el('div'),projectPane=el('div');
- form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,update);
- const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
+ const summary=el('p',{class:'kc-summary',text:'Neuer Korpus · Grunddaten festlegen'}),materialPane=el('div'),projectPane=el('div'),purchasePane=el('div',{class:'card'});
+ const attachments=el('details',{class:'card'},[el('summary',{text:'Anbauteile'})]);
+ const plinthEnabled=el('input',{type:'checkbox'}),plinthFields={},plinthSettings=el('div',{class:'kc-project-grid'});
+ plinthEnabled.checked=!!current.plinth;
+ plinthSettings.hidden=!plinthEnabled.checked;
+ plinthEnabled.onchange=()=>{plinthSettings.hidden=!plinthEnabled.checked;changed();};
+ attachments.append(el('label',{class:'field'},[plinthEnabled,' Plattensockel']),plinthSettings);
+ const plinthInput={...cabinetPlinthDefaults,...current.plinth};
+ for(const [key,label] of [['height','Sockelhöhe (mm)'],['inset','Rücksprung umlaufend (mm)'],['rearInset','Zusätzlicher Rücksprung hinten (mm)'],['thickness','Sockelplattendicke (mm)']])
+  field(plinthSettings,plinthFields,key,label,plinthInput[key]);
+ plinthSettings.append(el('p',{class:'hint',text:'Breite und Tiefe ergeben sich aus dem Korpusboden und dem umlaufenden Rücksprung.'}));
+ form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,attachments,update);
+ const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!state?.input.plinth&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
  function refreshTabs(){shell.refresh();}
  refreshTabs();paintHistory();
- if(state)try{present(classicalCarcass(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}
+ if(state)try{present(confirmCabinet(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}
 }
