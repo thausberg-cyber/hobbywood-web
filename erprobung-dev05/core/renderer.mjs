@@ -6,7 +6,7 @@ function createRenderer(){
   const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
   const norm=a=>{const d=Math.hypot(...a);check(d>1e-12,'Kamerarichtung oder Normalenvektor ungültig');return mul(a,1/d)};
   const mean=vs=>vs[0].map((_,i)=>vs.reduce((s,v)=>s+v[i],0)/vs.length);
-  const rgb=(p)=>p.shape==='envelope'?[171,186,193]:p.material==='oak'?[205,166,115]:[186,160,119];
+  const rgb=(p)=>p.previewColor??(p.shape==='envelope'?[171,186,193]:p.material==='oak'?[205,166,115]:[186,160,119]);
   function mesh(result,{hidePurchased=false,hiddenIds=[]}={}){
     const faces=[]; const hidden=new Set(hiddenIds);
     for(const [index,b] of result.parts.entries()){
@@ -47,7 +47,7 @@ function createRenderer(){
     const {width=640,height=480,view='axonometric',mode='orthographic',hidePurchased=false,hiddenIds=[],background=[248,247,243]}=opts;
     check(Number.isInteger(width)&&Number.isInteger(height)&&width>=64&&height>=64&&width<=1600&&height<=1600,'Ungültige Bildgröße');
     check(['orthographic','perspective'].includes(mode),'Unbekannte Projektionsart');
-    const directions={axonometric:[1,1,.8],front:[0,1,0],side:[1,0,0],top:[0,0,1],underside:[1,1,-.8],back:[0,-1,0],left:[-1,0,0],bottom:[0,0,-1]};
+    const directions={axonometric:[1,1,.8],front:[0,1,0],side:[1,0,0],top:[0,0,1],underside:[1,1,-.8],undersideFront:[1,-1,-.8],back:[0,-1,0],left:[-1,0,0],bottom:[0,0,-1]};
     const d=Object.hasOwn(directions,view)?directions[view]:null;check(d,'Unbekannte Ansicht');
     const facing=norm(d),reference=Math.abs(facing[2])>.999?[0,1,0]:[0,0,1];
     // Front image: X increases to the right, top image: Y increases downwards.

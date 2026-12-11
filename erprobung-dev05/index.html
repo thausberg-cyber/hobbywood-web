@@ -516,7 +516,8 @@ async function saveCurrent(silent=false){current.updatedAt=new Date().toISOStrin
 function renderRecordStatusImage(project){
  const figure=$('#recordStatusFigure'),image=$('#recordStatusImage');
  const isBoard=cHas(project),hasConstruction=isBoard||project===cabinetProject;
- const confirmed=hasConstruction&&(!isBoard||project.statusImage?.view==='board-assembly-v3')?statusImageForProject(project):'';
+ image.alt=isBoard?'Räumliche Brettvorschau mit farblich unterschiedenen Bauteilen':'Räumliche Vorschau der Konstruktion';
+ const confirmed=hasConstruction&&(!isBoard||project.statusImage?.view==='board-assembly-v4')?statusImageForProject(project):'';
  const draft=isBoard&&boardShellProject===project?boardShellParts?.previewImage:'';
  const src=confirmed||draft;
  figure.hidden=!hasConstruction;
@@ -572,12 +573,18 @@ function boardTrayPreview({accessories=[],operations=[],model},drawOut=false){
  }
  return {trays,grooves};
 }
+const BOARD_PREVIEW_PALETTE={
+ panel:{label:'Grundbrett',rgb:[243,218,180]},
+ end_strip:{label:'Hirnleisten',rgb:[195,126,69]},
+ stop_strip:{label:'Anleimer',rgb:[120,174,160]},
+ sliding_batten:{label:'Gratleisten',rgb:[145,164,203]},
+ tray:{label:'Auffangschale',rgb:[154,181,194]}
+};
 function boardPreviewParts(computed,drawOut=false){
  const {construction,model,outline}=computed;
  const base=construction.base;
- const material=/eiche/i.test(base.material||'')?'oak':'wood';
- const part=(id,origin,points,thickness)=>({
-  id,origin,material,solid:{axis:'Z',uvAxes:['X','Y'],layers:[{low:0,high:thickness,cells:[points]}]}
+ const part=(id,origin,points,thickness,role='panel')=>({
+  id,origin,role,previewColor:BOARD_PREVIEW_PALETTE[role].rgb,solid:{axis:'Z',uvAxes:['X','Y'],layers:[{low:0,high:thickness,cells:[points]}]}
  });
  if(outline){
   return outline.ready&&base.thickness>0?[part('panel',[0,0,0],outline.points.map(({x,y})=>[x,y]),base.thickness)]:[];
@@ -588,7 +595,7 @@ function boardPreviewParts(computed,drawOut=false){
  ];
  return components.filter(g=>!g.unresolved&&[g.length,g.width,g.thickness].every(cKnown)).map(g=>{
   const full=previewRectangle(0,0,g.length,g.width);
-  const item=part(g.id,[g.x,g.y,g.z],full,g.thickness), groove=grooves.get(g.id);
+  const item=part(g.id,[g.x,g.y,g.z],full,g.thickness,g.kind||'panel'), groove=grooves.get(g.id);
   if(groove){
    const top=-groove.offset-g.z,bottom=top-groove.width;
    item.solid.layers=[
@@ -598,23 +605,63 @@ function boardPreviewParts(computed,drawOut=false){
    ];
   }
   return item;
- }).concat(trays);
+ }).concat(trays.map(tray=>({...tray,role:'tray',previewColor:BOARD_PREVIEW_PALETTE.tray.rgb})));
+}
+function boardPreviewViews(parts,thickness,drawOut){
+ const below=parts.some(part=>part.origin[2]<0);
+ const above=parts.some(part=>part.origin[2]>=thickness&&part.role==='stop_strip');
+ if(!drawOut&&above&&below)return [
+  {view:'axonometric',title:'Schräg von oben'},
+  {view:'undersideFront',title:'Schräg von unten'}
+ ];
+ return below?[{view:'underside',title:drawOut?'Auffangschale · teilweise herausgezogen':'Schräg von unten'}]
+  :[{view:'axonometric',title:'Schräg von oben'}];
+}
+function paintBoardPreview(canvas,render,parts,thickness,drawOut=false){
+ const views=boardPreviewViews(parts,thickness,drawOut);
+ const width=540,header=30,viewHeight=views.length>1?232:290,rowHeight=header+viewHeight;
+ const roles=[...new Set(parts.map(part=>part.role))];
+ const legend=roles.length>1;
+ const legendRows=roles.length>4?[roles.slice(0,3),roles.slice(3)]:[roles];
+ canvas.width=width;canvas.height=rowHeight*views.length+(legend?12+28*legendRows.length:0);
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#faf9f5';ctx.fillRect(0,0,width,canvas.height);
+ for(const [index,{view,title}] of views.entries()){
+  const y=index*rowHeight;
+  const picture=render({parts},{width,height:viewHeight,view,background:[250,249,245]});
+  ctx.putImageData(new ImageData(picture.pixels,width,viewHeight),0,y+header);
+  ctx.fillStyle='#233b30';ctx.font='bold 17px sans-serif';ctx.textBaseline='middle';
+  ctx.fillText(title,16,y+17);
+ }
+ if(legend){
+  const y=rowHeight*views.length;
+  ctx.fillStyle='#e7e5df';ctx.fillRect(0,y,width,1);
+  ctx.font='15px sans-serif';
+  for(const [index,row] of legendRows.entries()){
+   let x=16;
+   const top=y+15+index*28;
+   for(const role of row){
+    const {label,rgb}=BOARD_PREVIEW_PALETTE[role];
+    ctx.fillStyle='rgb('+rgb.join(',')+')';ctx.fillRect(x,top,12,12);
+    ctx.strokeStyle='#665f52';ctx.strokeRect(x,top,12,12);
+    ctx.fillStyle='#233b30';ctx.fillText(label,x+18,top+6);
+    x+=ctx.measureText(label).width+36;
+   }
+  }
+ }
 }
 async function boardStatusImage(c,computed=constructionCompute(c),drawOut=false){
  const parts=boardPreviewParts(computed,drawOut);
  if(!parts.length)return '';
- const {render}=await import('./core/renderer.mjs');
- const width=360,height=260,canvas=document.createElement('canvas');
- canvas.width=width;canvas.height=height;
- const view=parts.some(part=>part.origin[2]<0)?'underside':'axonometric';
- const picture=render({parts},{width,height,view});
- canvas.getContext('2d').putImageData(new ImageData(picture.pixels,width,height),0,0);
+ const {render}=await import('./core/renderer.mjs?v=board-preview-v4');
+ const canvas=document.createElement('canvas');
+ paintBoardPreview(canvas,render,parts,c.base.thickness,drawOut);
  return canvas.toDataURL('image/png');
 }
 async function projectPreview(p){
   const generated=statusImageForProject(p);
   if(cHas(p)){
-    if(generated&&p.statusImage.view==='board-assembly-v3')return generated;
+    if(generated&&p.statusImage.view==='board-assembly-v4')return generated;
     try{
       const draft=await boardStatusImage(p.construction);
       if(validStatusImage(draft))return draft;
@@ -4424,8 +4471,8 @@ async function cPersist(project=current){
  const snapshot=JSON.parse(JSON.stringify(project)),key=project.id;
  const next=(cSaveQueues.get(key)||Promise.resolve()).catch(()=>{}).then(async()=>{
   const c=snapshot.construction;
-  if(c&&c.confirmedRevision===c.revision&&(snapshot.statusImage?.view!=='board-assembly-v3'||!statusImageForProject(snapshot))){
-   try{const dataUrl=await boardStatusImage(c);if(validStatusImage(dataUrl)){snapshot.statusImage={revision:c.revision,dataUrl,view:'board-assembly-v3'};}}catch(e){console.warn('Brett-Statusbild:',e);}
+  if(c&&c.confirmedRevision===c.revision&&(snapshot.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(snapshot))){
+   try{const dataUrl=await boardStatusImage(c);if(validStatusImage(dataUrl)){snapshot.statusImage={revision:c.revision,dataUrl,view:'board-assembly-v4'};}}catch(e){console.warn('Brett-Statusbild:',e);}
   }
   if(!statusImageForProject(snapshot)&&snapshot.construction?.confirmedRevision===null&&project.statusImage?.revision<snapshot.construction.revision&&validStatusImage(project.statusImage.dataUrl))snapshot.statusImage=project.statusImage;
   await dbPutProject(snapshot);
@@ -5232,7 +5279,7 @@ function refreshBoardShell(){
   boardStatusImage(c,o).then(src=>{
    if(boardShellParts!==p||current!==project||p.previewRevision!==c.revision||!src)return;
    p.previewImage=src;
-   const img=new Image();img.src=src;img.alt='Räumliche Vorschau der Brettkonstruktion';
+   const img=new Image();img.src=src;img.alt='Räumliche Brettvorschau mit farblich unterschiedenen Bauteilen';
    img.style.width='100%';img.style.height='auto';
    p.preview.replaceChildren(img);
    const previewable=boardTrayPreview(o).trays.length;
@@ -5277,7 +5324,7 @@ async function openBoardShell(project,initial='talk'){
  boardShellProject=project;boardShellParts={summary,status,preview,output};
  try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,preview,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
  refreshBoardShell();}catch(e){restoreBoardShell();throw e;}
- if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v3'||!statusImageForProject(project)))await cPersist(project);
+ if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
 async function openClassicalCabinet(project=null){
