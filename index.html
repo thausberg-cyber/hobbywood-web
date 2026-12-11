@@ -5948,6 +5948,24 @@ async function framePersistDraft(project=current){
 }
 function frameKnowledge(project,m){return (project.knowledge||'')+'\n\nVerbindlicher Rahmenstand '+project.woodDrawing.revision+': '+m.def.name+'. Außen '+m.p.width+' × '+m.p.height+' mm.\n'+m.notes.join('\n')+'\nStückliste: '+JSON.stringify(framePlan(m).cutlist)+'\nZukaufteile: '+JSON.stringify(m.purchased)+'\nOffen: '+m.pending.join('; ')+'\nKeine Geometriemaße aus freier Prosa ersetzen. Rahmenmaße werden in der Rahmenmaske bearbeitet. Keine automatische Fertigungsfreigabe.';}
 function frameSheet(project){const m=buildFrameConstruction(project.woodDrawing?.params);if(!m.ok)return '';return '<section class="notice"><h3>Rahmen · '+esc(m.def.name)+'</h3><p>'+esc(wdStateText(project))+'</p>'+m.notes.map(s=>'<p>'+esc(s)+'</p>').join('')+'</section>';}
+const FRAME_MEMBER_TERMS=[
+ {name:'Steg',match:/\b(?:(?:längs|quer|mittel)steg|steg)(?:e|en)?\b/i,
+  description:'Inneres Rahmenteil, das zwei andere Rahmenteile verbindet. Es kann längs oder quer liegen und den Rahmen unterteilen oder aussteifen.'},
+ {name:'Sprosse',match:/\bsprossen?\b/i,
+  description:'Schmales inneres Rahmenteil, das die lichte Öffnung in Felder gliedert, etwa für Glas oder Füllungen.'},
+ {name:'Traverse',match:/\btraversen?\b/i,
+  description:'Waagerechtes Verbindungsteil zwischen aufrechten Hölzern. Im Regal kann eine Traverse beispielsweise als Auflager dienen.'}
+];
+function frameMemberGlossary(){
+ return '<details><summary>Stege, Sprossen und Traversen</summary><dl>'+
+  FRAME_MEMBER_TERMS.map(term=>'<dt><strong>'+esc(term.name)+'</strong></dt><dd>'+esc(term.description)+'</dd>').join('')+
+  '</dl></details>';
+}
+function frameMemberAnswer(question,params){
+ if(!isFrameConstruction(params)||!/^(?:was (?:ist|sind|bedeutet|bedeuten|versteht)|wie unterscheid|wodurch unterscheid|worin (?:liegt|besteht)|wofür (?:ist|sind|dient|dienen))/i.test(question.trim()))return null;
+ const terms=FRAME_MEMBER_TERMS.filter(term=>term.match.test(question));
+ return terms.length?terms.map(term=>term.name+' — '+term.description).join('\n'):null;
+}
 function frameRender(p){
  const def=FRAME_JOINTS[p.joint],box=$('#woodDrawingBox');
  p={...p,connectorPlacement:framePlacementMode(p),biscuitPlacement:framePlacementMode(p,'biscuit')};
@@ -5955,7 +5973,7 @@ function frameRender(p){
  const numeric=k=>field(k,FCON_FIELDS.find(f=>f[0]===k)[1]+(['connectorCount','connectorRows','biscuitRows'].includes(k)?' (Stück)':' (mm)'));
  const roundSizeOptions=Object.fromEntries([['','Bitte wählen'],...FRAME_ROUND_SIZES.map(([a,b])=>[a+'x'+b,'Ø '+a+' × '+b+' mm']),['custom','Andere Dübelmaße']]);
  const roundSizeField=()=>'<label class="wdField"><span>Runddübelgröße (Ø × Länge)</span><select id="frameRoundSize">'+Object.entries(roundSizeOptions).map(([v,l])=>'<option value="'+v+'" '+(frameRoundSizeChoice(p)===v?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>'+(frameRoundSizeChoice(p)==='custom'?numeric('connectorDiameter')+numeric('connectorLength'):'')+'<p class="hint" id="frameRoundDims"></p>';
- box.innerHTML='<h3>Rahmenkonstruktion · Eckverbindungen</h3><p>Rechteckiger Rahmen, paarweise gleiche Hölzer und gemeinsame Dicke. Maße bleiben frei eingebbar; die gewählte Verbindung legt die Proportionen fest.</p><div class="wdFields">'+field('joint','Rahmeneckverbindung',Object.fromEntries(Object.entries(FRAME_JOINTS).map(([id,d])=>[id,'Nr. '+d.number+' · '+d.name])))+field('material','Holzart / Material')+['width','height','verticalWidth','horizontalWidth','thickness'].map(numeric).join('')+(frameNeedsThrough(p.joint)?field('through','Durchgehende / geschlitzte Rahmenhölzer',{vertical:'Aufrechte Rahmenhölzer',horizontal:'Waagerechte Rahmenhölzer'}):'')+(p.joint==='lap_mitre'?field('mitreFace','Gehrungsseite',{front:'Vorderseite',back:'Rückseite'}):'')+'</div>'+
+ box.innerHTML='<h3>Rahmenkonstruktion · Eckverbindungen</h3><p>Rechteckiger Rahmen, paarweise gleiche Hölzer und gemeinsame Dicke. Maße bleiben frei eingebbar; die gewählte Verbindung legt die Proportionen fest.</p>'+frameMemberGlossary()+'<div class="wdFields">'+field('joint','Rahmeneckverbindung',Object.fromEntries(Object.entries(FRAME_JOINTS).map(([id,d])=>[id,'Nr. '+d.number+' · '+d.name])))+field('material','Holzart / Material')+['width','height','verticalWidth','horizontalWidth','thickness'].map(numeric).join('')+(frameNeedsThrough(p.joint)?field('through','Durchgehende / geschlitzte Rahmenhölzer',{vertical:'Aufrechte Rahmenhölzer',horizontal:'Waagerechte Rahmenhölzer'}):'')+(p.joint==='lap_mitre'?field('mitreFace','Gehrungsseite',{front:'Vorderseite',back:'Rückseite'}):'')+'</div>'+
  (def?.groove?'<h4>Innennut und Nutzapfen</h4><div class="wdFields">'+['grooveWidth','grooveDepth','grooveOffset'].map(numeric).join('')+field('profileFace','Nutabstand ab',{front:'Vorderfläche',back:'Rückfläche'})+'</div>':'')+
  (def?.rebate&&p.filling?'<h4>Falz · Maße aus dem Füllungsquerschnitt</h4><p>Die Eingaben unter „Füllung und Halteleisten“ bestimmen Falzbreite und Falztiefe. Schlitz und Zapfen bleiben als Rahmeneckverbindung erhalten.</p>':def?.rebate?'<h4>Falz · feste Proportionen</h4><p>a = 2D/3; b = '+(def.rebate===1/3?'D/3':'2D/3')+'.</p><div class="wdFields">'+field('profileFace','Falz offen zur',{front:'Vorderfläche',back:'Rückfläche'})+'</div>':'')+
  (def?.loose?'<h4>Falscher Zapfen</h4><p>Dreieckig, D/3 dick. Einstecktiefe ausdrücklich vorgeben; kein aus der Vorlage geschätztes Maß.</p><div class="wdFields">'+numeric('looseDepth')+'</div>':'')+
@@ -8892,6 +8910,7 @@ function frameTalkKnownAnswer(text,params){
  if(/ändern|ändere|ersetze|statt|korrigiere|vorschlag|empfiehl|besser|passt|geeignet/i.test(text||''))return null;
  const question=String(text||'').replace(/^Ich möchte diesen vorgemerkten Punkt erneut besprechen:\s*/i,'');
  if(/\d|Deine Antwort:/i.test(question)||(question.match(/\?/g)||[]).length>1||!(/[?]/.test(question)||/^(?:wie |welch)/i.test(question)))return null;
+ const memberAnswer=frameMemberAnswer(question,params);if(memberAnswer)return memberAnswer;
  const topic=frameTalkQuestionTopic(question,params),value=frameTalkValue(topic,params);
  if(value===null)return null;
  const labels={mirrorRecess:'Die Vorderfläche der Füllung liegt laut deinen Eingaben '+value+' hinter der Rahmenvorderfläche.',rebateDepth:'Die Falztiefe von hinten beträgt laut deinen Eingaben '+value+'.',rebateWidth:'Die eingetragene Falzbreite beträgt '+value+'.',mirrorThickness:'Die eingetragene Füllungsdicke beträgt '+value+'.',beadWidth:'Die eingetragene Leistenbreite beträgt '+value+'.',beadInnerThickness:'Die eingetragene Leistendicke beträgt '+value+'.','frame-width':'Die eingetragene Außenbreite des Rahmens beträgt '+value+'.','frame-height':'Die eingetragene Außenhöhe des Rahmens beträgt '+value+'.','frame-thickness':'Die eingetragene Rahmendicke beträgt '+value+'.','frame-material':'Als Rahmenmaterial ist '+value+' eingetragen.','frame-joint':'Als Rahmeneckverbindung ist '+value+' eingetragen.',frontWeb:'Der vordere Holzsteg ist mit '+value+' eingetragen.',frontPadding:'Die Einlage vor der Füllung ist mit '+value+' eingetragen.',backPadding:'Die Einlage hinter der Füllung ist mit '+value+' eingetragen.',sideClearance:'Das Randspiel je Füllungskante ist mit '+value+' eingetragen.'};
@@ -9022,7 +9041,8 @@ function frameTalkSummaryHtml(project=current){
 }
 function frameTalkKnowledge(project){
  const facts=frameTalkFacts(wdParams(project));if(!facts)return null;
- return (project.knowledge||'')+'\nProjektbeschreibung: '+(project.customDescription||'')+'\nProjekttitel: '+(project.customTitle||project.title||'')+'\nBekannte Nutzung: '+JSON.stringify(frameTalkUsage(project.analysis,frameTalkUsageContext(project)))+'\nAktuelle Eingaben der Werkzeichnung (einschließlich noch nicht übernommener Eingaben):\n'+facts.lines.join('\n')+'\n'+facts.model.notes.join('\n')+'\nNoch zu prüfen:\n'+[...facts.model.errors,...facts.model.pending].join('\n')+'\nFüllungsart, Leistenform und vorhandene Maße sind aus diesen Eingaben bekannt. Keine Nachfrage nach einer intern hinterlegten Füllungsangabe stellen. Bei Rahmengehrung mit Flachdübeln werden Frästiefe und Fräslänge aus der gewählten Größe automatisch bestimmt; niemals als Eingabemaße abfragen. Bei geraden Runddübeln bestimmt die gewählte Größe die Bohrmaße: Ø entspricht dem Dübel-Ø, Einstecktiefe halbe Länge, Bohrtiefe halbe Länge plus 2 mm je Teil. Diese Maße nicht abfragen. Fehlende Maße unter Werkzeichnung eintragen. Maßänderungen aus dem Gespräch sind noch nicht in die Werkzeichnung übernommen.';
+ const terms=FRAME_MEMBER_TERMS.map(term=>term.name+' — '+term.description).join(' ');
+ return (project.knowledge||'')+'\nBegriffe für innere Rahmenteile: '+terms+'\nProjektbeschreibung: '+(project.customDescription||'')+'\nProjekttitel: '+(project.customTitle||project.title||'')+'\nBekannte Nutzung: '+JSON.stringify(frameTalkUsage(project.analysis,frameTalkUsageContext(project)))+'\nAktuelle Eingaben der Werkzeichnung (einschließlich noch nicht übernommener Eingaben):\n'+facts.lines.join('\n')+'\n'+facts.model.notes.join('\n')+'\nNoch zu prüfen:\n'+[...facts.model.errors,...facts.model.pending].join('\n')+'\nFüllungsart, Leistenform und vorhandene Maße sind aus diesen Eingaben bekannt. Keine Nachfrage nach einer intern hinterlegten Füllungsangabe stellen. Bei Rahmengehrung mit Flachdübeln werden Frästiefe und Fräslänge aus der gewählten Größe automatisch bestimmt; niemals als Eingabemaße abfragen. Bei geraden Runddübeln bestimmt die gewählte Größe die Bohrmaße: Ø entspricht dem Dübel-Ø, Einstecktiefe halbe Länge, Bohrtiefe halbe Länge plus 2 mm je Teil. Diese Maße nicht abfragen. Fehlende Maße unter Werkzeichnung eintragen. Maßänderungen aus dem Gespräch sind noch nicht in die Werkzeichnung übernommen.';
 }
 function frameTalkDrawingTarget(project=current){
  const p=wdParams(project),facts=frameTalkFacts(p);if(!facts)return '#woodDrawingBox';
