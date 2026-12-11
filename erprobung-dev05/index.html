@@ -559,7 +559,15 @@ async function boardStatusImage(c,computed=constructionCompute(c)){
  return canvas.toDataURL('image/png');
 }
 async function projectPreview(p){
-  const generated=statusImageForProject(p);if(generated)return generated;
+  const generated=statusImageForProject(p);
+  if(cHas(p)){
+    if(generated&&p.statusImage.view==='axonometric')return generated;
+    try{
+      const draft=await boardStatusImage(p.construction);
+      if(validStatusImage(draft))return draft;
+    }catch(e){console.warn('Brettvorschau konnte nicht erzeugt werden:',e);}
+  }
+  if(generated)return generated;
   const first=selectedProjectPhoto(p)||(p.sketches||[])[0];
   if(!first)return '';
   try{
