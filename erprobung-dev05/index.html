@@ -516,7 +516,7 @@ async function saveCurrent(silent=false){current.updatedAt=new Date().toISOStrin
 function renderRecordStatusImage(project){
  const figure=$('#recordStatusFigure'),image=$('#recordStatusImage');
  const isBoard=cHas(project),hasConstruction=isBoard||project===cabinetProject;
- const confirmed=hasConstruction&&(!isBoard||project.statusImage?.view==='axonometric')?statusImageForProject(project):'';
+ const confirmed=hasConstruction&&(!isBoard||project.statusImage?.view==='board-assembly-v2')?statusImageForProject(project):'';
  const draft=isBoard&&boardShellProject===project?boardShellParts?.previewImage:'';
  const src=confirmed||draft;
  figure.hidden=!hasConstruction;
@@ -554,14 +554,15 @@ async function boardStatusImage(c,computed=constructionCompute(c)){
  const {render}=await import('./core/renderer.mjs');
  const width=360,height=260,canvas=document.createElement('canvas');
  canvas.width=width;canvas.height=height;
- const picture=render({parts},{width,height,view:'axonometric'});
+ const view=parts.some(part=>part.origin[2]<0)?'underside':'axonometric';
+ const picture=render({parts},{width,height,view});
  canvas.getContext('2d').putImageData(new ImageData(picture.pixels,width,height),0,0);
  return canvas.toDataURL('image/png');
 }
 async function projectPreview(p){
   const generated=statusImageForProject(p);
   if(cHas(p)){
-    if(generated&&p.statusImage.view==='axonometric')return generated;
+    if(generated&&p.statusImage.view==='board-assembly-v2')return generated;
     try{
       const draft=await boardStatusImage(p.construction);
       if(validStatusImage(draft))return draft;
@@ -1630,6 +1631,16 @@ function cClean(key,value){
  if(!cText(value))throw Error('Ungültiger Text: '+key);return value.trim();
 }
 function cCleanRecord(group,value){if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Bauteilangaben fehlen.');const out={};for(const [k,v]of Object.entries(value)){if(!C_PATHS[group].includes(k))throw Error('Unbekannte Angabe: '+k);out[k]=cClean(k,v);}return out;}
+function normalizeBattenEdges(c){
+ const changes=[];
+ for(const part of c.parts){
+  if(part.type!=='sliding_batten'||!['front','back'].includes(part.edge))continue;
+  const before=part.edge;
+  part.edge=before==='front'?'left':'right';
+  changes.push({target:part.id,field:'edge',before,after:part.edge});
+ }
+ return changes;
+}
 function constructionValidate(input){
  if(!input||input.schemaVersion!==1||!Object.hasOwn(CONSTRUCTION_FAMILIES,input.family)||!Number.isSafeInteger(input.revision)||input.revision<0)throw Error('Unbekannter Konstruktionsstand.');
  const c=cCopy(input);if(!c.base||c.base.id!=='base')throw Error('Grundkörper fehlt.');
@@ -1642,11 +1653,17 @@ function constructionValidate(input){
  }
  const ids=['base',...c.parts.map(x=>x.id),...c.operations.map(x=>x.id),...c.accessories.map(x=>x.id)];if(new Set(ids).size!==ids.length)throw Error('Kennungen müssen eindeutig sein.');
  if(!Array.isArray(c.history)||!Array.isArray(c.questions))throw Error('Änderungsverlauf fehlt.');
+ const changes=normalizeBattenEdges(c);
+ if(changes.length){
+  c.revision++;
+  c.confirmedRevision=null;
+  c.history=[...c.history,{revision:c.revision,source:'migration',text:'Gratleisten von vorn nach hinten ausrichten; seitliche Bezugskanten übernommen.',changes}].slice(-50);
+ }
  return c;
 }
 function constructionSignature(input){const c=constructionValidate(input);return JSON.stringify({family:c.family,title:c.title,base:c.base,parts:c.parts,operations:c.operations,accessories:c.accessories,questions:c.questions,viewScale:c.viewScale||'auto',deferred:c.deferred||[]});}
 function constructionApply(input,commands,{source='form',text='',expectedRevision=input?.revision}={}){
- const c=constructionValidate(input);if(c.revision!==expectedRevision)throw Error('Der Konstruktionsstand wurde inzwischen geändert. Bitte die Änderung am aktuellen Stand erneut besprechen.');
+ const c=constructionValidate(input);if(input.revision!==expectedRevision)throw Error('Der Konstruktionsstand wurde inzwischen geändert. Bitte die Änderung am aktuellen Stand erneut besprechen.');
  if(!Array.isArray(commands)||commands.length>60)throw Error('Ungültiger Änderungsauftrag.');
  const before=constructionSignature(c),changes=[];
  for(const command of commands){
@@ -1670,6 +1687,7 @@ function constructionApply(input,commands,{source='form',text='',expectedRevisio
   else throw Error('Nicht unterstützter Änderungsauftrag.');
  }
  const finalShape=c.base.shape||'rectangle';for(const cmd of commands.filter(cmd=>cmd.action==='set_base')){if(['triangle','rhombus','trapezoid'].includes(finalShape)&&('length' in cmd.values||'width' in cmd.values))throw Error('Bei dieser Grundform werden Länge und Breite berechnet. Bitte die bestimmenden Kantenmaße ändern.');if(finalShape==='trapezoid'&&['shapeHeight','shapeOffset','shapeAlignment'].some(key=>key in cmd.values))throw Error('Beim Trapez sind die eingegebenen Kanten A, B, C und D maßgebend. Höhe und Versatz sind keine Ersatzmaße für fehlende Kanten.');if(finalShape==='square'&&'width' in cmd.values)throw Error('Die Quadratbreite ergibt sich aus der Seitenlänge.');}
+ changes.push(...normalizeBattenEdges(c));
  constructionValidate(c);
  if(before!==constructionSignature(c)){
   c.revision++;c.confirmedRevision=null;
@@ -1772,7 +1790,7 @@ function constructionMachining(m,tools,P){
 
 function constructionToDrawing(input){
  const c=constructionValidate(input),b=boardResolvedBase(c);
- const p={kind:'board-assembly-v1',baseConstruction:b.stock==='laminated'?'edge-glued':'',length:b.length,width:b.width,thickness:b.thickness,grain:b.grain,basis:'tip',edgeChamfer:0,viewScale:c.viewScale||'auto',machine:'',attachments:(boardUsesContour(c)?[]:c.parts).map(a=>({id:a.id,name:a.name||C_PART_TYPES[a.type],kind:a.type,edge:a.edge||'',cross:a.cross,height:a.height,battenLength:a.runLength,edgeDistance:a.edgeDistance,endInset:a.endInset,entrySide:a.entrySide||'',mount:a.mount||'',direction:a.direction||'',span:a.span||'',joint:a.joint||'',tenonWidth:a.tenonWidth,wedgeMode:a.wedgeMode||'',dowelLength:a.dowelLength,panelInsertion:a.panelInsertion,biscuitSize:a.biscuitSize||'',endShape:a.endShape||'none',endSize:a.endSize,endPlane:a.endPlane||(a.type==='end_strip'?'plan':'elevation')}))};
+ const p={kind:'board-assembly-v1',battenFrontToBack:true,baseConstruction:b.stock==='laminated'?'edge-glued':'',length:b.length,width:b.width,thickness:b.thickness,grain:b.grain,basis:'tip',edgeChamfer:0,viewScale:c.viewScale||'auto',machine:'',attachments:(boardUsesContour(c)?[]:c.parts).map(a=>({id:a.id,name:a.name||C_PART_TYPES[a.type],kind:a.type,edge:a.edge||'',cross:a.cross,height:a.height,battenLength:a.runLength,edgeDistance:a.edgeDistance,endInset:a.endInset,entrySide:a.entrySide||'',mount:a.mount||'',direction:a.direction||'',span:a.span||'',joint:a.joint||'',tenonWidth:a.tenonWidth,wedgeMode:a.wedgeMode||'',dowelLength:a.dowelLength,panelInsertion:a.panelInsertion,biscuitSize:a.biscuitSize||'',endShape:a.endShape||'none',endSize:a.endSize,endPlane:a.endPlane||(a.type==='end_strip'?'plan':'elevation')}))};
  for(const op of c.operations.filter(o=>o.type==='end')){const a=p.attachments.find(a=>a.id===op.target);if(a){a.endShape=op.treatment==='round'?'round':'chamfer';a.endSize=op.value;a.endPlane='elevation';}}
  p.layoutReview=assemblyLayoutSignature(p);return p;
 }
@@ -1808,9 +1826,9 @@ function constructionComputeRect(input){
   if(!Object.hasOwn(C_PART_TYPES,a.type)){errors.push(name+': Bauteilart ist nicht unterstützt.');continue;}
   for(const [key,label]of [['edge','Bezugskante'],['cross','Querdicke / Breite'],['height','Höhe / Dicke']])if(key==='edge'?!a[key]:!cKnown(a[key]))ask(a.id+'-'+key,name+': '+label+' festlegen.');
   if(a.type==='sliding_batten'){
-   if(!cKnown(a.runLength))ask(a.id+'-runLength',name+': Wie lang ist die Leiste quer zur Brettfaser?');
-   if(a.endInset===null||a.endInset===undefined)ask(a.id+'-endInset',name+': Abstand des Leistenanfangs ab vorn bzw. links festlegen; 0 ist möglich.');
-   const run=b.grain==='length'?b.width:b.length;if(cKnown(a.runLength)&&a.endInset>0&&a.endInset+a.runLength<run&&!a.entrySide)ask(a.id+'-entrySide',name+': Zu welcher Seite wird die Gratnut zum Einschieben geöffnet?');
+   if(!cKnown(a.runLength))ask(a.id+'-runLength',name+': Wie lang ist die Gratleiste von vorn nach hinten?');
+   if(a.endInset===null||a.endInset===undefined)ask(a.id+'-endInset',name+': Abstand des Leistenanfangs ab Vorderkante festlegen; 0 ist möglich.');
+   const run=b.width;if(cKnown(a.runLength)&&a.endInset>0&&a.endInset+a.runLength<run&&!a.entrySide)ask(a.id+'-entrySide',name+': Zu welcher Seite wird die Gratnut zum Einschieben geöffnet?');
    notes.push(name+': Grattiefe = Brettdicke / 3; Gratwinkel 75°; Gratbreite = Leistendicke.');
   }
   if(a.type==='end_strip'&&!a.wedgeMode)ask(a.id+'-wedgeMode',name+': Zapfen ohne Keile, mit seitlichen Keilen oder eingesägten Keilen sichern?');
@@ -1903,7 +1921,7 @@ function constructionComputeRect(input){
    steps.push('Längskanten nach Leimherstellerangaben verleimen, eben ausrichten und gleichmäßig pressen. Offene Zeit und Presszeit einhalten. Nach Aushärtung auf die festgelegten Endmaße bearbeiten.');
   }else steps.push('Das Einzelbrett auf die festgelegten Endmaße bearbeiten.');
  }
- for(const a of c.parts)steps.push((a.name||C_PART_TYPES[a.type])+': Maße und Lage aus dem gemeinsamen Stand übernehmen. '+(a.type==='sliding_batten'?'Gratverbindung quer zur Brettfaser nach D/3 und 75° herstellen; Holzbewegung ermöglichen.':a.type==='end_strip'?'Nut/Feder und mittleren Zapfen nach D/3 herstellen; Feder außerhalb des Zapfens leimfrei lassen.':'Gewählte Verbindung und Richtung des Überstands beachten.'));
+ for(const a of c.parts)steps.push((a.name||C_PART_TYPES[a.type])+': Maße und Lage aus dem gemeinsamen Stand übernehmen. '+(a.type==='sliding_batten'?'Gratverbindung von vorn nach hinten nach D/3 und 75° herstellen; Holzbewegung berücksichtigen.':a.type==='end_strip'?'Nut/Feder und mittleren Zapfen nach D/3 herstellen; Feder außerhalb des Zapfens leimfrei lassen.':'Gewählte Verbindung und Richtung des Überstands beachten.'));
  for(const op of c.operations.map(raw=>operations.find(o=>o.id===raw.id)||raw)){if(op.type==='edge'){const edge=op.treatment==='chamfer'?'mit '+cShort(op.value)+' mm × 45° fasen':op.treatment==='round'?'mit R '+cShort(op.value)+' mm runden':op.treatment==='break'?'brechen':'unbearbeitet lassen';steps.push((op.target==='*'?'Freie Kanten aller Holzbauteile':'Freie Kanten am zugeordneten Bauteil')+' '+edge+'. Anschlussflächen und Passungen ausnehmen.');}if(op.type==='bore')steps.push('Sacklöcher nach den festgelegten Mittelpunkten mit Ø '+cShort(op.diameter)+' mm und '+cShort(op.depth)+' mm Tiefe herstellen; Tiefenanschlag einstellen.');if(op.type==='groove')steps.push('Die festgelegte Nut '+cShort(op.width)+' × '+cShort(op.depth)+' mm an der zugeordneten Innenseite herstellen; Höhenlage '+cShort(op.offset)+' mm ab Gratschulter.');}
  const ready=geometryReady&&!errors.length&&!uniqueQuestions.length;
  return {construction:c,model,geometryReady,ready,errors:[...new Set(errors)],warnings:[...new Set(warnings)],questions:uniqueQuestions,notes,parts,steps,operations,accessories};
@@ -2408,11 +2426,11 @@ function assemblyComponentPlanPath(m,g,tools,c=0,cls=''){
 }
 
 function assemblyBuildBatten(a,{p,body,buildJoint,f}){
- const errors=[],pending=[],lengthwise=p.grain==='length',across=lengthwise?body.length:body.width,run=lengthwise?body.width:body.length;
- if(!p.grain||!a.edge||[a.cross,a.height,a.gratWidth,a.edgeDistance,a.battenLength,a.endInset].some(v=>v===null))return {errors,pending,unresolved:true};
+ const errors=[],pending=[],lengthwise=p.battenFrontToBack||p.grain==='length',across=lengthwise?body.length:body.width,run=lengthwise?body.width:body.length;
+ if((!p.battenFrontToBack&&!p.grain)||!a.edge||[a.cross,a.height,a.gratWidth,a.edgeDistance,a.battenLength,a.endInset].some(v=>v===null))return {errors,pending,unresolved:true};
  const model=buildJoint({kind:'sliding-batten-v1',width:run,thickness:p.thickness,battenThickness:a.cross,battenHeight:a.height,gratWidth:a.gratWidth,edgeDistance:a.edgeDistance});
  errors.push(...model.errors.map(s=>a.name+': '+s));
- if(a.endInset<0||a.battenLength<=0||a.endInset+a.battenLength>run)errors.push(a.name+': Länge und Anfangsabstand müssen innerhalb der Brettfläche quer zur Faser liegen.');
+ if(a.endInset<0||a.battenLength<=0||a.endInset+a.battenLength>run)errors.push(a.name+': Länge und Anfangsabstand müssen innerhalb der Brettfläche liegen.');
  if(across-a.edgeDistance-a.gratWidth<50)errors.push(a.name+': Auch zur gegenüberliegenden Brettschulter müssen mindestens 50 mm ab Nutbegrenzung verbleiben.');
  if(errors.length)return {errors,pending,unresolved:true};
  const fromLow=['left','front'].includes(a.edge),center=(lengthwise?body.x:body.y)+(fromLow?a.edgeDistance+a.gratWidth/2:across-a.edgeDistance-a.gratWidth/2),projection=a.height-model.grooveDepth;
@@ -2420,7 +2438,7 @@ function assemblyBuildBatten(a,{p,body,buildJoint,f}){
  const c={id:'batten-'+a.id,child:a.id,edge:a.edge,center,lengthwise,model,depth:model.grooveDepth,neck:model.neck,gratWidth:a.gratWidth,length:a.battenLength,endInset:a.endInset,edgeDistance:a.edgeDistance,projection,cross:a.cross,height:a.height};
  c.entryResolved=!!a.entrySide||a.endInset===0||Math.abs(a.endInset+a.battenLength-run)<1e-6;c.slotStart=a.entrySide==='start'?0:a.endInset;c.slotEnd=a.entrySide==='end'?run:a.endInset+a.battenLength;
  if(!c.entryResolved)pending.push(a.name+': Einschubseite der beidseitig zurückgesetzten Gratleiste wählen; Gratnut muss an einer Seite offen sein.');
- c.notes=[a.name+': quer zur Faser unter dem Grundbrett; Nutbezug '+({left:'links',right:'rechts',front:'vorn',back:'hinten'}[a.edge])+', '+f(a.edgeDistance)+' mm ab Nutbegrenzung zur Brettkante / Brettschulter.',a.name+': Länge '+f(a.battenLength)+' mm, Anfangsabstand '+f(a.endInset)+' mm ab '+(lengthwise?'vorn':'links')+'; Querschnitt '+f(a.cross)+' × '+f(a.height)+' mm einschließlich Grat.',a.name+': Nuttiefe D/3 = '+f(c.depth)+' mm; 75° zur Brettfläche; maximale Gratbreite '+f(a.gratWidth)+' mm, Hals '+f(c.neck)+' mm.',a.name+': '+f(projection)+' mm unter der Brettfläche. Querbewegung des Grundbretts ermöglichen.'];
+ c.notes=[a.name+(p.battenFrontToBack?': von vorn nach hinten unter dem Grundbrett; Nutbezug ':': quer zur Faser unter dem Grundbrett; Nutbezug ')+({left:'links',right:'rechts',front:'vorn',back:'hinten'}[a.edge])+', '+f(a.edgeDistance)+' mm ab Nutbegrenzung zur Brettkante / Brettschulter.',a.name+': Länge '+f(a.battenLength)+' mm, Anfangsabstand '+f(a.endInset)+' mm ab '+(lengthwise?'vorn':'links')+'; Querschnitt '+f(a.cross)+' × '+f(a.height)+' mm einschließlich Grat.',a.name+': Nuttiefe D/3 = '+f(c.depth)+' mm; 75° zur Brettfläche; maximale Gratbreite '+f(a.gratWidth)+' mm, Hals '+f(c.neck)+' mm.',a.name+': '+f(projection)+' mm unter der Brettfläche. Querbewegung des Grundbretts ermöglichen.'];
  c.notes.push(a.name+': '+(a.entrySide?'Gratnut zum Einschieben bis '+(a.entrySide==='start'?(lengthwise?'vorn':'links'):(lengthwise?'hinten':'rechts'))+' geöffnet.':c.entryResolved?'Einschub über das offene Nutende möglich.':'Einschubseite noch offen.'));
  pending.push(...model.pending.map(s=>a.name+': '+s));return {g,c,errors,pending,unresolved:false};
 }
@@ -2587,7 +2605,7 @@ function mergeAssemblyProposal(input,proposal){
  return {params:p,notes,changed:before!==assemblySignature(p)};
 }
 function buildBoardAssembly(input,{drawingNumber,drawingFormat,buildJoint,biscuitProfiles={}}){
- const f=drawingFormat,errors=[],pending=[],p={kind:ASSEMBLY_KIND,viewScale:String(input?.viewScale??'auto'),baseConstruction:input?.baseConstruction||'',layoutReview:input?.layoutReview||'',grain:input?.grain||'',basis:input?.basis||'',machine:input?.machine||''};
+ const f=drawingFormat,errors=[],pending=[],p={kind:ASSEMBLY_KIND,battenFrontToBack:input?.battenFrontToBack===true,viewScale:String(input?.viewScale??'auto'),baseConstruction:input?.baseConstruction||'',layoutReview:input?.layoutReview||'',grain:input?.grain||'',basis:input?.basis||'',machine:input?.machine||''};
  if(!Object.hasOwn(DRAWING_SCALES,p.viewScale))errors.push('Maßstab der Gesamtansichten wählen.');
  if(!['','edge-glued'].includes(p.baseConstruction))errors.push('Unbekannte Brett-Grundkonstruktion.');
  for(const[k,label]of ASSEMBLY_FIELDS){p[k]=drawingNumber(input?.[k]);if(!Number.isFinite(p[k])||p[k]<=0||p[k]>2000)errors.push(label+': Wert größer 0 und höchstens 2000 mm eingeben.');}
@@ -2611,7 +2629,7 @@ function buildBoardAssembly(input,{drawingNumber,drawingFormat,buildJoint,biscui
    const n=k==='wedgeLength'&&v.wedgeMode==='side'?assemblyN(a.cross)*2/3:assemblyN(a[k]);v[k]=n;
    if(n!==null&&(!Number.isFinite(n)||n<=0||n>500))errors.push(v.name+': '+({cross:'Leistenbreite / Querdicke',height:'Leistendicke / Höhe',projection:'Überstand',tenonWidth:'Zapfenbreite',dowelLength:'Dübellänge',panelInsertion:'Dübeleinstand ins Grundbrett',wedgeLength:'Keil-/Aufweitungslänge',sawInset:'Schlitzabstand',sawKerf:'Sägeschnittbreite'}[k])+' muss größer 0 und höchstens 500 mm sein.');
   }
-  if(v.kind==='sliding_batten'){v.entrySide=a.entrySide||'';if(v.entrySide&&!['start','end'].includes(v.entrySide))errors.push(v.name+': Einschubseite ungültig.');v.direction='below';v.span='custom';v.joint='sliding-batten-v1';for(const key of ['gratWidth','edgeDistance','battenLength','endInset']){v[key]=key==='gratWidth'?v.cross:assemblyN(a[key]);if(v[key]===null)pending.push(v.name+': '+({gratWidth:'Maximale Gratbreite',edgeDistance:'Abstand ab Nutbegrenzung',battenLength:'Leistenlänge',endInset:'Anfangsabstand der Leiste'}[key])+' fehlt.');else if(!Number.isFinite(v[key])||v[key]<0||key!=='endInset'&&v[key]===0)errors.push(v.name+': ungültiger Wert für '+key+'.');}const allowed=p.grain==='length'?['left','right']:p.grain==='width'?['front','back']:[];if(v.edge&&p.grain&&!allowed.includes(v.edge))errors.push(v.name+': Bezugskante muss quer zur Faserrichtung liegen.');if(v.endShape!=='none'&&v.endPlane!=='elevation')errors.push(v.name+': Gratleisten-Endbearbeitung ist nur in der Höhenansicht vorgesehen; das Gratprofil bleibt erhalten.');}
+  if(v.kind==='sliding_batten'){v.entrySide=a.entrySide||'';if(v.entrySide&&!['start','end'].includes(v.entrySide))errors.push(v.name+': Einschubseite ungültig.');v.direction='below';v.span='custom';v.joint='sliding-batten-v1';for(const key of ['gratWidth','edgeDistance','battenLength','endInset']){v[key]=key==='gratWidth'?v.cross:assemblyN(a[key]);if(v[key]===null)pending.push(v.name+': '+({gratWidth:'Maximale Gratbreite',edgeDistance:'Abstand ab Nutbegrenzung',battenLength:'Leistenlänge',endInset:'Anfangsabstand der Leiste'}[key])+' fehlt.');else if(!Number.isFinite(v[key])||v[key]<0||key!=='endInset'&&v[key]===0)errors.push(v.name+': ungültiger Wert für '+key+'.');}const allowed=p.battenFrontToBack||p.grain==='length'?['left','right']:p.grain==='width'?['front','back']:[];if(v.edge&&(p.battenFrontToBack||p.grain)&&!allowed.includes(v.edge))errors.push(v.name+(p.battenFrontToBack?': Linke oder rechte Bezugskante wählen.':': Bezugskante muss quer zur Faserrichtung liegen.'));if(v.endShape!=='none'&&v.endPlane!=='elevation')errors.push(v.name+': Gratleisten-Endbearbeitung ist nur in der Höhenansicht vorgesehen; das Gratprofil bleibt erhalten.');}
   if(v.cross===null)pending.push(v.name+': Breite quer zur Anschlusskante fehlt.');
   if(v.height===null)pending.push(v.name+': Dicke/Höhe fehlt.');
   if(v.kind==='end_strip'){
@@ -2808,8 +2826,8 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
   const es=scale,Z=z=>frontTop+(z1-z)*es,SX=z=>sideX+(z-z0)*es;
   let front='<g data-view="front" data-scale="'+n(es)+'" data-origin-x="24" data-origin-y="'+n(frontTop)+'">'+text(24,frontTop-4,'VORDERANSICHT · M 1:'+denominator,'bold');
   let side='<g data-view="side" data-scale="'+n(es)+'" data-origin-x="'+n(sideX)+'" data-origin-y="58" data-projection="folded-depth">'+text(sideX,48,'SEITENANSICHT','bold')+text(sideX,52,'VON LINKS · M 1:'+denominator,'small');
-  for(const g of [...known].sort((a,b)=>b.y-a.y))front+=g.kind==='sliding_batten'&&p.grain==='length'?assemblyBattenSection(g,m.battenConnections.find(c=>c.child===g.id),svgTools(),{view:'front',X,Z}):['front','back'].includes(g.edge)&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).plane==='elevation'&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).shape!=='none'?assemblyRailElevation(m,g,svgTools(),{view:'front',X,Z}):rect(X(g.x),Z(g.z+g.thickness),g.length*es,g.thickness*es);
-  for(const g of [...known].sort((a,b)=>b.x-a.x))side+=g.kind==='sliding_batten'&&p.grain==='width'?assemblyBattenSection(g,m.battenConnections.find(c=>c.child===g.id),svgTools(),{view:'side',SX,Y}):['left','right'].includes(g.edge)&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).plane==='elevation'&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).shape!=='none'?assemblyRailElevation(m,g,svgTools(),{view:'side',SX,Y}):rect(SX(g.z),Y(g.y+g.width),g.thickness*es,g.width*es);
+  for(const g of [...known].sort((a,b)=>b.y-a.y))front+=g.kind==='sliding_batten'&&(p.battenFrontToBack||p.grain==='length')?assemblyBattenSection(g,m.battenConnections.find(c=>c.child===g.id),svgTools(),{view:'front',X,Z}):['front','back'].includes(g.edge)&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).plane==='elevation'&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).shape!=='none'?assemblyRailElevation(m,g,svgTools(),{view:'front',X,Z}):rect(X(g.x),Z(g.z+g.thickness),g.length*es,g.thickness*es);
+  for(const g of [...known].sort((a,b)=>b.x-a.x))side+=g.kind==='sliding_batten'&&!p.battenFrontToBack&&p.grain==='width'?assemblyBattenSection(g,m.battenConnections.find(c=>c.child===g.id),svgTools(),{view:'side',SX,Y}):['left','right'].includes(g.edge)&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).plane==='elevation'&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).shape!=='none'?assemblyRailElevation(m,g,svgTools(),{view:'side',SX,Y}):rect(SX(g.z),Y(g.y+g.width),g.thickness*es,g.width*es);
   front+=assemblyFinishingSvg(m,svgTools(),{view:'front',X,Z});side+=assemblyFinishingSvg(m,svgTools(),{view:'side',SX,Y});
   for(const c of m.connections){
    const a=p.attachments.find(a=>a.id===c.child),F=p.thickness/3;
@@ -4320,8 +4338,8 @@ async function cPersist(project=current){
  const snapshot=JSON.parse(JSON.stringify(project)),key=project.id;
  const next=(cSaveQueues.get(key)||Promise.resolve()).catch(()=>{}).then(async()=>{
   const c=snapshot.construction;
-  if(c&&c.confirmedRevision===c.revision&&(snapshot.statusImage?.view!=='axonometric'||!statusImageForProject(snapshot))){
-   try{const dataUrl=await boardStatusImage(c);if(validStatusImage(dataUrl)){snapshot.statusImage={revision:c.revision,dataUrl,view:'axonometric'};}}catch(e){console.warn('Brett-Statusbild:',e);}
+  if(c&&c.confirmedRevision===c.revision&&(snapshot.statusImage?.view!=='board-assembly-v2'||!statusImageForProject(snapshot))){
+   try{const dataUrl=await boardStatusImage(c);if(validStatusImage(dataUrl)){snapshot.statusImage={revision:c.revision,dataUrl,view:'board-assembly-v2'};}}catch(e){console.warn('Brett-Statusbild:',e);}
   }
   if(!statusImageForProject(snapshot)&&snapshot.construction?.confirmedRevision===null&&project.statusImage?.revision<snapshot.construction.revision&&validStatusImage(project.statusImage.dataUrl))snapshot.statusImage=project.statusImage;
   await dbPutProject(snapshot);
@@ -4378,8 +4396,8 @@ function cRender(){
  $('#cPdf').onclick=cDownloadPdf;
 }
 function cPartHtml(p){const f=(k,l,opts={})=>cInput(k,l,p[k],{part:p.id,...opts});const isBatten=p.type==='sliding_batten';
- return '<section class="card"><h4>'+esc(p.name||C_PART_TYPES[p.type])+'</h4><div class="wdFields">'+f('name','Bezeichnung')+f('edge','Bezugskante',{options:C_EDGES})+f('cross',isBatten?'Querdicke der Gratleiste (mm)':p.type==='end_strip'?'Hirnleistenbreite ab Schulter (mm)':'Leistenbreite auf der Fläche (mm)')+f('height',isBatten?'Gesamthöhe einschließlich Grat (mm)':p.type==='end_strip'?'Hirnleistendicke (mm)':'Überstand (mm)')+
- (isBatten?f('runLength','Länge entlang der Leiste (mm)')+f('edgeDistance','Nutbegrenzung bis Bezugskante (mm)')+f('endInset','Anfangsabstand ab vorn/links (mm)')+f('entrySide','Gratnut zum Einschieben öffnen',{options:{start:'zum Anfang · vorn/links',end:'zum Ende · hinten/rechts'}}):p.type==='end_strip'?f('tenonWidth','Mittlerer Zapfen: Breite (mm)')+f('wedgeMode','Zapfensicherung',{options:{plain:'Ohne Keile',side:'Zwei seitliche Keile',sawn:'Eingesägte Keile · weitere Details nötig'}}):f('direction','Überstand',{options:{above:'nach oben',below:'nach unten'}})+f('span','Leistenlänge folgt',{options:{body:'Brettfläche',overall:'Gesamter Kante'}})+f('joint','Positionierung',{options:{glue:'Stumpf verleimt','round-6':'Runddübel Ø 6 mm und verleimt',biscuit:'Flachdübel und verleimt'}})+(p.joint==='round-6'?f('dowelLength','Dübellänge (mm)')+f('panelInsertion','Einstand ins Grundbrett (mm)'):p.joint==='biscuit'?f('biscuitSize','Flachdübelgröße',{options:{0:'0',10:'10',20:'20'}}):''))+'</div><p class="hint">'+(isBatten?'Gratgeometrie wird aus Brettdicke/3, 75° und Leistendicke berechnet.':'Bekannte Anschlussregeln werden wiederverwendet.')+'</p><button class="ghost" data-c-remove-part="'+p.id+'">Dieses Bauteil entfernen</button></section>';
+ return '<section class="card"><h4>'+esc(p.name||C_PART_TYPES[p.type])+'</h4><div class="wdFields">'+f('name','Bezeichnung')+f('edge',isBatten?'Seitliche Bezugskante':'Bezugskante',{options:isBatten?{left:C_EDGES.left,right:C_EDGES.right}:C_EDGES})+f('cross',isBatten?'Querdicke der Gratleiste (mm)':p.type==='end_strip'?'Hirnleistenbreite ab Schulter (mm)':'Leistenbreite auf der Fläche (mm)')+f('height',isBatten?'Gesamthöhe einschließlich Grat (mm)':p.type==='end_strip'?'Hirnleistendicke (mm)':'Überstand (mm)')+
+ (isBatten?f('runLength','Leistenlänge von vorn nach hinten (mm)')+f('edgeDistance','Seitlicher Abstand ab Nutbegrenzung (mind. 50 mm)')+f('endInset','Anfangsabstand ab Vorderkante (mm)')+f('entrySide','Gratnut zum Einschieben öffnen',{options:{start:'nach vorn',end:'nach hinten'}}):p.type==='end_strip'?f('tenonWidth','Mittlerer Zapfen: Breite (mm)')+f('wedgeMode','Zapfensicherung',{options:{plain:'Ohne Keile',side:'Zwei seitliche Keile',sawn:'Eingesägte Keile · weitere Details nötig'}}):f('direction','Überstand',{options:{above:'nach oben',below:'nach unten'}})+f('span','Leistenlänge folgt',{options:{body:'Brettfläche',overall:'Gesamter Kante'}})+f('joint','Positionierung',{options:{glue:'Stumpf verleimt','round-6':'Runddübel Ø 6 mm und verleimt',biscuit:'Flachdübel und verleimt'}})+(p.joint==='round-6'?f('dowelLength','Dübellänge (mm)')+f('panelInsertion','Einstand ins Grundbrett (mm)'):p.joint==='biscuit'?f('biscuitSize','Flachdübelgröße',{options:{0:'0',10:'10',20:'20'}}):''))+'</div><p class="hint">'+(isBatten?'Die Gratleiste läuft von vorn nach hinten. Seitlich bleiben mindestens 50 mm ab Nutbegrenzung. Gratgeometrie aus Brettdicke/3, 75° und Leistendicke.':'Bekannte Anschlussregeln werden wiederverwendet.')+'</p><button class="ghost" data-c-remove-part="'+p.id+'">Dieses Bauteil entfernen</button></section>';
 }
 function cOperationHtml(op,c){
  if(op.type==='circular_cut'){
@@ -4999,7 +5017,7 @@ async function openBoardShell(project,initial='talk'){
  boardShellProject=project;boardShellParts={summary,status,preview,output};
  try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,preview,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:o.geometryReady,material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
  refreshBoardShell();}catch(e){restoreBoardShell();throw e;}
- if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='axonometric'||!statusImageForProject(project)))await cPersist(project);
+ if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v2'||!statusImageForProject(project)))await cPersist(project);
 }
 
 async function openClassicalCabinet(project=null){
