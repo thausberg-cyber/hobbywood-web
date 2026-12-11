@@ -1,11 +1,10 @@
-import {sockelModel,plinthPreviewParts,sockelPages} from './panel-plinth.mjs';
+import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs';
 
 export const cabinetPlinthDefaults=Object.freeze({
  height:100,inset:10,rearInset:20,thickness:19,blockWidth:45,blockDepth:35,blockHeight:20,blockChamfer:3,clearance:0.5,
  blockMaterial:'Buche',frontCount:1,rearCount:1,frontSize:'10',rearSize:'20'
 });
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
-const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
 export function cabinetPlinth(input){
  if(!input.plinth)return null;
@@ -57,21 +56,4 @@ export function cabinetPlinthProposal(state,message){
    {label:'Umlaufender Rücksprung (mm)',before:old?.inset,after:next.inset},
    {label:'Gesamthöhe Korpus mit Sockel (mm)',before:base.height+(old?.height||0),after:totalHeight}
   ]}};
-}
-
-export function cabinetPlinthPages(input,plinth,title){
- const {model,totalHeight}=plinth,{width,height,depth}=input,{width:w,height:h,depth:d}=model.p;
- const s=Math.min(0.5,98/width,98/depth,130/totalHeight);
- const rect=(x,y,b,c)=>`<rect x="${x}" y="${y}" width="${b*s}" height="${c*s}"/>`;
- const text=(x,y,value)=>`<text x="${x}" y="${y}">${escape(value)}</text>`;
- const front=28,side=165,top=39,bottom=top+height*s;
- const page=`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><style>text{font:4px Arial;fill:#222}rect{stroke:#222;stroke-width:.4;fill:none}</style><rect x="6" y="6" width="285" height="198"/>
- ${text(12,15,title)}${text(12,23,'Korpus mit Plattensockel · Gesamtansicht (Planungsentwurf)')}
- ${text(front,34,'Vorderansicht')}${text(side,34,'Seitenansicht von links')}
- ${rect(front,top,width,height)}${rect(front+plinth.inset*s,bottom,w,h)}
- ${rect(side,top,depth,height)}${rect(side+plinth.inset*s,bottom,d,h)}
- ${text(12,180,'Korpus B × H × T: '+[width,height,depth].map(de).join(' × ')+' mm · Sockel: '+[w,h,d].map(de).join(' × ')+' mm')}
- ${text(12,188,'Gesamthöhe: '+de(totalHeight)+' mm · Rücksprung umlaufend: '+de(plinth.inset)+' mm')}
- ${text(12,197,'Übersicht · Sockelbearbeitungen siehe Detailblätter · Maßangaben sind maßgebend.')}</svg>`;
- return [page,...sockelPages(model,{title:title+' · Plattensockel',status:'Planungsentwurf'})];
 }

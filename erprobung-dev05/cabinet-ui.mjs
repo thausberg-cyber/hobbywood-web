@@ -4,7 +4,8 @@ import {render} from './core/renderer.mjs?v=cabinet-front';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs';
-import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthPages,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs';
+import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=cabinet-drawing';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs';
 export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
@@ -118,23 +119,27 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  function present(result){
   output.replaceChildren();output.hidden=false;materialPane.replaceChildren();materialPane.hidden=false;
   const card=el('div',{class:'card'},[el('h3',{text:'Werkzeichnung · Planungsentwurf'}),el('p',{text:'Keine Fertigungsfreigabe. Bearbeitungen, Einschubwege und Passung prüfen.'})]);
-  const select=el('select',{'aria-label':'Ansicht der Werkzeichnung'});for(const [v,n] of [['cabinetFront','Schräg von vorne'],['front','Gerade von vorne'],['side','Rechts'],['top','Oben'],['back','Hinten'],['left','Links'],['bottom','Unten']])select.append(el('option',{value:v,text:n}));
+  const select=el('select',{'aria-label':'Blickrichtung der räumlichen Ansicht'});for(const [v,n] of [['cabinetFront','Schräg von vorne'],['front','Gerade von vorne'],['side','Rechts'],['top','Oben'],['back','Hinten'],['left','Links'],['bottom','Unten']])select.append(el('option',{value:v,text:n}));
   const canvas=el('canvas',{width:'760',height:'520',style:'width:100%;height:auto;max-width:760px'});
-  const draw=()=>{const image=render(result,{width:760,height:520,view:select.value});canvas.getContext('2d').putImageData(new ImageData(image.pixels,760,520),0,0);};select.onchange=draw;card.append(select,canvas);draw();
+  const draw=()=>{const image=render(result,{width:760,height:520,view:select.value});canvas.getContext('2d').putImageData(new ImageData(image.pixels,760,520),0,0);};select.onchange=draw;
   const svg=(data,alt)=>el('img',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data),alt,style:'width:100%'});
+  const plinth=cabinetPlinth(state.input);
+  const pages=cabinetDrawingPages(state.input,result,state.title||title(),plinth);
+  card.append(svg(pages[0],'Korpus · technische Vorderansicht und Seitenansicht'));
   if(state.input.corner==='Schwalbenschwanzzinken')try{card.append(svg(dovetailViewsSvg(result),'Schwalbenschwanz-Detail'));}catch(e){card.append(el('p',{text:e.message}));}
   const mitre=result.connectionChecks.find(q=>q.kind==='mitre');if(mitre)try{card.append(svg(mitreSectionSvg(mitre),'Gehrungsschnitt'));}catch(e){card.append(el('p',{text:e.message}));}
-  const plinth=cabinetPlinth(state.input);
   if(plinth){
-   const pages=cabinetPlinthPages(state.input,plinth,state.title||title());
    card.append(el('h3',{text:'Plattensockel · Gesamthöhe '+deNumber(plinth.totalHeight)+' mm'}),
-    ...pages.map((data,index)=>svg(data,'Plattensockel, Blatt '+(index+1))));
-   if(download){
-    const pdf=el('button',{class:'secondary',type:'button',text:'Korpus und Sockel als A4-PDF'});
-    pdf.onclick=async()=>{pdf.disabled=true;try{await download(pages);}catch(e){setStatus('PDF: '+e.message);}finally{pdf.disabled=false;}};
-    card.append(pdf);
-   }
+    ...pages.slice(1).map((data,index)=>svg(data,'Plattensockel · Detailblatt '+(index+1))));
   }
+  if(download){
+   const pdf=el('button',{class:'secondary',type:'button',text:plinth?'Korpus und Sockel als A4-PDF':'Korpuszeichnung als A4-PDF'});
+   pdf.onclick=async()=>{pdf.disabled=true;try{await download(pages);}catch(e){setStatus('PDF: '+e.message);}finally{pdf.disabled=false;}};
+   card.append(pdf);
+  }
+  const preview=el('details',{},[el('summary',{text:'Räumliche Ansicht'}),select,canvas]);
+  preview.addEventListener('toggle',()=>{if(preview.open)draw();});
+  card.append(preview);
   output.append(card);
   const cut=el('div',{class:'card'},[el('h3',{text:'Zuschnitt · Nennmaße in mm'})]),list=el('ul');for(const p of result.cutlist)list.append(el('li',{text:partName(p.name)+' · '+p.grainFirstDimensions.map(deNumber).join(' × ')}));  if(plinth)for(const p of plinth.model.parts)list.append(el('li',{text:p.quantity+' × '+p.name+' · '+[p.length,p.width,p.thickness].map(deNumber).join(' × ')+' mm · '+p.material}));
   cut.append(list);materialPane.append(cut);
