@@ -5,7 +5,7 @@ import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mj
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=cabinet-drawing';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=back-panel';
 export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};

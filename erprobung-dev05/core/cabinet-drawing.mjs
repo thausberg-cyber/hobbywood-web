@@ -40,9 +40,12 @@ export function cabinetDrawingPages(input,result,title,plinth=null){
   const {width:w,depth:d,height:h}=plinth.model.p;
   base=rect(front+plinth.origin[0]*s,bottom,w*s,h*s)+rect(side+(depth-plinth.origin[1]-d)*s,bottom,d*s,h*s);
  }
- const rearLine=side+(depth-input.backThickness)*s;
- const sideOutline=rect(side,top,depth*s,height*s)
-  +(input.backMode==='applied'?line(rearLine,top,rearLine,bottom):'');
+ let sideOutline=rect(side,top,depth*s,height*s);
+ if(input.backMode==='applied'){
+  const back=result.parts.find(part=>part.id==='back');
+  const rearLine=side+(depth-back.max[1])*s;
+  sideOutline+=line(rearLine,top,rearLine,bottom);
+ }
  const page=`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
  <style>text{font:4px Arial;fill:#222}rect,line{stroke:#222;stroke-width:.35;fill:none}clipPath rect,.interior rect{fill:white}.dim line{stroke-width:.2}</style>
  ${rect(6,6,285,198)}
