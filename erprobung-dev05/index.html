@@ -199,7 +199,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
   <div class="workspace">
     <aside class="side">
       <div class="eyebrow">Mein Projekt</div><h1 id="recordTitle">Projekt</h1><figure id="recordStatusFigure" hidden style="margin:0 0 12px">
-        <img id="recordStatusImage" alt="Darstellung der bestätigten Konstruktion" style="width:100%;max-width:360px;height:auto">
+        <img id="recordStatusImage" alt="Räumliche Vorschau der Konstruktion" style="width:100%;max-width:360px;height:auto">
         <figcaption id="recordStatusCaption" class="hint"></figcaption>
       </figure><p id="recordSummary"></p>
       <div class="card metaEditor"><strong>Projekt bearbeiten</strong><label class="field" for="projectTitleEdit">Titel</label><input id="projectTitleEdit" placeholder="z. B. Würzkiste"><label class="field" for="projectDescriptionEdit">Beschreibung</label><textarea id="projectDescriptionEdit" placeholder="Kurze Projektbeschreibung …"></textarea><button class="secondary" id="applyProjectMeta">Titel & Beschreibung übernehmen</button><div id="projectOrigin" class="hint"></div></div>
@@ -515,25 +515,47 @@ async function updateSaved(){try{const n=(await dbGetProjects()).length;const s=
 async function saveCurrent(silent=false){current.updatedAt=new Date().toISOString();current.title=current.reconstruction?.title||current.analysis?.object||current.title||'Unbenanntes Projekt';try{await dbPutProject(current);await updateSaved();if(!silent)alert('Projekt gespeichert.');return true}catch(e){console.error(e);alert('Projekt konnte nicht gespeichert werden. Bitte prüfe den freien Gerätespeicher und versuche es erneut.');return false}}
 function renderRecordStatusImage(project){
  const figure=$('#recordStatusFigure'),image=$('#recordStatusImage');
- const hasConstruction=cHas(project)||project===cabinetProject;
- const src=hasConstruction?statusImageForProject(project):'';
+ const isBoard=cHas(project),hasConstruction=isBoard||project===cabinetProject;
+ const confirmed=hasConstruction&&(!isBoard||project.statusImage?.view==='axonometric')?statusImageForProject(project):'';
+ const draft=isBoard&&boardShellProject===project?boardShellParts?.previewImage:'';
+ const src=confirmed||draft;
  figure.hidden=!hasConstruction;
  image.hidden=!src;
  if(src){if(image.getAttribute('src')!==src)image.src=src;}
  else image.removeAttribute('src');
- $('#recordStatusCaption').textContent=src
+ $('#recordStatusCaption').textContent=confirmed
   ? 'Statusbild · bestätigte Revision '+project.statusImage.revision
-  : 'Das Statusbild erscheint nach der ersten Bestätigung.';
+  : draft&&project.construction.confirmedRevision===project.construction.revision
+   ? 'Statusbild · bestätigte Revision '+project.construction.revision
+   : draft?'Statusbild · Entwurf · Revision '+project.construction.revision
+    : isBoard?'Die Vorschau erscheint, sobald die Brettmaße feststehen.':'Das Statusbild erscheint nach der ersten Bestätigung.';
 }
 function validStatusImage(value){return typeof value==='string'&&value.length<=1500000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);}
 function statusRevision(p){return p.classicalCabinet?.revision??p.construction?.confirmedRevision??null;}
 function statusImageForProject(p){const v=p.statusImage,r=statusRevision(p);return v&&Number.isSafeInteger(v.revision)&&v.revision>=0&&(v.revision===r||p.construction&&r===null&&v.revision<p.construction.revision)&&validStatusImage(v.dataUrl)?v.dataUrl:'';}
-async function boardStatusImage(c){
- const pages=constructionPages(c);if(!pages.length)return '';
- const img=new Image();const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(pages[0]);
- await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('Statusbild: Zeitlimit erreicht.')),5000);img.onload=()=>{clearTimeout(timeout);resolve();};img.onerror=()=>{clearTimeout(timeout);reject(Error('Statusbild konnte nicht erzeugt werden.'));};img.src=src;});
- const canvas=document.createElement('canvas');canvas.width=360;canvas.height=260;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,360,260);
- const w=img.naturalWidth,h=img.naturalHeight;if(!(w>0&&h>0))return '';const scale=Math.min(360/w,260/h);ctx.drawImage(img,(360-w*scale)/2,(260-h*scale)/2,w*scale,h*scale);
+function boardPreviewParts({construction,model,outline}){
+ const base=construction.base;
+ const material=/eiche/i.test(base.material||'')?'oak':'wood';
+ const part=(id,origin,points,thickness)=>({
+  id,origin,material,solid:{axis:'Z',uvAxes:['X','Y'],layers:[{low:0,high:thickness,cells:[points]}]}
+ });
+ if(outline){
+  return outline.ready&&base.thickness>0?[part('panel',[0,0,0],outline.points.map(({x,y})=>[x,y]),base.thickness)]:[];
+ }
+ const components=model?.ok?model.components:[
+  {id:'panel',x:0,y:0,z:0,length:base.length,width:base.width,thickness:base.thickness}
+ ];
+ return components.filter(g=>!g.unresolved&&[g.length,g.width,g.thickness].every(cKnown))
+  .map(g=>part(g.id,[g.x,g.y,g.z],[[0,0],[g.length,0],[g.length,g.width],[0,g.width]],g.thickness));
+}
+async function boardStatusImage(c,computed=constructionCompute(c)){
+ const parts=boardPreviewParts(computed);
+ if(!parts.length)return '';
+ const {render}=await import('./core/renderer.mjs');
+ const width=360,height=260,canvas=document.createElement('canvas');
+ canvas.width=width;canvas.height=height;
+ const picture=render({parts},{width,height,view:'axonometric'});
+ canvas.getContext('2d').putImageData(new ImageData(picture.pixels,width,height),0,0);
  return canvas.toDataURL('image/png');
 }
 async function projectPreview(p){
@@ -4290,8 +4312,8 @@ async function cPersist(project=current){
  const snapshot=JSON.parse(JSON.stringify(project)),key=project.id;
  const next=(cSaveQueues.get(key)||Promise.resolve()).catch(()=>{}).then(async()=>{
   const c=snapshot.construction;
-  if(c&&c.confirmedRevision===c.revision&&!statusImageForProject(snapshot)){
-   try{const dataUrl=await boardStatusImage(c);if(validStatusImage(dataUrl)){snapshot.statusImage={revision:c.revision,dataUrl};}}catch(e){console.warn('Brett-Statusbild:',e);}
+  if(c&&c.confirmedRevision===c.revision&&(snapshot.statusImage?.view!=='axonometric'||!statusImageForProject(snapshot))){
+   try{const dataUrl=await boardStatusImage(c);if(validStatusImage(dataUrl)){snapshot.statusImage={revision:c.revision,dataUrl,view:'axonometric'};}}catch(e){console.warn('Brett-Statusbild:',e);}
   }
   if(!statusImageForProject(snapshot)&&snapshot.construction?.confirmedRevision===null&&project.statusImage?.revision<snapshot.construction.revision&&validStatusImage(project.statusImage.dataUrl))snapshot.statusImage=project.statusImage;
   await dbPutProject(snapshot);
@@ -4935,7 +4957,20 @@ function refreshBoardShell(){
  const source=$('#cPreview');p.output.replaceChildren();
  if(source){const copy=source.cloneNode(true);copy.removeAttribute('id');copy.hidden=false;p.output.append(copy);}
  const pdf=document.createElement('button');pdf.textContent='A4-PDF herunterladen';pdf.className='secondary';pdf.disabled=!o.ready||c.confirmedRevision!==c.revision;pdf.onclick=cDownloadPdf;p.output.append(pdf);
- p.preview.replaceChildren();const image=source?.querySelector('img');if(image){const copy=image.cloneNode(true);copy.style.width='100%';copy.style.height='auto';p.preview.append(copy);}
+ if(p.previewRevision!==c.revision){
+  const project=current;
+  p.previewRevision=c.revision;p.previewImage='';
+  p.preview.textContent='Vorschau erscheint, sobald die Brettmaße feststehen.';
+  renderRecordStatusImage(project);
+  boardStatusImage(c,o).then(src=>{
+   if(boardShellParts!==p||current!==project||p.previewRevision!==c.revision||!src)return;
+   p.previewImage=src;
+   const img=new Image();img.src=src;img.alt='Räumliche Vorschau der Brettkonstruktion';
+   img.style.width='100%';img.style.height='auto';
+   p.preview.replaceChildren(img);
+   renderRecordStatusImage(project);
+  }).catch(e=>{if(boardShellParts===p&&p.previewRevision===c.revision)p.preview.textContent='Vorschau konnte nicht erzeugt werden.';console.warn('Brettvorschau:',e);});
+ }
  if(source)source.hidden=true;
  const details=$('#woodDrawingBox');if(details){for(const node of details.querySelectorAll('h4')){if(!/^[234] ·/.test(node.textContent))continue;const section=document.createElement('details'),head=document.createElement('summary');head.textContent=node.textContent;section.append(head);node.before(section);let next=node.nextSibling;node.remove();while(next&&!(next.nodeType===1&&next.matches('h4,details,#cPreview'))){const after=next.nextSibling;section.append(next);next=after;}}}
  boardShell.refresh();
@@ -4956,7 +4991,7 @@ async function openBoardShell(project,initial='talk'){
  boardShellProject=project;boardShellParts={summary,status,preview,output};
  try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,preview,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:o.geometryReady,material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
  refreshBoardShell();}catch(e){restoreBoardShell();throw e;}
- if(project.construction.confirmedRevision===project.construction.revision&&!statusImageForProject(project))await cPersist(project);
+ if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='axonometric'||!statusImageForProject(project)))await cPersist(project);
 }
 
 async function openClassicalCabinet(project=null){
