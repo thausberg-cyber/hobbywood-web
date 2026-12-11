@@ -5,6 +5,55 @@ const number = value => String(value??'').trim() ? Number(String(value).replace(
 const mm = value => value.toLocaleString('de-DE',{maximumFractionDigits:2});
 const escape = value => String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
+function memberSpan(params,direction) {
+ return direction==='vertical'
+  ? number(params.width)-2*number(params.verticalWidth)
+  : number(params.height)-2*number(params.horizontalWidth);
+}
+
+export function frameMemberAxis(params,member) {
+ if(String(member.axis??'').trim())return number(member.axis);
+ const fraction=member.axisFraction??0.5;
+ return memberSpan(params,member.direction)*fraction;
+}
+
+export function addFrameMembers(params,kind,count) {
+ const members=Array.isArray(params.members)?params.members:[];
+ if(!Object.hasOwn(FRAME_MEMBER_NAMES,kind)||!Number.isInteger(count)||count<1||members.length+count>FRAME_MEMBER_LIMIT)
+  throw new Error('Anzahl der Rahmenerweiterungen prüfen.');
+ const direction=kind==='sprosse'?'vertical':'horizontal';
+ const span=memberSpan(params,direction);
+ // Keep existing parts in place. Distribute new axes in the free intervals.
+ const occupied=[];
+ for(const member of members){
+  if(member?.direction!==direction)continue;
+  const hasSpan=Number.isFinite(span)&&span>0;
+  const automatic=!String(member.axis??'').trim();
+  const axis=hasSpan?frameMemberAxis(params,member)/span:automatic?member.axisFraction??0.5:NaN;
+  const width=number(member.width);
+  const halfWidth=hasSpan&&width>0?width/(2*span):0;
+  if(axis>0&&axis<1)occupied.push([Math.max(0,axis-halfWidth),Math.min(1,axis+halfWidth)]);
+ }
+ occupied.sort((a,b)=>a[0]-b[0]);
+ const gaps=[];
+ let edge=0;
+ for(const [start,end] of occupied){
+  if(start>edge)gaps.push({start:edge,end:start,count:0});
+  edge=Math.max(end,edge);
+ }
+ if(edge<1)gaps.push({start:edge,end:1,count:0});
+ if(!gaps.length)throw new Error('Für weitere Bauteile ist in dieser Ausrichtung kein Platz.');
+ for(let i=0;i<count;i++){
+  const gap=gaps.reduce((best,candidate)=>
+   (candidate.end-candidate.start)/(candidate.count+2)>(best.end-best.start)/(best.count+2)?candidate:best);
+  gap.count++;
+ }
+ const added=gaps.flatMap(({start,end,count})=>Array.from({length:count},(_,i)=>({
+  kind,direction,joint:'butt',axis:'',width:'',thickness:'',axisFraction:start+(end-start)*(i+1)/(count+1)
+ })));
+ return {...params,members:[...members,...added]};
+}
+
 export function frameMemberModel(params,profile,profileInterval) {
  const members=[],pending=[];
  const inputs=params.members||[];
@@ -24,7 +73,7 @@ export function frameMemberModel(params,profile,profileInterval) {
   const innerSpan=horizontal?H-2*B:W-2*V;
   const width=number(input.width);
   const thickness=String(input.thickness??'').trim()?number(input.thickness):D;
-  const axis=String(input.axis??'').trim()?number(input.axis):innerSpan/2;
+  const axis=frameMemberAxis(params,input);
   const start=axis-width/2, end=axis+width/2;
   if(!(width>0&&thickness>0&&thickness<=D&&start>0&&end<innerSpan)){
    reject('Breite, Achslage und Dicke prüfen. Das Bauteil muss innerhalb der lichten Öffnung und der Rahmendicke liegen.');

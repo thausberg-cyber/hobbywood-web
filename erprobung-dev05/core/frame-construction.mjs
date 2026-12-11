@@ -1,4 +1,4 @@
-import {frameMemberModel, frameMemberPart, frameMemberSheet} from './frame-members.mjs?v=fields';
+import {frameMemberModel, frameMemberPart, frameMemberSheet} from './frame-members.mjs?v=member-count';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.

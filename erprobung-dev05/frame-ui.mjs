@@ -6,8 +6,8 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=fields';
-import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids} from './core/frame-members.mjs?v=fields';
+} from './core/frame-construction.mjs?v=member-count';
+import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxis, addFrameMembers} from './core/frame-members.mjs?v=member-count';
 import {frameFieldSolids} from './core/frame-fields.mjs';
 
 export {frameNew, buildFrameConstruction};
@@ -157,6 +157,12 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
  function refresh() {
   state = load();
   model = buildFrameConstruction(state.params);
+  for(const control of form.querySelectorAll('[data-member-axis]')){
+   const member=state.params.members?.[Number(control.dataset.memberAxis)];
+   if(!member)continue;
+   const axis=frameMemberAxis(state.params,{...member,axis:''});
+   control.placeholder=axis>0?'Automatisch: '+f(axis)+' mm':'Automatisch';
+  }
   const design = frameSignature(state.params);
   const label = currentStatus();
   summary.textContent = title()+' · '+frameSummary(state.params);
@@ -281,27 +287,46 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
     const params=load().params;
     draft({...params,members:params.members.filter((_,i)=>i!==index)},true);
    });
+   const axis=memberField('axis',member?.direction==='vertical'?'Achse ab lichter Innenkante links (mm)':'Achse ab lichter Innenkante unten (mm)');
+   axis.querySelector('input').dataset.memberAxis=index;
    extensions.append(el('div',{class:'card'},[el('h4',{text:title}),grid([
     ...(member?.kind==='traverse'?[]:[memberField('direction','Ausrichtung',choices)]),
-    memberField('axis',member?.direction==='vertical'?'Achse ab lichter Innenkante links (mm)':'Achse ab lichter Innenkante unten (mm)'),
+    axis,
     memberField('width','Bauteilbreite (mm)'),
     memberField('thickness','Bauteildicke (mm)'),
     memberField('joint','Anschluss an die Friese',{butt:'Stumpf',tenon:'Zapfen'}),
     ...(member?.joint==='tenon'?[memberField('tenonDepth','Zapfenlänge je Ende (mm)')]:[])
    ]),remove]));
   });
+  const remaining=Math.max(0,FRAME_MEMBER_LIMIT-memberInputs.length);
+  const addStatus=el('p',{class:'hint',role:'status'});
+  const plurals={traverse:'Traversen',sprosse:'Sprossen',steg:'Stege'};
   const add=Object.entries(FRAME_MEMBER_NAMES).map(([kind,name])=>{
-   const action=button(name+' hinzufügen',()=>{
-    const params=load().params;
-    const members=Array.isArray(params.members)?params.members:[];
-    if(members.length<FRAME_MEMBER_LIMIT)draft({...params,members:[...members,
-     {kind,direction:kind==='sprosse'?'vertical':'horizontal',joint:'butt',axis:'',width:'',thickness:''}]},true);
+   const label='Anzahl '+plurals[kind];
+   const options=Array.from({length:remaining},(_,index)=>{
+    const count=index+1;
+    return el('option',{value:String(count),text:String(count)});
    });
-   action.disabled=memberInputs.length>=FRAME_MEMBER_LIMIT;
-   return action;
+   const amount=el('select',{'aria-label':label},options);
+   const previous=form.querySelector('select[data-add-member="'+kind+'"]');
+   const action=button('',()=>{
+    try{
+     const params=addFrameMembers(load().params,kind,Number(amount.value));
+     amount.value='1';
+     draft(params,true);
+    }catch(error){addStatus.textContent=error.message;}
+   });
+   const setActionLabel=()=>{
+    action.textContent=Number(amount.value)>1?amount.value+' '+plurals[kind]+' hinzufügen':name+' hinzufügen';
+   };
+   amount.dataset.addMember=kind;
+   amount.value=String(Math.min(Number(previous?.value)||1,remaining));
+   amount.onchange=setActionLabel;
+   setActionLabel();
+   return el('div',{},[el('label',{class:'wdField'},[el('span',{text:label}),amount]),action]);
   });
-  extensions.append(el('p',{class:'hint',text:'Ohne Achsmaß sitzt das Teil mittig. Ohne Dickenmaß übernimmt es die Rahmendicke. Alle Teile liegen vorne bündig. Kreuzungen gleicher Dicke werden halbseitig überplattet.'}),
-   el('div',{class:'composerActions'},add));
+  extensions.append(el('p',{class:'hint',text:'Ein leeres Achsmaß verwendet die automatische Position. Ohne Dickenmaß übernimmt das Teil die Rahmendicke. Kreuzungen gleicher Dicke werden halbseitig überplattet.'}),
+   remaining?grid(add):el('p',{class:'hint',text:'Alle '+FRAME_MEMBER_LIMIT+' Plätze für Rahmenerweiterungen sind belegt.'}),addStatus);
   children.push(extensions);
   const filling = p.filling;
   if (filling||['lap','tenon','tenon_rebate1','tenon_rebate2','biscuit','loose_tenon','dowel_mitre','angle_dowel'].includes(p.joint)) {
