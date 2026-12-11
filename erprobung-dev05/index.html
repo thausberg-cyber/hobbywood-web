@@ -4399,8 +4399,25 @@ async function cPersist(project=current){
  });cSaveQueues.set(key,next);
  try{await next;delete project.constructionSaveError;if(current===project)renderRecordStatusImage(project);return true;}catch(e){project.constructionSaveError='Der Stand ist noch nicht auf diesem Gerät gespeichert: '+e.message;if(current===project&&$('#cStatus'))$('#cStatus').textContent=project.constructionSaveError;return false;}
 }
-async function cCommit(commands,{project=current,source='form',text=''}={}){
- try{const result=constructionApply(project.construction,commands,{source,text});project.construction=result.construction;cSync(project);if(current===project)renderRecord();await cPersist(project);return result;}
+const pendingBoardEditorRenders=new WeakSet();
+function refreshBoardEditorAfterInput(project){
+ if(pendingBoardEditorRenders.has(project))return;
+ pendingBoardEditorRenders.add(project);
+ requestAnimationFrame(()=>{
+  if(!pendingBoardEditorRenders.delete(project))return;
+  if(current===project&&$('#record').classList.contains('active'))renderRecord();
+ });
+}
+async function cCommit(commands,{project=current,source='form',text='',afterInput=false}={}){
+ try{
+  const result=constructionApply(project.construction,commands,{source,text});
+  project.construction=result.construction;cSync(project);
+  if(current===project){
+   if(afterInput)refreshBoardEditorAfterInput(project);
+   else{pendingBoardEditorRenders.delete(project);renderRecord();}
+  }
+  await cPersist(project);return result;
+ }
  catch(e){if(current===project&&$('#cStatus'))$('#cStatus').textContent=e.message;else alert(e.message);return null;}
 }
 function cBeginBoard(){
@@ -4430,22 +4447,51 @@ function cGrainFields(c){const b=c.base,mode=b.grainReference||'axis';return cIn
 function cOrientationSvg(c){const o=boardOutline(c.base);if(!o.ready)return '<p class="hint">Die bemaßte Konturvorschau entsteht aus den bestimmenden Maßen. Kante A liegt unten; die weiteren Kanten folgen gegen den Uhrzeigersinn.</p>';
  const s=Math.min(290/o.length,115/o.width),X=x=>75+x*s,Y=y=>145-y*s;const cuts=boardCircularCuts(c,o).cuts,outlineView=cuts.length?circularContourSvg(o,cuts,{X,Y,n:x=>Number(x.toFixed(4)),line:(a,b,c,d)=>'<path d="M'+a+','+b+' L'+c+','+d+'" stroke="#624b2f" fill="none"/>'}):null;return '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="190" viewBox="0 0 470 190" aria-label="Grundform und Kanten">'+(outlineView||'<path d="'+o.points.map((p,i)=>(i?'L':'M')+X(p.x)+','+Y(p.y)).join(' ')+' Z" fill="#fbf6e8" stroke="#624b2f"/>')+'<style>.body{stroke:#624b2f;fill:none;stroke-width:1}</style>'+o.edges.map(e=>'<text x="'+X((e.p.x+e.q.x)/2-e.normal.x*12/s)+'" y="'+Y((e.p.y+e.q.y)/2-e.normal.y*12/s)+'" text-anchor="middle" font-size="12">'+e.id+'</text>').join('')+'<text x="75" y="183" font-size="12">X → · Y ↑ · Umhüllung '+esc(Number(o.length.toFixed(3)))+' × '+esc(Number(o.width.toFixed(3)))+' mm</text></svg><p class="hint">Deine eingegebenen Kantenmaße bestimmen die Kontur. Die Stückliste nennt das umhüllende Zuschnittmaß; die Zeichnung die Fertigkontur.</p>';
 }
+const boardEditorControls='[data-c-field],[data-c-positions],#cScale,[data-c-section]>summary';
+function boardEditorControlKey(el){
+ return [el.id,el.dataset.cField,el.dataset.cPart,el.dataset.cOperation,el.dataset.cAccessory,el.dataset.cPositions,el.parentElement?.dataset.cSection].join('|');
+}
+function boardEditorState(box){
+ const active=document.activeElement,focused=box.contains(active)&&active.matches(boardEditorControls)?active:null;
+ return {
+  open:new Set([...box.querySelectorAll('[data-c-section][open]')].map(section=>section.dataset.cSection)),
+  focus:focused?boardEditorControlKey(focused):null,
+  selection:focused?.selectionStart==null?null:[focused.selectionStart,focused.selectionEnd,focused.selectionDirection],
+  draft:focused?.defaultValue!==undefined&&focused.value!==focused.defaultValue?{value:focused.value,initial:focused.defaultValue}:null,
+  scroll:window.scrollY
+ };
+}
+function restoreBoardEditorState(box,state){
+ for(const section of box.querySelectorAll('[data-c-section]'))section.open=state.open.has(section.dataset.cSection);
+ if(state.focus){
+  const field=[...box.querySelectorAll(boardEditorControls)].find(el=>boardEditorControlKey(el)===state.focus);
+  if(field){
+   if(state.draft&&field.defaultValue===state.draft.initial)field.value=state.draft.value;
+   field.focus({preventScroll:true});
+   if(state.selection&&field.selectionStart!=null)field.setSelectionRange(...state.selection);
+  }
+ }
+ if(window.scrollY!==state.scroll)window.scrollTo({top:state.scroll,behavior:'instant'});
+}
 function cRender(){
  const c=current.construction,o=constructionCompute(c),b=c.base,edge=c.operations.find(op=>op.id==='free-edges')||c.operations.find(op=>op.type==='edge'&&op.target==='*'),box=$('#woodDrawingBox');
+ const editorState=box.dataset.boardEditorProject===current.id?boardEditorState(box):null;
+ box.dataset.boardEditorProject=current.id;
  const field=(k,label,opts={})=>cInput(k,label,b[k],opts);
  const qhtml=o.errors.map(t=>'<li class="notice">Widerspruch: '+esc(t)+'</li>').join('')+o.questions.map(q=>'<li>'+esc(q.text)+((c.deferred||[]).includes(q.id)?' <em>· später klären</em>':'')+'</li>').join('');
  box.innerHTML='<h3>Brettkonstruktion · gemeinsamer Stand '+c.revision+'</h3><p>Grundbrett festlegen, danach im Werkstatt-Talk ausarbeiten. Zeichnung, Materialliste und Anleitung verwenden dieselben Angaben.</p><p id="cStatus" role="status">'+esc(current.constructionSaveError||'Änderungen werden auf diesem Gerät gespeichert.')+'</p><h4>1 · Brettfläche</h4><div class="wdFields">'+cShapeFields(c)+field('thickness','Dicke Z (mm)')+field('material','Holzart / Material')+cGrainFields(c)+field('stock','Aufbau',{options:{single:'Einzelbrett',laminated:'Aus mehreren Brettern verleimt'}})+(b.stock==='laminated'?field('positioning','Verleimung und Positionierung',{options:C_POSITIONING}):'')+'</div>'+
  (b.stock==='laminated'&&b.positioning!=='plain'?'<div class="wdFields">'+field('lamellaCount','Anzahl der verleimten Bretter')+(b.positioning==='round'||b.positioning==='domino'?field('positionerDiameter',b.positioning==='domino'?'Domino-Dicke (mm)':'Runddübel-Ø (mm)')+field('positionerLength','Verbinderlänge (mm)'):field('positionerSize','Flachdübelgröße',{options:{0:'0',10:'10',20:'20'}}))+'</div><p class="hint">Die genaue Lamellenaufteilung und Verbinderachsen werden erst aus tatsächlichen Einzelmaßen festgelegt. Werkzeugmaße nach Hersteller prüfen.</p>':'')+
- cOrientationSvg(c)+'<h4>2 · Freie Kanten</h4><div class="wdFields">'+(edge?cInput('treatment','Ausführung',edge.treatment,{operation:edge.id,options:{none:'Ohne Bearbeitung',break:'Kanten brechen',chamfer:'Fasen bei 45°',round:'Runden'}})+(['chamfer','round'].includes(edge.treatment)?cInput('value',edge.treatment==='round'?'Radius R (mm)':'Fasenmaß (mm)',edge.value,{operation:edge.id}):''):'')+'</div><p class="hint">Gemeinsame Vorgabe: 3-mm-Fase. Eine Projektentscheidung ersetzt die Vorgabe. Anschlussflächen und Passungen bleiben ausgenommen.</p><h4>Einzelne Kanten abweichend bearbeiten</h4><p>Eine allgemeine Kantenvorgabe gilt weiter. Hier nur gewünschte Abweichungen ergänzen.</p>'+boardOutline(c.base).edges.map(edge=>'<button class="ghost" data-c-edge-finish="'+edge.id+'">Kante '+edge.id+' bearbeiten</button>').join('')+'<h4>3 · Erweiterungen</h4>'+c.parts.map(p=>cPartHtml(p)).join('')+'<div class="composerActions">'+Object.entries(C_PART_TYPES).map(([k,label])=>'<button class="ghost" data-c-add-part="'+k+'">'+esc(label)+' ergänzen</button>').join('')+'<button class="secondary" data-c-discuss>Passende Erweiterungen besprechen</button></div><h4>4 · Bearbeitungen und Zubehör</h4>'+c.operations.filter(op=>op.type!=='edge'||op.target!=='*').map(op=>cOperationHtml(op,c)).join('')+'<div class="composerActions"><button class="ghost" data-c-add-operation="circular_cut">Durchgangsbohrung / Randausschnitt ergänzen</button><button class="ghost" data-c-add-operation="bore">Sackloch ergänzen</button><button class="ghost" data-c-add-operation="groove">Nut ergänzen</button><button class="ghost" data-c-add-accessory>Zubehör ergänzen</button></div>'+c.accessories.map(a=>cAccessoryHtml(a)).join('')+'<h4>Gemeinsamer Stand prüfen</h4>'+(qhtml?'<ul>'+qhtml+'</ul>':'<p class="ok notice">Maße und unterstützte Bearbeitungen sind vollständig zugeordnet.</p>')+c.questions.map(q=>'<p>'+esc(q.text)+' <button class="ghost" data-c-resolve="'+q.id+'">Als abgeglichen markieren</button></p>').join('')+'<div class="composerActions"><button class="secondary" id="cConfirm" '+(!o.ready?'disabled':'')+'>Konstruktion prüfen und übernehmen</button><button id="cPdf" '+(!o.ready||c.confirmedRevision!==c.revision?'disabled':'')+'>A4-PDF herunterladen</button><button class="ghost" data-c-go-talk>Im Werkstatt-Talk weiterarbeiten</button></div><p class="hint">'+(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:'Entwurf · noch nicht bestätigt')+' · Längen in mm · PDF-Druck 100 % / Originalgröße.</p><label>Maßstab der Gesamtansichten<select id="cScale">'+Object.entries(DRAWING_SCALES).map(([k,v])=>'<option value="'+k+'" '+((c.viewScale||'auto')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="wdPreview" id="cPreview"></div><details><summary>Änderungen nachvollziehen</summary>'+c.history.slice(-8).reverse().map(h=>'<p>Stand '+h.revision+' · '+esc(h.source==='talk'?'Werkstatt-Talk':h.source==='choice'?'Vorschlag ausgewählt':h.source==='migration'?'Übernommener Altstand':'Eingabe')+' · '+esc(h.text||constructionChangesText(c,h.changes||[])||'')+'</p>').join('')+'</details>';
+ cOrientationSvg(c)+'<details data-c-section="edges"><summary>2 · Freie Kanten</summary><div class="wdFields">'+(edge?cInput('treatment','Ausführung',edge.treatment,{operation:edge.id,options:{none:'Ohne Bearbeitung',break:'Kanten brechen',chamfer:'Fasen bei 45°',round:'Runden'}})+(['chamfer','round'].includes(edge.treatment)?cInput('value',edge.treatment==='round'?'Radius R (mm)':'Fasenmaß (mm)',edge.value,{operation:edge.id}):''):'')+'</div><p class="hint">Gemeinsame Vorgabe: 3-mm-Fase. Eine Projektentscheidung ersetzt die Vorgabe. Anschlussflächen und Passungen bleiben ausgenommen.</p><h4>Einzelne Kanten abweichend bearbeiten</h4><p>Eine allgemeine Kantenvorgabe gilt weiter. Hier nur gewünschte Abweichungen ergänzen.</p>'+boardOutline(c.base).edges.map(edge=>'<button class="ghost" data-c-edge-finish="'+edge.id+'">Kante '+edge.id+' bearbeiten</button>').join('')+'</details><details data-c-section="parts"><summary>3 · Erweiterungen</summary>'+c.parts.map(p=>cPartHtml(p)).join('')+'<div class="composerActions">'+Object.entries(C_PART_TYPES).map(([k,label])=>'<button class="ghost" data-c-add-part="'+k+'">'+esc(label)+' ergänzen</button>').join('')+'<button class="secondary" data-c-discuss>Passende Erweiterungen besprechen</button></div></details><details data-c-section="operations"><summary>4 · Bearbeitungen und Zubehör</summary>'+c.operations.filter(op=>op.type!=='edge'||op.target!=='*').map(op=>cOperationHtml(op,c)).join('')+'<div class="composerActions"><button class="ghost" data-c-add-operation="circular_cut">Durchgangsbohrung / Randausschnitt ergänzen</button><button class="ghost" data-c-add-operation="bore">Sackloch ergänzen</button><button class="ghost" data-c-add-operation="groove">Nut ergänzen</button><button class="ghost" data-c-add-accessory>Zubehör ergänzen</button></div>'+c.accessories.map(a=>cAccessoryHtml(a)).join('')+'</details><h4>Gemeinsamer Stand prüfen</h4>'+(qhtml?'<ul>'+qhtml+'</ul>':'<p class="ok notice">Maße und unterstützte Bearbeitungen sind vollständig zugeordnet.</p>')+c.questions.map(q=>'<p>'+esc(q.text)+' <button class="ghost" data-c-resolve="'+q.id+'">Als abgeglichen markieren</button></p>').join('')+'<div class="composerActions"><button class="secondary" id="cConfirm" '+(!o.ready?'disabled':'')+'>Konstruktion prüfen und übernehmen</button><button id="cPdf" '+(!o.ready||c.confirmedRevision!==c.revision?'disabled':'')+'>A4-PDF herunterladen</button><button class="ghost" data-c-go-talk>Im Werkstatt-Talk weiterarbeiten</button></div><p class="hint">'+(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:'Entwurf · noch nicht bestätigt')+' · Längen in mm · PDF-Druck 100 % / Originalgröße.</p><label>Maßstab der Gesamtansichten<select id="cScale">'+Object.entries(DRAWING_SCALES).map(([k,v])=>'<option value="'+k+'" '+((c.viewScale||'auto')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="wdPreview" id="cPreview"></div><details data-c-section="history"><summary>Änderungen nachvollziehen</summary>'+c.history.slice(-8).reverse().map(h=>'<p>Stand '+h.revision+' · '+esc(h.source==='talk'?'Werkstatt-Talk':h.source==='choice'?'Vorschlag ausgewählt':h.source==='migration'?'Übernommener Altstand':'Eingabe')+' · '+esc(h.text||constructionChangesText(c,h.changes||[])||'')+'</p>').join('')+'</details>';
  box.querySelectorAll('[data-c-field]').forEach(el=>el.onchange=()=>{
   const key=el.dataset.cField;let value=el.value;if(['fullyInside','centered'].includes(key))value=value===''?null:value==='true';
   const action=el.dataset.cPart?'update_part':el.dataset.cOperation?'update_operation':el.dataset.cAccessory?'update_accessory':'set_base';
-  cCommit([{action,id:el.dataset.cPart||el.dataset.cOperation||el.dataset.cAccessory,values:{[key]:value}}]);
+  cCommit([{action,id:el.dataset.cPart||el.dataset.cOperation||el.dataset.cAccessory,values:{[key]:value}}],{afterInput:true});
  });
  const pages=constructionPages(c);$('#cPreview').innerHTML=pages.length?pages.map((svg,i)=>'<div class="wdSheet"><img class="wdDrawingImage" alt="Konstruktionsstand '+c.revision+', Blatt '+(i+1)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>').join(''):'<p class="notice">Die Vorschau entsteht, sobald Länge, Breite und Dicke bekannt sind. Fehlende Maße werden nicht geschätzt.</p>';
- $('#cScale').onchange=()=>cCommit([{action:'set_view',value:$('#cScale').value}]);
+ $('#cScale').onchange=()=>cCommit([{action:'set_view',value:$('#cScale').value}],{afterInput:true});
  $('#cConfirm').onclick=async()=>{if(!constructionCompute(current.construction).ready)return;current.construction.confirmedRevision=current.construction.revision;cSync();renderRecord();await cPersist();};
  $('#cPdf').onclick=cDownloadPdf;
+ if(editorState)restoreBoardEditorState(box,editorState);
 }
 function cPartHtml(p){const f=(k,l,opts={})=>cInput(k,l,p[k],{part:p.id,...opts});const isBatten=p.type==='sliding_batten';
  return '<section class="card"><h4>'+esc(p.name||C_PART_TYPES[p.type])+'</h4><div class="wdFields">'+f('name','Bezeichnung')+f('edge',isBatten?'Seitliche Bezugskante':'Bezugskante',{options:isBatten?{left:C_EDGES.left,right:C_EDGES.right}:C_EDGES})+f('cross',isBatten?'Querdicke der Gratleiste (mm)':p.type==='end_strip'?'Hirnleistenbreite ab Schulter (mm)':'Leistenbreite auf der Fläche (mm)')+f('height',isBatten?'Gesamthöhe einschließlich Grat (mm)':p.type==='end_strip'?'Hirnleistendicke (mm)':'Überstand (mm)')+
@@ -4504,7 +4550,7 @@ async function cTalk({openAnswers=[],message=null,reopenQuestion=null}={}){
 async function cRefresh(){cSync();renderRecord();show('record');await cPersist();}
 document.addEventListener('change',e=>{const el=e.target;if(!cHas()||!el.dataset?.cPositions)return;const rows=el.value.trim()?el.value.split(/\n|;/).map(s=>s.trim()).filter(Boolean):[];
  const positions=[];for(const row of rows){const m=/^\s*(\d+(?:[.,]\d+)?)\s*[/|]\s*(\d+(?:[.,]\d+)?)\s*$/.exec(row);if(!m){$('#cStatus').textContent='Bohrpositionen als U / V eingeben, beispielsweise 20 / 10.';return;}positions.push({u:Number(m[1].replace(',','.')),v:Number(m[2].replace(',','.'))});}
- cCommit([{action:'update_operation',id:el.dataset.cPositions,values:{positions,count:current.construction.operations.find(op=>op.id===el.dataset.cPositions)?.count??(positions.length||null)}}]);});
+ cCommit([{action:'update_operation',id:el.dataset.cPositions,values:{positions,count:current.construction.operations.find(op=>op.id===el.dataset.cPositions)?.count??(positions.length||null)}}],{afterInput:true});});
 document.addEventListener('click',async e=>{
  const button=e.target.closest?.('[data-c-migrate],[data-c-new],[data-c-add-part],[data-c-remove-part],[data-c-add-operation],[data-c-remove-operation],[data-c-add-accessory],[data-c-remove-accessory],[data-c-discuss],[data-c-go-talk],[data-c-go-drawing],[data-c-choice],[data-c-resolve],[data-c-edge-finish]');if(!button)return;
  if(button.hasAttribute('data-c-new'))return cNewBoard();if(button.hasAttribute('data-c-migrate'))return cMigrate();if(!cHas())return;
@@ -5070,7 +5116,6 @@ function refreshBoardShell(){
   }).catch(e=>{if(boardShellParts===p&&p.previewRevision===c.revision)p.preview.textContent='Vorschau konnte nicht erzeugt werden.';console.warn('Brettvorschau:',e);});
  }
  if(source)source.hidden=true;
- const details=$('#woodDrawingBox');if(details){for(const node of details.querySelectorAll('h4')){if(!/^[234] ·/.test(node.textContent))continue;const section=document.createElement('details'),head=document.createElement('summary');head.textContent=node.textContent;section.append(head);node.before(section);let next=node.nextSibling;node.remove();while(next&&!(next.nodeType===1&&next.matches('h4,details,#cPreview'))){const after=next.nextSibling;section.append(next);next=after;}}}
  boardShell.refresh();
 }
 async function openBoardShell(project,initial='talk'){
