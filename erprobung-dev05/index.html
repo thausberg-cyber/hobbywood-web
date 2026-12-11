@@ -1517,7 +1517,18 @@ function boardOutline(base){
  area/=2;if(points.length&&(!(area>1e-6)||width<1e-6))errors.push('Die Grundform hat keine nutzbare Fläche.');
  return {shape,name:BOARD_SHAPES[shape],points,edges,length,width,area,questions,errors,ready:!!points.length&&!errors.length&&!questions.length};
 }
-function boardUsesContour(c){return (c.base.shape||'rectangle')!=='rectangle'||c.operations.some(op=>op.type==='circular_cut'||op.type==='edge'&&op.edgeRef)||!!(c.base.grainReference&&c.base.grainReference!=='axis');}
+function boardUsesContour(c){
+ if((c.base.shape||'rectangle')!=='rectangle'||c.base.grainReference&&c.base.grainReference!=='axis')return true;
+ const standard=boardEdgeFinish(c,'');
+ return c.operations.some(op=>{
+  if(op.type==='circular_cut')return true;
+  if(op.type!=='edge'||!op.edgeRef)return false;
+  if(op.target!=='base'||!['A','B','C','D'].includes(op.edgeRef))return true;
+  const finish=boardEdgeFinish(c,op.edgeRef);
+  return finish.treatment!==standard.treatment||
+   ['chamfer','round'].includes(finish.treatment)&&finish.value!==standard.value;
+ });
+}
 function boardResolvedBase(c){const o=boardOutline(c.base);return {...c.base,length:o.length,width:o.width,grain:c.base.grainReference&&c.base.grainReference!=='axis'?'length':c.base.grain};}
 function boardEdgeFinish(c,id){return [...c.operations].reverse().find(op=>op.type==='edge'&&op.target==='base'&&op.edgeRef===id)||[...c.operations].reverse().find(op=>op.type==='edge'&&!op.edgeRef&&(op.target==='base'||op.target==='*'))||{treatment:'none',value:null};}
 function boardContourContains(o,x,y,r=0){return o.edges.every(e=>(x-e.p.x)*e.normal.x+(y-e.p.y)*e.normal.y>=r-1e-6);}
@@ -2022,11 +2033,21 @@ function constructionPlan(input){const o=constructionCompute(input);return {titl
 function constructionKnowledge(input){const o=constructionCompute(input);return 'VERBINDLICHER KONSTRUKTIONSSTAND '+input.revision+'\n'+constructionSummary(input)+'\n'+o.notes.join('\n')+'\nOFFEN:\n'+[...o.errors,...o.questions.map(q=>q.text)].join('\n')+'\nFrühere Freitexte sind historische Gesprächsbeiträge, keine zweite Geometrie. Maßänderungen nur durch geprüfte Änderungsaufträge. Werkzeugfragen betreffen die Fertigung, nicht die geometrische Existenz der Konstruktion.';}
 function constructionDrawingModel(input){
  const o=constructionCompute(input);let m=o.model;
- if(!m||!m.ok||!assemblyCanOutput(m)){
-  const p=constructionToDrawing(input);p.attachments=[];p.layoutReview=assemblyLayoutSignature(p);m=buildDrawing(p);if(!m.ok||!assemblyCanOutput(m))return {...o,renderModel:null};
+ if(!assemblyCanOutput(m)){
+  const p=constructionToDrawing(input);
+  const known=new Set(m?.ok?m.components.filter(part=>!part.unresolved).map(part=>part.id):[]);
+  p.attachments=p.attachments.filter(part=>known.has(part.id));p.layoutReview=assemblyLayoutSignature(p);
+  m=buildDrawing(p);
+  if(!assemblyCanOutput(m)){
+   p.attachments=[];p.layoutReview=assemblyLayoutSignature(p);m=buildDrawing(p);
+   if(!assemblyCanOutput(m))return {...o,renderModel:null};
+  }
  }
  m.canonicalFinishes=Object.fromEntries(['base',...input.parts.map(a=>a.id)].map(id=>[id,constructionEdge(input,id)]));
- m.canonicalOperations=o.operations.filter(op=>(!op.datum||op.datum==='shoulder')&&op.g&&op.depth>0&&(op.type==='bore'?op.diameter>0&&op.positions?.length&&op.positions.every(p=>p.u!==null&&p.v!==null):op.width>0&&op.offset!==null));
+ const drawnParts=new Map(m.components.map(g=>[g.id==='panel'?'base':g.id,g]));
+ m.canonicalOperations=o.operations
+  .filter(op=>(!op.datum||op.datum==='shoulder')&&op.g&&drawnParts.has(op.target)&&op.depth>0&&(op.type==='bore'?op.diameter>0&&op.positions?.length&&op.positions.every(p=>p.u!==null&&p.v!==null):op.width>0&&op.offset!==null))
+  .map(op=>({...op,g:drawnParts.get(op.target)}));
  m.canonicalAccessories=o.accessories.filter(a=>a.placed&&a.longAxis&&a.height>0&&a.x>0&&a.y>0);
  m.finishingNotes=o.notes.filter(n=>/Kanten|Fase|Rundung|Sackloch|Sacklöcher|Nut /.test(n));
  for(const c of m.battenConnections||[]){
@@ -2040,7 +2061,7 @@ function constructionDrawingModel(input){
 function constructionPages(input,{title=input.title||'Brettkonstruktion'}={}){
  if(boardUsesContour(input)){const o=constructionCompute(input),status='Stand '+input.revision+' · '+(o.ready?(input.confirmedRevision===input.revision?'Maße bestätigt':'Entwurf · Maße noch bestätigen'):'Entwurf · offene Angaben; Zusatzteile nicht dargestellt');return boardContourPages(input,o.outline,{title,status},svgTools());}
  const o=constructionDrawingModel(input);if(!o.renderModel)return [];
- const status='Stand '+input.revision+' · '+(o.ready?(input.confirmedRevision===input.revision?'Maße bestätigt':'Entwurf · Maße noch bestätigen'):'Entwurf · offene Angaben; unvollständige Bearbeitungen nicht dargestellt');
+ const status='Stand '+input.revision+' · '+(o.ready?(input.confirmedRevision===input.revision?'Maße bestätigt':'Entwurf · Maße noch bestätigen'):'Entwurf · offene Bauteile und Bearbeitungen fehlen in der Darstellung');
  const pages=drawingPages(o.renderModel,{title,status});
  const {text,line,rect,n,f}=svgTools();
  // Standalone bore detail on a free second sheet; joint sections are reused for bores in battens.
@@ -5254,7 +5275,7 @@ async function openBoardShell(project,initial='talk'){
  projectPane.append(form);exit.onclick=()=>goStart();root.hidden=false;$('#workWindow').hidden=true;
  const tabs=$('#record .tabs');if(tabs)tabs.hidden=true;
  boardShellProject=project;boardShellParts={summary,status,preview,output};
- try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,preview,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:o.geometryReady,material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
+ try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,preview,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
  refreshBoardShell();}catch(e){restoreBoardShell();throw e;}
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v3'||!statusImageForProject(project)))await cPersist(project);
 }
