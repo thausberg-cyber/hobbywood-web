@@ -1,4 +1,4 @@
-import {workshopShell,workshopElement} from './workshop-shell.mjs';
+import {workshopShell,workshopElement} from './workshop-shell.mjs?v=full-talk';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs';
 import {render} from './core/renderer.mjs';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
@@ -53,7 +53,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  const form=el('div',{class:'card'}), status=el('div',{class:'notice',role:'status'}),output=el('div'),fields={},rows=[];
  function setStatus(text){status.textContent=text;onStatus(text);}
  setStatus(state?'Bestätigte Revision '+state.revision:'Entwurf · Grunddaten festlegen');
- const changed=()=>{dirty=true;preview.style.opacity='0.45';proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;setStatus('Änderungen noch nicht übernommen. Bitte Konstruktion prüfen.');refreshTabs();};
+ const changed=()=>{dirty=true;proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;setStatus('Änderungen noch nicht übernommen. Bitte Konstruktion prüfen.');refreshTabs();};
  function field(parent,group,key,label,initial,choices,type='number'){
   const x=choices?el('select'):el('input',{type,step:'any'});
   if(choices)for(const [v,n] of choices)x.append(el('option',{value:v,text:n}));
@@ -121,7 +121,6 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const groups=new Map();for(const q of result.connectionChecks){const name=q.kind==='dowel'?'Runddübel':jointNames[q.type]||q.name||({mitre:'Gehrung',biscuit:'Flachdübel',interior:'Innenverbindung'})[q.kind]||'Verbindung';if(!groups.has(name))groups.set(name,[]);groups.get(name).push(q);}
   for(const [name,qs] of groups){const box=el('details',{},[el('summary',{text:name+' · '+qs.length+' Anschlüsse'})]);for(const q of qs){for(const p of [...(q.pending||[]),...(q.steps||[])])box.append(el('p',{text:p}));for(const p of q.materials||[])box.append(el('p',{text:p.name+' · '+p.quantity+' Stück'}));}con.append(box);}
   for(const w of groupWarnings(result.warnings))con.append(el('p',{text:w.text+' ('+w.count+'×)'}));output.append(con);
-  preview.style.opacity='1';preview.replaceChildren();const small=el('canvas',{width:'360',height:'260',style:'width:100%;height:auto;max-width:360px'});const picture=render(result,{width:360,height:260,view:'axonometric'});small.getContext('2d').putImageData(new ImageData(picture.pixels,360,260),0,0);preview.append(small);
   summary.textContent=state.title+' · '+[state.input.width,state.input.height,state.input.depth].map(deNumber).join(' × ')+' mm · '+state.input.material+' · Revision '+state.revision;
   refreshTabs();
  }
@@ -163,9 +162,9 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    if(!isActive()||dirty||state.revision!==base)return;
    if(response.proposal){acceptCabinetProposal(state,response);proposal=response;showProposal();}
   }catch(e){setStatus('Werkstatt-Talk: '+e.message);}finally{busy=false;send.disabled=update.disabled=false;}};
- const summary=el('p',{class:'kc-summary',text:'Neuer Korpus · Grunddaten festlegen'}),preview=el('div',{class:'kc-preview'}),materialPane=el('div'),projectPane=el('div');
+ const summary=el('p',{class:'kc-summary',text:'Neuer Korpus · Grunddaten festlegen'}),materialPane=el('div'),projectPane=el('div');
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,update);
- const shell=workshopShell(root,{version:VERSION,summary,status,preview,talkBox,projectPane,output,materialPane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
+ const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
  function refreshTabs(){shell.refresh();}
  refreshTabs();paintHistory();
  if(state)try{present(classicalCarcass(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}

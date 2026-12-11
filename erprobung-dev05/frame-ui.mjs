@@ -1,4 +1,4 @@
-import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=dev05';
+import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=full-talk';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
  FRAME_JOINTS, FCON_FIELDS, FRAME_ROUND_SIZES, FRAME_MEMBER_TERMS,
@@ -78,7 +78,7 @@ export function frameStatusImage(model) {
 
 export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,title,onStatus,initial='project'}) {
  const summary = el('p',{class:'kc-summary'}), status = el('div',{class:'notice',role:'status'});
- const preview = el('div',{class:'kc-preview'}), transcript = el('div');
+ const transcript = el('div');
  const form = el('div',{class:'card'}), output = el('div'), material = el('div',{class:'card'});
  const purchase = el('div',{class:'card'}), guide = el('div',{class:'card'});
  const proposalBox = el('div'), question = el('textarea',{placeholder:'Was möchtest du ändern oder besprechen?'});
@@ -170,13 +170,11 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   if (key!==rendered) {
    rendered = key;
    image = key ? frameStatusImage(model) : '';
-   preview.replaceChildren(image
-    ? el('img',{src:image,alt:'Räumliche Vorschau der Rahmenkonstruktion',style:'display:block;width:100%;height:auto'})
-    : el('p',{class:'hint',text:'Die Vorschau erscheint, sobald die Rahmenmaße feststehen.'}));
-   if (image && model.d.filling?.enabled&&!model.d.fillingFields?.length) preview.append(el('p',{class:'hint',
-    text:model.d.splitFilling?'Die Füllungsfelder erscheinen, sobald die Innenhölzer und Falzmaße passen.':'Die Füllung ist in der Werkzeichnung dargestellt.'}));
   }
-  onStatus(label,image);
+  const imageNote = image && model.d.filling?.enabled && !model.d.fillingFields?.length
+   ? model.d.splitFilling?'Die Füllungsfelder erscheinen, sobald die Innenhölzer und Falzmaße passen.':'Die Füllung ist in der Werkzeichnung dargestellt.'
+   : '';
+  onStatus(label,image,imageNote);
   errors.replaceChildren(...[...model.errors,...model.pending].map(text=>el('li',{text})));
   errors.hidden = !errors.childElementCount;
   approved.disabled = !model.confirmable;
@@ -388,7 +386,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
  refresh();
  renderMessages();
  shell=workshopShell(root,{
-  version:'0.10.0-dev05 · Rahmen',summary,status,preview,talkBox:el('div',{class:'card'}),
+  version:'0.10.0-dev05 · Rahmen',summary,status,talkBox:el('div',{class:'card'}),
   projectPane:form,output,materialPane:material,purchasePane:purchase,guidePane:guide,
   exit:button('Zurück zur App',back),transcript,proposalBox,question,send,initial,
   composer:el('div',{},[el('div',{class:'kc-compose'},[question,send]),talkStatus]),available:tabsAvailable,

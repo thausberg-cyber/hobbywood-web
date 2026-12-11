@@ -66,7 +66,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 body:has(#develop.active) #speechFloatBtn{display:none}
 @media(max-width:420px){.entryMedia{gap:6px}.entryMediaButton{font-size:12px}}
 .tab:disabled{opacity:.42;cursor:default;background:var(--accent2);color:var(--muted)}.tab:disabled:hover{background:var(--accent2)}#projectDrawingAction:empty{display:none}
-.workshopArea[hidden]{display:none}
+.workshopArea[hidden],#recordStatusInsertion[hidden]{display:none}
 @media(min-width:760px){.workspace .workshopArea{flex:1 1 0;min-width:0}}
 </style>
 </head>
@@ -210,7 +210,10 @@ body:has(#develop.active) #speechFloatBtn{display:none}
       <div class="eyebrow">Mein Projekt</div><h1 id="recordTitle">Projekt</h1><figure id="recordStatusFigure" hidden style="margin:0 0 12px">
         <img id="recordStatusImage" alt="Räumliche Vorschau der Konstruktion" style="width:100%;max-width:360px;height:auto">
         <figcaption id="recordStatusCaption" class="hint"></figcaption>
-      </figure><p id="recordSummary"></p>
+      </figure>
+      <p id="recordStatusNote" class="hint" hidden></p>
+      <button id="recordStatusInsertion" type="button" class="ghost small" aria-controls="recordStatusImage" hidden>Einschub zeigen</button>
+      <p id="recordSummary"></p>
       <div class="card metaEditor"><strong>Projekt bearbeiten</strong><label class="field" for="projectTitleEdit">Titel</label><input id="projectTitleEdit" placeholder="z. B. Würzkiste"><label class="field" for="projectDescriptionEdit">Beschreibung</label><textarea id="projectDescriptionEdit" placeholder="Kurze Projektbeschreibung …"></textarea><button class="secondary" id="applyProjectMeta">Titel & Beschreibung übernehmen</button><div id="projectOrigin" class="hint"></div></div>
       <div id="sidePhotos" class="photos"></div>
       <div class="card"><strong>Projektstatus</strong><p id="projectStatus" class="hint"></p><button class="secondary" id="saveProject">Projekt speichern</button><button class="secondary" id="printWorkshopSheet">Werkstattbogen öffnen</button><button class="ghost" id="exportCurrentProject">Projekt exportieren (.ltnb)</button></div>
@@ -523,11 +526,18 @@ $('#copyPreviousProjects').onclick=copyPreviousProjects;
 async function updateSaved(){try{const n=(await dbGetProjects()).length;const s=$('#savedCount');if(s)s.textContent=n?`${n} Projekt${n===1?'':'e'} auf diesem Gerät gespeichert.`:'Noch keine Projekte gespeichert.';await renderStartProjects()}catch(e){const s=$('#savedCount');if(s)s.textContent='Lokale Projektablage nicht verfügbar.'}}
 async function saveCurrent(silent=false){current.updatedAt=new Date().toISOString();current.title=(isFrameProject(current)&&(current.customTitle||current.title))||current.reconstruction?.title||current.analysis?.object||current.title||'Unbenanntes Projekt';try{await dbPutProject(current);await updateSaved();if(!silent)alert('Projekt gespeichert.');return true}catch(e){console.error(e);alert('Projekt konnte nicht gespeichert werden. Bitte prüfe den freien Gerätespeicher und versuche es erneut.');return false}}
 function renderRecordStatusImage(project){
- const figure=$('#recordStatusFigure'),image=$('#recordStatusImage');
+ const figure=$('#recordStatusFigure'),image=$('#recordStatusImage'),note=$('#recordStatusNote'),insertion=$('#recordStatusInsertion');
  const isBoard=cHas(project),isFrame=project===frameWorkshopProject,hasConstruction=isBoard||isFrame||project===cabinetProject;
+ const board=isBoard&&boardShellProject===project?boardShellParts:null;
+ const showInsertion=!!(board?.showInsertion&&board.insertionImage);
+ insertion.hidden=!board?.hasInsertion;
+ insertion.disabled=!!board?.loadingInsertion;
+ insertion.textContent=showInsertion?'Eingeschobene Lage zeigen':'Einschub zeigen';
+ const imageNote=isFrame?frameView?.imageNote:board?.imageNote;
+ const setImageNote=src=>{note.textContent=[imageNote,src?'Planungsentwurf · keine Fertigungsfreigabe':''].filter(Boolean).join(' ');note.hidden=!note.textContent;};
  if(isFrame){
   const src=frameView?.image||'';
-  figure.hidden=false;image.hidden=!src;
+  figure.hidden=false;image.hidden=!src;setImageNote(src);
   image.alt='Räumliche Vorschau der Rahmenkonstruktion';
   if(src){if(image.getAttribute('src')!==src)image.src=src;}else image.removeAttribute('src');
   $('#recordStatusCaption').textContent=src?'Statusbild · '+frameView.status:'Die Vorschau erscheint, sobald die Rahmenmaße feststehen.';
@@ -535,13 +545,14 @@ function renderRecordStatusImage(project){
  }
  image.alt=isBoard?'Räumliche Brettvorschau mit farblich unterschiedenen Bauteilen':'Räumliche Vorschau der Konstruktion';
  const confirmed=hasConstruction&&(!isBoard||project.statusImage?.view==='board-assembly-v4')?statusImageForProject(project):'';
- const draft=isBoard&&boardShellProject===project?boardShellParts?.previewImage:'';
- const src=confirmed||draft;
+ const draft=board?.previewImage||'';
+ const src=showInsertion?board.insertionImage:draft||confirmed;
+ setImageNote(src);
  figure.hidden=!hasConstruction;
  image.hidden=!src;
  if(src){if(image.getAttribute('src')!==src)image.src=src;}
  else image.removeAttribute('src');
- $('#recordStatusCaption').textContent=confirmed
+ $('#recordStatusCaption').textContent=confirmed&&!draft
   ? 'Statusbild · bestätigte Revision '+project.statusImage.revision
   : draft&&project.construction.confirmedRevision===project.construction.revision
    ? 'Statusbild · bestätigte Revision '+project.construction.revision
@@ -5326,37 +5337,32 @@ function refreshBoardShell(){
  const pdf=document.createElement('button');pdf.textContent='A4-PDF herunterladen';pdf.className='secondary';pdf.disabled=!o.ready||c.confirmedRevision!==c.revision;pdf.onclick=cDownloadPdf;p.output.append(pdf);
  if(p.previewRevision!==c.revision){
   const project=current;
-  p.previewRevision=c.revision;p.previewImage='';
-  p.preview.textContent='Vorschau erscheint, sobald die Brettmaße feststehen.';
+  Object.assign(p,{previewRevision:c.revision,previewImage:'',insertionImage:'',showInsertion:false,hasInsertion:false,loadingInsertion:false,imageNote:''});
+  $('#recordStatusInsertion').onclick=null;
   renderRecordStatusImage(project);
   boardStatusImage(c,o).then(src=>{
    if(boardShellParts!==p||current!==project||p.previewRevision!==c.revision||!src)return;
    p.previewImage=src;
-   const img=new Image();img.src=src;img.alt='Räumliche Brettvorschau mit farblich unterschiedenen Bauteilen';
-   img.style.width='100%';img.style.height='auto';
-   p.preview.replaceChildren(img);
-   const previewable=boardTrayPreview(o).trays.length;
-   if(previewable){
-    const button=document.createElement('button');button.type='button';button.className='ghost small';button.textContent='Einschub zeigen';
-    let drawnOut='';
-    button.onclick=async()=>{
-     button.disabled=true;
+   p.hasInsertion=boardTrayPreview(o).trays.length>0;
+   if(p.hasInsertion){
+    $('#recordStatusInsertion').onclick=async()=>{
+     if(boardShellParts!==p||current!==project||p.previewRevision!==c.revision)return;
+     if(p.insertionImage){p.showInsertion=!p.showInsertion;renderRecordStatusImage(project);return;}
+     p.loadingInsertion=true;renderRecordStatusImage(project);
      try{
-      if(img.src!==src){img.src=src;button.textContent='Einschub zeigen';return;}
-      drawnOut||=await boardStatusImage(c,o,true);
-      if(!drawnOut||boardShellParts!==p||p.previewRevision!==c.revision)return;
-      img.src=drawnOut;button.textContent='Eingeschobene Lage zeigen';
-     }catch(e){console.warn('Einschubvorschau:',e);}
-     finally{button.disabled=false;}
+      const drawnOut=await boardStatusImage(c,o,true);
+      if(boardShellParts!==p||current!==project||p.previewRevision!==c.revision)return;
+      p.insertionImage=drawnOut;p.showInsertion=!!drawnOut;
+     }catch(e){if(p.previewRevision===c.revision)p.imageNote='Einschubvorschau konnte nicht erzeugt werden.';console.warn('Einschubvorschau:',e);}
+     finally{
+      if(boardShellParts===p&&current===project&&p.previewRevision===c.revision){p.loadingInsertion=false;renderRecordStatusImage(project);}
+     }
     };
-    p.preview.append(button);
    }else if(o.accessories.some(a=>a.targetIds?.length===2)){
-    const hint=document.createElement('p');hint.className='hint';
-    hint.textContent='Schale noch nicht darstellbar. Schalenmaße, Randdicke und Lage in beiden Nuten prüfen.';
-    p.preview.append(hint);
+    p.imageNote='Schale noch nicht darstellbar. Schalenmaße, Randdicke und Lage in beiden Nuten prüfen.';
    }
    renderRecordStatusImage(project);
-  }).catch(e=>{if(boardShellParts===p&&p.previewRevision===c.revision)p.preview.textContent='Vorschau konnte nicht erzeugt werden.';console.warn('Brettvorschau:',e);});
+  }).catch(e=>{if(boardShellParts===p&&current===project&&p.previewRevision===c.revision){p.imageNote='Vorschau konnte nicht erzeugt werden.';renderRecordStatusImage(project);}console.warn('Brettvorschau:',e);});
  }
  if(source)source.hidden=true;
  boardShell.refresh();
@@ -5364,18 +5370,18 @@ function refreshBoardShell(){
 async function openBoardShell(project,initial='talk'){
  if(current!==project)return;
  if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
- const {workshopShell,workshopElement:el}=await import('./workshop-shell.mjs?v=dev05');
+ const {workshopShell,workshopElement:el}=await import('./workshop-shell.mjs?v=full-talk');
  if(current!==project)return;if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
  restoreBoardShell();renderRecord();show('record');
- const root=$('#boardWorkshop'),summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'}),preview=el('div',{class:'kc-preview'}),output=el('div'),projectPane=el('div'),talkBox=el('div',{class:'card'}),proposalBox=el('div'),exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});
+ const root=$('#boardWorkshop'),summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'}),output=el('div'),projectPane=el('div'),talkBox=el('div',{class:'card'}),proposalBox=el('div'),exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});
  const move=(node)=>{const marker=document.createComment('board-shell-slot');node.before(marker);boardShellNodes.push([node,marker]);return node;};
  const log=move($('#chatLog')),composer=move($('#talkPane .talkComposer')),form=move($('#woodDrawingBox')),material=move($('#material')),purchase=move($('#purchased')),guide=move($('#steps'));
  material.classList.remove('pane');purchase.classList.remove('pane');guide.classList.remove('pane');
  const open=el('details',{},[el('summary',{text:'Offene Angaben und Werkstattskizzen'}),move($('#editableOpen')),move($('#projectSketchRequest')),move($('#projectDrawingAction'))]);proposalBox.append(open);
  projectPane.append(form);exit.onclick=()=>goStart();root.hidden=false;$('#workWindow').hidden=true;
  const tabs=$('#record .tabs');if(tabs)tabs.hidden=true;
- boardShellProject=project;boardShellParts={summary,status,preview,output};
- try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,preview,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
+ boardShellProject=project;boardShellParts={summary,status,output};
+ try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
  refreshBoardShell();}catch(e){restoreBoardShell();throw e;}
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
@@ -5383,7 +5389,7 @@ async function openBoardShell(project,initial='talk'){
 async function openClassicalCabinet(project=null){
  restoreBoardShell();
  const previous=current;
- const {mountCabinet,cabinetStatusImage,confirmCabinet}=await import('./cabinet-ui.mjs?v=dev05-oberflaeche');
+ const {mountCabinet,cabinetStatusImage,confirmCabinet}=await import('./cabinet-ui.mjs?v=dev05-full-talk');
  if(current!==previous)return;
  if(!project){if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');resetProject('Korpus');project=current;}
  if(project===cabinetProject&&$('#classicalCabinet').childElementCount){
@@ -5426,7 +5432,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=dev05-frame-member-groups').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=dev05-full-talk').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -5469,9 +5475,9 @@ async function openFrameWorkshop(project=null,initial='project'){
  frameWorkshop=mountFrame(root,{
   title,initial,back:goStart,
   load:()=>({params:frameParams(project),saved:project.woodDrawing,revision:revision(),history:project.frameTalkHistory||project.chat||[]}),
-  onStatus:(status,image)=>{
+  onStatus:(status,image,imageNote)=>{
    if(current!==project)return;
-   frameView={status,image};
+   frameView={status,image,imageNote};
    $('#projectStatus').textContent=status;$('#recordSummary').textContent=frameProjectSummary(project);
    renderRecordStatusImage(project);
   },
