@@ -1,3 +1,5 @@
+import {classicalCarcass} from './classical-carcass.mjs';
+import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=back-panel';
 import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs';
 
 export const cabinetPlinthDefaults=Object.freeze({
@@ -56,4 +58,10 @@ export function cabinetPlinthProposal(state,message){
    {label:'Umlaufender Rücksprung (mm)',before:old?.inset,after:next.inset},
    {label:'Gesamthöhe Korpus mit Sockel (mm)',before:base.height+(old?.height||0),after:totalHeight}
   ]}};
+}
+
+// Older cabinet UI modules still import this entry point.
+export function cabinetPlinthPages(input,plinth,title){
+ const {result}=classicalCarcass(input);
+ return cabinetDrawingPages(input,result,title,plinth);
 }
