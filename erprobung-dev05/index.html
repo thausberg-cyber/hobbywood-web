@@ -3956,7 +3956,7 @@ function drawingImportSource(project){return drawingSource(project);}
 
 // Offline PDF packaging. Each A4 page contains one 300-dpi drawing image.
 function drawingPdfBytes(images){
- if(!Array.isArray(images)||!images.length||images.length>3)throw Error('Eine bis drei Zeichnungsseiten erforderlich.');
+ if(!Array.isArray(images)||!images.length||images.length>4)throw Error('Eine bis vier Zeichnungsseiten erforderlich.');
  const encoder=new TextEncoder(),chunks=[],offsets=[0];let length=0;
  const add=value=>{const bytes=typeof value==='string'?encoder.encode(value):value;chunks.push(bytes);length+=bytes.length;};
  const object=(id,value)=>{offsets[id]=length;add(`${id} 0 obj\n`);add(value);add('\nendobj\n');};
@@ -5426,7 +5426,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=dev05-frame-members').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=dev05-frame-fields').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);

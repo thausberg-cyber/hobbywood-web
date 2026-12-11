@@ -42,10 +42,6 @@ export function frameMemberModel(params,profile,profileInterval) {
   const x=horizontal?V:V+start, y=horizontal?B+start:B;
   const length=horizontal?W-2*V:H-2*B;
   const w=horizontal?length:width, h=horizontal?width:length;
-  if(params.filling){
-   reject('Für diesen Rahmen mit durchgehender Füllung zuerst die Aufteilung der Füllung klären.');
-   continue;
-  }
   const intersecting=members.filter(m=>x<m.x+m.w&&x+w>m.x&&y<m.y+m.h&&y+h>m.y);
   if(intersecting.some(m=>m.horizontal===horizontal||Math.abs(m.thickness-thickness)>1e-7)){
    reject('Überlagerung prüfen. Sich kreuzende Teile brauchen für die halbseitige Überplattung dieselbe Dicke.');

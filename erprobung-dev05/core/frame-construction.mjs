@@ -1,4 +1,5 @@
-import {frameMemberModel, frameMemberPart, frameMemberSheet} from './frame-members.mjs';
+import {frameMemberModel, frameMemberPart, frameMemberSheet} from './frame-members.mjs?v=fields';
+import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
 
@@ -65,7 +66,8 @@ function frameCornerMaterial(m,x,y,z){
  const receiver=swapped?'horizontal':'vertical',joining=swapped?'vertical':'horizontal';
  const interval=frameProfileInterval(m),profile=interval&&z>interval[0]&&z<interval[1],depth=d.profile?.depth||0;
  if(r>=R&&t>=J)return null;
- if(profile){
+ if(profile&&p.joint==='lap'&&r>=R-depth&&t>=J-depth)return null;
+ if(profile&&p.joint!=='lap'){
   if(r<R&&t<J){
    if(t>=J-depth)return r<R-depth?receiver:null;
    const main=p.joint.startsWith('tenon')&&z>D/3&&z<2*D/3;
@@ -217,7 +219,9 @@ function frameFillingFields(input){
 
 function frameFillingNew(frame){
  const D=fnum(frame?.thickness),ratio=frame?.joint==='tenon_rebate1'?1/3:2/3;
- return {kind:'frame-retained-v1',fillingType:'panel',beadType:'plain',panelMaterial:'',frontWeb:Number.isFinite(D)?(ratio===1/3?D*2/3:D/3):'',rebateWidth:Number.isFinite(D)?D*2/3:'',frontPadding:0,backPadding:0,sideClearance:'',mirrorThickness:'',beadWidth:'',beadInnerThickness:''};
+ const memberWidths=(Array.isArray(frame?.members)?frame.members:[]).map(m=>fnum(m?.width)).filter(w=>w>0);
+ const maxRebate=Math.floor(Math.min(...memberWidths)/3*10)/10;
+ return {kind:'frame-retained-v1',fillingType:'panel',beadType:'plain',panelMaterial:'',frontWeb:Number.isFinite(D)?(ratio===1/3?D*2/3:D/3):'',rebateWidth:Number.isFinite(D)?Math.min(D*2/3,maxRebate||Infinity):'',frontPadding:0,backPadding:0,sideClearance:'',mirrorThickness:'',beadWidth:'',beadInnerThickness:''};
 }
 
 function frameFillingSelect(input,field,value){
@@ -364,7 +368,7 @@ function frameSheetRows(p,def,d){
  if(def?.division)rows.push('Dickenteilung D/'+def.division+' = '+f(D/def.division)+' mm');
  if(p.joint.startsWith('tenon'))rows.push('Zapfenlänge '+f(d.receivingWidth)+' · Breite '+f(d.joiningWidth)+' mm');
  if(d.profile)rows.push(d.profile.type==='groove'?'Nut '+f(d.profile.width)+' × '+f(d.profile.depth)+' · Abstand '+f(p.grooveOffset)+' ab '+(p.profileFace==='front'?'vorn':'hinten'):'Falz a = '+f(d.profile.depth)+' · b = '+f(d.profile.width));
- if(d.filling?.ok&&d.filling.enabled){const g=d.filling;rows.push(g.fillingLabel+' '+f(g.mirrorWidth)+' × '+f(g.mirrorHeight)+' × '+f(g.p.mirrorThickness),(g.beadType==='plain'?'Leiste einfach ':'Leiste überfälzt ')+f(g.p.beadWidth)+' × '+f(g.p.beadInnerThickness)+' · 45°',g.beadType==='rebated'?'Auflage '+f(g.p.beadOuterWidth)+' × '+f(g.rearProjection):g.rearProjection>0?'Leiste hinten +'+f(g.rearProjection):g.rearProjection<0?'Leiste hinten zurück '+f(-g.rearProjection):'Leiste hinten bündig');}
+ if(d.filling?.ok&&d.filling.enabled){const g=d.filling;rows.push(d.splitFilling?(d.fillingFields.length?d.fillingFields.length+' Füllungsfelder · siehe Blatt Füllungsfelder':'Füllungsfelder · Maße prüfen'):g.fillingLabel+' '+f(g.mirrorWidth)+' × '+f(g.mirrorHeight)+' × '+f(g.p.mirrorThickness),(g.beadType==='plain'?'Leiste einfach ':'Leiste überfälzt ')+f(g.p.beadWidth)+' × '+f(g.p.beadInnerThickness)+' · 45°',g.beadType==='rebated'?'Auflage '+f(g.p.beadOuterWidth)+' × '+f(g.rearProjection):g.rearProjection>0?'Leiste hinten +'+f(g.rearProjection):g.rearProjection<0?'Leiste hinten zurück '+f(-g.rearProjection):'Leiste hinten bündig');}
  return rows;
 }
 
@@ -431,7 +435,7 @@ function buildFrameConstruction(input){
  if(p.filling){
   const filling=frameFillingModel(p);d.filling=filling;
   errors.push(...filling.errors);
-  if(!['tenon','tenon_rebate1','tenon_rebate2','biscuit','loose_tenon','dowel_mitre','angle_dowel'].includes(p.joint))errors.push('Der Spiegelaufbau ist für diese Rahmeneckverbindung noch nicht ausgearbeitet. Schlitz und Zapfen sowie vollständige Gehrungsecken werden unterstützt. Die Glasleisten erhalten unabhängig davon 45°-Gehrungen.');
+  if(!['lap','tenon','tenon_rebate1','tenon_rebate2','biscuit','loose_tenon','dowel_mitre','angle_dowel'].includes(p.joint))errors.push('Der Spiegelaufbau ist für diese Rahmeneckverbindung noch nicht ausgearbeitet. Schlitz und Zapfen sowie vollständige Gehrungsecken werden unterstützt. Die Glasleisten erhalten unabhängig davon 45°-Gehrungen.');
   if(filling.ok){p.filling=filling.p;p.profileFace='back';d.profile={type:'rebate',width:filling.rebateDepth,depth:p.filling.rebateWidth,offset:0};pending.push('Verklotzung sowie Befestigung, Beschläge und mögliche Überschneidungen von Falz und Eckverbindern prüfen.');}
  }
  if(d.profile&&d.profile.depth>=Math.min(V,B))errors.push('Falztiefe muss kleiner als beide Rahmenholzbreiten sein.');
@@ -487,16 +491,32 @@ function buildFrameConstruction(input){
   parts.unshift({id:'vertical',name:'Aufrechtes Rahmenholz',quantity:2,length:vLength,width:V,thickness:D,material:p.material,note:'Längsfaser; '+(butt&&!throughVertical?'Schultermaß '+ff(H-2*B)+' mm; Nutzapfen im Zuschnitt enthalten.':'Außenlänge einschließlich Eckverbindung.')},{id:'horizontal',name:'Waagerechtes Rahmenholz',quantity:2,length:hLength,width:B,thickness:D,material:p.material,note:'Längsfaser; '+(butt&&throughVertical?'Schultermaß '+ff(W-2*V)+' mm; '+(extension?'Nutzapfen im Zuschnitt enthalten.':'stumpfer Anschluss.'):'Außenlänge einschließlich Eckverbindung.')});
  }
  errors.push(...hwMachiningCheck(p));
+ const extensions=frameMemberModel(p,d.profile,frameProfileInterval({p,d}));
+ d.members=extensions.members;
+ const splitRequested=Array.isArray(p.members)&&p.members.length>0;
+ d.splitFilling=!!(d.filling?.ok&&splitRequested);
+ d.fillingFields=[];
+ if(d.splitFilling&&!extensions.pending.length){
+  const divided=frameFillingFieldsModel(p,d.members,d.filling);
+  d.fillingFields=divided.fields;
+  pending.push(...divided.errors);
+ }
  const layout=frameDrawingLayout(p,def,d),scale=layout?.scale;
  if(!layout)errors.push('Gesamtansicht passt mit diesem Maßstab und den Schnittdetails nicht auf A4.');
  const notes=frameRuleNotes(p,def,d);
- if(d.filling?.ok&&d.filling.enabled){
+ if(d.filling?.ok&&d.filling.enabled&&!d.splitFilling){
   const f=d.filling,a=frameFillingAssembly(f),beadLabel=f.fillingType==='panel'?'Halteleiste':'Glasleiste',note='Beide Enden 45° auf Gehrung; Länge an der langen Außenkante. '+(f.beadType==='plain'?'Einfacher Rechteckquerschnitt '+ff(f.p.beadWidth)+' × '+ff(f.p.beadInnerThickness)+' mm.':'Überfälzt: innere Dicke '+ff(f.p.beadInnerThickness)+' mm, äußere Auflage '+ff(f.p.beadOuterWidth)+' mm breit × '+ff(f.rearProjection)+' mm dick.')+' Entwurfsmaß.';
   parts.push({id:'bead-horizontal',name:beadLabel+' waagerecht · auf Gehrung',quantity:2,length:a.outerWidth,width:f.p.beadWidth,thickness:f.p.beadInnerThickness,material:p.material,note},{id:'bead-vertical',name:beadLabel+' aufrecht · auf Gehrung',quantity:2,length:a.outerHeight,width:f.p.beadWidth,thickness:f.p.beadInnerThickness,material:p.material,note},{id:'mirror',name:(f.fillingType==='mirror'?'Spiegelglas':f.fillingLabel)+' · Entwurfsmaß',quantity:1,length:f.mirrorHeight,width:f.mirrorWidth,thickness:f.p.mirrorThickness,material:f.fillingType==='panel'?(f.p.panelMaterial.trim()||'Material offen'):f.fillingType==='glass'?'Glas':'Spiegelglas',note:'Mit eingegebenem Randspiel; vor Zuschnitt oder Bestellung am fertigen Rahmen prüfen.'});
  }
- if(d.filling?.ok){const f=d.filling;if(f.fillingType==='panel'&&!f.p.panelMaterial.trim())pending.push('Material der Füllung festlegen.');notes.push('Rückseitiger Falz '+ff(f.rebateDepth)+' mm tief × '+ff(f.p.rebateWidth)+' mm breit. '+f.fillingLabel+': Rücksprung '+ff(f.mirrorFront)+' mm. Halteleisten '+(f.beadType==='plain'?'einfach, rechteckig':'überfälzt')+'; '+(f.rearProjection<0?'hinten '+ff(-f.rearProjection)+' mm zurückliegend':f.rearProjection===0?'hinten bündig':ff(f.rearProjection)+' mm hinterer Überstand')+'. Rechnerisches Füllungsmaß '+ff(f.mirrorWidth)+' × '+ff(f.mirrorHeight)+' mm; vor Zuschnitt prüfen. Vier Halteleisten, an beiden Enden 45° auf Gehrung; die Rahmeneckverbindung bleibt erhalten. Auflage und Befestigung offen.');}
- const extensions=frameMemberModel(p,d.profile,frameProfileInterval({p,d}));
- d.members=extensions.members;
+ if(d.filling?.ok&&!d.splitFilling){const f=d.filling;if(f.fillingType==='panel'&&!f.p.panelMaterial.trim())pending.push('Material der Füllung festlegen.');notes.push('Rückseitiger Falz '+ff(f.rebateDepth)+' mm tief × '+ff(f.p.rebateWidth)+' mm breit. '+f.fillingLabel+': Rücksprung '+ff(f.mirrorFront)+' mm. Halteleisten '+(f.beadType==='plain'?'einfach, rechteckig':'überfälzt')+'; '+(f.rearProjection<0?'hinten '+ff(-f.rearProjection)+' mm zurückliegend':f.rearProjection===0?'hinten bündig':ff(f.rearProjection)+' mm hinterer Überstand')+'. Rechnerisches Füllungsmaß '+ff(f.mirrorWidth)+' × '+ff(f.mirrorHeight)+' mm; vor Zuschnitt prüfen. Vier Halteleisten, an beiden Enden 45° auf Gehrung; die Rahmeneckverbindung bleibt erhalten. Auflage und Befestigung offen.');}
+ if(d.splitFilling){
+  const f=d.filling;
+  if(f.fillingType==='panel'&&!f.p.panelMaterial.trim())pending.push('Material der Füllung festlegen.');
+  if(d.fillingFields.length){
+   parts.push(...frameFieldParts(d.fillingFields,f,p.material));
+   notes.push('Jedes Feld erhält eine eigene Füllung und vier Halteleisten. Falze rückseitig umlaufend je Feld anzeichnen. Falzenden an den Kreuzungen und Anschlüssen aufeinander abstimmen. Befestigung prüfen und die fertigen Falzmaße vor dem Zuschnitt nachmessen.');
+  }
+ }
  parts.push(...d.members.map(member=>frameMemberPart(member,p.material)));
  pending.push(...extensions.pending);
  if(d.members.length)notes.push('Erweiterungen nach Kennzeichnung und Achsmaß auf Blatt „Rahmenerweiterungen“ einpassen. Bei Kreuzungen die angegebenen Überplattungen zunächst trocken zusammenstecken.');
@@ -547,7 +567,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   return mode==='mitre'?(y/B<x/V?'horizontal':'vertical'):mode;
  }
  const {x,y}=L,w=W*s,h=H*s,t=D*s,v=V*s,b=B*s;
- let a=rect(x,y,w,h,'wood')+rect(x+v,y+b,w-2*v,h-2*b,d.filling?.ok?'mirror-face':'white');
+ let a=rect(x,y,w,h,'wood')+rect(x+v,y+b,w-2*v,h-2*b,d.filling?.ok&&!d.splitFilling?'mirror-face':'white');
  for(const [cx,cy,sx,sy]of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){
   const front=owner(V/2,B/2,.00001),mitre=def.mitre&&!(p.joint==='lap_mitre'&&p.mitreFace==='back');
   if(!physicalEdges)a+=mitre?line(cx,cy,cx+sx*v,cy+sy*b):front==='vertical'?line(cx+sx*v,cy,cx+sx*v,cy+sy*b):line(cx,cy+sy*b,cx+sx*v,cy+sy*b);
@@ -636,7 +656,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
  }
  // Front: the bead ring is behind the front web, so its true outlines and
  // four mitres are hidden. Side/top: only the rear overhang is exposed.
- if(d.filling?.ok&&d.filling.enabled){
+ if(d.filling?.ok&&d.filling.enabled&&!d.splitFilling){
   const f=d.filling,assembly=frameFillingAssembly(f);
   a+='<g data-filling-view="front">';
   for(const bead of assembly.beads)a+=`<path data-work-bead="${bead.id}" data-bead-joint="45" d="M${bead.points.map(([u,z])=>n(x+u*s)+','+n(y+z*s)).join(' L')} Z" class="hidden"/>`;
@@ -648,6 +668,19 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   a+='<g data-filling-view="top">'+rect(x+gx*s,belowY+mx*s,(W-2*gx)*s,mt*s,'hidden');
   a+=rect(x+rx*s,belowY+f.beadFront*s,(W-2*rx)*s,(Math.min(D,f.beadBack)-f.beadFront)*s,'hidden');
   if(f.rearProjection>0)a+=rect(x+assembly.outerInset.x*s,belowY+D*s,assembly.outerWidth*s,f.rearProjection*s,'bead-projection');a+='</g>';
+ }
+ const fields=d.fillingFields||[];
+ for(const field of fields){
+  const left=x+field.x*s,top=y+(H-field.y-field.height)*s,wide=field.width*s,high=field.height*s;
+  const cls={panel:'filling-panel',glass:'filling-glass',mirror:'mirror-face'}[d.filling.fillingType];
+  a+=`<g data-filling-field="${field.mark}">`+rect(left,top,wide,high,cls)+text(left+wide/2,top+high/2,field.mark,'measure','middle')+'</g>';
+ }
+ if(fields.length){
+  const f=d.filling,panelDepth=f.p.mirrorThickness*s,inset=f.mirrorEdge*s,offset=f.mirrorFront*s;
+  for(const field of fields.filter(field=>field.x===fields[0].x))
+   a+=rect(sideX+offset,y+(H-field.y-field.height)*s-inset,panelDepth,field.cutHeight*s,'hidden');
+  for(const field of fields.filter(field=>field.y===fields[0].y))
+   a+=rect(x+field.x*s-inset,belowY+offset,field.cutWidth*s,panelDepth,'hidden');
  }
  const members=d.members||[];
  for(const m of [...members].sort((a,b)=>Number(a.horizontal)-Number(b.horizontal))){
@@ -769,10 +802,11 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
 
  const main=`<svg xmlns="http://www.w3.org/2000/svg" width="${L.width}mm" height="${L.height}mm" viewBox="0 0 ${L.width} ${L.height}" role="img" data-frame-schema="${frameGeometryVersion(p)}" data-frame-layout="${L.id}" aria-label="Rahmenzeichnung mit Schnitten im freien Rahmenholz"><defs><pattern id="frame-hatch" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M-1,1 L1,-1 M0,2 L2,0 M1,3 L3,1" class="hatchline"/></pattern><pattern id="frame-bead-hatch" width="1.8" height="1.8" patternUnits="userSpaceOnUse"><path d="M-1,.8 L.8,2.6 M0,0 L1.8,1.8 M1,-.8 L2.6,.8" class="hatchline"/></pattern>${detailDefs}</defs><style>text{font-family:Arial,sans-serif;fill:#25372e}text.small{font-size:2.65px}.tiny{font-size:2.3px}.bold{font-size:3.15px;font-weight:bold}.title{font-size:4px;font-weight:bold}path,rect,circle,ellipse{stroke:#25372e;stroke-width:.22;fill:none}.wood{fill:#f3eee3}.white{fill:white}.hatched{fill:url(#frame-hatch)}.hatchline{stroke:#5e6b63;stroke-width:.12}.dim{stroke:#5e6b63;stroke-width:.13}.connector-note{font-size:2.25px;paint-order:stroke;stroke:white;stroke-width:.7px}.measure{font-size:2.5px;paint-order:stroke;stroke:white;stroke-width:.5px}.plan-edges .hidden{stroke-width:${n(.12/s)};stroke-dasharray:${n(1.3/s)} ${n(1/s)}}.plan-edges .axis{stroke-width:${n(.1/s)};stroke-dasharray:${n(3/s)} ${n(1/s)}}.axis{stroke-dasharray:4 1 .5 1;stroke-width:.12}.visible-edge{stroke-width:.22}.hidden{stroke-dasharray:1.3 1;stroke-width:.12}.section-axis{stroke-dasharray:3 1 .5 1}.cutmark{stroke-width:.35}.arrow{fill:#25372e;stroke:none}.break{stroke-width:.2}.connector{fill:#eef0e9;stroke-width:.18}.mirror-face{fill:#f9fcfd}.filling-glass{fill:#e1edf0;stroke-width:.25}.filling-panel{fill:#eadcc0;stroke-width:.25}.filling-padding{fill:#c5ccc7;stroke-width:.13}.filling-bead-mask{fill:white;stroke:none}.filling-bead{fill:url(#frame-bead-hatch);stroke-width:.3}.bead-projection{fill:#f3eee3;stroke-width:.22}</style><rect width="${L.width}" height="${L.height}" style="fill:white;stroke:none"/>${rect(7,6,L.width-14,L.height-12)}${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,'Nr. '+def.number+' · '+def.name)}${line(7,26,L.width-7,26)}${a}${d.profile?text(L.id==='tall'?110:12,L.footer-2,'Nut/Falz: Brüstungen fachlich prüfen','tiny'):''}${line(7,L.footer,L.width-7,L.footer)}${text(12,L.footer+6,'mm · Druck 100 % · Gesamt 1:'+f(1/s)+' · Schnitte 1:'+f(1/q),'tiny')}${text(L.width-9,L.footer+6,status+' · 1/1','tiny','end')}</svg>`;
  const machining=p.hardwareMachining?.operations?.length;
- const total=1+Number(!!machining)+Number(!!members.length);
+ const total=1+Number(!!machining)+Number(!!members.length)+Number(!!fields.length);
  const pages=[total===1?main:main.replace(' · 1/1',' · 1/'+total)];
  if(machining)pages.push(hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,status,pageLabel:'2/'+total}));
  if(members.length)pages.push(frameMemberSheet(members,{title,status,page:pages.length+1,total}));
+ if(fields.length)pages.push(frameFieldsSheet(fields,d.filling,{title,status,page:pages.length+1,total}));
  return pages;
 }
 

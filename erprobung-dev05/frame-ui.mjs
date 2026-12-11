@@ -6,8 +6,9 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=members';
-import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids} from './core/frame-members.mjs';
+} from './core/frame-construction.mjs?v=fields';
+import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids} from './core/frame-members.mjs?v=fields';
+import {frameFieldSolids} from './core/frame-fields.mjs';
 
 export {frameNew, buildFrameConstruction};
 
@@ -35,7 +36,8 @@ export function framePreviewSolids(model) {
   id, origin:[0,0,0], previewColor:i<2?[224,192,146]:[188,139,92],
   solid:{axis:'Z', uvAxes:['X','Y'], layers:[]}
  }));
- const finish=()=>parts.concat(frameMemberSolids(model.d.members||[],D));
+ const finish=()=>parts.concat(frameMemberSolids(model.d.members||[],D),
+  model.d.fillingFields?.length?frameFieldSolids(model.d.fillingFields,model.d.filling,D):[]);
  const mitres = [[[0,0],[V,B],[V,H-B],[0,H]],[[W,0],[W,H],[W-V,H-B],[W-V,B]],
   [[0,0],[W,0],[W-V,B],[V,B]],[[0,H],[V,H-B],[W-V,H-B],[W,H]]];
  const layeredMitre = p.joint==='lap_mitre'||p.joint==='tenon_mitre';
@@ -166,7 +168,8 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    preview.replaceChildren(image
     ? el('img',{src:image,alt:'Räumliche Vorschau der Rahmenkonstruktion',style:'display:block;width:100%;height:auto'})
     : el('p',{class:'hint',text:'Die Vorschau erscheint, sobald die Rahmenmaße feststehen.'}));
-   if (image && model.d.filling?.enabled) preview.append(el('p',{class:'hint',text:'Die Füllung ist in der Werkzeichnung dargestellt.'}));
+   if (image && model.d.filling?.enabled&&!model.d.fillingFields?.length) preview.append(el('p',{class:'hint',
+    text:model.d.splitFilling?'Die Füllungsfelder erscheinen, sobald die Innenhölzer und Falzmaße passen.':'Die Füllung ist in der Werkzeichnung dargestellt.'}));
   }
   onStatus(label,image);
   errors.replaceChildren(...[...model.errors,...model.pending].map(text=>el('li',{text})));
@@ -301,10 +304,11 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    el('div',{class:'composerActions'},add));
   children.push(extensions);
   const filling = p.filling;
-  if (filling||['tenon','tenon_rebate1','tenon_rebate2','biscuit','loose_tenon','dowel_mitre','angle_dowel'].includes(p.joint)) {
+  if (filling||['lap','tenon','tenon_rebate1','tenon_rebate2','biscuit','loose_tenon','dowel_mitre','angle_dowel'].includes(p.joint)) {
    const box = el('details',{},[el('summary',{text:'Füllung und Halteleisten'})]);
    box.open=!!form.querySelector('.frame-filling[open]');
    box.className='frame-filling';
+   if(memberInputs.length)box.append(el('p',{class:'hint',text:'Füllung, Falz und Halteleisten werden je Feld berechnet. Die Einstellungen gelten für alle Felder.'}));
    if(filling) {
     const edit = (key,value,rebuild) => draft({...load().params,filling:frameFillingSelect(load().params.filling,key,value)},rebuild);
     box.append(grid([
