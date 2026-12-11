@@ -174,9 +174,32 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }catch(e){setStatus('Übernahme: '+e.message);}finally{busy=false;yes.disabled=no.disabled=send.disabled=update.disabled=false;}};
   proposalBox.append(yes,no);
  }
- send.onclick=async()=>{if(busy||!isActive())return;if(!state||dirty){setStatus('Bitte zuerst die aktuellen Korpusdaten bestätigen.');return;}const message=question.value.trim();if(!message)return;if(message.length>4000){setStatus('Bitte Nachricht kürzen.');return;}if(proposal){setStatus('Bitte den vorhandenen Vorschlag zuerst übernehmen oder verwerfen.');return;}
-  busy=true;send.disabled=update.disabled=true;const base=state.revision,context=history.slice(-20);try{
+ send.onclick=async()=>{
+  if(busy||!isActive())return;
+  const message=question.value.trim();
+  if(!message)return;
+  if(message.length>4000){setStatus('Bitte Nachricht kürzen.');return;}
+  if(proposal){setStatus('Bitte den vorhandenen Vorschlag zuerst übernehmen oder verwerfen.');return;}
+  const plinthShortcut=/^(?:(?:ein(?:en)?|der|den)\s+)?(?:plattensockel|sockel(?:höhe)?)(?:\s*[:=]?\s*\d+(?:[,.]\d+)?\s*(?:mm|cm)?)?(?:\s+bitte)?[.!?]?$/iu.test(message);
+  if(!plinthShortcut&&(!state||dirty)){setStatus('Bitte zuerst die aktuellen Korpusdaten bestätigen.');return;}
+  busy=true;send.disabled=update.disabled=true;
+  const base=state?.revision,context=history.slice(-20);
+  proposalBox.replaceChildren();
+  try{
    await record('user',message);question.value='';
+   if(plinthShortcut){
+    await record('assistant','Den Plattensockel findest du unter „Projekt → Anbauteile“. Dort kannst du ihn auswählen und die Maße einstellen.');
+    if(!isActive())return;
+    const link=el('button',{class:'secondary',type:'button',text:'Projekt · Anbauteile öffnen'});
+    link.onclick=()=>{
+     shell.select('project');
+     attachments.open=true;
+     plinthEnabled.focus({preventScroll:true});
+     attachments.scrollIntoView({block:'center'});
+    };
+    proposalBox.append(link);
+    return;
+   }
    if(!isActive()||dirty||state.revision!==base)return;
    const local=cabinetPlinthProposal(state,message);
    const {plinth,...cabinetInput}=state.input;
