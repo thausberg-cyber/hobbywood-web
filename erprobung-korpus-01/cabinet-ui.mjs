@@ -1,3 +1,4 @@
+import {workshopShell,workshopElement} from './workshop-shell.mjs';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs';
 import {render} from './core/renderer.mjs';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
@@ -41,7 +42,7 @@ export function proposalSummary(p){
  return (p.affected||[]).map(c=>({name:partName(c.name),before:valueText(c.before),after:valueText(c.after)}));
 }
 export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true}){
- const el=(tag,attrs={},children=[])=>{const x=document.createElement(tag);for(const [k,v] of Object.entries(attrs))if(k==='text')x.textContent=v;else if(k==='class')x.className=v;else x.setAttribute(k,v);for(const c of children)x.append(c);return x;};
+ const el=workshopElement;
  let state=load()||null,dirty=false,proposal=null,busy=false,history=historyLoad().slice(-20);const session=Symbol();root.__cabinetSession=session;const isActive=()=>active()&&root.__cabinetSession===session;
  const form=el('div',{class:'card'}), status=el('div',{class:'notice',role:'status'}),output=el('div'),fields={},rows=[];
  const changed=()=>{dirty=true;preview.style.opacity='0.45';proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;status.textContent='Änderungen noch nicht übernommen. Bitte Konstruktion prüfen.';refreshTabs();};
@@ -121,7 +122,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  fields.materialKind.onchange=()=>{refresh();changed();};fields.layout.onchange=()=>{if(fields.layout.value==='KO-04')fields.corner.value='Gehrung';else if(fields.corner.value==='Gehrung')fields.corner.value='Runddübel';changed();};
  const ap=el('button',{class:'secondary',type:'button',text:'Mittelwand / Stummelseite hinzufügen'}),as=el('button',{class:'secondary',type:'button',text:'Fachboden hinzufügen'});ap.onclick=()=>{addRow('partition');refresh();changed();};as.onclick=()=>{addRow('shelf');refresh();changed();};interiors.append(partitionList,ap,shelfList,as);
  const update=el('button',{class:'primary',type:'button',text:'Konstruktion prüfen und übernehmen'}),exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});exit.onclick=()=>{if(!dirty||confirm('Nicht übernommene Änderungen verwerfen?'))back();};
- update.onclick=async()=>{if(busy||!isActive())return;proposal=null;proposalBox.replaceChildren();busy=true;update.disabled=true;try{const next=confirmCabinet(read(),state);next.state.title=fields.title.value.trim()||'Neuer Korpus';await save(next.state);state=next.state;dirty=false;if(!isActive())return;selected='talk';present(next.result);status.textContent='Bestätigte Revision '+state.revision+' · Planungsentwurf.';}catch(e){output.hidden=true;status.textContent='Prüfung / Darstellung: '+e.message;}finally{busy=false;update.disabled=false;}};
+ update.onclick=async()=>{if(busy||!isActive())return;proposal=null;proposalBox.replaceChildren();busy=true;update.disabled=true;try{const next=confirmCabinet(read(),state);next.state.title=fields.title.value.trim()||'Neuer Korpus';await save(next.state);state=next.state;dirty=false;if(!isActive())return;shell.select('talk');present(next.result);status.textContent='Bestätigte Revision '+state.revision+' · Planungsentwurf.';}catch(e){output.hidden=true;status.textContent='Prüfung / Darstellung: '+e.message;}finally{busy=false;update.disabled=false;}};
  const talkBox=el('div',{class:'card'}), transcript=el('div'), proposalBox=el('div'), question=el('textarea',{rows:'3',placeholder:'Was möchtest du ändern oder besprechen?'}), send=el('button',{class:'primary',type:'button',text:'Fachsimpeln'});
  const paintHistory=()=>{transcript.replaceChildren(...history.map(h=>el('div',{class:'kc-message '+(h.role==='user'?'kc-user':'kc-assistant')},[el('strong',{text:h.role==='user'?'Du':'Werkstatt-Talk'}),el('p',{text:h.text})])));transcript.scrollTop=transcript.scrollHeight;};
  const record=async(role,text)=>{history=[...history,{role,text}].slice(-20);paintHistory();await historySave(history);};
@@ -155,40 +156,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    if(!isActive()||dirty||state.revision!==base)return;
    if(response.proposal){acceptCabinetProposal(state,response);proposal=response;showProposal();}
   }catch(e){status.textContent='Werkstatt-Talk: '+e.message;}finally{busy=false;send.disabled=update.disabled=false;}};
- const summary=el('p',{class:'kc-summary',text:'Neuer Korpus · Grunddaten festlegen'}),preview=el('div',{class:'kc-preview'}),materialPane=el('div'),projectPane=el('div'),talkPane=el('div',{class:'kc-talk-grid'}),nav=el('div',{class:'kc-tabs',role:'tablist'}),tabButtons={};
- const style=el('style');style.textContent=`
- #classicalCabinet .kc-tabs{display:flex;gap:6px;overflow-x:auto;position:sticky;top:76px;background:#f5f4ef;z-index:5;padding:6px 0}
- #classicalCabinet .kc-tabs button{white-space:nowrap;margin:0;padding:9px 13px;width:auto}
- #classicalCabinet .kc-tabs button[aria-selected=true]{background:#183327;color:white}
- #classicalCabinet .kc-summary{font-weight:600;margin:6px 0}
- #classicalCabinet .kc-talk-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:start}
- #classicalCabinet .kc-talk-grid[hidden],#classicalCabinet [hidden]{display:none!important}
- #classicalCabinet .kc-transcript{height:clamp(170px,33vh,440px);overflow-y:auto;overscroll-behavior:contain;padding:4px}
- #classicalCabinet .kc-message{padding:9px 12px;border-radius:10px;margin:6px 0;background:#f1f3ef}
- #classicalCabinet .kc-message p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
- #classicalCabinet .kc-user{background:#e8eee8;margin-left:10%}
- #classicalCabinet .kc-compose{display:flex;align-items:end;gap:8px;position:sticky;bottom:0;background:white;padding:8px 0}
- #classicalCabinet .kc-compose textarea{min-height:56px;max-height:110px;margin:0;flex:1}
- #classicalCabinet .kc-compose button{width:auto;margin:0}
- #classicalCabinet .kc-proposal{max-height:30vh;overflow-y:auto}
- #classicalCabinet details{margin:8px 0}
- #classicalCabinet summary{cursor:pointer;font-weight:600}
- #classicalCabinet .kc-preview canvas{display:block;margin:auto}
- #classicalCabinet .kc-project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
- @media(max-width:700px){#classicalCabinet .kc-talk-grid{grid-template-columns:1fr}#classicalCabinet .kc-preview{display:none}#classicalCabinet .kc-tabs{top:60px}}
- `;
- let selected=state?'talk':'project';
- const panes={talk:talkPane,project:projectPane,drawing:output,material:materialPane};
- function selectTab(key){if(!panes[key]||!state&&['drawing','material'].includes(key))return;selected=key;for(const [k,p] of Object.entries(panes)){p.hidden=k!==key||dirty&&['drawing','material'].includes(k);tabButtons[k].setAttribute('aria-selected',String(k===key));}if(key==='talk')paintHistory();}
- function refreshTabs(){for(const k of ['drawing','material'])tabButtons[k].disabled=!state||dirty;selectTab(selected);}
- for(const [key,label] of [['talk','Werkstatt-Talk'],['project','Projekt'],['drawing','Werkzeichnung'],['material','Material'],['purchase','Zukaufteile'],['guide','Bauanleitung']]){
-  const button=el('button',{class:'ghost',type:'button',role:'tab',text:label});tabButtons[key]=button;button.disabled=!panes[key];if(button.disabled)button.title='In diesem Entwicklungsstand noch nicht verfügbar';button.onclick=()=>selectTab(key);nav.append(button);
- }
+ const summary=el('p',{class:'kc-summary',text:'Neuer Korpus · Grunddaten festlegen'}),preview=el('div',{class:'kc-preview'}),materialPane=el('div'),projectPane=el('div');
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,update);
- transcript.className='kc-transcript';proposalBox.className='kc-proposal';
- const compose=el('div',{class:'kc-compose'},[question,send]);
- talkBox.append(transcript,proposalBox,compose);question.setAttribute('aria-label','Nachricht an den Werkstatt-Talk');
- talkPane.append(talkBox,el('div',{class:'card kc-preview-wrap'},[el('strong',{text:'Aktueller Projektstand'}),preview,el('p',{class:'hint',text:'Planungsentwurf · keine Fertigungsfreigabe'})]));
- root.replaceChildren(style,el('div',{class:'eyebrow',text:VERSION}),summary,nav,status,talkPane,projectPane,output,materialPane,exit);refreshTabs();paintHistory();
+ const shell=workshopShell(root,{version:VERSION,summary,status,preview,talkBox,projectPane,output,materialPane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
+ function refreshTabs(){shell.refresh();}
+ refreshTabs();paintHistory();
  if(state)try{present(classicalCarcass(state.input).result);status.textContent='Gespeicherte Revision '+state.revision;}catch(e){status.textContent='Gespeicherte Daten nicht auswertbar: '+e.message;}
 }
