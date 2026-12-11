@@ -91,9 +91,18 @@ body:has(#develop.active) #speechFloatBtn{display:none}
   <p class="lead">Wähle die Ausgangskonstruktion. Die weitere Gestaltung erfolgt im jeweiligen Konstruktionsbereich.</p>
   <div class="grid3 entryChoices">
     <button class="choice" type="button" data-c-new><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 15-5 3 6-15 5zM3 9v5l3 5 15-5v-4M6 15v4"/></svg></span><strong>Brettkonstruktion</strong><p>Brettfläche, Anbauteile und Bearbeitungen.</p></button>
-    <button class="choice" type="button" data-c-family-legacy="frame"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18"/><rect x="7" y="7" width="10" height="10"/></svg></span><strong>Rahmenkonstruktion</strong><p>Rahmen im vorhandenen Zeichenbereich ausarbeiten.</p></button>
-    <button class="choice" type="button" id="openClassicalCabinet"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5zM3 7v10l9 5 9-5V7M12 12v10M7.5 4.5l9 5"/></svg></span><strong>Korpuskonstruktion</strong><p>Korpus mit dem neuen klassischen Konstruktionskern entwickeln.</p></button>
+    <a class="choice" href="../" style="color:inherit;text-decoration:none"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18"/><rect x="7" y="7" width="10" height="10"/></svg></span><strong>Rahmenkonstruktion</strong><p>Vorhandener Rahmenbaukasten für Längs- und Querfriese. Auf der Startseite „Eigenes Projekt entwickeln“ wählen.</p></a>
+    <button class="choice" type="button" id="chooseCorpusConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5zM3 7v10l9 5 9-5V7M12 12v10M7.5 4.5l9 5"/></svg></span><strong>Korpuskonstruktion</strong><p>Klassischer Korpus oder offener, stumpf verschraubter Backrahmen.</p></button>
   </div>
+</section>
+
+<section id="corpusConstructionStart" class="screen">
+  <h1>Korpuskonstruktion wählen</h1>
+  <div class="grid3 entryChoices">
+    <button class="choice" type="button" id="openClassicalCabinet"><strong>Klassischer Korpus</strong><p>Rechteckiger Korpus mit wählbarer Eckverbindung und Rückwand.</p></button>
+    <button class="choice" type="button" id="openBreadFrame"><strong>Backrahmen</strong><p>Oben und unten offener Korpus aus vier Brettwänden mit stumpf verschraubten Ecken.</p></button>
+  </div>
+  <button class="ghost" type="button" id="backToConstructionStart">Zurück zu den Grundkonstruktionen</button>
 </section>
 
 <section id="photos" class="screen">
@@ -2192,8 +2201,8 @@ function drawingOverviewScale(value,maxScale){
 // Register future families here; do not add project-specific top-level drawing models.
 const DRAWING_FAMILIES=Object.freeze([
  {id:'board',name:'Brettkonstruktionen',description:'Stumpf verleimtes Grundbrett; bei Bedarf Hirnleisten, Gratleisten und Anbauleisten ergänzen.'},
- {id:'frame',name:'Rahmenkonstruktionen',description:'Grundkonstruktion Backrahmen; Maße und vorhandene Verbindungsregeln anpassen.'},
- {id:'corpus',name:'Korpuskonstruktionen',description:'Rechteckiger Grundkorpus; Rückwand, Eckverbindungen und weitere vorhandene Optionen auswählen.'},
+ {id:'frame',name:'Rahmenkonstruktionen',description:'Vorhandener Rahmenbaukasten für Längs- und Querfriese.',href:'../'},
+ {id:'corpus',name:'Korpuskonstruktionen',description:'Rechteckiger Grundkorpus oder offener, stumpf verschraubter Backrahmen.'},
  {id:'writing',name:'Schreibkorpus mit Schräge',description:'Grundkorpus mit gerader Schräge und unterem Knick; Anschlüsse über vorhandene Optionen festlegen.'},
  {id:'rack',name:'Gewürzbord',description:'Grundkonstruktion mit Ablage und Rücksteg; Maße anpassen.'}
 ]);
@@ -4421,8 +4430,14 @@ function wdPreviewTray(){
 
 function wdRenderConstructionChooser(){
  const box=$('#woodDrawingBox');
- box.innerHTML='<h3>Werkzeichnung · Grundkonstruktion wählen</h3><p>Wähle zuerst die Grundkonstruktion. Ergänze danach die benötigten Bauteile und passe die Maße an. Hinterlegte Verbindungsregeln berechnet die App.</p>'+DRAWING_FAMILIES.map(f=>'<section class="notice"><button class="secondary" data-construction-family="'+f.id+'">'+esc(f.name)+'</button><p>'+esc(f.description)+'</p></section>').join('')+'<details><summary>Einzelne Verbindungsdetails</summary><p>Diese Modelle zeigen nur einen Anschluss.</p>'+Object.entries(SOLID_MODELS).map(([kind,def])=>'<button class="ghost" data-solid-model="'+kind+'">'+esc(def.name)+'</button>').join('')+'</details><button id="wdCancelModel" class="ghost">Zur Zeichnung zurück</button>';
- const actions={board:()=>typeof cBeginBoard==='function'?cBeginBoard():wdBeginBoardAssembly(),frame:()=>wdBeginFromProject('bread-frame-v1'),corpus:()=>wdBeginFromProject('carcass-v1'),writing:()=>wdBeginFromProject('writing-carcass-v1'),rack:()=>wdBeginFromProject('spice-rack-v1')};
+ const choices=DRAWING_FAMILIES.map(f=>{
+  const action=f.href?'<a class="button secondary" href="'+f.href+'">'+esc(f.name)+'</a>'
+   :f.id==='corpus'?'<strong>'+esc(f.name)+'</strong><div class="composerActions"><button class="secondary" data-construction-family="corpus">Rechteckiger Grundkorpus</button><button class="secondary" data-construction-family="bread">Backrahmen</button></div>'
+    :'<button class="secondary" data-construction-family="'+f.id+'">'+esc(f.name)+'</button>';
+  return '<section class="notice">'+action+'<p>'+esc(f.description)+'</p></section>';
+ });
+ box.innerHTML='<h3>Werkzeichnung · Grundkonstruktion wählen</h3>'+choices.join('')+'<details><summary>Einzelne Verbindungsdetails</summary><p>Diese Modelle zeigen nur einen Anschluss.</p>'+Object.entries(SOLID_MODELS).map(([kind,def])=>'<button class="ghost" data-solid-model="'+kind+'">'+esc(def.name)+'</button>').join('')+'</details><button id="wdCancelModel" class="ghost">Zur Zeichnung zurück</button>';
+ const actions={board:()=>typeof cBeginBoard==='function'?cBeginBoard():wdBeginBoardAssembly(),bread:()=>wdBeginFromProject('bread-frame-v1'),corpus:()=>wdBeginFromProject('carcass-v1'),writing:()=>wdBeginFromProject('writing-carcass-v1'),rack:()=>wdBeginFromProject('spice-rack-v1')};
  box.querySelectorAll('[data-construction-family]').forEach(b=>b.onclick=()=>actions[b.dataset.constructionFamily]());
  box.querySelectorAll('[data-solid-model]').forEach(b=>b.onclick=()=>wdBeginSolid(b.dataset.solidModel));
  $('#wdCancelModel').disabled=!wdParams();$('#wdCancelModel').onclick=()=>{delete current.woodDrawingChoosing;wdRender();};
@@ -4756,7 +4771,14 @@ document.addEventListener('click',async e=>{
   const result=await cCommit(p.commands,{source:'choice',text:p.label});if(result){current.constructionProposals=[];current.chat.push({role:'user',text:'Ich übernehme den Vorschlag: '+p.label});current.chat.push({role:'assistant',text:'Übernommen: '+p.label+'. Gemeinsamer Stand '+current.construction.revision+'. Bitte die Vorschau und noch offenen Angaben prüfen.',drawingChange:true});renderRecord();await cPersist();}}
 });
 
-document.addEventListener('click',e=>{const b=e.target.closest?.('[data-c-family-legacy]');if(!b)return;resetProject('develop');current.drawingEntry='construction';wdBeginFromProject(b.dataset.cFamilyLegacy==='frame'?'bread-frame-v1':'carcass-v1');renderRecord();show('record');switchTab('woodDrawingPane');});
+$('#chooseCorpusConstruction').onclick=()=>show('corpusConstructionStart');
+$('#backToConstructionStart').onclick=()=>show('constructionStart');
+$('#openBreadFrame').onclick=()=>{
+ resetProject('develop');
+ current.drawingEntry='construction';
+ wdBeginFromProject('bread-frame-v1');
+ renderRecord();show('record');switchTab('woodDrawingPane');
+};
 document.addEventListener('click',e=>{if(!cHas()||e.target?.id!=='applyProjectMeta')return;e.preventDefault();e.stopImmediatePropagation();current.customDescription=$('#projectDescriptionEdit').value;cCommit([{action:'set_title',value:$('#projectTitleEdit').value}]);},true);
 
 document.addEventListener('click',e=>{if(!cHas())return;const b=e.target.closest?.('.deletePurchasedPart');if(b&&current.purchasedParts?.[Number(b.dataset.i)]?.source==='construction'){e.stopImmediatePropagation();switchTab('woodDrawingPane');}},true);
@@ -4766,7 +4788,7 @@ document.addEventListener('click',e=>{if(!cHas())return;const b=e.target.closest
 const PROJECT_DRAWING_LIBRARY=Object.freeze([
  {kind:'spice-rack-v1',family:'Korpuskonstruktion',name:'Gewürzbord mit Wangen, Ablage und Rücksteg',match:/gewürz(?:bord|regal|brett)/i},
  {kind:'writing-carcass-v1',family:'Korpuskonstruktion',name:'Schreibkorpus mit Schräge',match:/schreibkorpus/i},
- {kind:'bread-frame-v1',family:'Rahmenkonstruktion',name:'Backrahmen',match:/backrahmen/i},
+ {kind:'bread-frame-v1',family:'Korpuskonstruktion',name:'Backrahmen',match:/backrahmen/i},
  {kind:'carcass-v1',family:'Korpuskonstruktion',name:'Rechteckiger Plattenkorpus',match:/rechteckiger (?:platten)?korpus/i}
 ]);
 function drawingTitle(project){return [project.customTitle,project.analysis?.object,project.title].filter(Boolean).join(' ');}
