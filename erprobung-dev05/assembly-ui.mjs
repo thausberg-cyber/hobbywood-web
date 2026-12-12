@@ -49,8 +49,14 @@ export function mountAssembly(root,{project,sources,confirmCabinet,save}){
    };
    const earlier=rowsButton('Nach links',()=>move(-1)),later=rowsButton('Nach rechts',()=>move(1));
    earlier.disabled=i===0;later.disabled=i===draft.units.length-1;
-   const controls=[earlier,later,rowsButton('Duplizieren',()=>draft.units.splice(i+1,0,{...structuredClone(unit),gap:0})),
-    rowsButton('Entfernen',()=>draft.units.splice(i,1))];
+   const duplicate=el('button',{class:'secondary small',type:'button',text:'Korpus duplizieren'});
+   duplicate.onclick=()=>{
+    draft.units.splice(i+1,0,{...structuredClone(unit),gap:0});
+    drawRows();preview();
+    rows.children[i+1]?.querySelector('input[type="number"]')?.focus();
+    if(latest)status.textContent=unit.title+' als Korpus '+(i+2)+' eingefügt. Speichere die Baugruppe, um die Kopie zu behalten.';
+   };
+   const controls=[duplicate,earlier,later,rowsButton('Entfernen',()=>draft.units.splice(i,1))];
    return el('div',{class:'card'},[
     el('h3',{text:(i+1)+'. '+unit.title}),el('p',{class:'hint',text:'Projektstand '+unit.revision}),
     ...(i?[field('Abstand zum linken Korpus (mm)',number(unit.gap,'Abstand vor Korpus '+(i+1),n=>{unit.gap=n;}))]:[]),
@@ -115,7 +121,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,save}){
  root.replaceChildren(el('h1',{text:'Baugruppen zusammenstellen'}),field('Name der Baugruppe',name),
   el('div',{class:'card'},[field('Korpus aus „Meine Projekte“',source),add,
    ...(!sources.length?[el('p',{class:'hint',text:'Speichere zuerst einen klassischen Korpus unter „Meine Projekte“. Daten bereits gespeicherter Korpusse werden als Projektstand übernommen.'})]:
-    [el('p',{class:'hint',text:'Korpusse werden als Kopie ihres gespeicherten Projektstands hinzugefügt und an der fertigen Vorderkante ausgerichtet.'})]),rows]),
+    [el('p',{class:'hint',text:'Korpusse werden an der fertigen Vorderkante ausgerichtet. Mit „Korpus duplizieren“ setzt du eine Kopie direkt rechts neben das gewählte Element.'})]),rows]),
   attachmentBox,status,keep,output);
  drawRows();preview();
 }
