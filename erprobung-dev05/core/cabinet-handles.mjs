@@ -98,6 +98,7 @@ export function handleDrawing(handles,title){
   const [left,right,,top]=h.front.outer;
   const edge=h.fromRight?'rechte':'linke';
   const points=h.holes.map(([x,z])=>[h.fromRight?right-x:x-left,top-z]);
+  const gripCenter=h.key==='drawer'&&h.type==='pull'?(points[0][0]+points[1][0])/2:null;
   const options=sheetSizes.map(([width,height])=>({width,height,window:templateWindow(points,width-36,height-77)}))
    .filter(o=>o.window).sort((a,b)=>a.window.offset.filter(Boolean).length-b.window.offset.filter(Boolean).length);
   const {width,height,window}=options[0]??{width:297,height:210,window:null};
@@ -110,6 +111,10 @@ export function handleDrawing(handles,title){
    let ink=line(x,y,x+sign*w,y,'guide')+line(x,y,x,y+d,'guide')
     +text(x+sign*w/2,y-1.6,edgeText(dz,'Oberkante'),'middle')
     +`<g transform="translate(${x-sign*2} ${y+d/2}) rotate(-90)">${text(0,0,dx?edgeText(dx,h.fromRight?'rechter Außenkante':'linker Außenkante'):edge+' Außenkante anlegen','middle')}</g>`;
+   if(indices.length===2&&gripCenter!==null){
+    const centerX=x+sign*(gripCenter-dx);
+    ink+=line(centerX,y-3,centerX,y+4,'guide')+text(centerX,y+8,'Griffmitte','middle');
+   }
    for(const i of indices){
     const [ed,td]=points[i],px=x+sign*(ed-dx),py=y+td-dz;
     const radius=h.diameter/2;
@@ -134,7 +139,7 @@ ${text(12,46,split?'Je Bohrung eine Teilvorlage. Hilfslinien im angegebenen Abst
 ${drawing}
 ${line(6,height-23,width-6,height-23)}
 ${text(12,height-16,'A4 · Tatsächliche Größe / 100 %')}
-${text(12,height-10,'Kontrollmaß prüfen · Bohrmitte ankörnen')}
+${text(12,height-10,split&&gripCenter!==null?'Griffmitte · '+de(gripCenter)+' mm ab gewählter Außenkante':'Kontrollmaß prüfen · Bohrmitte ankörnen')}
 ${line(x1,controlY,x2,controlY)}${line(x1,controlY-2,x1,controlY+2)}${line(x2,controlY-2,x2,controlY+2)}
 ${text((x1+x2)/2,controlY-2,'100 mm Kontrollmaß','middle')}
 </svg>`;
