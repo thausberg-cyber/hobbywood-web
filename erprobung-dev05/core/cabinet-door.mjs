@@ -1,0 +1,92 @@
+export const doorLayouts=Object.freeze({overlay:'Aufschlagend',inset:'Zwischenschlagend',rabbet:'Überfälzt'});
+const blum='https://publications.blum.com/2026/catalogue/de/';
+const salice='https://www.salice.com/downloads/4684/6625/Salice_UNIVERSALSCHARNIERE_D0CASA016DEU_Ed04_02-2025.pdf';
+const blumDocs=[
+ ['Blum · Artikelnummern und Ausführungen',blum+'70/'],
+ ['Blum · Bohrbild, Mindestfuge und Planung',blum+'71/'],
+ ['Blum · Montageplatten 37/32',blum+'146/'],
+ ['Blum · Technische Informationen und Bandanzahl',blum+'734/']
+];
+const blumHinge=(id)=>({
+ name:'Blum CLIP top BLUMOTION',id,angle:110,cupDepth:13,
+ plate:'Blum Kreuzmontageplatte 37/32 · z. B. 173H7100 (Distanz 0 mm), Distanz nach Planungstabelle',
+ docs:blumDocs
+});
+export const doorHinges={
+ overlay:blumHinge('71B3550'),half:blumHinge('71B3650'),inset:blumHinge('71B3750'),
+ rabbet:{
+  name:'Salice Universal mit Dämpfer',id:'CBP2AE9',angle:110,cupDepth:9,
+  plate:'Salice Domi oder Serie 200 · Distanz nach Falzanschlag',
+  docs:[
+   ['Salice · Technischer Katalog (PDF)',salice],
+   ['Salice · Falzanschläge und Einbaubeispiele (PDF)',salice+'#page=15'],
+   ['Salice · Domi-Montageplatten und Maße','https://www.salice.com/us/en/products/hinges/domi-snap-on-mounting-plates']
+  ]
+ }
+};
+export const doorDefaults={layout:'overlay',opening:'whole',hingeSide:'left',thickness:19,gap:2,rabbetReveal:7,rabbetDepth:6};
+const round=value=>Math.round(value*1000)/1000;
+
+export function doorOpenings(input){
+ const walls=[{id:'left',start:0,end:input.thickness}];
+ for(const p of input.interior?.partitions??[]){
+  if(p.kind!=='full'||(p.frontInset??0)!==0)continue;
+  const start=input.thickness+p.position;
+  walls.push({id:p.id,start,end:start+(p.thickness??input.thickness)});
+ }
+ walls.push({id:'right',start:input.width-input.thickness,end:input.width});
+ walls.sort((a,b)=>a.start-b.start);
+ const opening=(left,right,id,label)=>({id,label,left,right,x0:left.end,x1:right.start,z0:input.thickness,z1:input.height-input.thickness});
+ const bays=walls.length===2?[]:walls.slice(0,-1).map((w,i)=>opening(w,walls[i+1],w.id+'|'+walls[i+1].id,'Fach '+(i+1)+' von links'));
+ return [opening(walls[0],walls.at(-1),'whole','Gesamte Korpusöffnung'),...bays];
+}
+
+export function cabinetDoor(input,result){
+ if(!input.door)return null;
+ const settings={...doorDefaults,...input.door};
+ const {layout,hingeSide,thickness,gap,rabbetReveal,rabbetDepth}=settings;
+ if(!Object.hasOwn(doorLayouts,layout)||!['left','right'].includes(hingeSide))throw Error('Einbaulage oder Türanschlag ist ungültig.');
+ const opening=doorOpenings(input).find(o=>o.id===settings.opening);
+ if(!opening)throw Error('Die gewählte Türöffnung gibt es nicht mehr. Bitte die Öffnung unter „Anbauteile“ neu wählen.');
+ const inset=layout==='inset',rabbet=layout==='rabbet';
+ const hingeBoundary=hingeSide==='left'?opening.left:opening.right;
+ const middle=!['left','right'].includes(hingeBoundary.id);
+ const hinge=doorHinges[layout==='overlay'&&middle?'half':layout];
+ const numeric=[thickness,gap,...(rabbet?[rabbetReveal,rabbetDepth]:[])];
+ if(numeric.some(n=>!Number.isFinite(n)||n<=0))throw Error('Türdicke, Fugen und Falzmaße müssen größer als 0 mm sein.');
+ if(thickness<=hinge.cupDepth)throw Error('Die Tür ist zu dünn für die Topfbohrung dieses Bands.');
+ if(rabbet&&rabbetDepth>=thickness)throw Error('Die Falztiefe muss kleiner als die Türdicke sein.');
+ const inner=[opening.x0+gap,opening.x1-gap,opening.z0+gap,opening.z1-gap];
+ const reveal=rabbet?rabbetReveal:gap;
+ const center=w=>(w.start+w.end)/2;
+ const outer=inset?inner:[
+  (opening.left.id==='left'?0:center(opening.left))+reveal,
+  (opening.right.id==='right'?input.width:center(opening.right))-reveal,
+  reveal,input.height-reveal
+ ];
+ if(outer[1]<=outer[0]||outer[3]<=outer[2])throw Error('Die Fugen lassen keine gültige Türfläche übrig.');
+ if(!inset&&(outer[0]>=opening.x0||outer[1]<=opening.x1||outer[2]>=opening.z0||outer[3]<=opening.z1))
+  throw Error('Die Frontfugen sind zu groß. Die Tür muss die Öffnung an allen vier Kanten überdecken.');
+ if(rabbet&&(inner[1]<=inner[0]||inner[3]<=inner[2]))throw Error('Die Falzluft lässt keinen gültigen Falzkern übrig.');
+ const [x0,x1,z0,z1]=outer;
+ const boreSurface=rabbet?inner:outer;
+ if(boreSurface[1]-boreSurface[0]<35||boreSurface[3]-boreSurface[2]<35)throw Error('Die Tür bietet zu wenig Fläche für einen 35-mm-Topf.');
+ // Allow one millimetre between the overlay lip and the carcass face.
+ const yBack=input.depth+(inset?-thickness:1);
+ const yFront=yBack+thickness-(rabbet?rabbetDepth:0);
+ const tongue=rabbet?[inner[0],yBack-rabbetDepth,inner[2],inner[1],yBack,inner[3]]:null;
+ const envelope=tongue??[x0,yBack,z0,x1,yFront,z1];
+ const collision=result.parts.find(p=>p.origin.every((v,i)=>Math.min(p.max[i],envelope[i+3])-Math.max(v,envelope[i])>0.001));
+ if(collision)throw Error('Die geschlossene Tür überschneidet „'+collision.name+'“. Öffnung, Einbaulage oder Rücksprung des Bauteils prüfen.');
+ const cells=([left,right,bottom,top])=>[[left,bottom],[right,bottom],[right,top],[left,top]];
+ const layers=[{low:yBack,high:yFront,cells:[cells(outer)]}];
+ if(tongue)layers.unshift({low:tongue[1],high:yBack,cells:[cells(inner)]});
+ const name='Drehtür · '+doorLayouts[layout];
+ const part={id:'cabinet-door',name,origin:[0,0,0],previewColor:[192,154,106],solid:{axis:'Y',uvAxes:['X','Z'],layers}};
+ const warnings=[];
+ if(rabbet&&(thickness<12||thickness>20))warnings.push('Salice gibt diese gedämpfte Ausführung für leichte Holztüren von 12 bis 20 mm an.');
+ if(rabbet&&(hingeSide==='left'?inner[0]-x0:x1-inner[1])>=18)warnings.push('Der Falz am Band ist breiter als der verfügbare Topfabstand. Falz und Bohrbild nach Salice-Einbaubeispiel abstimmen.');
+ if(!rabbet&&(thickness<16||thickness>26))warnings.push('Die Dicke liegt außerhalb der regulären Blum-Mindestfugentabelle; Anschlagversuch und Herstellerplanung prüfen.');
+ return {name,settings,opening,hinge,part,outer,inner,tongue,yBack,yFront,warnings,
+  width:round(x1-x0),height:round(z1-z0),thickness,material:input.material,hand:hingeSide==='left'?'DIN links':'DIN rechts'};
+}
