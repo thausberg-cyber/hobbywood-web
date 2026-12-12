@@ -1,0 +1,155 @@
+import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
+import {paintAssembly} from './assembly-ui.mjs?v=baugruppen-editor';
+import {ladderFrame,ladderFrames,shelfLevels,ladderAssembly} from './core/ladder-assembly.mjs';
+
+const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
+const size=values=>values.map(de).join(' × ')+' mm';
+const field=(label,control)=>el('label',{class:'field',text:label},[control]);
+const button=(text,action,style='ghost small')=>{
+ const node=el('button',{class:style,type:'button',text});
+ node.onclick=action;
+ return node;
+};
+const option=(value,text)=>el('option',{value,text});
+
+export function mountLadderAssembly(root,{project,sources,save}){
+ const draft=structuredClone(project.assembly??{kind:'ladder',frames:[],shelves:[]});
+ const name=el('input',{type:'text',value:project.assembly?project.title:'Neues Leiterregal'});
+ const eligible=sources.filter(p=>ladderFrame(p.input));
+ const source=el('select',{},eligible.map(p=>option(p.id,p.title)));
+ const frameRows=el('div'),shelfRows=el('div'),output=el('div');
+ const status=el('p',{class:'hint',role:'status'}),saveStatus=el('p',{class:'hint',role:'status'});
+ let frames=[],latest=null,busy=false;
+ const update=()=>{drawFrames();refreshFrames();};
+ const add=button('Rahmen hinzufügen',()=>{
+  const selected=eligible.find(p=>p.id===source.value);
+  draft.frames.push({id:crypto.randomUUID(),title:selected.title,input:structuredClone(selected.input),gap:500});
+  update();
+ },'secondary');
+ add.disabled=!eligible.length;
+ const addShelf=button('Fachboden hinzufügen',()=>{
+  const shelf={left:frames[0].id,right:frames.at(-1).id,thickness:19,material: draft.frames[0].input.material||''};
+  const levels=shelfLevels(frames,shelf);
+  const taken=draft.shelves.map(s=>s.height);
+  shelf.height=levels.find(level=>level>levels[0]&&!taken.includes(level))??levels.find(level=>!taken.includes(level))??null;
+  draft.shelves.push(shelf);
+  drawShelves();preview();
+  shelfRows.lastElementChild.querySelector('select').focus();
+ },'secondary');
+ const keep=button('Baugruppe speichern',async()=>{
+  if(!latest||busy)return;
+  const title=name.value.trim()||'Neues Leiterregal',assembly=structuredClone(draft),result=latest;
+  const count=assembly.frames.length;
+  const shelfCount=result.cuts.length;
+  busy=true;keep.disabled=true;
+  try{
+   const thumb=el('canvas');
+   paintAssembly(thumb,result,360,260,'axonometric');
+   await save({title,assembly,thumbnail:thumb.toDataURL('image/png'),
+    summary:'Leiterregal · '+count+' Rahmen · '+shelfCount+
+     (shelfCount===1?' Fachboden · ':' Fachböden · ')+size(result.dimensions)+' (B × H × T)'});
+   saveStatus.textContent='Baugruppe gespeichert.';
+  }catch(error){saveStatus.textContent='Speichern: '+error.message;}
+  finally{busy=false;keep.disabled=!latest;}
+ },'primary');
+
+ function numeric(value,min,onInput){
+  const node=el('input',{type:'number',step:'any',min:String(min)});
+  node.value=Number.isFinite(value)?value:'';
+  node.oninput=()=>onInput(node.valueAsNumber);
+  return node;
+ }
+ function drawFrames(){
+  frameRows.replaceChildren(...draft.frames.map((unit,index)=>{
+   const controls=[
+    button('Rahmen duplizieren',()=>{
+     draft.frames.splice(index+1,0,{...structuredClone(unit),id:crypto.randomUUID(),gap:index?unit.gap:500});
+     update();
+     frameRows.children[index+1].querySelector('input').focus();
+    },'secondary small'),
+    button('Rahmen entfernen',()=>{
+     if(draft.shelves.some(s=>s.left===unit.id||s.right===unit.id)){
+      status.textContent='Wähle für den Fachboden zuerst einen anderen Auflagerrahmen oder entferne den Fachboden.';
+      return;
+     }
+     draft.frames.splice(index,1);
+     update();
+    })
+   ];
+   return el('div',{class:'card'},[el('h3',{text:(index+1)+'. '+unit.title}),
+    ...(index?[field('Lichter Abstand zum linken Rahmen (mm)',numeric(unit.gap,0,value=>{
+     unit.gap=value;refreshFrames();
+    }))]:[]),el('div',{class:'miniActions'},controls)]);
+  }));
+ }
+ function drawShelves(){
+  shelfRows.replaceChildren(...draft.shelves.map((shelf,index)=>{
+   function endpoint(key,label){
+    const select=el('select',{},draft.frames.map((frame,i)=>option(frame.id,(i+1)+'. '+frame.title)));
+    select.value=shelf[key];
+    select.onchange=()=>{
+     shelf[key]=select.value;
+     if(!shelfLevels(frames,shelf).includes(shelf.height))shelf.height=null;
+     setLevels();
+     preview();
+    };
+    return field(label,select);
+   }
+   const level=el('select');
+   function setLevels(){
+    const choices=shelfLevels(frames,shelf);
+    level.replaceChildren(option('',choices.length?'Auflagehöhe wählen':'Keine gemeinsame Auflagehöhe'),
+     ...choices.map(height=>option(height,de(height)+' mm')));
+    level.value=choices.includes(shelf.height)?String(shelf.height):'';
+   }
+   setLevels();
+   level.onchange=()=>{shelf.height=level.value===''?null:Number(level.value);preview();};
+   const thickness=numeric(shelf.thickness,0,value=>{shelf.thickness=value;preview();});
+   const material=el('input',{type:'text',value:shelf.material});
+   material.oninput=()=>{shelf.material=material.value;preview();};
+   return el('div',{class:'card'},[el('h3',{text:'Fachboden '+(index+1)}),el('div',{class:'kc-project-grid'},[
+    endpoint('left','Linker Auflagerrahmen'),endpoint('right','Rechter Auflagerrahmen'),field('Auflagehöhe ab Fußboden (mm)',level),
+    field('Fachbodendicke (mm)',thickness),field('Werkstoff',material)
+   ]),button('Fachboden entfernen',()=>{draft.shelves.splice(index,1);drawShelves();preview();})]);
+  }));
+ }
+ function refreshFrames(){
+  try{frames=ladderFrames(draft.frames);}
+  catch(error){
+   frames=[];latest=null;keep.disabled=true;addShelf.disabled=true;output.replaceChildren();
+   status.textContent=error.message;
+   return;
+  }
+  addShelf.disabled=frames.length<2;
+  drawShelves();
+  preview();
+ }
+ function preview(){
+  latest=null;keep.disabled=true;output.replaceChildren();status.textContent='';saveStatus.textContent='';
+  try{
+   const result=ladderAssembly(frames,draft.shelves);
+   const canvas=el('canvas',{'aria-label':'Räumliche Gesamtansicht des Leiterregals'});
+   canvas.style.cssText='max-width:100%;height:auto;';
+   paintAssembly(canvas,result,800,400,'axonometric');
+   output.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
+    el('p',{text:'Gesamtmaß · '+size(result.dimensions)+' (B × H × T)'}),canvas]));
+   const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
+   function appendCuts(title,cuts){
+    list.append(el('h3',{text:title}),el('ul',{},cuts.map(p=>el('li',{text:p.quantity+' × '+p.name+' · '+
+     size([p.length,p.width,p.thickness])+' · '+p.material+(p.height===undefined?'':' · Auflage '+de(p.height)+' mm')}))));
+   }
+   for(const [i,frame] of frames.entries())appendCuts((i+1)+'. '+frame.title,frame.cuts);
+   if(result.cuts.length)appendCuts('Fachböden',result.cuts);
+   output.append(list);
+   latest=result;keep.disabled=busy;
+  }catch(error){status.textContent=error.message;}
+ }
+ root.replaceChildren(el('h1',{text:'Leiterregal zusammenstellen'}),field('Name der Baugruppe',name),
+  el('div',{class:'card'},[el('h2',{text:'Rahmen'}),field('Rahmen aus „Meine Projekte“',source),add,
+   el('p',{class:'hint',text:eligible.length?'Die Rahmen stehen mit ihrer Vorderkante bündig. Gemessen wird der lichte Abstand zwischen ihnen.':
+    'Speichere zuerst einen vollständig bemaßten offenen Rahmen unter „Meine Projekte“.'}),frameRows]),
+  el('div',{class:'card'},[el('h2',{text:'Fachböden'}),addShelf,
+   el('p',{class:'hint',text:'Fachböden liegen auf den waagerechten Rahmenhölzern. Länge und Tiefe ergeben sich aus den gewählten Auflagern und der lichten Tiefe zwischen den aufrechten Friesen.'}),shelfRows]),
+  status,keep,saveStatus,output);
+ update();
+}
