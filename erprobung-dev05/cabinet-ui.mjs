@@ -9,7 +9,7 @@ import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=bohrmitte';
 import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=schubkasten';
 import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=bohrmitte';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
-import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=tandem';
+import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=einbautiefe';
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=tandem';
 import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=anlegelinie';
 export const CABINET_STATUS_VIEW='cabinet-front-v2';
@@ -101,7 +101,15 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  const form=el('div',{class:'card'}), status=el('div',{class:'notice',role:'status'}),output=el('div'),fields={},rows=[];
  function setStatus(text){status.textContent=text;onStatus(text);}
  setStatus(state?'Bestätigte Revision '+state.revision:'Entwurf · Grunddaten festlegen');
- const changed=()=>{dirty=true;proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;setStatus('Änderungen noch nicht übernommen. Bitte Konstruktion prüfen.');refreshTabs();updateDoorPreview();updateDrawerPreview();updateHandleFields();};
+ const changed=(event)=>{
+  dirty=true;proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;
+  refreshTabs();updateDoorPreview();
+  const depthPreview=updateDrawerPreview();
+  updateHandleFields();
+  setStatus(event?.target===fields.depth&&depthPreview
+   ?depthPreview+' · Bitte Konstruktion prüfen und übernehmen.'
+   :'Änderungen noch nicht übernommen. Bitte Konstruktion prüfen.');
+ };
  function field(parent,group,key,label,initial,choices,type='number'){
   const x=choices?el('select'):el('input',{type,step:'any'});
   if(choices)for(const [v,n] of choices)x.append(el('option',{value:v,text:n}));
@@ -486,7 +494,15 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
     (input.door?' wie die Drehtür. ':' · ')+'Schubkasten '+[drawer.width,drawer.depth,drawer.height].map(deNumber).join(' × ')+' mm (B × T × H).';
    drawerFields.height.parentElement.hidden=!!drawer.boards;
    drawerHardware.replaceChildren(guideDetails(drawer));
-  }catch(e){drawerInfo.textContent=e.message;}
+   if(drawer.guide.kind==='underfloor'){
+    const {nominal,nextNominal}=drawer.hardware;
+    const depthText='Nutzbare Einbautiefe '+deNumber(drawer.usableDepth)+' mm · Führung '+nominal+' mm · Schubkastenlänge '+drawer.depth+' mm';
+    const next=nextNominal?'Die nächste Führung mit '+nextNominal+' mm passt ab '+(nextNominal+3)+' mm nutzbarer Einbautiefe.':'Die längste verfügbare Führung ist gewählt.';
+    drawerHardware.prepend(el('p',{class:'hint',text:depthText+'. '+next}));
+    return depthText;
+   }
+   return 'Schubkastenlänge '+deNumber(drawer.depth)+' mm';
+  }catch(e){drawerInfo.textContent=e.message;return e.message;}
  }
  let legacyDoor=null;
  if(current.handles?.door===true&&Number.isFinite(current.handles.doorHeight)){

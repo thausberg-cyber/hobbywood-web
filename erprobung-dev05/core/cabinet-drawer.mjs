@@ -2,7 +2,7 @@ import {doorDefaults,doorLayouts,doorOpenings,cabinetFrontProfile} from './cabin
 
 import {drawerGuides,classicGuideBoards,woodGuideLayout,woodGuideParts} from './drawer-wood-guides.mjs?v=tandem';
 
-import {tandemRunner} from './drawer-tandem.mjs';
+import {tandemRunner} from './drawer-tandem.mjs?v=einbautiefe';
 
 export {drawerGuides};
 
