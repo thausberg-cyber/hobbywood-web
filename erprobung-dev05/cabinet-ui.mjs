@@ -1,13 +1,13 @@
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=full-talk';
-import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs';
+import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=linienregeln';
 import {render} from './core/renderer.mjs?v=cabinet-front';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
-import {mitreSectionSvg} from './core/mitre-section.mjs?v=innendrittel';
-import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=salice-planung';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=salice-planung';
+import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
+import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=linienregeln';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=linienregeln';
 import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=salice-planung';
-import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=salice-planung';
+import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=linienregeln';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';

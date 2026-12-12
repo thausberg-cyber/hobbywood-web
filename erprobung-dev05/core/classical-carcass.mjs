@@ -1,5 +1,5 @@
 import {dovetailRoles} from './dovetail-roles.mjs';
-import {evaluateModel,apply} from './kernel.mjs';
+import {evaluateModel,apply} from './kernel.mjs?v=linienregeln';
 // Parametric classical cabinet shell. Top and bottom arrangement independent of internal layout.
 export const carcassLayouts=Object.freeze({
  'KO-01':{top:'between',bottom:'between',name:'Durchgehende Seiten'},

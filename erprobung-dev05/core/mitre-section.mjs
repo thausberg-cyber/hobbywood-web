@@ -1,3 +1,4 @@
+import {interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
 // Draw the actual calculated local section. Physical SVG units are mm.
 const fmt=v=>Number(v.toFixed(2)).toLocaleString('de-DE',{maximumFractionDigits:2});
 const n=v=>Number(v.toFixed(6));
@@ -12,7 +13,8 @@ export function mitreSectionSvg(j){
  const poly=(ps,cls)=>'<polygon class="'+cls+'" points="'+ps.map(p=>P(p).join(',')).join(' ')+'"/>';
  const line=(a,b,cls='dim')=>{const [x1,y1]=P(a),[x2,y2]=P(b);return '<line class="'+cls+'" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>'};
  const label=(x,y,s,cls='')=>'<text class="'+cls+'" x="'+n(x)+'" y="'+n(y)+'">'+esc(s)+'</text>';
- let b=poly([[0,0],[leg,0],[leg,t],[t,t]],'wood')+poly([[0,0],[t,t],[t,leg],[0,leg]],'wood');
+ let b=interruptedContour([[0,0],[leg,0],[leg,t],[t,t]].map(P),[1],'wood')
+  +interruptedContour([[0,0],[t,t],[t,leg],[0,leg]].map(P),[2],'wood');
  b+=poly(j.crossSections.a,'envelope')+poly(j.crossSections.b,'envelope');
  b+=line([0,0],[t,t],'seam');
  b+=line([k-2,k],[k+2,k],'axis')+line([k,k-2],[k,k+2],'axis');
@@ -31,5 +33,5 @@ export function mitreSectionSvg(j){
  b+=label(5,y+10,'Restholz A/B: '+fmt(j.webA)+' / '+fmt(j.webB)+' mm · Mindestwert: '+fmt(j.minimumWeb)+' mm','small');
  b+=label(5,y+15,'Gestrichelt: Werkzeughülle, keine exakte Fräskontur. Keine Fertigungsfreigabe.','small');
  b+='<line class="dim" x1="'+(width-55)+'" y1="'+(height-4)+'" x2="'+(width-5)+'" y2="'+(height-4)+'"/>'+label(width-55,height-6,'Kontrollmaß 50 mm','small');
- return '<svg xmlns="http://www.w3.org/2000/svg" width="'+n(width)+'mm" height="'+n(height)+'mm" viewBox="0 0 '+n(width)+' '+n(height)+'"><style>text{font-family:Arial,sans-serif;font-size:3.4px;fill:#111}.small,.dimtext{font-size:2.7px}.wood{fill:#fff;stroke:#111;stroke-width:.35}.envelope{fill:#dce8f0;stroke:#385c70;stroke-width:.3;stroke-dasharray:1.2 .7}.seam{stroke:#111;stroke-width:.35}.dim,.axis{stroke:#111;stroke-width:.2}</style>'+b+'</svg>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="'+n(width)+'mm" height="'+n(height)+'mm" viewBox="0 0 '+n(width)+' '+n(height)+'"><style>text{font-family:Arial,sans-serif;font-size:3.4px;fill:#111}.small,.dimtext{font-size:2.7px}.wood{fill:#fff;stroke:#111;stroke-width:.35}.envelope{fill:#dce8f0;stroke:#385c70;stroke-width:.3;stroke-dasharray:1.2 .7}.seam{stroke:#111;stroke-width:.35}.dim,.axis{stroke:#111;stroke-width:.2}'+technicalLineStyles+'</style>'+b+'</svg>';
 }

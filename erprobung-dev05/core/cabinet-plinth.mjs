@@ -1,6 +1,6 @@
-import {classicalCarcass} from './classical-carcass.mjs';
-import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=salice-planung';
-import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs?v=sockel-gesamtblatt';
+import {classicalCarcass} from './classical-carcass.mjs?v=linienregeln';
+import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=linienregeln';
+import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs?v=linienregeln';
 
 export const cabinetPlinthDefaults=Object.freeze({
  height:100,inset:10,rearInset:20,thickness:19,blockWidth:45,blockDepth:35,blockHeight:20,blockChamfer:3,clearance:0.5,

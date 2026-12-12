@@ -183,29 +183,33 @@ function createGeometry(){
     }
     // Slice approximation: 64 depth intervals per profile; exact cuts retained at all endpoints.
     const breaks=edges.flatMap(e=>Array.from({length:65},(_,i)=>e.side==='min'?e.amount*i/64:t-e.amount*i/64));
-    const heights=[...new Set([0,t,...cuts.flatMap(c=>[c.low,c.high]),...holes.flatMap(c=>[c.low,c.high]),...breaks])].sort((a,b)=>a-b);
-    const layers=[];
-    for(let i=0;i<heights.length-1;i++){
-      const low=heights[i],high=heights[i+1],mid=(low+high)/2;
-      let solid=cells;
-      for(const e of edges){
-        const inset=edgeOffset(e,mid,t);
-        if(inset<=0)continue;
-        const axis=e.edge[0]==='u'?0:1, isMin=e.edge.endsWith('Min'),boundary=isMin?inset:(axis===0?w:h)-inset;
-        solid=solid.map(q=>clip(q,axis,boundary,isMin?1:-1)).filter(q=>q.length);
+    const buildLayers=bores=>{
+      const heights=[...new Set([0,t,...cuts.flatMap(c=>[c.low,c.high]),...bores.flatMap(c=>[c.low,c.high]),...breaks])].sort((a,b)=>a-b);
+      const layers=[];
+      for(let i=0;i<heights.length-1;i++){
+        const low=heights[i],high=heights[i+1],mid=(low+high)/2;
+        let solid=cells;
+        for(const e of edges){
+          const inset=edgeOffset(e,mid,t);
+          if(inset<=0)continue;
+          const axis=e.edge[0]==='u'?0:1, isMin=e.edge.endsWith('Min'),boundary=isMin?inset:(axis===0?w:h)-inset;
+          solid=solid.map(q=>clip(q,axis,boundary,isMin?1:-1)).filter(q=>q.length);
+        }
+        for(const c of bores)if(mid>c.low&&mid<c.high){
+          solid=solid.flatMap(q=>subtractPolygon(q,c.polygon));check(solid.length<=2000,'Bohrungsgeometrie zu komplex');
+        }
+        for(const c of cuts)if(mid>c.low&&mid<c.high){
+          solid=solid.flatMap(q=>c.polygon?subtractPolygon(q,c.polygon):subtractRect(q,c.r));check(solid.length<=2000,'Bearbeitungsgeometrie zu komplex');
+        }
+        layers.push({low,high,cells:solid,area:sumArea(solid)});
       }
-      for(const c of holes)if(mid>c.low&&mid<c.high){
-        solid=solid.flatMap(q=>subtractPolygon(q,c.polygon));check(solid.length<=2000,'Bohrungsgeometrie zu komplex');
-      }
-      for(const c of cuts)if(mid>c.low&&mid<c.high){
-        solid=solid.flatMap(q=>c.polygon?subtractPolygon(q,c.polygon):subtractRect(q,c.r));check(solid.length<=2000,'Bearbeitungsgeometrie zu komplex');
-      }
-      layers.push({low,high,cells:solid,area:sumArea(solid)});
-    }
+      return layers;
+    };
+    const layers=buildLayers(holes);
     const initialVolume=absArea(p)*t,netVolume=layers.reduce((v,l)=>v+l.area*(l.high-l.low),0);
     check(netVolume>eps,'Bearbeitungen entfernen das gesamte Bauteil');
     const excluded=drills.filter(d=>d.axis!==b.thicknessAxis).map(d=>d.id);
-    return {axis:b.thicknessAxis,uvAxes:uv.map(i=>axes[i]),contour:p,initialVolume,netVolume,removedVolume:initialVolume-netVolume,layers,cuts:cuts.map(({r,low,high,...f})=>f),edgeProfiles:edges,drillGeometry:holes.map(f=>({id:f.id,segments:96,radialErrorMm:f.radius*(1-Math.cos(Math.PI/96))})),excludedDrillIds:excluded,volumeExcludesDrills:excluded.length>0,approximate:edges.length>0||holes.length>0,profileSlicesPerEdge:edges.length?64:0};
+    return {axis:b.thicknessAxis,uvAxes:uv.map(i=>axes[i]),contour:p,initialVolume,netVolume,removedVolume:initialVolume-netVolume,layers,cuts:cuts.map(({r,low,high,...f})=>f),edgeProfiles:edges,drillGeometry:holes.map(f=>({id:f.id,segments:96,radialErrorMm:f.radius*(1-Math.cos(Math.PI/96))})),excludedDrillIds:excluded,volumeExcludesDrills:excluded.length>0,...(holes.length?{drawingLayers:buildLayers([])}:{}),approximate:edges.length>0||holes.length>0,profileSlicesPerEdge:edges.length?64:0};
   }
   return {build};
 }
