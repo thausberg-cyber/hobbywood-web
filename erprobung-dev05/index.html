@@ -5420,11 +5420,11 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=dev05-arbeitsplatte');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=dev05-baugruppen-editor');}
 async function openAssembly(project=null){
  const before=current;
- const [{mountAssembly},{confirmCabinet},projects]=await Promise.all([
-  import('./assembly-ui.mjs?v=baugruppen-tueranschlag'),cabinetModule(),dbGetProjects()
+ const [{mountAssembly},{confirmCabinet,mountCabinet},projects]=await Promise.all([
+  import('./assembly-ui.mjs?v=baugruppen-editor'),cabinetModule(),dbGetProjects()
  ]);
  if(current!==before)return;
  if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
@@ -5432,7 +5432,7 @@ async function openAssembly(project=null){
  if(!project){resetProject('Baugruppe');project=current;}
  current=project;
  mountAssembly($('#assemblyEditor'),{
-  project,sources:projects.filter(p=>p.classicalCabinet?.input),confirmCabinet,
+  project,sources:projects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,
   save:async({title,assembly,thumbnail,summary})=>{
    const revision=(project.assemblyRevision??0)+1;
    const next={...project,title,customTitle:title,mode:'Baugruppe',assembly,assemblySummary:summary,

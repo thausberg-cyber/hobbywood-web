@@ -11,7 +11,7 @@ export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
  canvas.getContext('2d').putImageData(new ImageData(image.pixels,width,height),0,0);
 }
 
-export function mountAssembly(root,{project,sources,confirmCabinet,save}){
+export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,save}){
  const draft=structuredClone(project.assembly??assemblyDefaults);
  const name=el('input',{type:'text'});
  name.value=project.title||'Neue Baugruppe';
@@ -19,6 +19,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,save}){
  for(const p of sources)source.append(el('option',{value:p.id,text:(p.customTitle||p.title)+' · '+size([p.classicalCabinet.input.width,p.classicalCabinet.input.height,p.classicalCabinet.input.depth])}));
  const add=el('button',{class:'secondary',type:'button',text:'Korpus hinzufügen'});
  const rows=el('div'),attachmentBox=el('div',{class:'card'}),output=el('div');
+ const overview=el('div'),editor=el('div',{hidden:''});
  const status=el('p',{class:'hint',role:'status'}),keep=el('button',{class:'primary',type:'button',text:'Baugruppe speichern'});
  const field=(label,control)=>el('label',{class:'field',text:label},[control]);
  const number=(value,label,onInput)=>{
@@ -41,6 +42,27 @@ export function mountAssembly(root,{project,sources,confirmCabinet,save}){
   button.onclick=()=>{action();drawRows();preview();};
   return button;
  }
+ function editUnit(unit,i){
+  if(busy)return;
+  overview.hidden=true;editor.hidden=false;
+  const panel=el('div'),heading=el('h2',{text:'Korpus '+(i+1)+' · '+unit.title});
+  editor.replaceChildren(heading,panel);
+  function close(){
+   editor.hidden=true;editor.replaceChildren();overview.hidden=false;
+   drawRows();preview();
+   rows.children[i]?.querySelector('button')?.focus();
+  }
+  mountCabinet(panel,{
+   load:()=>({input:structuredClone(unit.input),revision:unit.revision,title:unit.title}),
+   initial:'project',backLabel:'Zurück zur Baugruppe',back:close,active:()=>!editor.hidden&&panel.isConnected,
+   save:async state=>{
+    unit.input=state.input;unit.revision=state.revision;
+    close();
+    if(latest)status.textContent='Korpus '+(i+1)+' übernommen. Speichere die Baugruppe, um die Änderungen zu behalten.';
+   }
+  });
+  heading.scrollIntoView({block:'start'});
+ }
  function drawRows(){
   rows.replaceChildren(...draft.units.map((unit,i)=>{
    const move=direction=>{
@@ -56,7 +78,9 @@ export function mountAssembly(root,{project,sources,confirmCabinet,save}){
     rows.children[i+1]?.querySelector('input[type="number"]')?.focus();
     if(latest)status.textContent=unit.title+' als Korpus '+(i+2)+' eingefügt. Speichere die Baugruppe, um die Kopie zu behalten.';
    };
-   const controls=[duplicate,earlier,later,rowsButton('Entfernen',()=>draft.units.splice(i,1))];
+   const edit=el('button',{class:'secondary small',type:'button',text:'Korpus bearbeiten','aria-label':'Korpus '+(i+1)+' bearbeiten'});
+   edit.onclick=()=>editUnit(unit,i);
+   const controls=[edit,duplicate,earlier,later,rowsButton('Entfernen',()=>draft.units.splice(i,1))];
    const doorFields=[];
    if(unit.input.door){
     const hinge=el('select',{'aria-label':'Türanschlag Korpus '+(i+1)},[
@@ -131,10 +155,11 @@ export function mountAssembly(root,{project,sources,confirmCabinet,save}){
   }catch(error){status.textContent='Speichern: '+error.message;}
   finally{busy=false;keep.disabled=!latest;}
  };
- root.replaceChildren(el('h1',{text:'Baugruppen zusammenstellen'}),field('Name der Baugruppe',name),
+ overview.replaceChildren(el('h1',{text:'Baugruppen zusammenstellen'}),field('Name der Baugruppe',name),
   el('div',{class:'card'},[field('Korpus aus „Meine Projekte“',source),add,
    ...(!sources.length?[el('p',{class:'hint',text:'Speichere zuerst einen klassischen Korpus unter „Meine Projekte“. Daten bereits gespeicherter Korpusse werden als Projektstand übernommen.'})]:
     [el('p',{class:'hint',text:'Korpusse werden an der fertigen Vorderkante ausgerichtet. Mit „Korpus duplizieren“ setzt du eine Kopie direkt rechts neben das gewählte Element.'})]),rows]),
   attachmentBox,status,keep,output);
+ root.replaceChildren(overview,editor);
  drawRows();preview();
 }
