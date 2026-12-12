@@ -1,29 +1,66 @@
 import {technicalLineStyles} from './drawing-lines.mjs';
 
-export const handleDefaults=Object.freeze({spacing:128,diameter:5,doorEdge:35,doorHeight:null});
+export const handleTypes=Object.freeze({knob:'Knopfgriff',pull:'Bügelgriff'});
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
+export function handleSettings(handles,key,front=null){
+ const isDoor=key==='door',configured=handles?.[key],legacy=configured===true;
+ const base={type:legacy?'pull':'',edge:isDoor?'auto':'left',fromEdge:isDoor?35:null,fromTop:null,
+  orientation:isDoor?'vertical':'horizontal',spacing:legacy?handles.spacing??128:128,diameter:legacy?handles.diameter??5:5};
+ if(legacy&&isDoor){
+  base.fromEdge=handles.doorEdge??35;
+  if(front&&Number.isFinite(handles.doorHeight))base.fromTop=front.outer[3]-front.outer[2]-handles.doorHeight;
+ }
+ return configured&&typeof configured==='object'?{...base,...configured}:base;
+}
+
+function gripPrism(id,axis,center,start,end,radius){
+ const indices={X:[0,1,2],Y:[1,0,2],Z:[2,0,1]};
+ const [a,u,v]=indices[axis],axes=['X','Y','Z'];
+ const origin=center.slice(),max=center.slice();
+ origin[a]=start;origin[u]-=radius;origin[v]-=radius;
+ max[a]=end;max[u]+=radius;max[v]+=radius;
+ const circle=Array.from({length:20},(_,i)=>{
+  const t=2*Math.PI*i/20;return [radius*(1+Math.cos(t)),radius*(1+Math.sin(t))];
+ });
+ return {id,name:'Griff',origin,max,size:max.map((x,i)=>x-origin[i]),previewColor:[76,80,83],
+  solid:{axis,uvAxes:[axes[u],axes[v]],layers:[{low:0,high:end-start,cells:[circle]}]}};
+}
+
+function gripParts(key,front,holes,vertical){
+ const y=front.yFront,id='handle-'+key;
+ const posts=holes.map(([x,z],i)=>gripPrism(id+'-post-'+i,'Y',[x,y,z],y,y+23,4.5));
+ const [x,z]=holes[0];
+ if(holes.length===1)return [...posts,gripPrism(id+'-knob','Y',[x,y,z],y+12,y+25,14)];
+ const parallel=vertical?'Z':'X',coordinate=vertical?1:0;
+ const ends=holes.map(point=>point[coordinate]).sort((a,b)=>a-b);
+ return [...posts,gripPrism(id+'-bar',parallel,[x,y+22,z],ends[0]-5,ends[1]+5,5)];
+}
+
 export function cabinetHandles(input,door,drawer){
- const settings={...handleDefaults,...input.handles};
- const {diameter,spacing,doorEdge,doorHeight}=settings;
  const targets=[['door',door,'Drehtür'],['drawer',drawer,'Frontdoppel']];
  const handles=[];
  for(const [key,front,name] of targets){
-  if(!front||!settings[key])continue;
-  if(![diameter,spacing].every(Number.isFinite)||diameter<=0||spacing<=diameter)
-   throw Error('Lochabstand und Bohrdurchmesser für die Griffe prüfen.');
-  const vertical=key==='door',fromRight=vertical&&front.settings.hingeSide==='left';
+  const settings=handleSettings(input.handles,key,front);
+  if(!front||!settings.type)continue;
+  const {type,diameter,edge,fromEdge,fromTop}=settings;
+  const vertical=settings.orientation==='vertical',spacing=type==='pull'?settings.spacing:0;
+  if(!Object.hasOwn(handleTypes,type)||!['auto','left','right'].includes(edge)||
+    !Number.isFinite(diameter)||diameter<=0||type==='pull'&&(!Number.isFinite(spacing)||spacing<=diameter))
+   throw Error('Griffart und Bohrmaße für „'+name+'“ prüfen.');
+  const fromRight=edge==='right'||edge==='auto'&&front.settings.hingeSide==='left';
   const [left,right,bottom,top]=front.outer;
-  const height=top-bottom,centerZ=bottom+(vertical?(doorHeight??height/2):height/2);
-  const x=vertical?(fromRight?right-doorEdge:left+doorEdge):(left+right)/2;
-  const holes=([-1,1]).map(sign=>vertical?[x,centerZ+sign*spacing/2]:[x+sign*spacing/2,centerZ]);
-  const isRabbet=front.settings.layout==='rabbet',safe=isRabbet?front.inner:front.outer;
+  const edgeDistance=fromEdge??(right-left)/2,topDistance=fromTop??(top-bottom)/2;
+  const x=fromRight?right-edgeDistance:left+edgeDistance,z=top-topDistance;
+  const holes=type==='knob'?[[x,z]]:[-1,1].map(sign=>vertical?[x,z+sign*spacing/2]:[x+sign*spacing/2,z]);
+  const safe=front.settings.layout==='rabbet'?front.inner:front.outer;
   const radius=diameter/2;
   if(holes.some(([x,z])=>!Number.isFinite(x)||!Number.isFinite(z)||
     x-radius<=safe[0]||x+radius>=safe[1]||z-radius<=safe[2]||z+radius>=safe[3]))
    throw Error('Die Griffbohrungen passen bei „'+name+'“ nicht auf die durchgehend dicke Frontfläche.');
-  handles.push({key,name,diameter,spacing,holes,vertical,fromRight,front});
+  handles.push({key,name,type,label:handleTypes[type],diameter,spacing,holes,vertical,fromRight,front,
+   parts:gripParts(key,front,holes,vertical)});
  }
  return handles;
 }
@@ -42,17 +79,17 @@ export function handleDrawing(handles,title){
  const dimension=(a,b,y,edge,label)=>line(a,edge,a,y+2)+line(b,edge,b,y+2)+line(a,y,b,y)+tick(a,y)+tick(b,y)+text((a+b)/2,y-2,label,'middle');
  const blocks=handles.map((h,i)=>{
   const y=49+i*66;
-  const [left,right,bottom]=h.front.outer;
-  const distances=h.holes.map(([x,z])=>[h.fromRight?right-x:x-left,z-bottom]);
-  let body=text(16,y,h.name+' · Vorderseite · Ø '+de(h.diameter)+' durchgehend')
-   +text(16,y+9,'Schraubpunkte ab '+(h.fromRight?'rechter':'linker')+' Frontkante / Unterkante')
-   +distances.map((p,j)=>text(16,y+17+j*7,'B'+(j+1)+' · '+p.map(de).join(' / ')+' mm')).join('')
-   +text(16,y+36,'Lochabstand '+de(h.spacing)+' mm · '+(h.vertical?'senkrecht, B1 unten':'waagerecht'));
+  const [left,right,,top]=h.front.outer;
+  const distances=h.holes.map(([x,z])=>[h.fromRight?right-x:x-left,top-z]);
+  let body=text(16,y,h.name+' · '+h.label+' · Ø '+de(h.diameter)+' durchgehend')
+   +text(16,y+9,'Bohrmitten ab '+(h.fromRight?'rechter':'linker')+' Außenkante / Oberkante')
+   +distances.map((p,j)=>text(16,y+17+j*7,'B'+(j+1)+' · '+p.map(de).join(' / ')+' mm')).join('');
+  if(h.type==='pull')body+=text(16,y+36,'Lochabstand '+de(h.spacing)+' mm · '+(h.vertical?'senkrecht, B1 unten':'waagerecht'));
   if(h.spacing+h.diameter/2<=136){
-   // Waagerecht abgewickelte Bohrschablone. B1 ist bei einem senkrechten Griff unten.
    const x1=149,x2=x1+h.spacing,axis=y+13;
-   body+=line(x1-6,axis,x2+6,axis,'axis')+dimension(x1,x2,axis+17,axis,de(h.spacing));
-   [x1,x2].forEach((x,j)=>{body+=`<circle class="visible-edge" cx="${x}" cy="${axis}" r="${h.diameter/2}"/>`
+   if(h.type==='pull')body+=line(x1-6,axis,x2+6,axis,'axis')+dimension(x1,x2,axis+17,axis,de(h.spacing));
+   const centers=h.type==='knob'?[x1]:[x1,x2];
+   centers.forEach((x,j)=>{body+=`<circle class="visible-edge" cx="${x}" cy="${axis}" r="${h.diameter/2}"/>`
     +line(x,axis-4,x,axis+4,'axis')+text(x,axis-6,'B'+(j+1),'middle');});
   }else body+=text(151,y+13,'Bohrpunkte nach den Bezugskantenmaßen anreißen.');
   return body;

@@ -705,6 +705,14 @@ async function projectPreview(p){
       if(image)return image;
     }catch(error){console.warn('Rahmenvorschau:',error);}
   }
+  if(p.classicalCabinet?.input.handles){
+    try{
+      const {CABINET_STATUS_VIEW,cabinetStatusImage,confirmCabinet}=await cabinetModule();
+      if(generated&&p.statusImage.view===CABINET_STATUS_VIEW)return generated;
+      const image=cabinetStatusImage(confirmCabinet(p.classicalCabinet.input).result);
+      if(validStatusImage(image))return image;
+    }catch(error){console.warn('Korpusvorschau:',error);}
+  }
   if(generated)return generated;
   if(isPlinthProject(p)){
     try{
@@ -5406,10 +5414,11 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
+function cabinetModule(){return import('./cabinet-ui.mjs?v=dev05-griffarten');}
 async function openClassicalCabinet(project=null){
  restoreBoardShell();
  const previous=current;
- const {mountCabinet,cabinetStatusImage,confirmCabinet,CABINET_STATUS_VIEW}=await import('./cabinet-ui.mjs?v=dev05-bodenregel-griffe');
+ const {mountCabinet,cabinetStatusImage,confirmCabinet,CABINET_STATUS_VIEW}=await cabinetModule();
  if(current!==previous)return;
  if(!project){if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');resetProject('Korpus');project=current;}
  if(project===cabinetProject&&$('#classicalCabinet').childElementCount){

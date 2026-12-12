@@ -14,18 +14,19 @@ const page=(title,heading,body,footer)=>`<svg xmlns="http://www.w3.org/2000/svg"
 <style>text{font:3.4px Arial;fill:#181818}.dim,.axis{stroke:#181818;stroke-width:.25}.axis{stroke-dasharray:6 1 1 1}.metal{fill:#e3e3e3;stroke:#181818;stroke-width:.35}${technicalLineStyles}</style>
 ${box(6,6,285,198)}${text(12,15,title)}${text(12,23,heading)}${body}${line(6,188,291,188)}${footer}</svg>`;
 
-function drawerAssembly(drawer,title){
+function drawerAssembly(drawer,title,handle){
  const {width,depth,height,parts,hardware,guide,frontCut,settings}=drawer;
  const [,,faceBottom,faceTop]=drawer.outer;
  const bottom=Math.min(faceBottom,drawer.boxBottom),top=Math.max(faceTop,drawer.boxTop);
- const drawingDepth=depth+drawer.yFront-drawer.mountingY;
+ const frontDepth=Math.max(drawer.yFront,...(handle?.parts??[]).map(p=>p.max[1]));
+ const drawingDepth=depth+frontDepth-drawer.mountingY;
  const scale=Math.max((top-bottom)/40,drawingDepth/84);
  const denominator=[5,10,20,50,100].find(n=>n>=scale)??Math.ceil(scale);
  const s=1/denominator,x=25,y=46,z=drawn=>y+(top-drawn)*s;
- const p=cabinetProjection(parts);
+ const p=cabinetProjection([...parts,...(handle?.parts??[])]);
  const front=face=>x+(face-drawer.boxLeft)*s;
- const topY=v=>103+(drawer.yFront+v)*s;
- const side=v=>164+(drawer.yFront+v)*s;
+ const topY=v=>103+(frontDepth+v)*s;
+ const side=v=>164+(frontDepth+v)*s;
  let body=text(25,40,'Vorderansicht')+text(164,40,'Seitenansicht von links')
   +p('front',(x,z0)=>[front(x),z(-z0)])+p('left',(y,z0)=>[side(y),z(-z0)])
   +text(25,102,'Draufsicht')+p('top',(x,y)=>[front(x),topY(y)])
@@ -157,6 +158,6 @@ function woodGuideSection(drawer,title){
   text(12,196,'Planungsentwurf · Maße in mm · Befestigung der Leisten vor Fertigung festlegen.'));
 }
 
-export function cabinetDrawerPages(drawer,title){
- return [drawerAssembly(drawer,title),drawer.hardware?drawerBores(drawer,title):woodGuideSection(drawer,title)];
+export function cabinetDrawerPages(drawer,title,handle){
+ return [drawerAssembly(drawer,title,handle),drawer.hardware?drawerBores(drawer,title):woodGuideSection(drawer,title)];
 }

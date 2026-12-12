@@ -1,4 +1,4 @@
-import {handleDrills} from './cabinet-handles.mjs';
+import {handleDrills} from './cabinet-handles.mjs?v=griffarten';
 import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
@@ -70,11 +70,13 @@ function mountedDoorDrills(input,door){
 export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]}){
  const [x0,x1,z0,z1]=door.outer;
  const bottom=plinth?.origin[2]??0;
- const depth=Math.max(input.depth,door.yFront);
- const n=[1,2,5,10,20,50,100].find(n=>input.width/n<=121&&(input.height-bottom)/n<=86&&depth/n<=45);
+ const handles=result.handles??[];
+ const depth=Math.max(input.depth,door.yFront,...handles.flatMap(h=>h.parts.map(p=>p.max[1])));
+ const n=[1,2,5,10,20,50,100].find(n=>input.width/n<=121&&(input.height-bottom)/n<=86&&depth/n<=(handles.length?48:45));
  const s=1/n,X=x=>29+x*s,Y=z=>124+(bottom-z)*s,P=y=>174+(depth-y)*s;
- const project=cabinetProjection(result.parts.length?result.parts:[door.part],[...mountedDoorDrills(input,door),...handleDrills(result.handles??[])]);
- const topY=y=>135+(depth-y)*s;
+ const project=cabinetProjection(result.parts.length?result.parts:[door.part],[...mountedDoorDrills(input,door),...handleDrills(handles)]);
+ const planTop=handles.length?133.5:135;
+ const topY=y=>planTop+(depth-y)*s;
  const b=door.bores;
  const axes=(b.zAxes??[]).map((z,i)=>{
   const left=door.settings.hingeSide==='left',x=X(left?x0:x1),out=left?-1:1;
@@ -99,9 +101,9 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
   +dimV(Y(input.height),Y(0),X(0)-17,X(0),X(0),de(input.height))
   +dimH(X(x0),X(x1),Y(bottom)+4,Y(z0),Y(z0),de(door.width))
   +dimV(Y(z1),Y(z0),X(input.width)+23,X(x1),X(x1),de(door.height))
-  +text(29,133,'Draufsicht')
+  +text(29,planTop-2,'Draufsicht')
   +project('top',(x,y)=>[X(x),topY(-y)])
-  +dimH(X(0),X(input.width),185,topY(0),topY(0),de(input.width))
+  +dimH(X(0),X(input.width),handles.length?186:185,topY(0),topY(0),de(input.width))
   +dimV(topY(input.depth),topY(0),X(input.width)+9,X(input.width),X(input.width),de(input.depth))
   +(b.issue?text(160,142,'Vorgesehenes Topfband: '+door.hinge.id+' · '+door.hinge.angle+'°'):'')
   +text(160,150,'Türblatt B × H × D: '+[door.width,door.height,door.thickness].map(de).join(' × ')+' mm')
