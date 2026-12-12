@@ -1,5 +1,5 @@
 import {classicalCarcass} from './classical-carcass.mjs';
-import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=bandbezug';
+import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=direktmass';
 import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs?v=sockel-gesamtblatt';
 
 export const cabinetPlinthDefaults=Object.freeze({

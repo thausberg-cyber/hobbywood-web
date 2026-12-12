@@ -1,6 +1,6 @@
 import {carcassLayouts} from './classical-carcass.mjs';
 import {sockelPages} from './panel-plinth.mjs?v=sockel-gesamtblatt';
-import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=bandbezug';
+import {cabinetDoorSheet,cabinetInteriorParts} from './cabinet-door-drawing.mjs?v=direktmass';
 
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -20,8 +20,7 @@ function frontElevation(input,result,x,y,scale){
   if(layout[edge]==='overlay')return frontLine(0,inner,thickness,inner)+frontLine(width,inner,width-thickness,inner);
   return frontLine(thickness,outer,thickness,inner)+frontLine(width-thickness,outer,width-thickness,inner);
  }).join('');
- const interior=result.parts
-  .filter(part=>part.id.startsWith('interior-')||part.id.startsWith('shelf-')||['divider','stub'].includes(part.id))
+ const interior=cabinetInteriorParts(result)
   .sort((a,b)=>a.max[1]-b.max[1])
   .map(part=>`<g><title>${escape(part.name)}</title>${rect(X(part.origin[0]),Y(part.max[2]),part.size[0]*scale,part.size[2]*scale)}</g>`).join('');
  return rect(x,y,width*scale,height*scale)
@@ -47,7 +46,7 @@ export function cabinetDrawingPages(input,result,title,plinth=null){
   const rearLine=side+(depth-back.max[1])*s;
   sideOutline+=line(rearLine,top,rearLine,bottom);
  }
- const page=result.door?cabinetDoorSheet(input,result.door,title,plinth):`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
+ const page=result.door?cabinetDoorSheet(input,result.door,title,plinth,result):`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
  <style>text{font:4px Arial;fill:#222}rect,line{stroke:#222;stroke-width:.35;fill:none}clipPath rect,.interior rect{fill:white}.dim line{stroke-width:.2}</style>
  ${rect(6,6,285,198)}
  ${text(12,15,title)}${text(12,23,plinth?'Korpus mit Plattensockel · Gesamtzeichnung':'Korpus · Gesamtzeichnung')}
