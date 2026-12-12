@@ -1,3 +1,4 @@
+import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=full-talk';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=linienregeln';
 import {render} from './core/renderer.mjs?v=cabinet-front';
@@ -5,9 +6,9 @@ import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mj
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=linienregeln';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=a4-ansichten';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=arbeitsplatte';
 import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=schubkasten';
-import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=a4-ansichten';
+import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=arbeitsplatte';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=einbautiefe';
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=kompakt';
@@ -30,6 +31,8 @@ export function confirmCabinet(input,previous=null){
  result.door=door;
  if(drawer)result.parts=[...result.parts,...drawer.parts];
  result.drawer=drawer;
+ result.worktop=cabinetWorktop(input,door,drawer);
+ if(result.worktop)result.parts.push(result.worktop.part);
  result.handles=cabinetHandles(input,door,drawer);
  result.parts.push(...result.handles.flatMap(h=>h.parts));
  const plinth=cabinetPlinth(input);
@@ -39,7 +42,7 @@ export function confirmCabinet(input,previous=null){
 export function allowedJoints(kind){return Object.entries(interiorJointTypes).filter(([id])=>interiorJointAllowed(id,kind,kind));}
 export function acceptCabinetProposal(state,response){
  if(!state||response?.protocol!==1||response.baseRevision!==state.revision||!response.proposal?.input)throw Error('Vorschlag fehlt oder ist veraltet.');
- const next=confirmCabinet({...response.proposal.input,plinth:response.proposal.input.plinth??state.input.plinth,door:state.input.door,drawer:state.input.drawer,handles:state.input.handles},state);
+ const next=confirmCabinet({...response.proposal.input,plinth:response.proposal.input.plinth??state.input.plinth,door:state.input.door,drawer:state.input.drawer,handles:state.input.handles,worktop:state.input.worktop},state);
  next.state.title=state.title;return next;
 }
 export function cabinetLayoutProposal(state,message){
@@ -104,7 +107,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  const changed=(event)=>{
   dirty=true;proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;
   refreshTabs();updateDoorPreview();
-  const depthPreview=updateDrawerPreview();
+  const depthPreview=updateDrawerPreview();updateWorktopPreview();
   updateHandleFields();
   setStatus(event?.target===fields.depth&&depthPreview
    ?depthPreview+' · Bitte Konstruktion prüfen und übernehmen.'
@@ -166,6 +169,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    if(k.endsWith('Joint')){if(!x.value||r.type==='partition'&&k==='bottomJoint'&&r.fields.kind.value==='top'||r.type==='shelf'&&r.fields.kind.value==='adjustable')continue;const spec=JSON.parse(r.specs[k].value||'{}');if(!spec||typeof spec!=='object'||Array.isArray(spec))throw Error('Zusatzangaben müssen ein JSON-Objekt sein');o[k]={...spec,type:x.value};}
    else if(!(r.type==='partition'&&k==='height'&&r.fields.kind.value==='full'))o[k]=value(x);
   }input.interior[r.type==='partition'?'partitions':'shelves'].push(o);}
+  if(worktopEnabled.checked)input.worktop=Object.fromEntries(Object.entries(worktopFields).map(([key,control])=>[key,value(control)]));
   if(doorEnabled.checked){
    input.door={...Object.fromEntries(Object.entries(doorFields).map(([key,control])=>[key,control.value===''&&Object.hasOwn(doorBoreDefaults,key)?null:value(control)])),
     blumCheck:checkedKey};
@@ -246,6 +250,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const cut=el('div',{class:'card'},[el('h3',{text:'Zuschnitt · Nennmaße in mm'})]),list=el('ul');for(const p of result.cutlist)list.append(el('li',{text:partName(p.name)+' · '+p.grainFirstDimensions.map(deNumber).join(' × ')}));  if(plinth)for(const p of plinth.model.parts)list.append(el('li',{text:p.quantity+' × '+p.name+' · '+[p.length,p.width,p.thickness].map(deNumber).join(' × ')+' mm · '+p.material}));
   if(door)list.append(el('li',{text:'1 × '+door.name+' · '+[door.height,door.width,door.thickness].map(deNumber).join(' × ')+' mm (H × B × D) · '+door.material}));
   if(drawer)for(const part of drawer.cutlist)list.append(el('li',{text:'1 × '+part.name+' · '+part.dimensions.map(deNumber).join(' × ')+' mm ('+part.order+') · '+part.material}));
+  if(result.worktop){
+   const w=result.worktop;
+   list.append(el('li',{text:'1 × Arbeitsplatte · '+[w.width,w.depth,w.thickness].map(deNumber).join(' × ')+' mm (B × T × D) · '+w.material}));
+  }
   cut.append(list);materialPane.append(cut);
   purchasePane.replaceChildren();
   if(plinth)purchasePane.append(el('h3',{text:'Zukaufteile für den Sockel'}),el('ul',{},plinth.model.purchased.map(p=>el('li',{text:p.quantity+' '+p.item+' · '+p.spec}))));
@@ -296,21 +304,22 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   if(proposal){setStatus('Bitte den vorhandenen Vorschlag zuerst übernehmen oder verwerfen.');return;}
   const plinthShortcut=/^(?:(?:ein(?:en)?|der|den)\s+)?(?:plattensockel|sockel(?:höhe)?)(?:\s*[:=]?\s*\d+(?:[,.]\d+)?\s*(?:mm|cm)?)?(?:\s+bitte)?[.!?]?$/iu.test(message);
   const drawerShortcut=/^(?:(?:ein(?:en)?|der|den)\s+)?schubkasten(?:\s+(?:hinzufügen|einbauen|bitte))?[.!?]?$/iu.test(message);
-  if(!plinthShortcut&&!drawerShortcut&&(!state||dirty)){setStatus('Bitte zuerst die aktuellen Korpusdaten bestätigen.');return;}
+  const worktopShortcut=/^(?:(?:eine|die)\s+)?arbeitsplatte(?:\s+(?:hinzufügen|einbauen|bitte))?[.!?]?$/iu.test(message);
+  if(!plinthShortcut&&!drawerShortcut&&!worktopShortcut&&(!state||dirty)){setStatus('Bitte zuerst die aktuellen Korpusdaten bestätigen.');return;}
   busy=true;send.disabled=update.disabled=true;
   const base=state?.revision,context=history.slice(-20);
   proposalBox.replaceChildren();
   try{
    await record('user',message);question.value='';
-   if(plinthShortcut||drawerShortcut){
-    const attachment=drawerShortcut?'Schubkasten':'Plattensockel';
-    await record('assistant','Den '+attachment+' findest du unter „Projekt → Anbauteile“. Dort kannst du ihn auswählen und die Maße einstellen.');
+   if(plinthShortcut||drawerShortcut||worktopShortcut){
+    const attachment=worktopShortcut?'die Arbeitsplatte':drawerShortcut?'den Schubkasten':'den Plattensockel';
+    await record('assistant','Unter „Projekt → Anbauteile“ findest du '+attachment+'. Dort kannst du die Maße einstellen.');
     if(!isActive())return;
     const link=el('button',{class:'secondary',type:'button',text:'Projekt · Anbauteile öffnen'});
     link.onclick=()=>{
      shell.select('project');
      attachments.open=true;
-     (drawerShortcut?drawerEnabled:plinthEnabled).focus({preventScroll:true});
+     (worktopShortcut?worktopEnabled:drawerShortcut?drawerEnabled:plinthEnabled).focus({preventScroll:true});
      attachments.scrollIntoView({block:'center'});
     };
     proposalBox.append(link);
@@ -318,7 +327,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    }
    if(!isActive()||dirty||state.revision!==base)return;
    const local=cabinetLayoutProposal(state,message)||cabinetPlinthProposal(state,message);
-   const {plinth,door,drawer,handles,...cabinetInput}=state.input;
+   const {plinth,door,drawer,handles,worktop,...cabinetInput}=state.input;
    const response=local||await talk({protocol:1,input:cabinetInput,revision:base,message,history:context});
    if(!isActive()||dirty||state.revision!==base)return;
    if(response.protocol!==1||response.baseRevision!==base||typeof response.message!=='string')throw Error('Serverstand oder Antwort nicht kompatibel.');
@@ -342,6 +351,24 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  for(const [key,label] of [['height','Sockelhöhe (mm)'],['inset','Rücksprung umlaufend (mm)'],['rearInset','Zusätzlicher Rücksprung hinten (mm)'],['thickness','Sockelplattendicke (mm)']])
   field(plinthSettings,plinthFields,key,label,plinthInput[key]);
  plinthSettings.append(el('p',{class:'hint',text:'Breite und Tiefe ergeben sich aus dem Korpusboden und dem umlaufenden Rücksprung.'}));
+ const worktopEnabled=el('input',{type:'checkbox'}),worktopFields={},worktopSettings=el('div',{class:'kc-project-grid'});
+ const worktopInfo=el('p',{class:'hint','aria-live':'polite'});
+ const worktopInput={...worktopDefaults,...current.worktop};
+ worktopEnabled.checked=!!current.worktop;worktopEnabled.onchange=changed;
+ attachments.append(el('label',{class:'field'},[worktopEnabled,' Arbeitsplatte']),worktopSettings);
+ for(const [key,label] of [['thickness','Plattendicke'],['left','Überstand links'],['right','Überstand rechts'],['rear','Überstand hinten'],['front','Überstand vor der fertigen Front']])
+  field(worktopSettings,worktopFields,key,label+' (mm)',worktopInput[key]);
+ field(worktopSettings,worktopFields,'material','Werkstoff der Arbeitsplatte',worktopInput.material,null,'text').placeholder='Korpuswerkstoff';
+ worktopSettings.append(worktopInfo);
+ function updateWorktopPreview(){
+  worktopSettings.hidden=!worktopEnabled.checked;
+  if(!worktopEnabled.checked)return;
+  try{
+   const input=read(),result=classicalCarcass(input).result,zone=drawerFrontZone(input);
+   const plate=cabinetWorktop(input,cabinetDoor(input,result,zone),cabinetDrawer(input,result,zone));
+   worktopInfo.textContent='Arbeitsplatte '+[plate.width,plate.depth,plate.thickness].map(deNumber).join(' × ')+' mm (B × T × D) · '+plate.material;
+  }catch(error){worktopInfo.textContent=error.message;}
+ }
  const doorEnabled=el('input',{type:'checkbox'}),doorFields={},doorGrid=el('div',{class:'kc-project-grid'}),doorSettings=el('div',{},[doorGrid]);
  const doorInfo=el('div',{class:'hint','aria-live':'polite'}),doorHardware=el('div');
  const doorNote=el('p',{class:'hint',text:'Fugen beziehen sich auf die Korpuskanten oder auf die Mitte einer Mittelwand. Bei überfälzten Türen wird der Falzkern aus der lichten Öffnung und der Falzluft berechnet.'});
@@ -551,6 +578,6 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,attachments,update);
  const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
  function refreshTabs(){shell.refresh();}
- refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateHandleFields();
+ refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();
  if(state)try{present(confirmCabinet(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}
 }
