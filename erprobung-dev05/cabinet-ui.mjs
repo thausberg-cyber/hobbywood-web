@@ -11,7 +11,7 @@ import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-do
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=griffe';
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=griffarten';
-import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=bohrmitte';
+import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=anlegeschablone';
 export const CABINET_STATUS_VIEW='cabinet-front-v2';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
@@ -222,9 +222,9 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    pages.push(...sheets);
   }
   if(result.handles.length){
-   const sheet=handleDrawing(result.handles,heading);
-   card.append(svg(sheet,'Griffbohrungen · Bohrschablonen 1:1'));
-   pages.push(sheet);
+   const templates=handleDrawing(result.handles,heading);
+   templates.forEach((sheet,i)=>card.append(svg(sheet,'Bohrschablone 1:1 · '+result.handles[i].name)));
+   pages.push(...templates);
   }
   if(download){
    const pdf=el('button',{class:'secondary',type:'button',text:drawer?'Korpus mit Schubkasten als A4-PDF':door?'Korpus mit Drehtür als A4-PDF':plinth?'Korpus und Sockel als A4-PDF':'Korpuszeichnung als A4-PDF'});

@@ -80,33 +80,63 @@ export function handleDrills(handles){
  })));
 }
 
+const sheetSizes=[[297,210],[210,297]];
+const templateMargin=10;
+
+function templateWindow(points,width,height){
+ const limit=[width,height];
+ const first=[0,1].map(i=>Math.min(...points.map(p=>p[i])));
+ const last=[0,1].map(i=>Math.max(...points.map(p=>p[i])));
+ if(last.some((v,i)=>v-first[i]+2*templateMargin>limit[i]&&v+templateMargin>limit[i]))return null;
+ const offset=last.map((v,i)=>v+templateMargin<=limit[i]?0:Math.floor(first[i]-templateMargin));
+ const size=last.map((v,i)=>v-offset[i]+templateMargin);
+ return {offset,size};
+}
+
 export function handleDrawing(handles,title){
- const line=(x,y,X,Y,cls='dim')=>`<line class="${cls}" x1="${x}" y1="${y}" x2="${X}" y2="${Y}"/>`;
- const text=(x,y,s,anchor='start')=>`<text x="${x}" y="${y}" text-anchor="${anchor}">${esc(s)}</text>`;
- const tick=(x,y)=>line(x-1,y+1,x+1,y-1);
- const dimension=(a,b,y,edge,label)=>line(a,edge,a,y+2)+line(b,edge,b,y+2)+line(a,y,b,y)+tick(a,y)+tick(b,y)+text((a+b)/2,y-2,label,'middle');
- const blocks=handles.map((h,i)=>{
-  const y=49+i*66;
+ return handles.map(h=>{
   const [left,right,,top]=h.front.outer;
-  const distances=h.holes.map(([x,z])=>[h.fromRight?right-x:x-left,top-z]);
-  let body=text(16,y,h.name+' · '+h.label+' · Ø '+de(h.diameter)+' durchgehend')
-   +text(16,y+9,'Bohrmitten ab '+(h.fromRight?'rechter':'linker')+' Außenkante / Oberkante')
-   +distances.map((p,j)=>text(16,y+17+j*7,'B'+(j+1)+' · '+p.map(de).join(' / ')+' mm')).join('');
-  if(h.type==='pull')body+=text(16,y+36,'Lochabstand '+de(h.spacing)+' mm · '+(h.vertical?'senkrecht, B1 oben':h.fromRight?'waagerecht, B1 rechts':'waagerecht, B1 links'));
-  if(h.spacing+h.diameter/2<=136){
-   const x1=149,x2=x1+h.spacing,axis=y+13;
-   if(h.type==='pull')body+=line(x1-6,axis,x2+6,axis,'axis')+dimension(x1,x2,axis+17,axis,de(h.spacing));
-   const centers=h.type==='knob'?[x1]:!h.vertical&&h.fromRight?[x2,x1]:[x1,x2];
-   centers.forEach((x,j)=>{body+=`<circle class="visible-edge" cx="${x}" cy="${axis}" r="${h.diameter/2}"/>`
-    +line(x,axis-4,x,axis+4,'axis')+text(x,axis-6,'B'+(j+1),'middle');});
-  }else body+=text(151,y+13,'Bohrpunkte nach den Bezugskantenmaßen anreißen.');
-  return body;
- }).join('');
- return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
- <style>text{font:3.4px Arial;fill:#181818}.dim,.axis{stroke:#181818;stroke-width:.25}.axis{stroke-dasharray:6 1 1 1}${technicalLineStyles}</style>
- <rect class="visible-edge" x="6" y="6" width="285" height="198"/>
- ${text(12,15,title)}${text(12,23,'Griffbohrungen · Bohrschablonen M 1:1')}${blocks}
- ${line(6,188,291,188)}${text(12,195,'A4 quer · Drucken mit „Tatsächliche Größe“ / 100 %')}
- ${text(12,201,'Schraubenlänge nach Frontdicke und Griffgewinde wählen.')}${dimension(181,281,199,196,'100 mm Kontrollmaß')}
- </svg>`;
+  const edge=h.fromRight?'rechte':'linke';
+  const points=h.holes.map(([x,z])=>[h.fromRight?right-x:x-left,top-z]);
+  const options=sheetSizes.map(([width,height])=>({width,height,window:templateWindow(points,width-36,height-77)}))
+   .filter(o=>o.window).sort((a,b)=>a.window.offset.filter(Boolean).length-b.window.offset.filter(Boolean).length);
+  const {width,height,window}=options[0]??{width:297,height:210,window:null};
+  const line=(x,y,X,Y,cls='dim')=>`<line class="${cls}" x1="${x}" y1="${y}" x2="${X}" y2="${Y}"/>`;
+  const text=(x,y,value,anchor='start')=>`<text x="${x}" y="${y}" text-anchor="${anchor}">${esc(value)}</text>`;
+  const edgeText=(distance,side)=>distance?'Hilfslinie · '+de(distance)+' mm ab '+side:side+' anlegen';
+  function drawWindow(window,indices,leftX){
+   const [dx,dz]=window.offset,[w,d]=window.size;
+   const y=52,x=h.fromRight?leftX+w:leftX,sign=h.fromRight?-1:1;
+   let ink=line(x,y,x+sign*w,y,'guide')+line(x,y,x,y+d,'guide')
+    +text(x+sign*w/2,y-1.6,edgeText(dz,'Oberkante'),'middle')
+    +`<g transform="translate(${x-sign*2} ${y+d/2}) rotate(-90)">${text(0,0,dx?edgeText(dx,h.fromRight?'rechter Außenkante':'linker Außenkante'):edge+' Außenkante anlegen','middle')}</g>`;
+   for(const i of indices){
+    const [ed,td]=points[i],px=x+sign*(ed-dx),py=y+td-dz;
+    const radius=h.diameter/2;
+    if(radius<=Math.min(ed-dx,td-dz,templateMargin-1))
+     ink+=`<circle class="visible-edge" cx="${px}" cy="${py}" r="${radius}"/>`;
+    ink+=line(px-3,py,px+3,py)+line(px,py-3,px,py+3)+text(px-sign*4,py+5,'B'+(i+1),h.fromRight?'start':'end');
+   }
+   return ink;
+  }
+  const split=!window;
+  const drawing=window?drawWindow(window,points.map((_,i)=>i),18):
+   points.map((point,i)=>drawWindow(templateWindow([point],122,height-77),[i],18+i*138)).join('');
+  const x1=width-116,x2=width-16,controlY=height-13;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}">
+<style>text{font:3.4px Arial;fill:#181818}.dim{stroke:#181818;stroke-width:.25}.guide{stroke:#181818;stroke-width:.5;fill:none}${technicalLineStyles}</style>
+<rect class="visible-edge" x="6" y="6" width="${width-12}" height="${height-12}"/>
+${text(12,14,title)}
+${text(12,22,h.name+' · '+h.label+' · Bohrschablone M 1:1 · Ø '+de(h.diameter)+' durchgehend')}
+${text(12,30,'Vorderseite · Bezug zur '+(h.fromRight?'rechten':'linken')+' Außenkante und Oberkante') }
+${text(12,38,points.map((p,i)=>'B'+(i+1)+' · '+p.map(de).join(' / ')+' mm').join('     |     ')+(h.type==='pull'?'     |     Lochabstand '+de(h.spacing)+' mm':''))}
+${text(12,46,split?'Je Bohrung eine Teilvorlage. Hilfslinien im angegebenen Abstand anzeichnen.':'Anlegelinien an den Frontkanten ausrichten. Hilfslinien im angegebenen Abstand anzeichnen.')}
+${drawing}
+${line(6,height-23,width-6,height-23)}
+${text(12,height-16,'A4 · Tatsächliche Größe / 100 %')}
+${text(12,height-10,'Kontrollmaß prüfen · Bohrmitte ankörnen')}
+${line(x1,controlY,x2,controlY)}${line(x1,controlY-2,x1,controlY+2)}${line(x2,controlY-2,x2,controlY+2)}
+${text((x1+x2)/2,controlY-2,'100 mm Kontrollmaß','middle')}
+</svg>`;
+ });
 }
