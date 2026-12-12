@@ -223,7 +223,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
       <p id="recordSummary"></p>
       <div class="card metaEditor"><strong>Projekt bearbeiten</strong><label class="field" for="projectTitleEdit">Titel</label><input id="projectTitleEdit" placeholder="z. B. Würzkiste"><label class="field" for="projectDescriptionEdit">Beschreibung</label><textarea id="projectDescriptionEdit" placeholder="Kurze Projektbeschreibung …"></textarea><button class="secondary" id="applyProjectMeta">Titel & Beschreibung übernehmen</button><div id="projectOrigin" class="hint"></div></div>
       <div id="sidePhotos" class="photos"></div>
-      <div class="card"><strong>Projektstatus</strong><p id="projectStatus" class="hint"></p><button class="secondary" id="saveProject">Projekt speichern</button><button class="secondary" id="printWorkshopSheet">Werkstattbogen öffnen</button><button class="ghost" id="exportCurrentProject">Projekt exportieren (.ltnb)</button></div>
+      <div class="card"><strong>Projektstatus</strong><p id="projectStatus" class="hint"></p><button class="secondary" id="saveProject">Projekt speichern</button><button class="secondary" type="button" id="duplicateProject">Projekt duplizieren</button><button class="secondary" id="printWorkshopSheet">Werkstattbogen öffnen</button><button class="ghost" id="exportCurrentProject">Projekt exportieren (.ltnb)</button></div>
     </aside>
     <div id="classicalCabinet" class="workshopArea" hidden></div><div id="frameWorkshop" class="workshopArea" hidden></div><div id="plinthWorkshop" class="workshopArea" hidden></div><div id="boardWorkshop" class="workshopArea" hidden></div><div class="workWindow" id="workWindow">
       <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-pane="overview">Mein Projekt</button><button class="tab" data-pane="photosPane">Fotos</button><button class="tab" data-pane="sketchPane">Skizzen</button><button class="tab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-pane="tools">Werkzeug</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-pane="safety">Hinweise</button></div>
@@ -5320,6 +5320,28 @@ $('#applyProjectMeta').onclick=async()=>{
   if(isFrameProject(current))current.title=t||'Neuer Rahmen';
   if(isPlinthProject(current))current.title=t||'Neuer Plattensockel';
   renderRecord();if(await saveCurrent(true))alert('Titel und Beschreibung gespeichert.');
+};
+$('#duplicateProject').onclick=async()=>{
+  const project=current,button=$('#duplicateProject');
+  if(button.disabled||!project?.id)return;
+  if(busy||reconstructionBusy){alert('Bitte die laufende Projektanfrage abschließen.');return;}
+  button.disabled=true;
+  try{
+    if(cSaveQueues.has(project.id))await cSaveQueues.get(project.id);
+    if(!await cpFlushDraft(project))throw Error('Rohmaterial-Eingaben konnten nicht übernommen werden.');
+    await projectWriteQueue;
+    if(current!==project)return;
+    const duplicate=typeof structuredClone==='function'?structuredClone(project):JSON.parse(JSON.stringify(project));
+    const title=(project.customTitle||project.title||project.analysis?.object||'Projekt')+' (Kopie)';
+    const now=new Date().toISOString();
+    Object.assign(duplicate,{id:newId(),title,customTitle:title,createdAt:now,updatedAt:now});
+    if(duplicate.classicalCabinet)duplicate.classicalCabinet.title=title;
+    if(duplicate.construction)duplicate.construction.title=title;
+    await dbPutProject(duplicate);
+    await updateSaved();
+    if(current===project)await loadProject(duplicate.id);
+  }catch(e){alert('Projekt konnte nicht dupliziert werden: '+e.message);}
+  finally{button.disabled=false;}
 };
 $('#saveProject').onclick=async()=>{
   const visibleTitle=($('#projectTitleEdit')?.value||current.customTitle||current.title||'').trim();
