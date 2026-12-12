@@ -5,9 +5,9 @@ import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mj
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=linienregeln';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=kompakt';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=a4-ansichten';
 import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=schubkasten';
-import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=kompakt';
+import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=a4-ansichten';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=einbautiefe';
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=kompakt';

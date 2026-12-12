@@ -1,4 +1,4 @@
-import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs';
+import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
 import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
 import {cabinetProjection} from './cabinet-projection.mjs';
@@ -73,7 +73,8 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
  const plinthBase=plinth?.origin[2]??0;
  const handles=result.handles??[];
  const depth=Math.max(input.depth,door.yFront,...handles.flatMap(h=>h.parts.map(p=>p.max[1])));
- const {denominator:n,scale:s,front,side,top,bottom,planTop,planBottom,notes}=cabinetSheetLayout(input.width,input.height-plinthBase,depth);
+ const sheet=cabinetSheetLayout(input.width,input.height-plinthBase,depth);
+ const {denominator:n,scale:s,front,side,top,bottom,planX,planTop,planBottom,notes,row}=sheet;
  const X=x=>front+x*s,Y=z=>bottom+(plinthBase-z)*s,P=y=>side+(depth-y)*s;
  const project=cabinetProjection(result.parts.length?result.parts:[door.part],[...mountedDoorDrills(input,door),...handleDrills(handles)]);
  const topY=y=>planTop+(depth-y)*s;
@@ -90,8 +91,8 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
    +line(side-6,upperBand,side+11,upperBand,'axis')+line(side-6,lowerBand,side+11,lowerBand,'axis')
    +dimV(upper,upperBand,dimX,side+10,side+10,de(b.openingPositions[0].fromUpper))
    +dimV(lowerBand,lower,dimX,side+10,side+10,de(b.openingPositions.at(-1).fromLower))
-   +text(dimX+4,upper-1,door.opening.upperDatum??'Innenkante oben')
-   +text(dimX+4,lower+1,'Innenkante unten')
+   +text(dimX+4,upper-1,door.opening.upperDatum??(row?'OK innen':'Innenkante oben'))
+   +text(dimX+4,lower+1,(row?'UK innen':'Innenkante unten'))
    +text(dimX+4,upperBand+1,'B1')+text(dimX+4,lowerBand+1,'B'+b.zAxes.length);
  })();
  const body=text(front,top-5,'Vorderansicht')+text(side,top-5,'Seitenansicht von links')
@@ -101,17 +102,17 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
   +dimV(Y(input.height),Y(0),X(0)-17,X(0),X(0),de(input.height))
   +dimH(X(x0),X(x1),bottom+5,Y(z0),Y(z0),de(door.width))
   +dimV(Y(z1),Y(z0),X(input.width)+23,X(x1),X(x1),de(door.height))
-  +text(front,planTop-3,'Draufsicht')
-  +project('top',(x,y)=>[X(x),topY(-y)])
-  +dimH(X(0),X(input.width),planBottom+7,planBottom,planBottom,de(input.width))
-  +dimV(topY(input.depth),topY(0),X(input.width)+9,X(input.width),X(input.width),de(input.depth))
+  +text(planX,planTop-5,'Draufsicht')
+  +project('top',(x,y)=>[planX+x*s,topY(-y)])
+  +dimH(planX,planX+input.width*s,planBottom+7,planBottom,planBottom,de(input.width))
+  +dimV(topY(input.depth),topY(0),planX+input.width*s+9,planX+input.width*s,planX+input.width*s,de(input.depth))
   +(b.issue?text(notes,142,'Vorgesehenes Topfband: '+door.hinge.id+' · '+door.hinge.angle+'°'):'')
   +text(notes,150,'Türblatt B × H × D: '+[door.width,door.height,door.thickness].map(de).join(' × ')+' mm')
   +text(notes,158,(door.opening.upperDatum?'Türbereich: ':'Lichte Öffnung: ')+[door.opening.x1-door.opening.x0,door.opening.z1-door.opening.z0].map(de).join(' × ')+' mm')
   +text(notes,166,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge je Kante '+de(door.settings.gap)+' mm')
   +text(notes,174,'Korpus B × H × T: '+[input.width,input.height,input.depth].map(de).join(' × ')+' mm')
   +(plinth?text(notes,182,'Gesamthöhe mit Sockel '+de(plinth.totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):'');
- return page(title,'Korpus mit '+door.name+' · '+door.hand+(result.drawer?' · mit Schubkasten':'')+' · Gesamtzeichnung · M 1:'+n,body,
+ return page(title,'Korpus mit '+door.name+' · '+door.hand+(result.drawer?' · mit Schubkasten':'')+' · Gesamtzeichnung · A4 · M 1:'+n,body,
   text(12,196,b.issue?(b.zAxes?.length?'Bandachsen eingezeichnet · Bohrmaße unter Anbauteile ergänzen.':'Bandpositionen und Bohrmaße unter Anbauteile prüfen.'):'A–A durch Band B1 · Bohrblätter zeigen die Lage aller Bandachsen.')
   +text(12,201,'Maße in mm · Planungsentwurf · Schnittdarstellung an DIN 919-1 orientiert')
   +line(165,196,175,196,'hidden-edge')+text(178,197,'Verdeckte Kanten und Umrisse'));
@@ -281,7 +282,7 @@ export function cabinetDoorDrillSheets(input,door,title){
   const labelY=upper?Math.min(datum-2,41):Math.max(datum+2,147);
   return line(frontEdge-16,datum,frontEdge+6,datum,'hidden-edge')
    +datumDimension(datum,y,frontEdge+15,frontEdge,value,shortened?trim:null)
-   +text(rowX-5,labelY,upper?(door.opening.upperDatum??'Innenkante oben'):'Innenkante unten','end');
+   +text(rowX-5,labelY,upper?(door.opening.upperDatum??(row?'OK innen':'Innenkante oben')):'Innenkante unten','end');
  };
  const middle=!['left','right'].includes(b.support.id);
  const sideName=middle?'Mittelwand':door.settings.hingeSide==='left'?'Linke Korpusseite':'Rechte Korpusseite';

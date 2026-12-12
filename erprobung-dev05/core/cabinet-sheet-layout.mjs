@@ -1,11 +1,20 @@
-const scales=[1,2,5,10,20,50,100];
+const scales=[10,20,50,100];
 
 export function cabinetSheetLayout(width,height,depth){
- const required=Math.max(width/121,height/96,(width+depth)/174,(height+depth)/127);
- const denominator=scales.find(n=>n>=required)??Math.ceil(required);
- const scale=1/denominator,front=29,top=35,bottom=top+height*scale;
- const side=front+width*scale+34;
- const planTop=bottom+14;
- return {denominator,scale,front,top,bottom,side,planTop,planBottom:planTop+depth*scale,
-  notes:Math.max(138,side)};
+ const front=29,top=35;
+ const fit=Math.max(width/121,height/96,(width+depth)/174,(height+depth)/127);
+ if(fit>10){
+  // A third column uses the width of A4 instead of stacking the height and depth.
+  const scale=1/10,bottom=top+height*scale;
+  const side=front+width*scale+27,planX=side+depth*scale+39,planBottom=top+depth*scale;
+  if(planX+width*scale+10<=291&&bottom<=131&&planBottom<=131){
+   return {denominator:10,scale,front,top,bottom,side,planX,planTop:top,planBottom,
+    notes:Math.max(138,side),row:true};
+  }
+ }
+ const denominator=scales.find(n=>n>=fit)??Math.ceil(fit);
+ const scale=1/denominator,bottom=top+height*scale;
+ const side=front+width*scale+34,planTop=bottom+14;
+ return {denominator,scale,front,top,bottom,side,planX:front,planTop,planBottom:planTop+depth*scale,
+  notes:Math.max(138,side),row:false};
 }

@@ -5414,7 +5414,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=dev05-kompakt');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=dev05-a4-ansichten');}
 async function openClassicalCabinet(project=null){
  restoreBoardShell();
  const previous=current;

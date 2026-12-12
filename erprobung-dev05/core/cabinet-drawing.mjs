@@ -1,6 +1,6 @@
-import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs';
+import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
 import {sockelPages} from './panel-plinth.mjs?v=linienregeln';
-import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=kompakt';
+import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=a4-ansichten';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
 import {technicalLineStyles} from './drawing-lines.mjs';
@@ -20,7 +20,7 @@ function openCabinetSheet(input,result,title,plinth){
  const {width,height,depth}=input,totalHeight=plinth?.totalHeight??height;
  const handles=result.handles??[];
  const frontDepth=Math.max(depth,result.drawer?.yFront??0,...handles.flatMap(h=>h.parts.map(p=>p.max[1])));
- const {denominator,scale:s,front,side,top,bottom,planTop,planBottom,notes}=cabinetSheetLayout(width,totalHeight,frontDepth);
+ const {denominator,scale:s,front,side,top,bottom,planX,planTop,planBottom,notes}=cabinetSheetLayout(width,totalHeight,frontDepth);
  const offset=plinth?.origin[2]??0, Z=v=>bottom+(offset+v)*s;
  const base=Z(0);
  const drawer=result.drawer;
@@ -31,11 +31,11 @@ function openCabinetSheet(input,result,title,plinth){
  <style>text{font:4px Arial;fill:#222}rect,line{stroke:#222;stroke-width:.35;fill:none}.dim line{stroke-width:.25}${technicalLineStyles}</style>
  ${rect(6,6,285,198)}
  ${text(12,15,title)}${text(12,23,'Korpus'+(drawer?' mit Schubkasten':'')+(plinth?(drawer?' und Plattensockel':' mit Plattensockel'):'')+' · Gesamtzeichnung')}
- ${text(front,top-5,drawer?'Vorderansicht':'Vorderansicht · offener Korpus')}${text(side,top-5,'Seitenansicht von links')}${text(front,planTop-3,'Draufsicht')}
+ ${text(front,top-5,drawer?'Vorderansicht':'Vorderansicht · offener Korpus')}${text(side,top-5,'Seitenansicht von links')}${text(planX,planTop-3,'Draufsicht')}
  ${project('front',(x,z)=>[front+x*s,Z(z)])}
  ${project('left',(y,z)=>[side+(frontDepth+y)*s,Z(z)])}
- ${project('top',(x,y)=>[front+x*s,planTop+(frontDepth+y)*s])}
- ${horizontal(front,width,planBottom+7,planBottom)}${horizontal(side+(frontDepth-depth)*s,depth,bottom+7,base)}${vertical}
+ ${project('top',(x,y)=>[planX+x*s,planTop+(frontDepth+y)*s])}
+ ${horizontal(planX,width,planBottom+7,planBottom)}${horizontal(side+(frontDepth-depth)*s,depth,bottom+7,base)}${vertical}
  ${text(notes,148,'Korpus B × H × T: '+[width,height,depth].map(de).join(' × ')+' mm')}
  ${plinth?text(notes,156,'Gesamthöhe mit Sockel '+de(totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):''}
  ${drawer?text(notes,164,'Schubkasten: '+[drawer.width,drawer.depth,drawer.height].map(de).join(' × ')+' mm (B × T × H)'):''}
