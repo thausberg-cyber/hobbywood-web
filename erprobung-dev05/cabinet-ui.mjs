@@ -5,9 +5,9 @@ import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mj
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=cabinet-drawing';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=back-panel';
-import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings} from './core/cabinet-door.mjs?v=bohrbild';
-import {cabinetDoorSheet,cabinetDoorDrillSheets} from './core/cabinet-door-drawing.mjs?v=bohrbild';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=gesamtblatt-tuer';
+import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings} from './core/cabinet-door.mjs?v=gesamtblatt-tuer';
+import {cabinetDoorDrillSheets} from './core/cabinet-door-drawing.mjs?v=bohrbild-gesamtblatt';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs';
 export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';
@@ -161,21 +161,16 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const canvas=el('canvas',{width:'760',height:'520',style:'width:100%;height:auto;max-width:760px'});
   const draw=()=>{const image=render(result,{width:760,height:520,view:select.value});canvas.getContext('2d').putImageData(new ImageData(image.pixels,760,520),0,0);};select.onchange=draw;
   const svg=(data,alt)=>el('img',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data),alt,style:'width:100%'});
-  const plinth=cabinetPlinth(state.input);
-  const pages=cabinetDrawingPages(state.input,result,state.title||title(),plinth);
-  card.append(svg(pages[0],'Korpus · technische Vorderansicht und Seitenansicht'));
+  const plinth=cabinetPlinth(state.input),door=result.door,heading=state.title||title();
+  const pages=cabinetDrawingPages(state.input,result,heading,plinth);
+  card.append(svg(pages[0],door?'Korpus mit Drehtür · Vorderansicht, Seitenansicht und Draufsicht':'Korpus · technische Vorderansicht und Seitenansicht'));
   if(state.input.corner==='Schwalbenschwanzzinken')try{card.append(svg(dovetailViewsSvg(result),'Schwalbenschwanz-Detail'));}catch(e){card.append(el('p',{text:e.message}));}
   const mitre=result.connectionChecks.find(q=>q.kind==='mitre');if(mitre)try{card.append(svg(mitreSectionSvg(mitre),'Gehrungsschnitt'));}catch(e){card.append(el('p',{text:e.message}));}
   if(plinth){
    card.append(el('h3',{text:'Plattensockel · Gesamthöhe '+deNumber(plinth.totalHeight)+' mm'}),
     ...pages.slice(1).map((data,index)=>svg(data,'Plattensockel · Detailblatt '+(index+1))));
   }
-  const door=result.door;
   if(door){
-   const heading=state.title||title();
-   const doorPage=cabinetDoorSheet(state.input,door,heading,plinth);
-   card.append(svg(doorPage,'Drehtür · Vorderansicht, Seitenansicht und Draufsicht'));
-   pages.push(doorPage);
    if(door.bores.issue)card.append(el('p',{class:'hint',text:door.bores.issue}));
    else{
     const sheets=cabinetDoorDrillSheets(state.input,door,heading);
@@ -183,6 +178,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
     sheets.forEach((data,i)=>card.append(svg(data,labels[i])));
     pages.push(...sheets);
     card.append(el('p',{class:'hint',text:'Bohrblätter im PDF bei 100 % auf A4 drucken und das 100-mm-Kontrollmaß nachmessen.'}));
+    const [label,href]=door.hinge.docs[1];
+    card.append(el('p',{},[el('a',{text:label,href,target:'_blank',rel:'noopener noreferrer'})]));
    }
   }
   if(download){

@@ -33,7 +33,7 @@ function page(title,caption,body,footer){
  <pattern id="wood" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 3L3 0" class="dim"/></pattern>
  <pattern id="door" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0L3 3" class="dim"/></pattern>
  </defs>
- <style>text{font:3.4px Arial;fill:#181818}line,rect,polygon,path,circle{fill:none;stroke:#181818;stroke-width:.5;stroke-linejoin:round}.dim,.break{stroke-width:.25}.axis,.cut,.hidden{stroke-width:.25;stroke-dasharray:6 1 1 1}.cut{stroke-width:.5}.hidden{stroke-dasharray:2 1}.door{fill:white}.section-wood{fill:url(#wood)}.section-door{fill:url(#door)}</style>
+ <style>text{font:3.4px Arial;fill:#181818}line,rect,polygon,path,circle{fill:none;stroke:#181818;stroke-width:.5;stroke-linejoin:round}.dim,.break{stroke-width:.25}.axis,.cut,.hidden{stroke-width:.25;stroke-dasharray:6 1 1 1}.cut{stroke-width:.5}.hidden{stroke-dasharray:2 1}.door,.hardware-cutout{fill:white}.hardware{fill:#e2e2e2;stroke-width:.35}.section-wood{fill:url(#wood)}.section-door{fill:url(#door)}</style>
  ${rect(6,6,285,198)}${text(12,15,title.slice(0,105))}${text(12,23,caption)}
  ${body}${line(6,188,291,188,'dim')}${footer}</svg>`;
 }
@@ -42,8 +42,8 @@ export function cabinetDoorSheet(input,door,title,plinth=null){
  const [x0,x1,z0,z1]=door.outer;
  const bottom=plinth?.origin[2]??0;
  const depth=Math.max(input.depth,door.yFront);
- const n=[1,2,5,10,20,50,100].find(n=>input.width/n<=121&&(input.height-bottom)/n<=80&&depth/n<=43);
- const s=1/n,X=x=>29+x*s,Y=z=>120-z*s,P=y=>174+(depth-y)*s;
+ const n=[1,2,5,10,20,50,100].find(n=>input.width/n<=121&&(input.height-bottom)/n<=86&&depth/n<=45);
+ const s=1/n,X=x=>29+x*s,Y=z=>124+(bottom-z)*s,P=y=>174+(depth-y)*s;
  const caseSide=rect(P(input.depth),Y(input.height),input.depth*s,input.height*s);
  const points=door.tongue?[
   [P(door.yFront),Y(z1)],[P(door.yBack),Y(z1)],[P(door.yBack),Y(door.inner[3])],
@@ -60,25 +60,53 @@ export function cabinetDoorSheet(input,door,title,plinth=null){
  const b=door.bores;
  const axes=b.issue?'':b.zAxes.map((z,i)=>{
   const left=door.settings.hingeSide==='left',x=X(left?x0:x1),out=left?-1:1;
-  return line(x,Y(z),x+out*6,Y(z),'axis')+text(x+out*8,Y(z)+1,'B'+(i+1),left?'end':'start');
+  return line(x,Y(z),x+out*6,Y(z),'axis')+text(x+out*8,Y(z)+(i===0?4:1),'B'+(i+1),left?'end':'start');
  }).join('');
  const aY=Y(b.zAxes?.[0]??(z0+z1)/2);
  const body=text(29,35,'Vorderansicht')+text(174,35,'Seitenansicht von links')
   +rect(X(0),Y(input.height),input.width*s,input.height*s)
   +rect(X(door.opening.x0),Y(door.opening.z1),(door.opening.x1-door.opening.x0)*s,(door.opening.z1-door.opening.z0)*s,'hidden')
   +rect(X(x0),Y(z1),door.width*s,door.height*s,'door')+axes
-  +(b.issue?'':cutMark(X(0)-15,X(input.width)+15,aY,'A'))
+  +(b.issue?'':cutMark(X(0)-9,X(input.width)+15,aY,'A'))
   +caseSide+outline(points,'door')+plinthViews
-  +dimH(X(x0),X(x1),Y(0)+7,Y(z0),Y(z0),de(door.width))
+  +dimV(Y(input.height),Y(0),X(0)-17,X(0),X(0),de(input.height))
+  +dimH(X(x0),X(x1),Y(bottom)+6,Y(z0),Y(z0),de(door.width))
   +dimV(Y(z1),Y(z0),X(input.width)+23,X(x1),X(x1),de(door.height))
-  +text(160,139,'Draufsicht (unter der Vorderansicht)')
+  +text(29,135,'Draufsicht')
   +rect(X(0),topY(input.depth),input.width*s,input.depth*s)+outline(topDoor,'door')
+  +dimH(X(0),X(input.width),185,topY(0),topY(0),de(input.width))
+  +dimV(topY(input.depth),topY(0),X(input.width)+9,X(input.width),X(input.width),de(input.depth))
   +text(160,150,'Türblatt B × H × D: '+[door.width,door.height,door.thickness].map(de).join(' × ')+' mm')
   +text(160,158,'Lichte Öffnung: '+[door.opening.x1-door.opening.x0,door.opening.z1-door.opening.z0].map(de).join(' × ')+' mm')
-  +text(160,166,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge je Kante '+de(door.settings.gap)+' mm');
- return page(title,door.name+' · '+door.hand+' · Gesamtansichten · M 1:'+n,body,
+  +text(160,166,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge je Kante '+de(door.settings.gap)+' mm')
+  +text(160,174,'Korpus B × H × T: '+[input.width,input.height,input.depth].map(de).join(' × ')+' mm')
+  +(plinth?text(160,182,'Gesamthöhe mit Sockel '+de(plinth.totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):'');
+ return page(title,'Korpus mit '+door.name+' · '+door.hand+' · Gesamtzeichnung · M 1:'+n,body,
   text(12,196,b.issue?'Bohrplanung offen · Hinweise unter Anbauteile.':'A–A durch Band B1 · Bohrblätter zeigen die Lage aller Bandachsen.')
   +text(12,201,'Maße in mm · Planungsentwurf · Schnittdarstellung an DIN 919-1 orientiert'));
+}
+
+function mountedHardwareSection(X,Y,{center,back,depth,face,plateLine,plateDistance}){
+ // Closed schematic profile. Mounting face, cup bore and mounting row use project coordinates.
+ const profile=(points,kind='hardware')=>outline(points.map(([x,y])=>[X(x),Y(y)]),kind);
+ const rim=17.5,depthWall=.8;
+ const cup=profile([
+  [center-rim-1.6,back+.4],[center-rim-1.6,back+1.6],[center+rim+1.6,back+1.6],[center+rim+1.6,back+.4],
+  [center+rim-.2,back+.4],[center+rim-.2,back-depth+.2],[center-rim+.2,back-depth+.2],
+  [center-rim+.2,back+.4]
+ ],'hardware');
+ const recess=profile([
+  [center-rim+depthWall+1,back+1.7],[center-rim+depthWall+1,back-depth+1.2],
+  [center+rim-depthWall-1,back-depth+1.2],[center+rim-depthWall-1,back+1.7]
+ ],'hardware-cutout');
+ const blade=face+8.5+plateDistance;
+ const plate=profile([[face,plateLine-15],[face,plateLine+15],[blade-2,plateLine+15],
+  [blade,plateLine+12],[blade,plateLine-12],[blade-2,plateLine-15]]);
+ const arm=profile([[blade-1,plateLine+9],[blade+8,plateLine+9],[blade+10,plateLine+6],
+  [blade+10,plateLine-18],[center+4,back+6],[center+4,back-2],[center-3,back-2],
+  [center-3,back+5],[blade+1,plateLine-18],[blade+1,plateLine+5]]);
+ const pivots=circle(X(center),Y(back+2.5),1.35)+circle(X(blade+4),Y(plateLine-15),1.2);
+ return cup+recess+plate+arm+pivots;
 }
 
 function printFooter(door){
@@ -142,21 +170,21 @@ export function cabinetDoorDrillSheets(input,door,title){
  const face=b.endFromEdge;
  const sideStart=Math.min(X(face-wall),X(face));
  const sideEnd=Math.max(X(face-wall),X(face));
- const sideLimit=Math.max(50,b.plateLine+7);
+ const sideLimit=Math.max(56,b.plateLine+16);
  const side=outline([[sideStart,Y(0)],[sideEnd,Y(0)],...zigH(sideEnd,sideStart,Y(sideLimit))],'section-wood');
  const leaf=outline(coords.map(([x,y])=>[X(x),Y(y)]),'section-door');
  const ax=X(b.cupCenter);
  let section=text(16,35,'Horizontalschnitt A–A · Band B1')
-  +side+leaf+line(ax,Y(front)-4,ax,Y(back)+5,'axis')
+  +side+leaf+mountedHardwareSection(X,Y,{center:b.cupCenter,back,depth,face,plateLine:b.plateLine,plateDistance:b.plateDistance})
+  +line(ax,Y(front)-4,ax,Y(back)+5,'axis')
   +dimH(X(from),X(to),Y(front)-7,Y(back-depth),Y(back-depth),'Ø 35')
   +dimV(Y(back-depth),Y(back),Math.max(X(0),X(stop))+10,X(to),X(to),de(depth))
   +dimH(sideStart,sideEnd,Y(sideLimit)+8,Y(sideLimit),Y(sideLimit),de(wall))
   +dimV(Y(0),Y(b.plateLine),sideStart-11,sideStart,sideStart,de(b.plateLine))
-  +text(16,152,'Korpusvorderkante = Nullbezug der Montageplatte.')
-  +text(16,160,'Tür und Korpusseite in Schnittlage. Bohrung als Aussparung.')
-  +text(16,169,'Beschlag '+door.hinge.id+' · Platte '+b.plateId)
-  +text(16,177,'Türdicke '+de(door.thickness)+' · Restdicke im Topfgrund '+de(door.thickness-depth))
-  +(door.tongue?text(16,144,'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm'):'');
+  +text(16,158,'Beschlag '+door.hinge.id+' · Platte '+b.plateId)
+  +text(16,165,'Topfabstand '+de(b.cupCenter-17.5)+' mm · Türdicke '+de(door.thickness)+' mm')
+  +text(16,172,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge '+de(door.settings.gap)+' mm · Türlage zur Korpusfront '+de(Math.abs(lip))+' mm')
+  +text(16,179,'Beschlagkontur schematisch · Bohrmaße beziehen sich auf das Werkstück.');
  const rightX=243, rowX=rightX-b.plateLine;
  const boardX=Math.min(168,rowX-7);
  const sideStrip=(y,i)=>{

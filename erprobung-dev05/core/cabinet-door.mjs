@@ -5,7 +5,7 @@ const blum='https://publications.blum.com/2026/catalogue/de/';
 const salice='https://www.salice.com/downloads/4684/6625/Salice_UNIVERSALSCHARNIERE_D0CASA016DEU_Ed04_02-2025.pdf';
 const blumDocs=[
  ['Blum · Artikelnummern und Ausführungen',blum+'70/'],
- ['Blum · Bohrbild, Mindestfuge und Planung',blum+'71/'],
+ ['Blum · Eck-, Mittel- und Innenanschlag im Schnitt',blum+'71/'],
  ['Blum · Montageplatten 37/32, Distanz 0 und 3',blum+'146/'],
  ['Blum · Weitere Montageplatten 37/32',blum+'147/'],
  ['Blum · Technische Informationen und Bandanzahl',blum+'734/']
