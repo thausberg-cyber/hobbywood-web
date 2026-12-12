@@ -1,4 +1,4 @@
-import {breakLine,technicalLineStyles} from './drawing-lines.mjs';
+import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -15,7 +15,7 @@ const page=(title,heading,body,footer)=>`<svg xmlns="http://www.w3.org/2000/svg"
 ${box(6,6,285,198)}${text(12,15,title)}${text(12,23,heading)}${body}${line(6,188,291,188)}${footer}</svg>`;
 
 function drawerAssembly(drawer,title){
- const {width,depth,height,parts,hardware,frontCut,settings}=drawer;
+ const {width,depth,height,parts,hardware,guide,frontCut,settings}=drawer;
  const [,,faceBottom,faceTop]=drawer.outer;
  const bottom=Math.min(faceBottom,drawer.boxBottom),top=Math.max(faceTop,drawer.boxTop);
  const drawingDepth=depth+drawer.yFront-drawer.mountingY;
@@ -34,8 +34,8 @@ function drawerAssembly(drawer,title){
   +vdim(255,z(drawer.boxTop),z(drawer.boxBottom),side(-drawer.mountingY+depth),de(height));
  body+=text(143,123,'Frontdoppel · '+frontCut.dimensions.map(de).join(' × ')+' mm (B × H × D)')
   +text(143,131,'Schubkasten · '+[width,depth,height].map(de).join(' × ')+' mm (B × T × H)')
-  +text(143,139,'Seitliche Einbauluft · '+de(hardware.clearance)+' mm je Seite')
-  +text(143,147,'Führung · '+hardware.length+' mm · Hettich Art. '+hardware.id)
+  +text(143,139,(hardware?'Seitliche Einbauluft · ':'Abstand zur Korpusseite · ')+de(guide.clearance)+' mm je Seite')
+  +text(143,147,hardware?'Führung · '+hardware.length+' mm · Hettich Art. '+hardware.id:guide.name)
   +text(143,155,'Boden · '+drawer.bottomThickness+' mm · unten bündig eingefälzt')
   +text(143,163,'Bodenfalz · '+drawer.rebate+' × '+drawer.bottomThickness+' mm (B × H)')
   +(settings.layout==='rabbet'?text(143,171,'Frontdoppel · Falztiefe '+de(settings.rabbetDepth)+' mm'): '');
@@ -98,6 +98,58 @@ function drawerBores(drawer,title){
   +text(12,201,'Maßzahlen geben die Abstände ab Bezugskante an.')+dim(183,283,199,196,'100 mm Kontrollmaß'));
 }
 
+function woodGuideSection(drawer,title){
+ const {guide,woodParts,boxBottom,boxTop,opening,height}=drawer;
+ const left=woodParts.filter(part=>part.id.endsWith('-left'));
+ const side=drawer.parts.find(part=>part.id==='drawer-left');
+ const bottom=drawer.parts.find(part=>part.id==='drawer-bottom');
+ const actualThickness=opening.left.end-opening.left.start;
+ const xCase=66;
+ const wall=side.size[0],scale=Math.min(1,1/Math.ceil(Math.max((height+30)/134,(actualThickness+guide.clearance+wall)/50)));
+ const Z=z=>46+(boxTop+15-z)*scale;
+ const X=x=>xCase+(x-opening.x0)*scale;
+ const x1=X(drawer.boxLeft),x2=X(drawer.boxLeft+wall);
+ const caseEdge=X(opening.x0-actualThickness);
+ const y0=Z(boxTop+15),y1=Z(boxBottom-15),top=Z(boxTop),low=Z(boxBottom);
+ const inset=guide.groove;
+ const shape=[[x1,top],[x2,top],[x2,Z(boxBottom+drawer.bottomThickness)],
+  [X(drawer.boxLeft+wall-drawer.rebate),Z(boxBottom+drawer.bottomThickness)],[X(drawer.boxLeft+wall-drawer.rebate),low],[x1,low]];
+ if(inset){
+  const upper=Z(boxBottom+inset.bottom+inset.height),lower=Z(boxBottom+inset.bottom),root=X(drawer.boxLeft+inset.depth);
+  shape.push([x1,lower],[root,lower],[root,upper],[x1,upper]);
+ }
+ let body=`<defs><pattern id="drawer-wood" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 3L3 0" class="dim"/></pattern></defs>
+ <style>.drawer-timber{fill:url(#drawer-wood)}</style>`;
+ body+=text(15,35,'Linke Seite · rechte Seite spiegelgleich')
+  +interruptedContour([[caseEdge,y0],[xCase,y0],[xCase,y1],[caseEdge,y1]],[0,2],'drawer-timber')
+  +interruptedContour(shape,[],'drawer-timber')
+  +interruptedContour([[X(bottom.origin[0]),Z(bottom.max[2])],[x2+25,Z(bottom.max[2])],[x2+25,low],[X(bottom.origin[0]),low]],[1],'drawer-timber')
+  +text(caseEdge-3,y1-9,'Korpusseite','end');
+ body+=dim(xCase,x1,top-(inset?5:14),top,de(guide.clearance));
+ const labelX=149;
+ left.forEach((part,index)=>{
+  const [width,,h]=part.size,lo=Z(part.origin[2]),hi=Z(part.origin[2]+h),end=X(opening.x0+width);
+  const labelY=hi+(lo-hi)/2+(index===2?-2:0);
+  const source=xCase+(end-xCase)*0.63;
+  body+=interruptedContour([[xCase,hi],[end,hi],[end,lo],[xCase,lo]],[],'drawer-timber')
+   +line(source,(hi+lo)/2,labelX-5,labelY)+text(labelX,labelY-1,part.type+' · '+[width,h].map(de).join(' × ')+' mm')
+   +text(labelX,labelY+4,'2 Stück · '+de(part.size[1])+' mm lang · '+part.material);
+ });
+ if(inset){
+  const upper=Z(boxBottom+inset.bottom+inset.height),lower=Z(boxBottom+inset.bottom);
+  body+=vdim(x2+13,upper,lower,x2,'17')
+   +vdim(x2+23,top,upper,x2,'25')
+   +text(149,141,'Seitennut je Seite · '+de(inset.depth)+' mm tief')
+   +text(149,148,'Höhenspiel in der Nut · 1 mm');
+ }else{
+  body+=text(149,177,'Spiel unter der Kippleiste · 1 mm')
+   +text(149,183,'Spiel an der Streifleiste · 0,5 mm je Seite');
+ }
+ const titleScale=de(1/scale);
+ return page(title,'Führungsquerschnitt · '+guide.name+' · M 1:'+titleScale,body,
+  text(12,196,'Planungsentwurf · Maße in mm · Befestigung der Leisten vor Fertigung festlegen.'));
+}
+
 export function cabinetDrawerPages(drawer,title){
- return [drawerAssembly(drawer,title),drawerBores(drawer,title)];
+ return [drawerAssembly(drawer,title),drawer.hardware?drawerBores(drawer,title):woodGuideSection(drawer,title)];
 }

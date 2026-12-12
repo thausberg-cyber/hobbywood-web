@@ -9,8 +9,8 @@ import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=schubkasten';
 import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=schubkasten';
 import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=schubkasten';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
-import {cabinetDrawer,drawerDefaults,drawerFrontZone} from './core/cabinet-drawer.mjs';
-import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs';
+import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=holzfuehrung';
+import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=holzfuehrung';
 export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
@@ -206,9 +206,9 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }
   if(drawer){
    const sheets=cabinetDrawerPages(drawer,heading);
-   const labels=['Schubkasten mit Frontdoppel · Werkzeichnung','Schubkasten · KA 5632 · Bohrblatt 1:1'];
+   const labels=['Schubkasten mit Frontdoppel · Werkzeichnung',drawer.hardware?'Schubkasten · KA 5632 · Bohrblatt 1:1':'Schubkasten · Führungsquerschnitt'];
    sheets.forEach((data,i)=>card.append(svg(data,labels[i])));
-   card.append(runnerDetails(drawer));
+   card.append(guideDetails(drawer));
    pages.push(...sheets);
   }
   if(download){
@@ -227,7 +227,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   purchasePane.replaceChildren();
   if(plinth)purchasePane.append(el('h3',{text:'Zukaufteile für den Sockel'}),el('ul',{},plinth.model.purchased.map(p=>el('li',{text:p.quantity+' '+p.item+' · '+p.spec}))));
   if(door)purchasePane.append(el('h3',{text:'Topfbänder für die Drehtür'}),hingeDetails(door.hinge,door.warnings,door.bores));
-  if(drawer)purchasePane.append(el('h3',{text:'Schubkastenauszug'}),runnerDetails(drawer));
+  if(drawer?.hardware)purchasePane.append(el('h3',{text:'Schubkastenauszug'}),guideDetails(drawer));
   const con=el('details',{class:'card'},[el('summary',{text:'Verbindungsdetails und Prüfhinweise'})]);
   const groups=new Map();for(const q of result.connectionChecks){const name=q.kind==='dowel'?'Runddübel':jointNames[q.type]||q.name||({mitre:'Gehrung',biscuit:'Flachdübel',interior:'Innenverbindung'})[q.kind]||'Verbindung';if(!groups.has(name))groups.set(name,[]);groups.get(name).push(q);}
   for(const [name,qs] of groups){const box=el('details',{},[el('summary',{text:name+' · '+qs.length+' Anschlüsse'})]);for(const q of qs){for(const p of [...(q.pending||[]),...(q.steps||[])])box.append(el('p',{text:p}));for(const p of q.materials||[])box.append(el('p',{text:p.name+' · '+p.quantity+' Stück'}));}con.append(box);}
@@ -419,14 +419,23 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  drawerEnabled.checked=!!current.drawer;
  drawerEnabled.onchange=changed;
  attachments.append(el('label',{class:'field'},[drawerEnabled,' Schubkasten mit Frontdoppel']),drawerSettings);
+ field(drawerGrid,drawerFields,'guide','Schubkastenführung',drawerInput.guide,Object.entries(drawerGuides)).setAttribute('aria-label','Schubkastenführung');
  field(drawerGrid,drawerFields,'zone','Frontbereich ab Korpusoberkante (mm)',drawerInput.zone);
  field(drawerGrid,drawerFields,'height','Höhe des Schubkastens (mm)',drawerInput.height);
  field(drawerFront,drawerFields,'layout','Einbaulage des Frontdoppels',drawerInput.layout,Object.entries(doorLayouts));
  field(drawerFront,drawerFields,'opening','Schubkastenöffnung',drawerInput.opening,openingOptions(current));
  for(const [key,label] of [['thickness','Dicke des Frontdoppels'],['gap','Fugenbreite / Falzluft'],['rabbetReveal','Frontfuge bei Überfälzung'],['rabbetDepth','Falztiefe']])
   field(drawerFront,drawerFields,key,label+' (mm)',drawerInput[key]);
- function runnerDetails(drawer){
+ function guideDetails(drawer){
   const h=drawer.hardware;
+  if(!h){
+   const parts=drawer.woodParts.filter(p=>p.id.endsWith('-left'));
+   return el('div',{},[
+    el('p',{text:drawer.guide.name}),
+    el('ul',{},parts.map(p=>el('li',{text:'2 × '+p.type+' · '+[p.size[1],p.size[0],p.size[2]].map(deNumber).join(' × ')+' mm (L × B × H) · '+p.material}))),
+    el('p',{class:'hint',text:drawer.guide.groove?'Seitennut: 7 mm tief, 17 mm hoch und 25 mm unter der Oberkante.':'0,5 mm seitliches Spiel je Seite, 1 mm Spiel unter der Kippleiste.'})
+   ]);
+  }
   return el('div',{},[
    el('p',{text:'1 Garnitur · '+h.name+' · '+h.length+' mm · Art. '+h.id}),
    el('p',{text:'Einbaubreite '+deNumber(h.clearance)+' mm je Seite · Schienenhöhe '+h.height+' mm · Mindesttiefe '+h.minimumDepth+' mm'}),
@@ -449,11 +458,11 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const drawer=cabinetDrawer(input,classicalCarcass(input).result);
    drawerInfo.textContent='Frontdoppel '+drawer.frontCut.dimensions.map(deNumber).join(' × ')+' mm (B × H × D) · '+doorLayouts[drawer.settings.layout]+
     (input.door?' wie die Drehtür. ':' · ')+'Schubkasten '+[drawer.width,drawer.depth,drawer.height].map(deNumber).join(' × ')+' mm (B × T × H).';
-   drawerHardware.replaceChildren(runnerDetails(drawer));
+   drawerHardware.replaceChildren(guideDetails(drawer));
   }catch(e){drawerInfo.textContent=e.message;}
  }
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,attachments,update);
- const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer)&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
+ const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer&&(state.input.drawer.guide??'mechanical')==='mechanical')&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
  function refreshTabs(){shell.refresh();}
  refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();
  if(state)try{present(confirmCabinet(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}
