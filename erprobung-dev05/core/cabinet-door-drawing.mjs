@@ -84,12 +84,12 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
  const plinthViews=plinth?rect(X(plinth.origin[0]),Y(0),plinth.model.p.width*s,plinth.model.p.height*s)
   +rect(P(plinth.origin[1]+plinth.model.p.depth),Y(0),plinth.model.p.depth*s,plinth.model.p.height*s):'';
  const b=door.bores;
- const axes=b.issue?'':b.zAxes.map((z,i)=>{
+ const axes=(b.zAxes??[]).map((z,i)=>{
   const left=door.settings.hingeSide==='left',x=X(left?x0:x1),out=left?-1:1;
   return line(x,Y(z),x+out*6,Y(z),'axis')+text(x+out*8,Y(z)+(i===0?4:1),'B'+(i+1),left?'end':'start');
  }).join('');
  const aY=Y(b.zAxes?.[0]??(z0+z1)/2);
- const openingDatum=b.issue?'':(()=>{
+ const openingDatum=!b.zAxes?.length?'':(()=>{
   const side=P(0),upper=Y(door.opening.z1),lower=Y(door.opening.z0);
   const upperBand=Y(b.zAxes[0]),lowerBand=Y(b.zAxes.at(-1)),dimX=side+16;
   return line(side-6,upper,side+11,upper,'hidden')+line(side-6,lower,side+11,lower,'hidden')
@@ -113,13 +113,14 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
   +rect(X(0),topY(input.depth),input.width*s,input.depth*s)+outline(topDoor,'door')
   +dimH(X(0),X(input.width),185,topY(0),topY(0),de(input.width))
   +dimV(topY(input.depth),topY(0),X(input.width)+9,X(input.width),X(input.width),de(input.depth))
+  +(b.issue?text(160,142,'Vorgesehenes Topfband: '+door.hinge.id+' · '+door.hinge.angle+'°'):'')
   +text(160,150,'Türblatt B × H × D: '+[door.width,door.height,door.thickness].map(de).join(' × ')+' mm')
   +text(160,158,'Lichte Öffnung: '+[door.opening.x1-door.opening.x0,door.opening.z1-door.opening.z0].map(de).join(' × ')+' mm')
   +text(160,166,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge je Kante '+de(door.settings.gap)+' mm')
   +text(160,174,'Korpus B × H × T: '+[input.width,input.height,input.depth].map(de).join(' × ')+' mm')
   +(plinth?text(160,182,'Gesamthöhe mit Sockel '+de(plinth.totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):'');
  return page(title,'Korpus mit '+door.name+' · '+door.hand+' · Gesamtzeichnung · M 1:'+n,body,
-  text(12,196,b.issue?'Bohrplanung offen · Hinweise unter Anbauteile.':'A–A durch Band B1 · Bohrblätter zeigen die Lage aller Bandachsen.')
+  text(12,196,b.issue?(b.zAxes?.length?'Bandachsen eingezeichnet · Bohrmaße unter Anbauteile ergänzen.':'Bandpositionen und Bohrmaße unter Anbauteile prüfen.'):'A–A durch Band B1 · Bohrblätter zeigen die Lage aller Bandachsen.')
   +text(12,201,'Maße in mm · Planungsentwurf · Schnittdarstellung an DIN 919-1 orientiert')
   +(parts.length?line(165,196,175,196,'hidden')+text(178,197,'Verdeckte Kanten der Innenaufteilung'):''));
 }
@@ -199,7 +200,7 @@ export function cabinetDoorDrillSheets(input,door,title){
  });
  view+=text(tableX,114,'Topfmitte ab Bandkante '+de(b.cupCenter)+' mm')
   +text(tableX,123,'Topf Ø 35 · Bohrtiefe '+de(door.hinge.cupDepth)+' mm · siehe A–A')
-  +text(tableX,132,'K / TB = '+de(b.cupCenter-17.5)+' mm ab fertiger Bandkante')
+  +text(tableX,132,'K / TB = '+de(b.cupCenter-17.5-(b.topfReferenceOffset??0))+' mm ab '+(door.hinge.falzBlum?'Falzkante':'fertiger Bandkante'))
   +text(tableX,141,pilotLabel(b.doorPilot))
   +text(tableX,150,'Achsabstand der Bänder '+de(b.pitch)+' mm')
   +(b.zAxes.length>2?text(tableX,168,'Zwischenbänder nach Maßtabelle anreißen.'):'');
@@ -228,7 +229,7 @@ export function cabinetDoorDrillSheets(input,door,title){
   +dimH(sideStart,sideEnd,Y(sideLimit)+8,Y(sideLimit),Y(sideLimit),de(wall))
   +dimV(Y(0),Y(b.plateLine),sideStart-11,sideStart,sideStart,de(b.plateLine))
   +text(16,158,'Beschlag '+door.hinge.id+' · Platte '+b.plateId)
-  +text(16,165,'Topfabstand '+de(b.cupCenter-17.5)+' mm · Türdicke '+de(door.thickness)+' mm')
+  +text(16,165,'Topfabstand '+de(b.cupCenter-17.5-(b.topfReferenceOffset??0))+' mm · Türdicke '+de(door.thickness)+' mm')
   +text(16,172,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge '+de(door.settings.gap)+' mm · Türlage zur Korpusfront '+de(Math.abs(lip))+' mm')
   +text(16,179,'Beschlagkontur schematisch · Bohrmaße beziehen sich auf das Werkstück.');
  const frontEdge=243,rowX=frontEdge-b.plateLine;

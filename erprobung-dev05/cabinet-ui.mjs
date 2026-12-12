@@ -4,11 +4,11 @@ import {render} from './core/renderer.mjs?v=cabinet-front';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=innendrittel';
-import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=direktmass';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=direktmass';
-import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings} from './core/cabinet-door.mjs?v=bandbezug';
-import {cabinetDoorDrillSheets} from './core/cabinet-door-drawing.mjs?v=direktmass';
-import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=bandbezug';
+import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=falzband';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=falzband';
+import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=falzband';
+import {cabinetDoorDrillSheets} from './core/cabinet-door-drawing.mjs?v=falzband';
+import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=falzband';
 export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
@@ -150,7 +150,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    else if(!(r.type==='partition'&&k==='height'&&r.fields.kind.value==='full'))o[k]=value(x);
   }input.interior[r.type==='partition'?'partitions':'shelves'].push(o);}
   if(doorEnabled.checked){
-   input.door=Object.fromEntries(Object.entries(doorFields).map(([key,control])=>[key,control.value===''&&Object.hasOwn(doorBoreDefaults,key)?null:value(control)]));
+   input.door={...Object.fromEntries(Object.entries(doorFields).map(([key,control])=>[key,control.value===''&&Object.hasOwn(doorBoreDefaults,key)?null:value(control)])),
+    blumCheck:checkedKey};
   }
   return input;
  }
@@ -171,16 +172,27 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
     ...pages.slice(1).map((data,index)=>svg(data,'Plattensockel · Detailblatt '+(index+1))));
   }
   if(door){
-   if(door.bores.issue)card.append(el('p',{class:'hint',text:door.bores.issue}));
-   else{
+   if(door.bores.issue){
+    const openBores=el('button',{class:'secondary',type:'button',text:'Bandpositionen und Bohrmaße öffnen'});
+    openBores.onclick=()=>{
+     shell.select('project');
+     attachments.open=true;boreDetails.open=true;
+     const blum=door.hinge.falzBlum;
+     const fields=door.settings.layout==='rabbet'
+      ?blum?[doorFields.blumCupFromCore,doorFields.blumPlateLine,doorFields.blumPlateDistance]:
+       [doorFields.saliceCup,doorFields.salicePlateLine,doorFields.salicePlateDistance]:[];
+     (fields.find(control=>control.value==='')??(blum?blumVerified:fields[0])??doorFields.bandCount).focus();
+    };
+    card.append(el('p',{class:'hint',text:door.bores.issue}),openBores);
+   }else{
     const sheets=cabinetDoorDrillSheets(state.input,door,heading);
     const labels=['Bohrblatt 1 · Türinnenseite · Maßstab 1:1','Bohrblatt 2 · Schnitte A–A / B–B und Montageplatten · Maßstab 1:1'];
     sheets.forEach((data,i)=>card.append(svg(data,labels[i])));
     pages.push(...sheets);
     card.append(el('p',{class:'hint',text:'Bohrblätter im PDF bei 100 % auf A4 drucken und das 100-mm-Kontrollmaß nachmessen.'}));
-    const [label,href]=door.hinge.docs[1];
-    card.append(el('p',{},[el('a',{text:label,href,target:'_blank',rel:'noopener noreferrer'})]));
    }
+   const [label,href]=door.hinge.docs[1];
+   card.append(el('p',{},[el('a',{text:label,href,target:'_blank',rel:'noopener noreferrer'})]));
   }
   if(download){
    const pdf=el('button',{class:'secondary',type:'button',text:door?'Korpus mit Drehtür als A4-PDF':plinth?'Korpus und Sockel als A4-PDF':'Korpuszeichnung als A4-PDF'});
@@ -288,6 +300,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  const doorInfo=el('div',{class:'hint','aria-live':'polite'}),doorHardware=el('div');
  const doorNote=el('p',{class:'hint',text:'Fugen beziehen sich auf die Korpuskanten oder auf die Mitte einer Mittelwand. Bei überfälzten Türen wird der Falzkern aus der lichten Öffnung und der Falzluft berechnet.'});
  const doorInput={...doorDefaults,...doorBoreDefaults,...current.door};
+ let trialKey=null,checkedKey=doorInput.blumCheck??null;
  doorEnabled.checked=!!current.door;
  doorSettings.hidden=!doorEnabled.checked;
  doorEnabled.onchange=()=>{doorSettings.hidden=!doorEnabled.checked;changed();};
@@ -305,8 +318,13 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  doorField('gap','Fuge je Kante (mm)',doorInput.gap);
  doorField('rabbetReveal','Frontfuge je Kante (mm)',doorInput.rabbetReveal);
  doorField('rabbetDepth','Falztiefe (mm)',doorInput.rabbetDepth);
- const boreGrid=el('div',{class:'kc-project-grid'}),saliceGrid=el('div',{class:'kc-project-grid'});
- const boreDetails=el('details',{},[el('summary',{text:'Bandpositionen und Bohrbild'}),boreGrid,saliceGrid]);
+ const boreGrid=el('div',{class:'kc-project-grid'}),saliceGrid=el('div',{class:'kc-project-grid'}),blumGrid=el('div',{class:'kc-project-grid'});
+ const boreDetails=el('details',{},[el('summary',{text:'Bandpositionen und Bohrbild'}),boreGrid,blumGrid,saliceGrid]);
+ const hingeChoice=doorField('rabbetHinge','Topfband für Falzanschlag',rabbetHingeChoice(doorInput),
+  [['blum','Blum 95°-Profiltürscharnier'],['salice','Salice Universal CBP2AE9']],boreGrid);
+ const openRabbetBores=()=>{if(doorFields.layout.value==='rabbet')boreDetails.open=true;};
+ doorFields.layout.addEventListener('change',openRabbetBores);
+ openRabbetBores();
  for(const [key,label] of [['bandCount','Anzahl Topfbänder'],['bandTop','Bandachse ab Türkante oben (mm)'],['bandBottom','Bandachse ab Türkante unten (mm)']]){
   const control=doorField(key,label,doorInput[key],null,boreGrid);
   if(key!=='bandCount')control.placeholder='Automatisch';
@@ -314,6 +332,12 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  for(const [key,label] of [['saliceCup','Topfmitte ab fertiger Bandkante (mm)'],['salicePlateLine','Lochreihe ab Korpusvorderkante (mm)'],['salicePlateDistance','Distanz der Domi-Schraubplatte (mm)']])
   doorField(key,label,doorInput[key],null,saliceGrid);
  saliceGrid.append(el('p',{class:'hint',text:'Beim Salice-Falzanschlag die Maße des ausgewählten Anschlagbeispiels oder des Probeanschlags übernehmen.'}));
+ for(const [key,label] of [['blumCupFromCore','Blum · Topfmitte ab Falzkante (mm)'],['blumPlateLine','Blum · Lochreihe ab Korpusvorderkante (mm)'],['blumPlateDistance','Blum · Distanz der Kreuzmontageplatte (mm)']])
+  doorField(key,label,doorInput[key],null,blumGrid);
+ const blumVerified=el('input',{type:'checkbox'});
+ blumVerified.onchange=()=>{checkedKey=blumVerified.checked?trialKey:null;changed();};
+ blumGrid.append(el('label',{class:'field'},[blumVerified,' Blum-Falzanschlag am Probestück geprüft']));
+
  const pilotGrid=el('div',{class:'kc-project-grid'});
  boreDetails.append(el('details',{},[el('summary',{text:'Vorbohrungen für die gewählten Schrauben'}),pilotGrid]));
  for(const [key,label] of [['doorPilotDiameter','Tür · Vorbohrdurchmesser (mm)'],['doorPilotDepth','Tür · Vorbohrtiefe (mm)'],['sidePilotDiameter','Montageplatte · Vorbohrdurchmesser (mm)'],['sidePilotDepth','Montageplatte · Vorbohrtiefe (mm)']])
@@ -335,8 +359,11 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const gapLabel=rabbet?'Falzluft je Kante (mm)':'Fuge je Kante (mm)';
   doorFields.gap.parentElement.firstChild.textContent=gapLabel;
   doorFields.gap.setAttribute('aria-label',gapLabel);
-  saliceGrid.hidden=!rabbet;
-  let hardware=doorHinges[mode],warnings=[],bores=null;
+  const blum=rabbet&&hingeChoice.value==='blum';
+  hingeChoice.parentElement.hidden=!rabbet;
+  saliceGrid.hidden=!rabbet||blum;
+  blumGrid.hidden=!blum;
+  let hardware=doorHinges[blum?'rabbetBlum':mode],warnings=[],bores=null;
   try{
    const input=read();
    const old=input.door.opening;
@@ -349,6 +376,9 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const opening=door.opening;
    doorInfo.textContent='Lichte Öffnung '+[opening.x1-opening.x0,opening.z1-opening.z0].map(deNumber).join(' × ')+' mm · Türblatt '+[door.width,door.height,door.thickness].map(deNumber).join(' × ')+' mm (B × H × D)';
   }catch(e){doorInfo.textContent=e.message;}
+  trialKey=bores?.trialKey??null;
+  blumVerified.checked=!!trialKey&&checkedKey===trialKey;
+  blumVerified.disabled=!trialKey||[doorFields.blumCupFromCore,doorFields.blumPlateLine,doorFields.blumPlateDistance].some(control=>control.value==='');
   doorHardware.replaceChildren(hingeDetails(hardware,warnings,bores));
  }
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,attachments,update);

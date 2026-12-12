@@ -1,4 +1,4 @@
-import {cabinetDoorBores} from './cabinet-door-bores.mjs?v=bandbezug';
+import {cabinetDoorBores} from './cabinet-door-bores.mjs?v=falzband';
 
 export const doorLayouts=Object.freeze({overlay:'Aufschlagend',inset:'Zwischenschlagend',rabbet:'Überfälzt'});
 const blum='https://publications.blum.com/2026/catalogue/de/';
@@ -15,8 +15,22 @@ const blumHinge=(id)=>({
  plate:'Blum Kreuzmontageplatte 37/32 · z. B. 173H7100 (Distanz 0 mm), Distanz nach Planungstabelle',
  docs:blumDocs
 });
+const blumProfileHinge=id=>({
+ ...blumHinge(id),name:'Blum CLIP top BLUMOTION · 95°-Profiltürscharnier',angle:95,
+ falzBlum:true,
+ plate:'Blum Kreuzmontageplatte 37/32 · Distanz und Lochreihe am Falzanschlag prüfen',
+ docs:[
+  ['Blum · 95°-Profiltürscharniere und Artikelnummern',blum+'84/'],
+  ['Blum · 95°-Profiltürscharnier, Bohrbild und Planung',blum+'85/'],
+  ...blumDocs.slice(2)
+ ]
+});
+export function rabbetHingeChoice(settings={}){
+ return settings.rabbetHinge??(['saliceCup','salicePlateLine','salicePlateDistance'].some(key=>Number.isFinite(settings[key]))?'salice':'blum');
+}
 export const doorHinges={
  overlay:blumHinge('71B3550'),half:blumHinge('71B3650'),inset:blumHinge('71B3750'),
+ rabbetBlum:blumProfileHinge('71B9550'),rabbetBlumHalf:blumProfileHinge('71B9650'),
  rabbet:{
   name:'Salice Universal mit Dämpfer',id:'CBP2AE9',angle:110,cupDepth:9,
   plate:'Salice Domi oder Serie 200 · Distanz nach Falzanschlag',
@@ -54,10 +68,12 @@ export function cabinetDoor(input,result){
  const inset=layout==='inset',rabbet=layout==='rabbet';
  const hingeBoundary=hingeSide==='left'?opening.left:opening.right;
  const middle=!['left','right'].includes(hingeBoundary.id);
- const hinge=doorHinges[layout==='overlay'&&middle?'half':layout];
+ const rabbetChoice=rabbetHingeChoice(settings);
+ if(rabbet&&!['blum','salice'].includes(rabbetChoice))throw Error('Topfband für die überfälzte Tür auswählen.');
+ const hinge=doorHinges[rabbet&&rabbetChoice==='blum'?(middle?'rabbetBlumHalf':'rabbetBlum'):layout==='overlay'&&middle?'half':layout];
  const numeric=[thickness,gap,...(rabbet?[rabbetReveal,rabbetDepth]:[])];
  if(numeric.some(n=>!Number.isFinite(n)||n<=0))throw Error('Türdicke, Fugen und Falzmaße müssen größer als 0 mm sein.');
- if(thickness<=hinge.cupDepth)throw Error('Die Tür ist zu dünn für die Topfbohrung dieses Bands.');
+ if(thickness<=hinge.cupDepth&&!hinge.falzBlum)throw Error('Die Tür ist zu dünn für die Topfbohrung dieses Bands.');
  if(rabbet&&rabbetDepth>=thickness)throw Error('Die Falztiefe muss kleiner als die Türdicke sein.');
  const inner=[opening.x0+gap,opening.x1-gap,opening.z0+gap,opening.z1-gap];
  const reveal=rabbet?rabbetReveal:gap;
@@ -87,8 +103,8 @@ export function cabinetDoor(input,result){
  const name='Drehtür · '+doorLayouts[layout];
  const part={id:'cabinet-door',name,origin:[0,0,0],previewColor:[192,154,106],solid:{axis:'Y',uvAxes:['X','Z'],layers}};
  const warnings=[];
- if(rabbet&&(thickness<12||thickness>20))warnings.push('Salice gibt diese gedämpfte Ausführung für leichte Holztüren von 12 bis 20 mm an.');
- if(rabbet&&(hingeSide==='left'?inner[0]-x0:x1-inner[1])>=18)warnings.push('Der Falz am Band ist breiter als der verfügbare Topfabstand. Falz und Bohrbild nach Salice-Einbaubeispiel abstimmen.');
+ if(rabbet&&rabbetChoice==='salice'&&(thickness<12||thickness>20))warnings.push('Salice gibt diese gedämpfte Ausführung für leichte Holztüren von 12 bis 20 mm an.');
+ if(rabbet&&rabbetChoice==='salice'&&(hingeSide==='left'?inner[0]-x0:x1-inner[1])>=18)warnings.push('Der Falz am Band ist breiter als der verfügbare Topfabstand. Falz und Bohrbild nach Salice-Einbaubeispiel abstimmen.');
  if(!rabbet&&(thickness<16||thickness>26))warnings.push('Die Dicke liegt außerhalb der regulären Blum-Mindestfugentabelle; Anschlagversuch und Herstellerplanung prüfen.');
  const door={name,settings,opening,hinge,part,outer,inner,tongue,yBack,yFront,warnings,
   width:round(x1-x0),height:round(z1-z0),thickness,material:input.material,hand:hingeSide==='left'?'DIN links':'DIN rechts'};

@@ -1,6 +1,6 @@
 import {carcassLayouts} from './classical-carcass.mjs';
 import {sockelPages} from './panel-plinth.mjs?v=sockel-gesamtblatt';
-import {cabinetDoorSheet,cabinetInteriorParts} from './cabinet-door-drawing.mjs?v=direktmass';
+import {cabinetDoorSheet,cabinetInteriorParts} from './cabinet-door-drawing.mjs?v=falzband';
 
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
