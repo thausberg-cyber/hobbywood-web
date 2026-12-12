@@ -4,10 +4,10 @@ import {render} from './core/renderer.mjs?v=cabinet-front';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=innendrittel';
-import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=falzband';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=falzband';
+import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=beschlagblatt';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=beschlagblatt';
 import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=falzband';
-import {cabinetDoorDrillSheets} from './core/cabinet-door-drawing.mjs?v=falzband';
+import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=beschlagblatt';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=falzband';
 export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';
@@ -183,7 +183,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
        [doorFields.saliceCup,doorFields.salicePlateLine,doorFields.salicePlateDistance]:[];
      (fields.find(control=>control.value==='')??(blum?blumVerified:fields[0])??doorFields.bandCount).focus();
     };
-    card.append(el('p',{class:'hint',text:door.bores.issue}),openBores);
+    const hardwareSheet=cabinetDoorHardwareSheet(door,heading);
+    card.append(svg(hardwareSheet,'Beschlag und Bohrbild · Einbaumaße offen'),
+     el('p',{class:'hint',text:door.bores.issue}),openBores);
+    pages.push(hardwareSheet);
    }else{
     const sheets=cabinetDoorDrillSheets(state.input,door,heading);
     const labels=['Bohrblatt 1 · Türinnenseite · Maßstab 1:1','Bohrblatt 2 · Schnitte A–A / B–B und Montageplatten · Maßstab 1:1'];

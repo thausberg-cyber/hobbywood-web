@@ -154,6 +154,36 @@ function printFooter(door){
   +text(12,201,door.hinge.id+' · '+door.hand+' · Maße in mm');
 }
 
+export function cabinetDoorHardwareSheet(door,title){
+ const cupX=65.5,cupY=79,screwX=cupX-9.5,top=cupY-22.5,bottom=cupY+22.5;
+ const plateX=55,plateY=143;
+ const X=v=>202+v,Y=v=>55+v;
+ const body=text(17,35,'Türseite · Topfbohrung und Schraubpunkte · M 1:1')
+  +circle(cupX,cupY,17.5)+cross(cupX,cupY)+cross(screwX,top)+cross(screwX,bottom)
+  +dimH(screwX,cupX,49,top,cupY,'9,5')
+  +dimV(top,bottom,37,screwX,screwX,'45')
+  +dimH(cupX-17.5,cupX+17.5,113,cupY,cupY,'Ø 35')
+  +text(17,123,'Topfbohrtiefe '+de(door.hinge.cupDepth)+' mm')
+  +text(17,135,'Korpusseite · Schraubpunkte der Montageplatte · M 1:1')
+  +cross(plateX,plateY)+cross(plateX,plateY+32)+line(plateX,plateY+3,plateX,plateY+29,'axis')
+  +dimV(plateY,plateY+32,37,plateX,plateX,'32')
+  +text(73,154,'Lochreihe ab Korpusvorderkante')
+  +text(73,160,'nach gewähltem Falzanschlag')
+  +text(160,35,'Topfband mit Montageplatte · schematisch')
+  +mountedHardwareSection(X,Y,{center:32,back:0,depth:door.hinge.cupDepth,face:2,plateLine:42,plateDistance:0})
+  +line(X(35),Y(-7),254,45,'dim')+text(257,45,'Topf')
+  +line(X(17),Y(25),248,82,'dim')+text(251,82,'Bandarm')
+  +line(X(7),Y(49),244,108,'dim')+text(247,108,'Montageplatte')
+  +text(160,134,'Einbaumaße noch offen')
+  +text(160,144,'• Topfmitte bezogen auf Band- bzw. Falzkante')
+  +text(160,153,'• Lochreihe ab Korpusvorderkante')
+  +text(160,162,'• Distanz der Montageplatte');
+ return page(title,'Beschlag und Bohrbild · '+door.hinge.id+' · '+door.name,body,
+  text(12,196,'Beschlagmaße in mm · Einbaumaße im projektbezogenen Bohrblatt.')
+  +text(12,201,door.hinge.name+' · '+door.hinge.angle+'°')
+  +dimH(182,282,199,200,200,'100 mm Kontrollmaß'));
+}
+
 export function cabinetDoorDrillSheets(input,door,title){
  const b=door.bores;
  if(b.issue)return [];
