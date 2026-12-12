@@ -1,10 +1,13 @@
+import {cabinetDoorBores} from './cabinet-door-bores.mjs';
+
 export const doorLayouts=Object.freeze({overlay:'Aufschlagend',inset:'Zwischenschlagend',rabbet:'Überfälzt'});
 const blum='https://publications.blum.com/2026/catalogue/de/';
 const salice='https://www.salice.com/downloads/4684/6625/Salice_UNIVERSALSCHARNIERE_D0CASA016DEU_Ed04_02-2025.pdf';
 const blumDocs=[
  ['Blum · Artikelnummern und Ausführungen',blum+'70/'],
  ['Blum · Bohrbild, Mindestfuge und Planung',blum+'71/'],
- ['Blum · Montageplatten 37/32',blum+'146/'],
+ ['Blum · Montageplatten 37/32, Distanz 0 und 3',blum+'146/'],
+ ['Blum · Weitere Montageplatten 37/32',blum+'147/'],
  ['Blum · Technische Informationen und Bandanzahl',blum+'734/']
 ];
 const blumHinge=(id)=>({
@@ -71,8 +74,8 @@ export function cabinetDoor(input,result){
  const [x0,x1,z0,z1]=outer;
  const boreSurface=rabbet?inner:outer;
  if(boreSurface[1]-boreSurface[0]<35||boreSurface[3]-boreSurface[2]<35)throw Error('Die Tür bietet zu wenig Fläche für einen 35-mm-Topf.');
- // Allow one millimetre between the overlay lip and the carcass face.
- const yBack=input.depth+(inset?-thickness:1);
+ // Closed position at the front of the carcass.
+ const yBack=input.depth+(inset?-thickness:rabbet?1:1.5);
  const yFront=yBack+thickness-(rabbet?rabbetDepth:0);
  const tongue=rabbet?[inner[0],yBack-rabbetDepth,inner[2],inner[1],yBack,inner[3]]:null;
  const envelope=tongue??[x0,yBack,z0,x1,yFront,z1];
@@ -87,6 +90,7 @@ export function cabinetDoor(input,result){
  if(rabbet&&(thickness<12||thickness>20))warnings.push('Salice gibt diese gedämpfte Ausführung für leichte Holztüren von 12 bis 20 mm an.');
  if(rabbet&&(hingeSide==='left'?inner[0]-x0:x1-inner[1])>=18)warnings.push('Der Falz am Band ist breiter als der verfügbare Topfabstand. Falz und Bohrbild nach Salice-Einbaubeispiel abstimmen.');
  if(!rabbet&&(thickness<16||thickness>26))warnings.push('Die Dicke liegt außerhalb der regulären Blum-Mindestfugentabelle; Anschlagversuch und Herstellerplanung prüfen.');
- return {name,settings,opening,hinge,part,outer,inner,tongue,yBack,yFront,warnings,
+ const door={name,settings,opening,hinge,part,outer,inner,tongue,yBack,yFront,warnings,
   width:round(x1-x0),height:round(z1-z0),thickness,material:input.material,hand:hingeSide==='left'?'DIN links':'DIN rechts'};
+ return {...door,bores:cabinetDoorBores(door,result,input)};
 }

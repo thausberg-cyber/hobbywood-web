@@ -1,40 +1,193 @@
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
 const escape=value=>String(value).replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]));
-const text=(x,y,value)=>`<text x="${x}" y="${y}">${escape(value)}</text>`;
+const text=(x,y,value,anchor='start')=>`<text x="${x}" y="${y}" text-anchor="${anchor}">${escape(value)}</text>`;
+const line=(x,y,a,b,kind='')=>`<line class="${kind}" x1="${x}" y1="${y}" x2="${a}" y2="${b}"/>`;
 const rect=(x,y,width,height,kind='')=>`<rect class="${kind}" x="${x}" y="${y}" width="${width}" height="${height}"/>`;
+const outline=(points,kind='')=>`<polygon class="${kind}" points="${points.map(p=>p.join(',')).join(' ')}"/>`;
+const path=(d,kind)=>`<path class="${kind}" d="${d}"/>`;
+const cross=(x,y)=>line(x-3,y,x+3,y,'axis')+line(x,y-3,x,y+3,'axis');
+const circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
+const tick=(x,y)=>line(x-1,y+1,x+1,y-1,'dim');
+function dimH(a,b,y,refA,refB,label){
+ const left=Math.min(a,b),right=Math.max(a,b);
+ return line(a,refA,a,y+2,'dim')+line(b,refB,b,y+2,'dim')+line(left-1,y,right+1,y,'dim')
+  +tick(a,y)+tick(b,y)+text((a+b)/2,y-1.6,label,'middle');
+}
+function dimV(a,b,x,refA,refB,label){
+ return line(refA,a,x-2,a,'dim')+line(refB,b,x-2,b,'dim')+line(x,Math.min(a,b)-1,x,Math.max(a,b)+1,'dim')
+  +tick(x,a)+tick(x,b)+`<g transform="translate(${x-1.7},${(a+b)/2}) rotate(-90)">${text(0,0,label,'middle')}</g>`;
+}
+const cutMark=(a,b,y,letter)=>line(a,y,b,y,'cut')
+ +path(`M ${a-1.3},${y-3.5} L ${a},${y-1} L ${a+1.3},${y-3.5} M ${b-1.3},${y-3.5} L ${b},${y-1} L ${b+1.3},${y-3.5}`,'dim')
+ +text(a,y-5,letter,'middle')+text(b,y-5,letter,'middle');
+function zigH(a,b,y){
+ const m=(a+b)/2,d=Math.min(2,Math.abs(b-a)/8)*Math.sign(b-a);
+ return [[a,y],[m-2*d,y],[m-d,y-1.7],[m,y+1.7],[m+d,y-1.7],[m+2*d,y],[b,y]];
+}
+const zigV=(x,a,b)=>zigH(a,b,x).map(([v,u])=>[u,v]);
+const breakH=(a,b,y)=>path('M '+zigH(a,b,y).map(p=>p.join(',')).join(' L '),'break');
 
-export function cabinetDoorSheet(input,door,title){
- const [x0,x1,z0,z1]=door.outer;
- const s=1/[1,2,5,10,20,50,100].find(n=>input.width/n<=117&&input.height/n<=115);
- const X=v=>21+v*s,Y=v=>47+(input.height-v)*s;
- const right=door.settings.hingeSide==='right',border=right?door.opening.right:door.opening.left;
- const frame=rect(X(0),Y(input.height),input.width*s,input.height*s);
- const opening=rect(X(door.opening.x0),Y(door.opening.z1),(door.opening.x1-door.opening.x0)*s,(door.opening.z1-door.opening.z0)*s,'opening');
- const front=rect(X(x0),Y(z1),door.width*s,door.height*s,'wood');
- const band=X(right?x1:x0),grip=X(right?x0:x1),mid=Y((z0+z1)/2);
- const swing=`<path class="opening" d="M ${band} ${mid} L ${grip} ${Y(z1)} M ${band} ${mid} L ${grip} ${Y(z0)}"/>`;
- const b=right?border.start:border.end, px=v=>212+(v-b)*Math.min(1,38/door.thickness,42/(border.end-border.start));
- const ps=px(b+1)-px(b),py=v=>98+(input.depth-v)*ps;
- const cut=(a,b,y0,y1,kind)=>rect(px(a),py(y1),(b-a)*ps,(y1-y0)*ps,kind);
- const end=right?Math.max(x0,b-28):Math.min(x1,b+28);
- const lip=right?x1:x0;
- const section=cut(border.start,border.end,input.depth-31,input.depth,'wood');
- let leaf=cut(Math.min(end,lip),Math.max(end,lip),door.yBack,door.yFront,'door');
- if(door.tongue){
-  const inner=right?door.inner[1]:door.inner[0];
-  leaf+=cut(Math.min(end,inner),Math.max(end,inner),door.tongue[1],door.yBack,'door');
- }
+function page(title,caption,body,footer){
  return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
- <style>text{font:4px Arial;fill:#222}rect,path{fill:none;stroke:#222;stroke-width:.35}.wood{fill:#f4efe5}.door{fill:#e2d3bb}.opening{stroke-dasharray:1.3 1.3}</style>
- ${rect(6,6,285,198)}${text(12,15,title)}${text(12,24,door.name+' · '+door.hand)}
- ${text(21,38,'Vorderansicht mit geschlossener Tür · M 1:'+Math.round(1/s))}${frame}${opening}${front}${swing}
- ${text(160,38,'Horizontalschnitt an der Bandseite (Ausschnitt)')}${section}${leaf}
- ${text(160,144,'Türblatt B × H × D: '+[door.width,door.height,door.thickness].map(de).join(' × ')+' mm')}
- ${text(160,152,'Lichte Öffnung: '+[door.opening.x1-door.opening.x0,door.opening.z1-door.opening.z0].map(de).join(' × ')+' mm')}
- ${door.tongue?text(160,160,'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm je Kante'):''}
- ${door.tongue?text(160,168,'Falz am Band '+de(right?x1-door.inner[1]:door.inner[0]-x0)+' mm · Frontfuge '+de(door.settings.rabbetReveal)+' mm'):text(160,160,'Fuge '+de(door.settings.gap)+' mm je Kante')}
- ${door.tongue?text(160,176,'Falzbreiten l / r / u / o: '+[door.inner[0]-x0,x1-door.inner[1],door.inner[2]-z0,z1-door.inner[3]].map(de).join(' / ')+' mm'):''}
- ${text(12,190,'Beschlagplanung: '+door.hinge.name+' '+door.hinge.id+' · Topf Ø 35 mm · Tiefe '+de(door.hinge.cupDepth)+' mm')}
- ${text(12,198,'Planungsentwurf · Montageplatte, Bandanzahl und Bohrpositionen nach Herstellerplanung prüfen.')}
- </svg>`;
+ <defs>
+ <pattern id="wood" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 3L3 0" class="dim"/></pattern>
+ <pattern id="door" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0L3 3" class="dim"/></pattern>
+ </defs>
+ <style>text{font:3.4px Arial;fill:#181818}line,rect,polygon,path,circle{fill:none;stroke:#181818;stroke-width:.5;stroke-linejoin:round}.dim,.break{stroke-width:.25}.axis,.cut,.hidden{stroke-width:.25;stroke-dasharray:6 1 1 1}.cut{stroke-width:.5}.hidden{stroke-dasharray:2 1}.door{fill:white}.section-wood{fill:url(#wood)}.section-door{fill:url(#door)}</style>
+ ${rect(6,6,285,198)}${text(12,15,title.slice(0,105))}${text(12,23,caption)}
+ ${body}${line(6,188,291,188,'dim')}${footer}</svg>`;
+}
+
+export function cabinetDoorSheet(input,door,title,plinth=null){
+ const [x0,x1,z0,z1]=door.outer;
+ const bottom=plinth?.origin[2]??0;
+ const depth=Math.max(input.depth,door.yFront);
+ const n=[1,2,5,10,20,50,100].find(n=>input.width/n<=121&&(input.height-bottom)/n<=80&&depth/n<=43);
+ const s=1/n,X=x=>29+x*s,Y=z=>120-z*s,P=y=>174+(depth-y)*s;
+ const caseSide=rect(P(input.depth),Y(input.height),input.depth*s,input.height*s);
+ const points=door.tongue?[
+  [P(door.yFront),Y(z1)],[P(door.yBack),Y(z1)],[P(door.yBack),Y(door.inner[3])],
+  [P(door.tongue[1]),Y(door.inner[3])],[P(door.tongue[1]),Y(door.inner[2])],[P(door.yBack),Y(door.inner[2])],
+  [P(door.yBack),Y(z0)],[P(door.yFront),Y(z0)]
+ ]:[[P(door.yFront),Y(z1)],[P(door.yBack),Y(z1)],[P(door.yBack),Y(z0)],[P(door.yFront),Y(z0)]];
+ const topY=y=>139+(depth-y)*s;
+ const topDoor=door.tongue?[
+  [X(x0),topY(door.yFront)],[X(x1),topY(door.yFront)],[X(x1),topY(door.yBack)],[X(door.inner[1]),topY(door.yBack)],
+  [X(door.inner[1]),topY(door.tongue[1])],[X(door.inner[0]),topY(door.tongue[1])],[X(door.inner[0]),topY(door.yBack)],[X(x0),topY(door.yBack)]
+ ]:[[X(x0),topY(door.yFront)],[X(x1),topY(door.yFront)],[X(x1),topY(door.yBack)],[X(x0),topY(door.yBack)]];
+ const plinthViews=plinth?rect(X(plinth.origin[0]),Y(0),plinth.model.p.width*s,plinth.model.p.height*s)
+  +rect(P(plinth.origin[1]+plinth.model.p.depth),Y(0),plinth.model.p.depth*s,plinth.model.p.height*s):'';
+ const b=door.bores;
+ const axes=b.issue?'':b.zAxes.map((z,i)=>{
+  const left=door.settings.hingeSide==='left',x=X(left?x0:x1),out=left?-1:1;
+  return line(x,Y(z),x+out*6,Y(z),'axis')+text(x+out*8,Y(z)+1,'B'+(i+1),left?'end':'start');
+ }).join('');
+ const aY=Y(b.zAxes?.[0]??(z0+z1)/2);
+ const body=text(29,35,'Vorderansicht')+text(174,35,'Seitenansicht von links')
+  +rect(X(0),Y(input.height),input.width*s,input.height*s)
+  +rect(X(door.opening.x0),Y(door.opening.z1),(door.opening.x1-door.opening.x0)*s,(door.opening.z1-door.opening.z0)*s,'hidden')
+  +rect(X(x0),Y(z1),door.width*s,door.height*s,'door')+axes
+  +(b.issue?'':cutMark(X(0)-15,X(input.width)+15,aY,'A'))
+  +caseSide+outline(points,'door')+plinthViews
+  +dimH(X(x0),X(x1),Y(0)+7,Y(z0),Y(z0),de(door.width))
+  +dimV(Y(z1),Y(z0),X(input.width)+23,X(x1),X(x1),de(door.height))
+  +text(160,139,'Draufsicht (unter der Vorderansicht)')
+  +rect(X(0),topY(input.depth),input.width*s,input.depth*s)+outline(topDoor,'door')
+  +text(160,150,'Türblatt B × H × D: '+[door.width,door.height,door.thickness].map(de).join(' × ')+' mm')
+  +text(160,158,'Lichte Öffnung: '+[door.opening.x1-door.opening.x0,door.opening.z1-door.opening.z0].map(de).join(' × ')+' mm')
+  +text(160,166,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge je Kante '+de(door.settings.gap)+' mm');
+ return page(title,door.name+' · '+door.hand+' · Gesamtansichten · M 1:'+n,body,
+  text(12,196,b.issue?'Bohrplanung offen · Hinweise unter Anbauteile.':'A–A durch Band B1 · Bohrblätter zeigen die Lage aller Bandachsen.')
+  +text(12,201,'Maße in mm · Planungsentwurf · Schnittdarstellung an DIN 919-1 orientiert'));
+}
+
+function printFooter(door){
+ return dimH(182,282,199,200,200,'100 mm Kontrollmaß')
+  +text(12,196,'A4 quer · Drucken mit „Tatsächliche Größe“ / 100 %')
+  +text(12,201,door.hinge.id+' · '+door.hand+' · Maße in mm');
+}
+
+export function cabinetDoorDrillSheets(input,door,title){
+ const b=door.bores;
+ if(b.issue)return [];
+ const right=door.settings.hingeSide==='right',sign=right?1:-1;
+ const edge=right?26:113,tx=v=>edge+sign*v;
+ const cupX=tx(b.cupCenter),screwX=tx(b.screw);
+ const left=Math.min(edge,tx(Math.min(76,door.width))),rightEdge=Math.max(edge,tx(Math.min(76,door.width)));
+ const first=65,last=140,half=26;
+ const point=(x,y,pilot)=>cross(x,y)+(pilot?circle(x,y,pilot.diameter/2):'');
+ const pilotLabel=pilot=>pilot?'Vorbohrung Ø '+de(pilot.diameter)+' · Tiefe '+de(pilot.depth)+' mm':'Schraubpunkte · Vorbohrung nach Schraube und Werkstoff';
+ const strip=(y,top)=>{
+  const a=y-half,c=y+half;
+  return line(left,a,left,c)+line(rightEdge,a,rightEdge,c)
+   +breakH(left,rightEdge,a)+breakH(left,rightEdge,c)
+   +circle(cupX,y,17.5)+cross(cupX,y)+point(screwX,y-22.5,b.doorPilot)+point(screwX,y+22.5,b.doorPilot)
+   +text(130,y+1,top?'B1 (oben)':'B'+b.zAxes.length+' (unten)');
+ };
+ let view=text(135,32,'Türinnenseite · Bandkante '+(right?'links':'rechts')+' in dieser Ansicht')
+  +strip(first,true)+strip(last,false)
+  +dimH(edge,cupX,29,39,39,de(b.cupCenter))
+  +dimH(edge,screwX,99,91,91,de(b.screw))
+  +dimV(first-22.5,first+22.5,rightEdge+11,screwX,screwX,'45')
+  +cutMark(left-7,rightEdge+7,first,'A')
+  +text(17,174,'Zwischenbänder besitzen dasselbe Bohrbild. Die Tabelle gibt ihre tatsächliche Lage an.');
+ if(door.tongue){
+  const inset=right?door.outer[1]-door.inner[1]:door.inner[0]-door.outer[0];
+  const falz=tx(inset);
+  view+=line(falz,39,falz,91,'hidden')+line(falz,114,falz,166,'hidden');
+ }
+ const tableX=162;
+ const cols=[tableX,tableX+15,tableX+42,tableX+74,tableX+99];
+ view+=text(tableX,39,'Bandachsen und Schraubpunkte · ab Türblatt oben')
+  +['Band','Topf','Schraube 1','Schraube 2','ab unten¹'].map((v,i)=>text(cols[i],49,v)).join('')
+  +line(tableX,52,280,52,'dim');
+ b.fromTop.forEach((v,i)=>{
+  view+=['B'+(i+1),de(v),de(v-b.spacing/2),de(v+b.spacing/2),de(b.fromBottom[i])].map((val,j)=>text(cols[j],59+i*6,val)).join('');
+ });
+ view+=text(tableX,114,'¹ Topfachse ab fertiger Türkante unten')
+  +text(tableX,123,'Topf Ø 35 · Bohrtiefe '+de(door.hinge.cupDepth)+' mm · siehe A–A')
+  +text(tableX,132,'K / TB = '+de(b.cupCenter-17.5)+' mm ab fertiger Bandkante')
+  +text(tableX,141,pilotLabel(b.doorPilot))
+  +text(tableX,150,'Achsabstand der Bänder '+de(b.pitch)+' mm');
+ const drill=page(title,'Bohrblatt 1 · Türinnenseite · M 1:1 (Ausschnitte mit Unterbrechungen)',view,printFooter(door));
+
+ // Section A–A is taken through the upper cup axis, looking down.
+ const X=v=>85+(right?-1:1)*v,Y=v=>64+v;
+ const core=door.tongue?(right?door.outer[1]-door.inner[1]:door.inner[0]-door.outer[0]):0;
+ const stop=Math.min(door.width,b.cupCenter+25);
+ const front=input.depth-door.yFront,lip=input.depth-door.yBack,back=door.tongue?input.depth-door.tongue[1]:lip;
+ const to=b.cupCenter+17.5,from=b.cupCenter-17.5,depth=door.hinge.cupDepth;
+ const coords=[[0,front],...zigV(stop,front,back),[to,back],[to,back-depth],[from,back-depth],[from,back],[core,back],[core,lip],[0,lip]];
+ const wall=b.support.end-b.support.start;
+ const face=b.endFromEdge;
+ const sideStart=Math.min(X(face-wall),X(face));
+ const sideEnd=Math.max(X(face-wall),X(face));
+ const sideLimit=Math.max(50,b.plateLine+7);
+ const side=outline([[sideStart,Y(0)],[sideEnd,Y(0)],...zigH(sideEnd,sideStart,Y(sideLimit))],'section-wood');
+ const leaf=outline(coords.map(([x,y])=>[X(x),Y(y)]),'section-door');
+ const ax=X(b.cupCenter);
+ let section=text(16,35,'Horizontalschnitt A–A · Band B1')
+  +side+leaf+line(ax,Y(front)-4,ax,Y(back)+5,'axis')
+  +dimH(X(from),X(to),Y(front)-7,Y(back-depth),Y(back-depth),'Ø 35')
+  +dimV(Y(back-depth),Y(back),Math.max(X(0),X(stop))+10,X(to),X(to),de(depth))
+  +dimH(sideStart,sideEnd,Y(sideLimit)+8,Y(sideLimit),Y(sideLimit),de(wall))
+  +dimV(Y(0),Y(b.plateLine),sideStart-11,sideStart,sideStart,de(b.plateLine))
+  +text(16,152,'Korpusvorderkante = Nullbezug der Montageplatte.')
+  +text(16,160,'Tür und Korpusseite in Schnittlage. Bohrung als Aussparung.')
+  +text(16,169,'Beschlag '+door.hinge.id+' · Platte '+b.plateId)
+  +text(16,177,'Türdicke '+de(door.thickness)+' · Restdicke im Topfgrund '+de(door.thickness-depth))
+  +(door.tongue?text(16,144,'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm'):'');
+ const rightX=243, rowX=rightX-b.plateLine;
+ const boardX=Math.min(168,rowX-7);
+ const sideStrip=(y,i)=>{
+  const top=y-23,bottom=y+23;
+  return line(boardX,top,boardX,bottom)+line(rightX,top,rightX,bottom)
+   +breakH(boardX,rightX,top)+breakH(boardX,rightX,bottom)
+   +point(rowX,y-16,b.sidePilot)+point(rowX,y+16,b.sidePilot)+line(rowX-4,y,rowX+4,y,'axis')
+   +text(rightX+3,y+1,'B'+i);
+ };
+  const wallX=265,wallEnd=wallX+Math.min(wall,20);
+ const crossSection=(y)=>{
+  const y0=y-23,y1=y+23;
+  const r=(b.sidePilot?.diameter??0)/2,dep=b.sidePilot?.depth??0;
+  const wallEdge=wall>20?zigV(wallEnd,y0,y1):[[wallEnd,y0],[wallEnd,y1]];
+  const points=[...zigH(wallX,wallEnd,y0).slice(0,-1),...wallEdge,...zigH(wallEnd,wallX,y1).slice(1)];
+  for(const z of [y+16,y-16])if(r)points.push([wallX,z+r],[Math.min(wallX+dep,wallEnd),z+r],[Math.min(wallX+dep,wallEnd),z-r],[wallX,z-r]);
+  return outline(points,'section-wood')+line(wallX-3,y-16,wallEnd+1,y-16,'axis')+line(wallX-3,y+16,wallEnd+1,y+16,'axis');
+ };
+ section+=text(161,35,'Band tragende Seite · Innenansicht')
+  +text(wallX,35,'Schnitt B–B')
+  +crossSection(67)+crossSection(119)
+  +line(rowX,45,rowX,90,'cut')+line(rowX,96,rowX,142,'cut')
+  +text(rowX+2,46,'B')+text(rowX+2,144,'B')
+  +path(`M ${rowX-5} 49 h 4 l -1.5 -1.2 m 1.5 1.2 l -1.5 1.2 M ${rowX-5} 140 h 4 l -1.5 -1.2 m 1.5 1.2 l -1.5 1.2`,'dim')
+  +sideStrip(67,1)+sideStrip(119,b.zAxes.length)
+  +dimH(rowX,rightX,41,44,44,de(b.plateLine))
+  +dimV(67-16,67+16,158,rowX,rowX,'32')
+  +text(161,149,'Schraubpunkte ab Korpusoberkante:');
+ const rows=b.zAxes.map((z,i)=>'B'+(i+1)+' '+de(input.height-z-16)+' / '+de(input.height-z+16));
+ for(let i=0;i<rows.length;i+=3)section+=text(161,156+(i/3)*8,rows.slice(i,i+3).join('   ·   '));
+ section+=text(161,180,pilotLabel(b.sidePilot));
+ const mounting=page(title,'Bohrblatt 2 · Schnitte A–A / B–B und Montageplatte · M 1:1',section,printFooter(door));
+ return [drill,mounting];
 }

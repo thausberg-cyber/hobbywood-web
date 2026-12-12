@@ -3977,7 +3977,7 @@ function drawingImportSource(project){return drawingSource(project);}
 
 // Offline PDF packaging. Each A4 page contains one 300-dpi drawing image.
 function drawingPdfBytes(images){
- if(!Array.isArray(images)||!images.length||images.length>4)throw Error('Eine bis vier Zeichnungsseiten erforderlich.');
+ if(!Array.isArray(images)||!images.length||images.length>8)throw Error('Eine bis acht Zeichnungsseiten erforderlich.');
  const encoder=new TextEncoder(),chunks=[],offsets=[0];let length=0;
  const add=value=>{const bytes=typeof value==='string'?encoder.encode(value):value;chunks.push(bytes);length+=bytes.length;};
  const object=(id,value)=>{offsets[id]=length;add(`${id} 0 obj\n`);add(value);add('\nendobj\n');};
@@ -5409,7 +5409,7 @@ async function openBoardShell(project,initial='talk'){
 async function openClassicalCabinet(project=null){
  restoreBoardShell();
  const previous=current;
- const {mountCabinet,cabinetStatusImage,confirmCabinet,CABINET_STATUS_VIEW}=await import('./cabinet-ui.mjs?v=dev05-drehtuer');
+ const {mountCabinet,cabinetStatusImage,confirmCabinet,CABINET_STATUS_VIEW}=await import('./cabinet-ui.mjs?v=dev05-drehtuer-bohrbild');
  if(current!==previous)return;
  if(!project){if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');resetProject('Korpus');project=current;}
  if(project===cabinetProject&&$('#classicalCabinet').childElementCount){
