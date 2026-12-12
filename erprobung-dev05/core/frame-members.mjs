@@ -8,7 +8,7 @@ const escape = value => String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<'
 function memberSpan(params,direction) {
  return direction==='vertical'
   ? number(params.width)-2*number(params.verticalWidth)
-  : number(params.height)-2*number(params.horizontalWidth);
+  : number(params.height)-2*number(params.horizontalWidth)-(number(params.bottomClearance)||0);
 }
 
 function fixedAxis(params,member) {
@@ -91,8 +91,9 @@ export function frameMemberModel(params,profile,profileInterval,biscuitProfile=(
  const inputs=params.members||[];
  if(!Array.isArray(inputs))return {members,bores,purchased,pending:['Die Liste der Rahmenerweiterungen ist ungültig.']};
  if(inputs.length>FRAME_MEMBER_LIMIT)pending.push('Höchstens '+FRAME_MEMBER_LIMIT+' Rahmenerweiterungen eintragen.');
- const {width:W,height:H,verticalWidth:V,horizontalWidth:B,thickness:D}=params;
- if(![W,H,V,B,D].every(v=>Number.isFinite(v)&&v>0)||W<=2*V||H<=2*B)return {members,bores,purchased,pending};
+ const {width:W,verticalWidth:V,horizontalWidth:B,thickness:D}=params;
+ const opening=memberSpan(params,'horizontal'),lower=B+(number(params.bottomClearance)||0);
+ if(![W,V,B,D].every(v=>Number.isFinite(v)&&v>0)||W<=2*V||!(opening>0))return {members,bores,purchased,pending};
  for(const [index,input] of inputs.slice(0,FRAME_MEMBER_LIMIT).entries()) {
   const name=Object.hasOwn(FRAME_MEMBER_NAMES,input?.kind)?FRAME_MEMBER_NAMES[input.kind]:null;
   const mark='E'+(index+1), label=(name||'Erweiterung')+' '+mark;
@@ -102,7 +103,7 @@ export function frameMemberModel(params,profile,profileInterval,biscuitProfile=(
    continue;
   }
   const horizontal=input.direction==='horizontal';
-  const innerSpan=horizontal?H-2*B:W-2*V;
+  const innerSpan=horizontal?opening:W-2*V;
   const width=number(input.width);
   const thickness=String(input.thickness??'').trim()?number(input.thickness):D;
   const axis=axes[index];
@@ -129,8 +130,8 @@ export function frameMemberModel(params,profile,profileInterval,biscuitProfile=(
    reject('Verbinder prüfen. Die Bearbeitung muss in Holzbreite, Dicke und Anschlusstiefe passen und Profilen ausweichen.');
    continue;
   }
-  const x=horizontal?V:V+start, y=horizontal?B+start:B;
-  const length=horizontal?W-2*V:H-2*B;
+  const x=horizontal?V:V+start, y=horizontal?lower+start:lower;
+  const length=horizontal?W-2*V:opening;
   if(connector&&2*connector.depth>=length){
    reject('Die gegenüberliegenden Bearbeitungen passen nicht in das Bauteil.');
    continue;

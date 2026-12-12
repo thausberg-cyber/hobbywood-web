@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
 import {paintAssembly} from './assembly-ui.mjs?v=baugruppen-editor';
-import {ladderFrame,ladderFrames,shelfLevels,ladderAssembly} from './core/ladder-assembly.mjs';
+import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=leiter-bodenfreiheit';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -17,6 +17,15 @@ export function mountLadderAssembly(root,{project,sources,save}){
  const name=el('input',{type:'text',value:project.assembly?project.title:'Neues Leiterregal'});
  const eligible=sources.filter(p=>ladderFrame(p.input));
  const source=el('select',{},eligible.map(p=>option(p.id,p.title)));
+ const clearance=el('input',{type:'number',step:'any',min:'0',placeholder:'Bodenfreiheit eingeben'});
+ const applyClearance=button('Für alle Rahmen übernehmen',()=>{
+  try{
+   if(!Number.isFinite(clearance.valueAsNumber)||clearance.valueAsNumber<0)throw Error('Bodenfreiheit ab 0 mm eingeben.');
+   Object.assign(draft,changeLadderClearance(draft,clearance.valueAsNumber));
+   update();
+  }catch(error){status.textContent=error.message;}
+ },'secondary small');
+ const clearanceControls=el('div',{class:'miniActions'},[field('Bodenfreiheit unter dem unteren Querholz (mm)',clearance),applyClearance]);
  const frameRows=el('div'),shelfRows=el('div'),output=el('div');
  const status=el('p',{class:'hint',role:'status'}),saveStatus=el('p',{class:'hint',role:'status'});
  let frames=[],latest=null,busy=false;
@@ -120,6 +129,9 @@ export function mountLadderAssembly(root,{project,sources,save}){
    status.textContent=error.message;
    return;
   }
+  clearanceControls.hidden=!frames.length;
+  const firstClearance=frames[0]?.bottomClearance;
+  clearance.value=frames.length&&frames.every(frame=>frame.bottomClearance===firstClearance)?firstClearance:'';
   addShelf.disabled=frames.length<2;
   drawShelves();
   preview();
@@ -136,7 +148,12 @@ export function mountLadderAssembly(root,{project,sources,save}){
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
    function appendCuts(title,cuts){
     list.append(el('h3',{text:title}),el('ul',{},cuts.map(p=>el('li',{text:p.quantity+' × '+p.name+' · '+
-     size([p.length,p.width,p.thickness])+' · '+p.material+(p.height===undefined?'':' · Auflage '+de(p.height)+' mm')}))));
+     size([p.length,p.width,p.thickness])+' · '+p.material+(p.height===undefined?'':' · Auflagehöhe '+de(p.height)+' mm')},
+     p.notches?[el('ul',{},[
+      el('li',{text:'Auflagertiefe links '+de(p.leftBearing)+' mm, rechts '+de(p.rightBearing)+' mm'}),
+      ...p.notches.map(n=>el('li',{text:'Je eine Ausklinkung vorne und hinten · '+size([n.length,n.depth])+
+       ' (entlang der Brettlänge × Tiefe) · Beginn '+de(n.position)+' mm ab linkem Brettende'}))
+     ])]:[]))));
    }
    for(const [i,frame] of frames.entries())appendCuts((i+1)+'. '+frame.title,frame.cuts);
    if(result.cuts.length)appendCuts('Fachböden',result.cuts);
@@ -147,9 +164,9 @@ export function mountLadderAssembly(root,{project,sources,save}){
  root.replaceChildren(el('h1',{text:'Leiterregal zusammenstellen'}),field('Name der Baugruppe',name),
   el('div',{class:'card'},[el('h2',{text:'Rahmen'}),field('Rahmen aus „Meine Projekte“',source),add,
    el('p',{class:'hint',text:eligible.length?'Die Rahmen stehen mit ihrer Vorderkante bündig. Gemessen wird der lichte Abstand zwischen ihnen.':
-    'Speichere zuerst einen vollständig bemaßten offenen Rahmen unter „Meine Projekte“.'}),frameRows]),
+    'Speichere zuerst einen vollständig bemaßten offenen Rahmen unter „Meine Projekte“.'}),clearanceControls,frameRows]),
   el('div',{class:'card'},[el('h2',{text:'Fachböden'}),addShelf,
-   el('p',{class:'hint',text:'Fachböden liegen auf den waagerechten Rahmenhölzern. Länge und Tiefe ergeben sich aus den gewählten Auflagern und der lichten Tiefe zwischen den aufrechten Friesen.'}),shelfRows]),
+   el('p',{class:'hint',text:'Fachböden springen vorne und hinten je 10 mm zurück. An den Endauflagen reicht der Boden bis zur halben Sprossendicke abzüglich 2 mm. Die App berechnet die Ausklinkungen an den Pfosten.'}),shelfRows]),
   status,keep,saveStatus,output);
  update();
 }

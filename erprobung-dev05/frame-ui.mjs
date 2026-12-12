@@ -6,8 +6,8 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=member-groups';
-import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers} from './core/frame-members.mjs?v=member-groups';
+} from './core/frame-construction.mjs?v=leiter-bodenfreiheit';
+import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers} from './core/frame-members.mjs?v=leiter-bodenfreiheit';
 import {frameFieldSolids} from './core/frame-fields.mjs';
 
 export {frameNew, buildFrameConstruction};
@@ -58,8 +58,8 @@ export function framePreviewSolids(model) {
   for (let i=0;i<g.nx;i++) for (let j=0;j<g.ny;j++) {
    const material = g.at(i,j,k);
    if (!material) continue;
-   const side = material==='vertical' ? (g.xs[i]<W/2?0:1) : (g.ys[j]<H/2?2:3);
-   layers[side].cells.push(rectangle(g.xs[i],g.ys[j],g.xs[i+1],g.ys[j+1]));
+   const side = material==='vertical' ? (g.xs[i]<W/2?0:1) : (g.ys[j]<B?3:2);
+   layers[side].cells.push(rectangle(g.xs[i],H-g.ys[j+1],g.xs[i+1],H-g.ys[j]));
   }
   layers.forEach((layer,i)=>{if(layer.cells.length)parts[i].solid.layers.push(layer);});
  }
@@ -259,7 +259,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   advanced.open = priorDetails?.dataset.joint===p.joint ? priorDetails.open : !!details.length;
   advanced.dataset.joint=p.joint;
   const fields = [select('joint','Eckverbindung',connectionChoices),currentField('material','Holzart / Material'),
-   ...['width','height','verticalWidth','horizontalWidth','thickness'].map(numeric)];
+   ...['width','height','verticalWidth','horizontalWidth','thickness','bottomClearance'].map(numeric)];
   const example = button('Beispielmaße einsetzen',()=>{
    const before=load().params;
    const sample=frameSample(before.joint);
