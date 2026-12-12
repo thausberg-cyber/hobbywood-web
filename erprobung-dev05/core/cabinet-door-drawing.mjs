@@ -87,7 +87,7 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
    +line(side-6,upperBand,side+11,upperBand,'axis')+line(side-6,lowerBand,side+11,lowerBand,'axis')
    +dimV(upper,upperBand,dimX,side+10,side+10,de(b.openingPositions[0].fromUpper))
    +dimV(lowerBand,lower,dimX,side+10,side+10,de(b.openingPositions.at(-1).fromLower))
-   +text(dimX+4,upper-1,'Innenkante oben')
+   +text(dimX+4,upper-1,door.opening.upperDatum??'Innenkante oben')
    +text(dimX+4,lower+1,'Innenkante unten')
    +text(dimX+4,upperBand+1,'B1')+text(dimX+4,lowerBand+1,'B'+b.zAxes.length);
  })();
@@ -104,11 +104,11 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
   +dimV(topY(input.depth),topY(0),X(input.width)+9,X(input.width),X(input.width),de(input.depth))
   +(b.issue?text(160,142,'Vorgesehenes Topfband: '+door.hinge.id+' · '+door.hinge.angle+'°'):'')
   +text(160,150,'Türblatt B × H × D: '+[door.width,door.height,door.thickness].map(de).join(' × ')+' mm')
-  +text(160,158,'Lichte Öffnung: '+[door.opening.x1-door.opening.x0,door.opening.z1-door.opening.z0].map(de).join(' × ')+' mm')
+  +text(160,158,(door.opening.upperDatum?'Türbereich: ':'Lichte Öffnung: ')+[door.opening.x1-door.opening.x0,door.opening.z1-door.opening.z0].map(de).join(' × ')+' mm')
   +text(160,166,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge je Kante '+de(door.settings.gap)+' mm')
   +text(160,174,'Korpus B × H × T: '+[input.width,input.height,input.depth].map(de).join(' × ')+' mm')
   +(plinth?text(160,182,'Gesamthöhe mit Sockel '+de(plinth.totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):'');
- return page(title,'Korpus mit '+door.name+' · '+door.hand+' · Gesamtzeichnung · M 1:'+n,body,
+ return page(title,'Korpus mit '+door.name+' · '+door.hand+(result.drawer?' · mit Schubkasten':'')+' · Gesamtzeichnung · M 1:'+n,body,
   text(12,196,b.issue?(b.zAxes?.length?'Bandachsen eingezeichnet · Bohrmaße unter Anbauteile ergänzen.':'Bandpositionen und Bohrmaße unter Anbauteile prüfen.'):'A–A durch Band B1 · Bohrblätter zeigen die Lage aller Bandachsen.')
   +text(12,201,'Maße in mm · Planungsentwurf · Schnittdarstellung an DIN 919-1 orientiert')
   +line(165,196,175,196,'hidden-edge')+text(178,197,'Verdeckte Kanten und Umrisse'));
@@ -278,7 +278,7 @@ export function cabinetDoorDrillSheets(input,door,title){
   const labelY=upper?Math.min(datum-2,41):Math.max(datum+2,147);
   return line(frontEdge-16,datum,frontEdge+6,datum,'hidden-edge')
    +datumDimension(datum,y,frontEdge+15,frontEdge,value,shortened?trim:null)
-   +text(rowX-5,labelY,upper?'Innenkante oben':'Innenkante unten','end');
+   +text(rowX-5,labelY,upper?(door.opening.upperDatum??'Innenkante oben'):'Innenkante unten','end');
  };
  const middle=!['left','right'].includes(b.support.id);
  const sideName=middle?'Mittelwand':door.settings.hingeSide==='left'?'Linke Korpusseite':'Rechte Korpusseite';
@@ -294,7 +294,7 @@ export function cabinetDoorDrillSheets(input,door,title){
   +plateDatum(68,b.openingPositions[0].fromUpper,true)
   +plateDatum(119,b.openingPositions.at(-1).fromLower,false);
  const colsPlate=[155,171,200,231];
- let table=text(155,153,'Bandachsen und Schrauben · Bezug: Innenkanten der Öffnung')
+ let table=text(155,153,door.opening.upperDatum?'Bandachsen · Bezug: Frontteilung / Innenkante unten':'Bandachsen und Schrauben · Bezug: Innenkanten der Öffnung')
   +['Band','Achse ab oben','Achse ab unten','Schrauben ab oben'].map((v,i)=>text(colsPlate[i],158,v)).join('')
   +line(155,159,289,159,'dim');
  b.openingPositions.forEach((v,i)=>{

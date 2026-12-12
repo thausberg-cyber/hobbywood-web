@@ -1,5 +1,5 @@
 import {sockelPages} from './panel-plinth.mjs?v=linienregeln';
-import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=linienregeln-massabstand';
+import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=schubkasten';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {technicalLineStyles} from './drawing-lines.mjs';
 
@@ -16,25 +16,28 @@ export function cabinetDrawingPages(input,result,title,plinth=null){
 
 function openCabinetSheet(input,result,title,plinth){
  const {width,height,depth}=input,totalHeight=plinth?.totalHeight??height;
- const fit=Math.max(width/121,depth/45,totalHeight/86);
+ const fit=Math.max(width/121,(result.drawer?.yFront??depth)/45,totalHeight/86);
  const denominator=[1,2,5,10,20,50,100].find(value=>value>=fit)??Math.ceil(fit);
  const s=1/denominator,front=29,side=174,bottom=124;
  const offset=plinth?.origin[2]??0, Z=v=>bottom+(offset+v)*s;
  const top=Z(-height),base=Z(0);
+ const drawer=result.drawer;
+ const frontDepth=drawer?.yFront??depth;
  const project=cabinetProjection(result.parts);
  const horizontal=(x,w,y,edge)=>`<g class="dim">${line(x,edge,x,y+2)}${line(x+w*s,edge,x+w*s,y+2)}${line(x,y,x+w*s,y)}<text x="${x+w*s/2}" y="${y-1.6}" text-anchor="middle">${de(w)}</text></g>`;
  const vertical=`<g class="dim">${line(front-12,top,front-2,top)}${line(front-12,base,front-2,base)}${line(front-10,top,front-10,base)}<text transform="translate(${front-12},${(top+base)/2}) rotate(-90)" text-anchor="middle">${de(height)}</text></g>`;
  return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
  <style>text{font:4px Arial;fill:#222}rect,line{stroke:#222;stroke-width:.35;fill:none}.dim line{stroke-width:.25}${technicalLineStyles}</style>
  ${rect(6,6,285,198)}
- ${text(12,15,title)}${text(12,23,plinth?'Korpus mit Plattensockel · Gesamtzeichnung':'Korpus · Gesamtzeichnung')}
- ${text(front,35,'Vorderansicht · offener Korpus')}${text(side,35,'Seitenansicht von links')}${text(front,133,'Draufsicht')}
+ ${text(12,15,title)}${text(12,23,'Korpus'+(drawer?' mit Schubkasten':'')+(plinth?(drawer?' und Plattensockel':' mit Plattensockel'):'')+' · Gesamtzeichnung')}
+ ${text(front,35,drawer?'Vorderansicht':'Vorderansicht · offener Korpus')}${text(side,35,'Seitenansicht von links')}${text(front,133,'Draufsicht')}
  ${project('front',(x,z)=>[front+x*s,Z(z)])}
- ${project('left',(y,z)=>[side+(depth+y)*s,Z(z)])}
- ${project('top',(x,y)=>[front+x*s,137+(depth+y)*s])}
- ${horizontal(front,width,189,137+depth*s)}${horizontal(side,depth,bottom+7,base)}${vertical}
+ ${project('left',(y,z)=>[side+(frontDepth+y)*s,Z(z)])}
+ ${project('top',(x,y)=>[front+x*s,137+(frontDepth+y)*s])}
+ ${horizontal(front,width,189,137+frontDepth*s)}${horizontal(side+(frontDepth-depth)*s,depth,bottom+7,base)}${vertical}
  ${text(160,150,'Korpus B × H × T: '+[width,height,depth].map(de).join(' × ')+' mm')}
  ${plinth?text(160,158,'Gesamthöhe mit Sockel '+de(totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):''}
+ ${drawer?text(160,166,'Schubkasten: '+[drawer.width,drawer.depth,drawer.height].map(de).join(' × ')+' mm (B × T × H)'):''}
  ${text(12,196,'Planungsentwurf · Maßstab 1:'+denominator+' · Maße in mm')}
  <line class="hidden-edge" x1="165" y1="196" x2="175" y2="196"/>${text(178,197,'Verdeckte Kanten und Umrisse')}
  </svg>`;
