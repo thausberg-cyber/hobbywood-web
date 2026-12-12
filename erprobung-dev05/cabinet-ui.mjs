@@ -5,13 +5,13 @@ import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mj
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=linienregeln';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=griffarten';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=bohrmitte';
 import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=schubkasten';
-import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=griffarten';
+import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=bohrmitte';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=griffe';
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=griffarten';
-import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=griffarten';
+import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=bohrmitte';
 export const CABINET_STATUS_VIEW='cabinet-front-v2';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
@@ -165,10 +165,11 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   if(drawerEnabled.checked)input.drawer=Object.fromEntries(Object.entries(drawerFields).map(([key,control])=>[key,value(control)]));
   const activeGrips=Object.entries(gripFields).filter(([key,fields])=>fields.type.value&&
    (key==='door'?doorEnabled.checked:drawerEnabled.checked));
-  if(activeGrips.length)input.handles=Object.fromEntries(activeGrips.map(([key,fields])=>[key,
-   Object.fromEntries(Object.entries(fields).map(([name,control])=>[name,
-    control.value===''&&['fromEdge','fromTop'].includes(name)?null:value(control)]))
-  ]));
+  if(activeGrips.length)input.handles=Object.fromEntries(activeGrips.map(([key,fields])=>[key,{
+   ...Object.fromEntries(Object.entries(fields).map(([name,control])=>[name,
+    control.value===''&&['fromEdge','fromTop'].includes(name)?null:value(control)])),
+   reference:'first'
+  }]));
   return input;
  }
  function present(result){
@@ -512,8 +513,15 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   gripBox.hidden=!doorEnabled.checked&&!drawerEnabled.checked;
   gripSections.door.hidden=!doorEnabled.checked;
   gripSections.drawer.hidden=!drawerEnabled.checked;
-  for(const fields of Object.values(gripFields)){
+  for(const [key,fields] of Object.entries(gripFields)){
    const {type}=fields;
+   const datum=type.value==='pull'?'Erste Bohrmitte':'Griffmitte';
+   const frontName=key==='door'?'Drehtür':'Frontdoppel';
+   for(const [name,edge] of [['fromEdge','Außenkante'],['fromTop','Oberkante']]){
+    const label=datum+' ab '+edge+' (mm)',input=fields[name];
+    input.parentElement.firstChild.textContent=label;
+    input.setAttribute('aria-label',frontName+' · '+label);
+   }
    for(const name of ['edge','fromEdge','fromTop','diameter'])fields[name].parentElement.hidden=!type.value;
    for(const name of ['orientation','spacing'])fields[name].parentElement.hidden=type.value!=='pull';
   }

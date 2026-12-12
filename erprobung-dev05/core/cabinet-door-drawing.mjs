@@ -1,4 +1,4 @@
-import {handleDrills} from './cabinet-handles.mjs?v=griffarten';
+import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
 import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});

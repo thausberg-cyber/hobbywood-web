@@ -12,7 +12,13 @@ export function handleSettings(handles,key,front=null){
   base.fromEdge=handles.doorEdge??35;
   if(front&&Number.isFinite(handles.doorHeight))base.fromTop=front.outer[3]-front.outer[2]-handles.doorHeight;
  }
- return configured&&typeof configured==='object'?{...base,...configured}:base;
+ const settings=configured&&typeof configured==='object'?{...base,...configured}:base;
+ // Older inputs reference the midpoint. Keep the existing bores when changing their datum.
+ if(settings.type==='pull'&&settings.reference!=='first'){
+  const field=settings.orientation==='vertical'?'fromTop':'fromEdge';
+  if(Number.isFinite(settings[field]))settings[field]-=settings.spacing/2;
+ }
+ return {...settings,reference:'first'};
 }
 
 function gripPrism(id,axis,center,start,end,radius){
@@ -51,9 +57,11 @@ export function cabinetHandles(input,door,drawer){
    throw Error('Griffart und Bohrmaße für „'+name+'“ prüfen.');
   const fromRight=edge==='right'||edge==='auto'&&front.settings.hingeSide==='left';
   const [left,right,bottom,top]=front.outer;
-  const edgeDistance=fromEdge??(right-left)/2,topDistance=fromTop??(top-bottom)/2;
+  const edgeDistance=fromEdge??(right-left-(vertical?0:spacing))/2;
+  const topDistance=fromTop??(top-bottom-(vertical?spacing:0))/2;
   const x=fromRight?right-edgeDistance:left+edgeDistance,z=top-topDistance;
-  const holes=type==='knob'?[[x,z]]:[-1,1].map(sign=>vertical?[x,z+sign*spacing/2]:[x+sign*spacing/2,z]);
+  const holes=[[x,z]];
+  if(type==='pull')holes.push(vertical?[x,z-spacing]:[x+(fromRight?-spacing:spacing),z]);
   const safe=front.settings.layout==='rabbet'?front.inner:front.outer;
   const radius=diameter/2;
   if(holes.some(([x,z])=>!Number.isFinite(x)||!Number.isFinite(z)||
@@ -84,11 +92,11 @@ export function handleDrawing(handles,title){
   let body=text(16,y,h.name+' · '+h.label+' · Ø '+de(h.diameter)+' durchgehend')
    +text(16,y+9,'Bohrmitten ab '+(h.fromRight?'rechter':'linker')+' Außenkante / Oberkante')
    +distances.map((p,j)=>text(16,y+17+j*7,'B'+(j+1)+' · '+p.map(de).join(' / ')+' mm')).join('');
-  if(h.type==='pull')body+=text(16,y+36,'Lochabstand '+de(h.spacing)+' mm · '+(h.vertical?'senkrecht, B1 unten':'waagerecht'));
+  if(h.type==='pull')body+=text(16,y+36,'Lochabstand '+de(h.spacing)+' mm · '+(h.vertical?'senkrecht, B1 oben':h.fromRight?'waagerecht, B1 rechts':'waagerecht, B1 links'));
   if(h.spacing+h.diameter/2<=136){
    const x1=149,x2=x1+h.spacing,axis=y+13;
    if(h.type==='pull')body+=line(x1-6,axis,x2+6,axis,'axis')+dimension(x1,x2,axis+17,axis,de(h.spacing));
-   const centers=h.type==='knob'?[x1]:[x1,x2];
+   const centers=h.type==='knob'?[x1]:!h.vertical&&h.fromRight?[x2,x1]:[x1,x2];
    centers.forEach((x,j)=>{body+=`<circle class="visible-edge" cx="${x}" cy="${axis}" r="${h.diameter/2}"/>`
     +line(x,axis-4,x,axis+4,'axis')+text(x,axis-6,'B'+(j+1),'middle');});
   }else body+=text(151,y+13,'Bohrpunkte nach den Bezugskantenmaßen anreißen.');

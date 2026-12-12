@@ -1,7 +1,7 @@
 import {sockelPages} from './panel-plinth.mjs?v=linienregeln';
-import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=griffarten';
+import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=bohrmitte';
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {handleDrills} from './cabinet-handles.mjs?v=griffarten';
+import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
 import {technicalLineStyles} from './drawing-lines.mjs';
 
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
