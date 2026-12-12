@@ -1,6 +1,6 @@
 import {classicalCarcass} from './classical-carcass.mjs';
-import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=back-panel';
-import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs';
+import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=sockel-schnitt';
+import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs?v=sockel-gesamtblatt';
 
 export const cabinetPlinthDefaults=Object.freeze({
  height:100,inset:10,rearInset:20,thickness:19,blockWidth:45,blockDepth:35,blockHeight:20,blockChamfer:3,clearance:0.5,

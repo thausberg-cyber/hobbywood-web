@@ -11,11 +11,12 @@ export const mitreTypes=Object.freeze({
 const check=(v,m)=>{if(!v)throw Error(m)};
 const pos=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
 const nonneg=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0;
+export const flatDowelMitreAxis=thickness=>2*thickness/3;
 export function mitreJoint({type,thickness,depth,toolWidth,embedA,embedB=embedA,minimumWeb,toolLength,count,margin,frontInset=0,rearInset=0,cutterRadius=null}={}){
  const def=mitreTypes[type];check(def,'Unbekannte Gehrungsverbindung');
  check([thickness,depth,toolWidth,embedA,embedB,minimumWeb].every(pos),'Material-, Werkzeug- und Restholzmaße erforderlich');
  check(nonneg(frontInset)&&nonneg(rearInset),'Randzonen ungültig');
- const t=thickness,h=toolWidth/2,q=Math.SQRT2,k=def.angled?t/2:2*t/3;
+ const t=thickness,h=toolWidth/2,q=Math.SQRT2,k=def.angled?t/2:flatDowelMitreAxis(t);
  const section=e=>def.angled?[[k-h,k-h],[k+h,k+h],[k+e+h,k+h],[k+e+h,k-h]]:
  [[k-h/q,k-h/q],[k+h/q,k+h/q],[k+(e+h)/q,k+(-e+h)/q],[k+(e-h)/q,k+(-e-h)/q]];
  const a=section(embedA),b=section(embedB).map(([x,y])=>[y,x]);
@@ -66,5 +67,5 @@ export function mitreJoint({type,thickness,depth,toolWidth,embedA,embedB=embedA,
   }
  }
  const machiningStatus=operations.length?'analytic-nominal':'tool-profile-required';
- return {operations,machiningStatus,meshSubtraction:false,type,name:def.name,positionRule:def.angled?'half-material':'two-thirds-mitre',mitreWidth:t*q,axisFromOuterTip:k*q,axisXY:[k,k],toolWidth,embedA,embedB,webA,webB,minimumWeb,spans,crossSections:{a,b},geometry:'envelope-only',fabricationReleased:false};
+ return {operations,machiningStatus,meshSubtraction:false,type,name:def.name,positionRule:def.angled?'half-material':'two-thirds-mitre',mitreWidth:t*q,axisFromOuterTip:k*q,axisFromInnerTip:(t-k)*q,axisXY:[k,k],toolWidth,embedA,embedB,webA,webB,minimumWeb,spans,crossSections:{a,b},geometry:'envelope-only',fabricationReleased:false};
 }

@@ -18,13 +18,15 @@ export function mitreSectionSvg(j){
  b+=line([k-2,k],[k+2,k],'axis')+line([k,k-2],[k,k+2],'axis');
  // Separate diagonal dimension line, shifted towards upper-left from the seam.
  const off=4/Math.SQRT2;
- b+=line([0,0],[-off,off])+line([k,k],[k-off,k+off])+line([-off,off],[k-off,k+off]);
- b+=label(ox+k/2-off-2,oy+k/2+off+2,fmt(j.axisFromOuterTip),'dimtext');
+ const from=j.type==='G-02'?t:0;
+ const distance=j.type==='G-02'?(j.axisFromInnerTip??(t-k)*Math.SQRT2):j.axisFromOuterTip;
+ b+=line([from,from],[from-off,from+off])+line([k,k],[k-off,k+off])+line([from-off,from+off],[k-off,k+off]);
+ b+=label(ox+(from+k)/2-off-2,oy+(from+k)/2+off+2,fmt(distance),'dimtext');
  b+=line([0,-3],[0,-9])+line([t,-3],[t,-9])+line([0,-7],[t,-7]);
  b+=label(ox+t/2-3,oy-8,fmt(t),'dimtext');
  const y=oy+leg+5;
  b+=label(5,7,j.type+' – '+j.name)+label(5,12,'Schnitt 1:1 bei Ausdruck in tatsächlicher Größe (100 %)','small');
- b+=label(5,y,'Position: '+(j.positionRule==='half-material'?'½ Materialdicke':'⅔ Gehrungsfläche')+' · Achsabstand entlang Gehrung: '+fmt(j.axisFromOuterTip)+' mm','small');
+ b+=label(5,y,'Position: '+(j.type==='G-02'?'⅓ ab Innenspitze':j.positionRule==='half-material'?'½ Materialdicke':'⅔ ab Außenspitze')+' · Achsabstand entlang Gehrung: '+fmt(distance)+' mm','small');
  b+=label(5,y+5,'Werkzeugbreite: '+fmt(j.toolWidth)+' · Tiefen A/B: '+fmt(j.embedA)+' / '+fmt(j.embedB)+' mm','small');
  b+=label(5,y+10,'Restholz A/B: '+fmt(j.webA)+' / '+fmt(j.webB)+' mm · Mindestwert: '+fmt(j.minimumWeb)+' mm','small');
  b+=label(5,y+15,'Gestrichelt: Werkzeughülle, keine exakte Fräskontur. Keine Fertigungsfreigabe.','small');

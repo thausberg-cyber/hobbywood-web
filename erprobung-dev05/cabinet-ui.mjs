@@ -3,11 +3,11 @@ import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs';
 import {render} from './core/renderer.mjs?v=cabinet-front';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
-import {mitreSectionSvg} from './core/mitre-section.mjs';
-import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=cabinet-drawing';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=gesamtblatt-tuer';
+import {mitreSectionSvg} from './core/mitre-section.mjs?v=innendrittel';
+import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=sockel-schnitt';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=sockel-schnitt';
 import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings} from './core/cabinet-door.mjs?v=gesamtblatt-tuer';
-import {cabinetDoorDrillSheets} from './core/cabinet-door-drawing.mjs?v=bohrbild-gesamtblatt';
+import {cabinetDoorDrillSheets} from './core/cabinet-door-drawing.mjs?v=sockel-schnitt';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs';
 export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';
@@ -174,7 +174,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    if(door.bores.issue)card.append(el('p',{class:'hint',text:door.bores.issue}));
    else{
     const sheets=cabinetDoorDrillSheets(state.input,door,heading);
-    const labels=['Bohrblatt 1 · Türinnenseite · Maßstab 1:1','Bohrblatt 2 · Schnitt A–A und Montageplatte · Maßstab 1:1'];
+    const labels=['Bohrblatt 1 · Türinnenseite · Maßstab 1:1','Bohrblatt 2 · Schnitte A–A / B–B und Montageplatten · Maßstab 1:1'];
     sheets.forEach((data,i)=>card.append(svg(data,labels[i])));
     pages.push(...sheets);
     card.append(el('p',{class:'hint',text:'Bohrblätter im PDF bei 100 % auf A4 drucken und das 100-mm-Kontrollmaß nachmessen.'}));

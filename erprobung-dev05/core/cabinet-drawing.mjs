@@ -1,6 +1,6 @@
 import {carcassLayouts} from './classical-carcass.mjs';
-import {sockelPages} from './panel-plinth.mjs';
-import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=bohrbild-gesamtblatt';
+import {sockelPages} from './panel-plinth.mjs?v=sockel-gesamtblatt';
+import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=sockel-schnitt';
 
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -57,5 +57,5 @@ export function cabinetDrawingPages(input,result,title,plinth=null){
  ${plinth?text(12,184,'Gesamthöhe mit Sockel '+de(totalHeight)+' mm · Rücksprung umlaufend '+de(plinth.inset)+' mm'):''}
  ${text(12,196,'Planungsentwurf · Maßstab 1:'+denominator+' · Maße in mm')}
  </svg>`;
- return plinth?[page,...sockelPages(plinth.model,{title:title+' · Plattensockel',status:'Planungsentwurf'})]:[page];
+ return plinth?[page,...sockelPages(plinth.model,{title:title+' · Plattensockel',status:'Planungsentwurf',compact:true})]:[page];
 }
