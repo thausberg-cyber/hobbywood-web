@@ -1,3 +1,4 @@
+import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
 import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
 import {cabinetProjection} from './cabinet-projection.mjs';
@@ -69,13 +70,12 @@ function mountedDoorDrills(input,door){
 
 export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]}){
  const [x0,x1,z0,z1]=door.outer;
- const bottom=plinth?.origin[2]??0;
+ const plinthBase=plinth?.origin[2]??0;
  const handles=result.handles??[];
  const depth=Math.max(input.depth,door.yFront,...handles.flatMap(h=>h.parts.map(p=>p.max[1])));
- const n=[1,2,5,10,20,50,100].find(n=>input.width/n<=121&&(input.height-bottom)/n<=86&&depth/n<=(handles.length?48:45));
- const s=1/n,X=x=>29+x*s,Y=z=>124+(bottom-z)*s,P=y=>174+(depth-y)*s;
+ const {denominator:n,scale:s,front,side,top,bottom,planTop,planBottom,notes}=cabinetSheetLayout(input.width,input.height-plinthBase,depth);
+ const X=x=>front+x*s,Y=z=>bottom+(plinthBase-z)*s,P=y=>side+(depth-y)*s;
  const project=cabinetProjection(result.parts.length?result.parts:[door.part],[...mountedDoorDrills(input,door),...handleDrills(handles)]);
- const planTop=handles.length?133.5:135;
  const topY=y=>planTop+(depth-y)*s;
  const b=door.bores;
  const axes=(b.zAxes??[]).map((z,i)=>{
@@ -94,23 +94,23 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
    +text(dimX+4,lower+1,'Innenkante unten')
    +text(dimX+4,upperBand+1,'B1')+text(dimX+4,lowerBand+1,'B'+b.zAxes.length);
  })();
- const body=text(29,35,'Vorderansicht')+text(174,35,'Seitenansicht von links')
+ const body=text(front,top-5,'Vorderansicht')+text(side,top-5,'Seitenansicht von links')
   +project('front',(x,z)=>[X(x),Y(-z)])+axes
   +(b.issue?'':cutMark(X(0)-9,X(input.width)+15,aY,'A'))
   +project('left',(y,z)=>[P(-y),Y(-z)])+openingDatum
   +dimV(Y(input.height),Y(0),X(0)-17,X(0),X(0),de(input.height))
-  +dimH(X(x0),X(x1),Y(bottom)+4,Y(z0),Y(z0),de(door.width))
+  +dimH(X(x0),X(x1),bottom+5,Y(z0),Y(z0),de(door.width))
   +dimV(Y(z1),Y(z0),X(input.width)+23,X(x1),X(x1),de(door.height))
-  +text(29,planTop-2,'Draufsicht')
+  +text(front,planTop-3,'Draufsicht')
   +project('top',(x,y)=>[X(x),topY(-y)])
-  +dimH(X(0),X(input.width),handles.length?186:185,topY(0),topY(0),de(input.width))
+  +dimH(X(0),X(input.width),planBottom+7,planBottom,planBottom,de(input.width))
   +dimV(topY(input.depth),topY(0),X(input.width)+9,X(input.width),X(input.width),de(input.depth))
-  +(b.issue?text(160,142,'Vorgesehenes Topfband: '+door.hinge.id+' · '+door.hinge.angle+'°'):'')
-  +text(160,150,'Türblatt B × H × D: '+[door.width,door.height,door.thickness].map(de).join(' × ')+' mm')
-  +text(160,158,(door.opening.upperDatum?'Türbereich: ':'Lichte Öffnung: ')+[door.opening.x1-door.opening.x0,door.opening.z1-door.opening.z0].map(de).join(' × ')+' mm')
-  +text(160,166,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge je Kante '+de(door.settings.gap)+' mm')
-  +text(160,174,'Korpus B × H × T: '+[input.width,input.height,input.depth].map(de).join(' × ')+' mm')
-  +(plinth?text(160,182,'Gesamthöhe mit Sockel '+de(plinth.totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):'');
+  +(b.issue?text(notes,142,'Vorgesehenes Topfband: '+door.hinge.id+' · '+door.hinge.angle+'°'):'')
+  +text(notes,150,'Türblatt B × H × D: '+[door.width,door.height,door.thickness].map(de).join(' × ')+' mm')
+  +text(notes,158,(door.opening.upperDatum?'Türbereich: ':'Lichte Öffnung: ')+[door.opening.x1-door.opening.x0,door.opening.z1-door.opening.z0].map(de).join(' × ')+' mm')
+  +text(notes,166,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge je Kante '+de(door.settings.gap)+' mm')
+  +text(notes,174,'Korpus B × H × T: '+[input.width,input.height,input.depth].map(de).join(' × ')+' mm')
+  +(plinth?text(notes,182,'Gesamthöhe mit Sockel '+de(plinth.totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):'');
  return page(title,'Korpus mit '+door.name+' · '+door.hand+(result.drawer?' · mit Schubkasten':'')+' · Gesamtzeichnung · M 1:'+n,body,
   text(12,196,b.issue?(b.zAxes?.length?'Bandachsen eingezeichnet · Bohrmaße unter Anbauteile ergänzen.':'Bandpositionen und Bohrmaße unter Anbauteile prüfen.'):'A–A durch Band B1 · Bohrblätter zeigen die Lage aller Bandachsen.')
   +text(12,201,'Maße in mm · Planungsentwurf · Schnittdarstellung an DIN 919-1 orientiert')

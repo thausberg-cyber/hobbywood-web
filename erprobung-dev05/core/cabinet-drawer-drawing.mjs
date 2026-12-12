@@ -16,30 +16,42 @@ ${box(6,6,285,198)}${text(12,15,title)}${text(12,23,heading)}${body}${line(6,188
 
 function drawerAssembly(drawer,title,handle){
  const {width,depth,height,parts,hardware,guide,frontCut,settings}=drawer;
- const [,,faceBottom,faceTop]=drawer.outer;
- const bottom=Math.min(faceBottom,drawer.boxBottom),top=Math.max(faceTop,drawer.boxTop);
- const frontDepth=Math.max(drawer.yFront,...(handle?.parts??[]).map(p=>p.max[1]));
- const drawingDepth=depth+frontDepth-drawer.mountingY;
- const scale=Math.max((top-bottom)/40,drawingDepth/84);
- const denominator=[5,10,20,50,100].find(n=>n>=scale)??Math.ceil(scale);
- const s=1/denominator,x=25,y=46,z=drawn=>y+(top-drawn)*s;
- const p=cabinetProjection([...parts,...(handle?.parts??[])]);
- const front=face=>x+(face-drawer.boxLeft)*s;
- const topY=v=>103+(frontDepth+v)*s;
- const side=v=>164+(frontDepth+v)*s;
- let body=text(25,40,'Vorderansicht')+text(164,40,'Seitenansicht von links')
-  +p('front',(x,z0)=>[front(x),z(-z0)])+p('left',(y,z0)=>[side(y),z(-z0)])
-  +text(25,102,'Draufsicht')+p('top',(x,y)=>[front(x),topY(y)])
-  +dim(front(drawer.boxLeft),front(drawer.boxRight),z(bottom)+9,z(drawer.boxBottom),de(width))
-  +dim(side(-drawer.mountingY),side(-drawer.mountingY+depth),z(bottom)+9,z(drawer.boxBottom),de(depth))
-  +vdim(255,z(drawer.boxTop),z(drawer.boxBottom),side(-drawer.mountingY+depth),de(height));
- body+=text(143,123,'Frontdoppel · '+frontCut.dimensions.map(de).join(' × ')+' mm (B × H × D)')
-  +text(143,131,'Schubkasten · '+[width,depth,height].map(de).join(' × ')+' mm (B × T × H)')
-  +text(143,139,(hardware?'Seitliche Einbauluft · ':'Abstand zur Korpusseite · ')+de(guide.clearance)+' mm je Seite')
-  +text(143,147,hardware?'Führung · '+(hardware.nominal??hardware.length)+' mm · Art. '+hardware.id:guide.name)
-  +text(143,155,'Boden · '+drawer.bottomThickness+' mm · '+(drawer.bottomInset?de(drawer.bottomInset)+' mm zurückgesetzt':'unten bündig eingefälzt'))
-  +text(143,163,'Bodenfalz · '+drawer.rebate+' × '+drawer.bottomThickness+' mm (B × H)')
-  +(settings.layout==='rabbet'?text(143,171,'Frontdoppel · Falztiefe '+de(settings.rabbetDepth)+' mm'): '');
+ const drawingParts=[...parts,...(handle?.parts??[])];
+ const left=Math.min(...drawingParts.map(p=>p.origin[0])),right=Math.max(...drawingParts.map(p=>p.max[0]));
+ const rear=Math.min(...drawingParts.map(p=>p.origin[1])),frontDepth=Math.max(...drawingParts.map(p=>p.max[1]));
+ const bottom=Math.min(...drawingParts.map(p=>p.origin[2])),top=Math.max(...drawingParts.map(p=>p.max[2]));
+ const drawingDepth=frontDepth-rear,drawingHeight=top-bottom,drawingWidth=right-left;
+ const stacked=Math.max(drawingHeight/77,(drawingHeight+drawingDepth)/132,(drawingWidth+drawingDepth)/211,drawingWidth/126);
+ const beside=Math.max(drawingHeight/47,drawingDepth/102,(drawingWidth+Math.max(drawingWidth,drawingDepth+10))/240);
+ const required=Math.min(stacked,beside);
+ const denominator=[5,10,20,50,100].find(n=>n>=required)??Math.ceil(required);
+ const planBeside=denominator<stacked;
+ const s=1/denominator,x=24,y=38,z=drawn=>y+(top-drawn)*s;
+ const p=cabinetProjection(drawingParts);
+ const front=face=>x+(face-left)*s;
+ const secondX=x+drawingWidth*s+22,sideX=planBeside?x:secondX;
+ const sideOffset=planBeside?drawingHeight*s+16:0;
+ const planX=planBeside?secondX:x,planTop=planBeside?y:z(bottom)+15;
+ const topY=v=>planTop+(frontDepth+v)*s;
+ const side=v=>sideX+(frontDepth+v)*s;
+ const notes=planBeside?planX:Math.max(155,secondX);
+ const noteY=planBeside?planTop+drawingDepth*s+9:128,lineStep=planBeside?6:8;
+ let body=text(x,y-5,'Vorderansicht')+text(sideX,y+sideOffset-5,'Seitenansicht von links')
+  +p('front',(x,z0)=>[front(x),z(-z0)])+p('left',(y,z0)=>[side(y),z(-z0)+sideOffset])
+  +text(planX,planTop-4,'Draufsicht')+p('top',(x,y)=>[planX+(x-left)*s,topY(y)])
+  +dim(front(drawer.boxLeft),front(drawer.boxRight),z(bottom)+6,z(drawer.boxBottom),de(width))
+  +dim(side(-drawer.mountingY),side(-drawer.mountingY+depth),z(bottom)+sideOffset+6,z(drawer.boxBottom)+sideOffset,de(depth))
+  +vdim(side(-rear)+10,z(drawer.boxTop)+sideOffset,z(drawer.boxBottom)+sideOffset,side(-drawer.mountingY+depth),de(height));
+ const details=[
+  'Frontdoppel · '+frontCut.dimensions.map(de).join(' × ')+' mm (B × H × D)',
+  'Schubkasten · '+[width,depth,height].map(de).join(' × ')+' mm (B × T × H)',
+  (hardware?'Seitliche Einbauluft · ':'Abstand zur Korpusseite · ')+de(guide.clearance)+' mm je Seite',
+  hardware?'Führung · '+(hardware.nominal??hardware.length)+' mm · Art. '+hardware.id:guide.name,
+  'Boden · '+drawer.bottomThickness+' mm · '+(drawer.bottomInset?de(drawer.bottomInset)+' mm zurückgesetzt':'unten bündig eingefälzt'),
+  'Bodenfalz · '+drawer.rebate+' × '+drawer.bottomThickness+' mm (B × H)',
+  ...(settings.layout==='rabbet'?['Frontdoppel · Falztiefe '+de(settings.rabbetDepth)+' mm']:[])
+ ];
+ body+=details.map((label,i)=>text(notes,noteY+i*lineStep,label)).join('');
  return page(title,'Schubkasten mit Frontdoppel · M 1:'+denominator,body,
   text(12,196,'Planungsentwurf · Holzverbindungen und Befestigung des Frontdoppels vor Fertigung festlegen.')
   +line(205,196,215,196,'hidden-edge')+text(218,197,'Verdeckte Kanten'));
