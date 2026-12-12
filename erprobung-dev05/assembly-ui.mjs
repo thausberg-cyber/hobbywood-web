@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs';
+import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=tueranschlag';
 import {render} from './core/renderer.mjs';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -57,8 +57,21 @@ export function mountAssembly(root,{project,sources,confirmCabinet,save}){
     if(latest)status.textContent=unit.title+' als Korpus '+(i+2)+' eingefügt. Speichere die Baugruppe, um die Kopie zu behalten.';
    };
    const controls=[duplicate,earlier,later,rowsButton('Entfernen',()=>draft.units.splice(i,1))];
+   const doorFields=[];
+   if(unit.input.door){
+    const hinge=el('select',{'aria-label':'Türanschlag Korpus '+(i+1)},[
+     el('option',{value:'left',text:'DIN links'}),el('option',{value:'right',text:'DIN rechts'})
+    ]);
+    hinge.value=unit.input.door.hingeSide??'left';
+    hinge.onchange=()=>{
+     unit.input.door={...unit.input.door,hingeSide:hinge.value};
+     preview();
+    };
+    doorFields.push(field('Türanschlag',hinge));
+   }
    return el('div',{class:'card'},[
     el('h3',{text:(i+1)+'. '+unit.title}),el('p',{class:'hint',text:'Projektstand '+unit.revision}),
+    ...doorFields,
     ...(i?[field('Abstand zum linken Korpus (mm)',number(unit.gap,'Abstand vor Korpus '+(i+1),n=>{unit.gap=n;}))]:[]),
     el('div',{class:'miniActions'},controls)
    ]);

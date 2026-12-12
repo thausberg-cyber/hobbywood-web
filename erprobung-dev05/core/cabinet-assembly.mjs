@@ -36,7 +36,7 @@ export function cabinetAssembly(settings,confirmCabinet){
   modules.push({title:unit.title,x,gap,width:input.width,top:base+input.height,front:input.depth-front,
    rear:-front,bearingRear:(input.backMode==='applied'?input.backThickness:0)-front,material:input.material,parts:result.parts,frontY:front,plinth:localPlinth,worktop:result.worktop,
    cuts:[...result.cutlist.map(p=>({name:p.name,dimensions:p.grainFirstDimensions,material:input.material})),
-    ...(result.door?[{name:result.door.name,dimensions:[result.door.height,result.door.width,result.door.thickness],material:result.door.material}]:[]),
+    ...(result.door?[{name:result.door.name+' · '+result.door.hand,dimensions:[result.door.height,result.door.width,result.door.thickness],material:result.door.material}]:[]),
     ...(result.drawer?.cutlist??[]),...plinthCuts(localPlinth),...(result.worktop?[worktopCut(result.worktop)]:[])]});
  }
  for(const [i,module] of modules.entries()){
