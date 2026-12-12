@@ -33,7 +33,7 @@ function page(title,caption,body,footer){
  <pattern id="wood" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 3L3 0" class="dim"/></pattern>
  <pattern id="door" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0L3 3" class="dim"/></pattern>
  </defs>
- <style>text{font:3.4px Arial;fill:#181818}line,rect,polygon,path,circle{fill:none;stroke:#181818;stroke-width:.5;stroke-linejoin:round}.dim,.break{stroke-width:.25}.axis,.cut,.hidden{stroke-width:.25;stroke-dasharray:6 1 1 1}.cut{stroke-width:.5}.hidden{stroke-dasharray:2 1}.door,.hardware-cutout{fill:white}.plate-symbol{fill:#ececec;stroke:#888;stroke-width:.2;stroke-dasharray:1.2 .8}.hardware{fill:#e2e2e2;stroke-width:.35}.section-wood{fill:url(#wood)}.section-door{fill:url(#door)}</style>
+ <style>text{font:3.4px Arial;fill:#181818}line,rect,polygon,path,circle{fill:none;stroke:#181818;stroke-width:.5;stroke-linejoin:round}.compact text{font-size:3px}.dim,.break{stroke-width:.25}.axis,.cut,.hidden{stroke-width:.25;stroke-dasharray:6 1 1 1}.cut{stroke-width:.5}.hidden{stroke-dasharray:2 1}.door,.hardware-cutout{fill:white}.plate-symbol{fill:#ececec;stroke:#888;stroke-width:.2;stroke-dasharray:1.2 .8}.hardware{fill:#e2e2e2;stroke-width:.35}.section-wood{fill:url(#wood)}.section-door{fill:url(#door)}</style>
  ${rect(6,6,285,198)}${text(12,15,title.slice(0,105))}${text(12,23,caption)}
  ${body}${line(6,188,291,188,'dim')}${footer}</svg>`;
 }
@@ -63,12 +63,23 @@ export function cabinetDoorSheet(input,door,title,plinth=null){
   return line(x,Y(z),x+out*6,Y(z),'axis')+text(x+out*8,Y(z)+(i===0?4:1),'B'+(i+1),left?'end':'start');
  }).join('');
  const aY=Y(b.zAxes?.[0]??(z0+z1)/2);
+ const openingDatum=b.issue?'':(()=>{
+  const side=P(0),upper=Y(door.opening.z1),lower=Y(door.opening.z0);
+  const upperBand=Y(b.zAxes[0]),lowerBand=Y(b.zAxes.at(-1)),dimX=side+16;
+  return line(side-6,upper,side+11,upper,'hidden')+line(side-6,lower,side+11,lower,'hidden')
+   +line(side-6,upperBand,side+11,upperBand,'axis')+line(side-6,lowerBand,side+11,lowerBand,'axis')
+   +dimV(upper,upperBand,dimX,side+10,side+10,de(b.openingPositions[0].fromUpper))
+   +dimV(lowerBand,lower,dimX,side+10,side+10,de(b.openingPositions.at(-1).fromLower))
+   +text(dimX+4,upper-1,'Innenkante oben')
+   +text(dimX+4,lower+1,'Innenkante unten')
+   +text(dimX+4,upperBand+1,'B1')+text(dimX+4,lowerBand+1,'B'+b.zAxes.length);
+ })();
  const body=text(29,35,'Vorderansicht')+text(174,35,'Seitenansicht von links')
   +rect(X(0),Y(input.height),input.width*s,input.height*s)
   +rect(X(door.opening.x0),Y(door.opening.z1),(door.opening.x1-door.opening.x0)*s,(door.opening.z1-door.opening.z0)*s,'hidden')
   +rect(X(x0),Y(z1),door.width*s,door.height*s,'door')+axes
   +(b.issue?'':cutMark(X(0)-9,X(input.width)+15,aY,'A'))
-  +caseSide+outline(points,'door')+plinthViews
+  +caseSide+outline(points,'door')+plinthViews+openingDatum
   +dimV(Y(input.height),Y(0),X(0)-17,X(0),X(0),de(input.height))
   +dimH(X(x0),X(x1),Y(bottom)+6,Y(z0),Y(z0),de(door.width))
   +dimV(Y(z1),Y(z0),X(input.width)+23,X(x1),X(x1),de(door.height))
@@ -132,27 +143,29 @@ export function cabinetDoorDrillSheets(input,door,title){
    +circle(cupX,y,17.5)+cross(cupX,y)+point(screwX,y-22.5,b.doorPilot)+point(screwX,y+22.5,b.doorPilot)
    +text(130,y+1,top?'B1 (oben)':'B'+b.zAxes.length+' (unten)');
  };
- let view=text(135,32,'Türinnenseite · Bandkante '+(right?'links':'rechts')+' in dieser Ansicht')
+ let view=text(135,32,'Türinnenseite · Maß bis Topfmitte ab fertiger Bandkante '+(right?'links':'rechts'))
   +strip(first,true)+strip(last,false)
   +dimH(edge,cupX,29,39,39,de(b.cupCenter))
   +dimH(edge,screwX,99,91,91,de(b.screw))
   +dimV(first-22.5,first+22.5,rightEdge+11,screwX,screwX,'45')
   +cutMark(left-7,rightEdge+7,first,'A')
-  +text(17,174,'Zwischenbänder besitzen dasselbe Bohrbild. Die Tabelle gibt ihre tatsächliche Lage an.');
+  +text(17,174,'B1 · Topfmitte '+de(b.fromTop[0])+' mm ab Türkante oben')
+  +text(17,181,'B'+b.zAxes.length+' · Topfmitte '+de(b.fromBottom.at(-1))+' mm ab Türkante unten');
  if(door.tongue){
   const inset=right?door.outer[1]-door.inner[1]:door.inner[0]-door.outer[0];
   const falz=tx(inset);
-  view+=line(falz,39,falz,91,'hidden')+line(falz,114,falz,166,'hidden');
+  view+=line(falz,39,falz,91,'hidden')+line(falz,114,falz,166,'hidden')
+   +text(162,158,'Topfmitte ab Falzkante '+de(b.cupCenter-inset)+' mm');
  }
  const tableX=162;
- const cols=[tableX,tableX+15,tableX+42,tableX+74,tableX+99];
- view+=text(tableX,39,'Bandachsen und Schraubpunkte · ab Türblatt oben')
-  +['Band','Topf','Schraube 1','Schraube 2','ab unten¹'].map((v,i)=>text(cols[i],49,v)).join('')
+ const cols=[tableX,tableX+12,tableX+39,tableX+67,tableX+94];
+ view+=text(tableX,39,'Bandachsen und Schraubpunkte ab fertiger Türkante')
+  +['Band','Topf ab oben','Topf ab unten','Schr. 1 ab oben','Schr. 2 ab oben'].map((v,i)=>text(cols[i],49,v)).join('')
   +line(tableX,52,280,52,'dim');
  b.fromTop.forEach((v,i)=>{
-  view+=['B'+(i+1),de(v),de(v-b.spacing/2),de(v+b.spacing/2),de(b.fromBottom[i])].map((val,j)=>text(cols[j],59+i*6,val)).join('');
+  view+=['B'+(i+1),de(v),de(b.fromBottom[i]),de(v-b.spacing/2),de(v+b.spacing/2)].map((val,j)=>text(cols[j],59+i*6,val)).join('');
  });
- view+=text(tableX,114,'¹ Topfachse ab fertiger Türkante unten')
+ view+=text(tableX,114,'Topfmitte ab Bandkante '+de(b.cupCenter)+' mm')
   +text(tableX,123,'Topf Ø 35 · Bohrtiefe '+de(door.hinge.cupDepth)+' mm · siehe A–A')
   +text(tableX,132,'K / TB = '+de(b.cupCenter-17.5)+' mm ab fertiger Bandkante')
   +text(tableX,141,pilotLabel(b.doorPilot))
@@ -214,12 +227,18 @@ export function cabinetDoorDrillSheets(input,door,title){
   +dimH(rowX,frontEdge,41,44,44,de(b.plateLine))
   +dimV(68-16,68+16,boardX-4,rowX,rowX,'32')
   +line(frontEdge,87,frontEdge-5,94,'dim')+text(frontEdge-7,95,'Vorderkante','end')
-  +text(156,149,'Grau: Lage der Montageplatte. Kreuze: Schraubpunkte.')
-  +text(156,155,'B–B: Schnitt durch die Schraubreihe. Mittelstück ausgelassen.')
-  +text(156,161,'Schraubpunkte ab Korpusoberkante:');
- const rows=b.zAxes.map((z,i)=>'B'+(i+1)+' '+de(input.height-z-16)+' / '+de(input.height-z+16));
- for(let i=0;i<rows.length;i+=3)section+=text(156,166+(i/3)*6,rows.slice(i,i+3).join('   ·   '));
- section+=text(156,184,pilotLabel(b.sidePilot));
+  +text(156,29,'Grau: Montageplatte · Kreuze: Schraubpunkte');
+ const colsPlate=[155,171,200,231];
+ let table=text(155,149,'Bandachsen und Schrauben · Bezug: Innenkanten der Öffnung')
+  +['Band','Achse ab oben','Achse ab unten','Schrauben ab oben'].map((v,i)=>text(colsPlate[i],154,v)).join('')
+  +line(155,155,289,155,'dim');
+ b.openingPositions.forEach((v,i)=>{
+  const row=['B'+(i+1),de(v.fromUpper),de(v.fromLower),de(v.upperScrew)+' / '+de(v.lowerScrew)];
+  table+=row.map((value,j)=>text(colsPlate[j],159+i*3.8,value)).join('');
+ });
+ section+='<g class="compact">'+table+'</g>';
+ const note=pilotLabel(b.sidePilot);
+ section+=text(16,184,b.sidePilot?note:'Schraubpunkte: Vorbohrung nach Schraube und Werkstoff.');
  const mounting=page(title,'Bohrblatt 2 · Schnitte A–A / B–B und Montageplatte · M 1:1',section,printFooter(door));
  return [drill,mounting];
 }

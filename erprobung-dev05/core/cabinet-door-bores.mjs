@@ -49,6 +49,11 @@ export function cabinetDoorBores(door,result,input){
  const fromBottom=fromTop.map(z=>round(door.height-z));
  const zAxes=fromTop.map(z=>round(outer[3]-z));
  const screw=round(cupCenter-9.5),spacing=45,platePitch=32;
+ const openingPositions=zAxes.map(z=>{
+  const fromUpper=round(opening.z1-z);
+  return {fromUpper,fromLower:round(z-opening.z0),
+   upperScrew:round(fromUpper-platePitch/2),lowerScrew:round(fromUpper+platePitch/2)};
+ });
  const coreStart=salice?(right?outer[1]-inner[1]:inner[0]-outer[0]):0;
  const coreEnd=salice?(right?outer[1]-inner[0]:inner[1]-outer[0]):door.width;
  if(cupCenter-17.5<coreStart||cupCenter+17.5>coreEnd||screw<=coreStart
@@ -69,6 +74,6 @@ export function cabinetDoorBores(door,result,input){
  if(doorPilot&&(screw-doorPilot.diameter/2<coreStart
    ||salice&&(outer[3]-inner[3]>top-22.5-doorPilot.diameter/2||inner[2]-outer[2]>bottom-22.5-doorPilot.diameter/2)))
   return {issue:'Eine Tür-Vorbohrung liegt im Falz. Topfposition und Vorbohrmaß prüfen.'};
- return {doorPilot,sidePilot,fromTop,fromBottom,zAxes,cupCenter:round(cupCenter),screw,spacing,platePitch,plateLine:round(plateLine),plateDistance,plateId,
+ return {doorPilot,sidePilot,fromTop,fromBottom,zAxes,openingPositions,cupCenter:round(cupCenter),screw,spacing,platePitch,plateLine:round(plateLine),plateDistance,plateId,
   top,bottom,pitch:round(pitch),support,supportId,hingeFace,endFromEdge};
 }

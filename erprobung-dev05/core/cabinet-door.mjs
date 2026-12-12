@@ -1,4 +1,4 @@
-import {cabinetDoorBores} from './cabinet-door-bores.mjs';
+import {cabinetDoorBores} from './cabinet-door-bores.mjs?v=bandbezug';
 
 export const doorLayouts=Object.freeze({overlay:'Aufschlagend',inset:'Zwischenschlagend',rabbet:'Überfälzt'});
 const blum='https://publications.blum.com/2026/catalogue/de/';
