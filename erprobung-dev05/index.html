@@ -93,8 +93,14 @@ body:has(#develop.active) #speechFloatBtn{display:none}
     <button class="choice" type="button" data-c-new><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 15-5 3 6-15 5zM3 9v5l3 5 15-5v-4M6 15v4"/></svg></span><strong>Brettkonstruktion</strong><p>Brettfläche, Anbauteile und Bearbeitungen.</p></button>
     <button class="choice" type="button" id="openFrameConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18"/><rect x="7" y="7" width="10" height="10"/></svg></span><strong>Rahmenkonstruktion</strong><p>Längs- und Querfriese mit wählbarer Eckverbindung.</p></button>
     <button class="choice" type="button" id="chooseCorpusConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5zM3 7v10l9 5 9-5V7M12 12v10M7.5 4.5l9 5"/></svg></span><strong>Korpuskonstruktion</strong><p>Klassischer Korpus oder offener, stumpf verschraubter Backrahmen.</p></button>
+    <button class="choice" type="button" id="openAssembly"><strong>Baugruppen zusammenstellen</strong><p>Gespeicherte Korpusse zu einer Schrankzeile verbinden.</p></button>
     <button class="choice" type="button" id="openPlinthConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v7H3zM6 9V6h12v3M5 16v2m14-2v2"/></svg></span><strong>Sockel und Untergestelle</strong><p>Plattensockel zum losen Aufstecken.</p></button>
   </div>
+</section>
+
+<section id="assemblyScreen" class="screen">
+  <div id="assemblyEditor"></div>
+  <button class="ghost" type="button" id="assemblyBack">Zurück zum Start</button>
 </section>
 
 <section id="corpusConstructionStart" class="screen">
@@ -279,7 +285,7 @@ function updateSpeechFloatVisibility(){const btn=$('#speechFloatBtn'),screen=$('
 function updateMainNav(id){
   const items={navStart:id==='start',navProjects:id==='projects',navProfile:id==='profile',navTalk:id==='record'};
   Object.entries(items).forEach(([key,on])=>{const el=$('#'+key);if(el)el.classList.toggle('on',on)});
-  const talk=$('#navTalk');if(talk)talk.disabled=!current?.id;
+  const talk=$('#navTalk');if(talk)talk.disabled=!current?.id||!!current.assembly||current.mode==='Baugruppe';
 }
 function updateBackFloatVisibility(){const btn=$('#backFloatBtn'),active=$('.screen.active')?.id;if(!btn)return;btn.classList.toggle('hiddenBack',active==='start'||viewHistory.length===0)}
 function show(id,{fromBack=false}={}){
@@ -360,7 +366,7 @@ function sheetState(project = {}) {
 }
 
 function projectSummary(project = {}) {
-  return (isPlinthProject(project)&&plinthProjectSummary(project))||(isFrameProject(project)&&frameProjectSummary(project))||(project.projectDirty&&project.analysis?.summary)||project.reconstruction?.summary || project.analysis?.summary || project.customDescription || project.knowledge || '';
+  return project.assemblySummary||(isPlinthProject(project)&&plinthProjectSummary(project))||(isFrameProject(project)&&frameProjectSummary(project))||(project.projectDirty&&project.analysis?.summary)||project.reconstruction?.summary || project.analysis?.summary || project.customDescription || project.knowledge || '';
 }
 
 // Keep an imported project's workshop context until the user explicitly selects their own.
@@ -562,7 +568,7 @@ function renderRecordStatusImage(project){
     : isBoard?'Die Vorschau erscheint, sobald die Brettmaße feststehen.':'Das Statusbild erscheint nach der ersten Bestätigung.';
 }
 function validStatusImage(value){return typeof value==='string'&&value.length<=1500000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);}
-function statusRevision(p){return p.classicalCabinet?.revision??p.construction?.confirmedRevision??p.frameRevision??p.plinthRevision??null;}
+function statusRevision(p){return p.assemblyRevision??p.classicalCabinet?.revision??p.construction?.confirmedRevision??p.frameRevision??p.plinthRevision??null;}
 function statusImageForProject(p){const v=p.statusImage,r=statusRevision(p);return v&&Number.isSafeInteger(v.revision)&&v.revision>=0&&(v.revision===r||p.construction&&r===null&&v.revision<p.construction.revision)&&validStatusImage(v.dataUrl)?v.dataUrl:'';}
 function previewRectangle(x,y,w,d){return [[x,y],[x+w,y],[x+w,y+d],[x,y+d]];}
 function boardTrayPreview({accessories=[],operations=[],model},drawOut=false){
@@ -772,7 +778,7 @@ async function renderProjects(){
     $('#projectList').innerHTML='<div class="danger notice">Projektablage konnte nicht geöffnet werden.</div>';
   }
 }
-async function loadProject(id){try{if(busy||reconstructionBusy)return alert('Bitte die laufende Projektanfrage abschließen.');if(isPlinthProject(current))await projectWriteQueue;if(current?.id&&cSaveQueues.has(current.id))await cSaveQueues.get(current.id);if(!await cpFlushDraft(current))return alert('Rohmaterial-Eingaben konnten noch nicht gespeichert werden. Bitte erst erneut speichern.');const p=await dbGetProject(id);if(!p)return;if(isPlinthProject(p)){await openPlinthWorkshop(p,'talk');return;}if(isFrameProject(p)){await openFrameWorkshop(p,'talk');return;}if(p.classicalCabinet||p.mode==='Korpus'){restoreBoardShell();await openClassicalCabinet(p);return;}current=p;current.sketches=current.sketches||[];current.purchasedParts=current.purchasedParts||[];pendingTalkPhotos=[];renderRecord();show('record');if(cHas(current))await openBoardShell(current,'talk');else switchTab('talkPane')}catch(e){alert('Projekt konnte nicht geöffnet werden: '+e.message)}}
+async function loadProject(id){try{if(busy||reconstructionBusy)return alert('Bitte die laufende Projektanfrage abschließen.');if(isPlinthProject(current))await projectWriteQueue;if(current?.id&&cSaveQueues.has(current.id))await cSaveQueues.get(current.id);if(!await cpFlushDraft(current))return alert('Rohmaterial-Eingaben konnten noch nicht gespeichert werden. Bitte erst erneut speichern.');const p=await dbGetProject(id);if(!p)return;if(p.assembly){await openAssembly(p);return;}if(isPlinthProject(p)){await openPlinthWorkshop(p,'talk');return;}if(isFrameProject(p)){await openFrameWorkshop(p,'talk');return;}if(p.classicalCabinet||p.mode==='Korpus'){restoreBoardShell();await openClassicalCabinet(p);return;}current=p;current.sketches=current.sketches||[];current.purchasedParts=current.purchasedParts||[];pendingTalkPhotos=[];renderRecord();show('record');if(cHas(current))await openBoardShell(current,'talk');else switchTab('talkPane')}catch(e){alert('Projekt konnte nicht geöffnet werden: '+e.message)}}
 
 function getTesterId(){return ($('#testerId')?.value||localStorage.getItem(TESTER_ID)||'').trim()}
 function rememberTesterId(v){try{localStorage.setItem(TESTER_ID,String(v||'').trim())}catch{}}
@@ -5415,6 +5421,31 @@ async function openBoardShell(project,initial='talk'){
 }
 
 function cabinetModule(){return import('./cabinet-ui.mjs?v=dev05-arbeitsplatte');}
+async function openAssembly(project=null){
+ const before=current;
+ const [{mountAssembly},{confirmCabinet},projects]=await Promise.all([
+  import('./assembly-ui.mjs?v=baugruppen'),cabinetModule(),dbGetProjects()
+ ]);
+ if(current!==before)return;
+ if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
+ if(current!==before)return;
+ if(!project){resetProject('Baugruppe');project=current;}
+ current=project;
+ mountAssembly($('#assemblyEditor'),{
+  project,sources:projects.filter(p=>p.classicalCabinet?.input),confirmCabinet,
+  save:async({title,assembly,thumbnail,summary})=>{
+   const revision=(project.assemblyRevision??0)+1;
+   const next={...project,title,customTitle:title,mode:'Baugruppe',assembly,assemblySummary:summary,
+    assemblyRevision:revision,updatedAt:new Date().toISOString(),
+    statusImage:{revision,dataUrl:thumbnail,view:'assembly-front'}};
+   await dbPutProject(next);Object.assign(project,next);await updateSaved();
+  }
+ });
+ show('assemblyScreen');
+}
+$('#openAssembly').onclick=()=>openAssembly().catch(e=>alert(e.message));
+$('#assemblyBack').onclick=goStart;
+
 async function openClassicalCabinet(project=null){
  restoreBoardShell();
  const previous=current;
