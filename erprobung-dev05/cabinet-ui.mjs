@@ -27,6 +27,34 @@ export function acceptCabinetProposal(state,response){
  const next=confirmCabinet({...response.proposal.input,plinth:response.proposal.input.plinth??state.input.plinth},state);
  next.state.title=state.title;return next;
 }
+export function cabinetLayoutProposal(state,message){
+ const wording=message.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue');
+ const continuousSides=/\bdurchgehende[nr]?\s+(?:korpus)?seiten\b|\b(?:korpus)?seiten\s+(?:(?:sollen|muessen|bitte)\s+)?(?:durchgehen|durchlaufen|durchgehend|durchlaufend|gehen\s+durch|laufen\s+durch)\b/u;
+ const insetBoards=/\b(?:konstruktionsboeden|ober(?:-|boden)\s+und\s+unterboden|beide\s+boeden).{0,55}\bzwischen\s+(?:den|die)\s+(?:beiden\s+)?(?:korpus)?seiten\b/u;
+ if(!continuousSides.test(wording)&&!insetBoards.test(wording))return null;
+ const response={protocol:1,baseRevision:state.revision};
+ if(/\b(?:kein\w*|nicht|ohne|warum|wozu|was bedeutet|was heisst)\b/u.test(wording))return null;
+ if(/\d|\b(?:aufliegen|aufliegend|unterliegen|unterliegend|gehrung|zinken|rundduebel|flachduebel|sockel|rueckwand|fachboeden|schubkaesten)\b/u.test(wording))
+  return {...response,message:'Für durchgehende Seiten kannst du unter „Projekt → Korpusanordnung“ die gewünschte Variante wählen. Schick mir die Änderung der Korpusanordnung gern auch als eigenen Auftrag.'};
+ const current=state.input;
+ if(['Gehrung','Fingerzinken','Schwalbenschwanzzinken'].includes(current.corner))
+  return {...response,message:'Für durchgehende Seiten mit dazwischenliegenden Böden braucht dieser Korpus eine andere Eckverbindung. Wähle unter „Projekt“ die Korpusanordnung „Durchgehende Seiten“ und die gewünschte Eckverbindung.'};
+ if((current.layout??'KO-01')==='KO-01')
+  return {...response,message:'Die Seiten gehen bereits durch. Oberboden und Unterboden liegen dazwischen.'};
+ const input={...current,layout:'KO-01'};
+ const before=confirmCabinet(current).result;
+ const after=confirmCabinet(input).result;
+ const affected=after.cutlist.flatMap(part=>{
+  const previous=before.cutlist.find(p=>p.id===part.id);
+  return previous&&previous.grainFirstDimensions.some((value,axis)=>value!==part.grainFirstDimensions[axis])
+   ?[{name:part.name,before:previous.grainFirstDimensions,after:part.grainFirstDimensions}]:[];
+ });
+ return {...response,
+  message:'Ich schlage „Durchgehende Seiten“ vor. Oberboden und Unterboden liegen zwischen den Seiten. Die Korpus-Außenmaße bleiben gleich.',
+  proposal:{input,affected,warnings:after.warnings,changes:[
+   {label:'Korpusanordnung',before:carcassLayouts[current.layout].name,after:carcassLayouts[input.layout].name}
+  ]}};
+}
 export const warningLabels={
  dowel_fit_strength_and_clearance_unverified:'Passung, Festigkeit und Bohrungsfreiheit der Runddübel prüfen.',
  connection_details_unverified:'Anschlussdetails vor der Fertigung prüfen.',
@@ -207,7 +235,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
     return;
    }
    if(!isActive()||dirty||state.revision!==base)return;
-   const local=cabinetPlinthProposal(state,message);
+   const local=cabinetLayoutProposal(state,message)||cabinetPlinthProposal(state,message);
    const {plinth,...cabinetInput}=state.input;
    const response=local||await talk({protocol:1,input:cabinetInput,revision:base,message,history:context});
    if(!isActive()||dirty||state.revision!==base)return;
