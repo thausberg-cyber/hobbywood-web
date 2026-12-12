@@ -1,5 +1,5 @@
 import {sockelPages} from './panel-plinth.mjs?v=linienregeln';
-import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=linienregeln';
+import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=linienregeln-ansichten';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {technicalLineStyles} from './drawing-lines.mjs';
 
@@ -28,11 +28,11 @@ function openCabinetSheet(input,result,title,plinth){
  <style>text{font:4px Arial;fill:#222}rect,line{stroke:#222;stroke-width:.35;fill:none}.dim line{stroke-width:.25}${technicalLineStyles}</style>
  ${rect(6,6,285,198)}
  ${text(12,15,title)}${text(12,23,plinth?'Korpus mit Plattensockel · Gesamtzeichnung':'Korpus · Gesamtzeichnung')}
- ${text(front,35,'Vorderansicht · offener Korpus')}${text(side,35,'Seitenansicht von links')}${text(front,135,'Draufsicht')}
+ ${text(front,35,'Vorderansicht · offener Korpus')}${text(side,35,'Seitenansicht von links')}${text(front,133,'Draufsicht')}
  ${project('front',(x,z)=>[front+x*s,Z(z)])}
  ${project('left',(y,z)=>[side+(depth+y)*s,Z(z)])}
- ${project('top',(x,y)=>[front+x*s,139+(depth+y)*s])}
- ${horizontal(front,width,185,139+depth*s)}${horizontal(side,depth,base+7,base)}${vertical}
+ ${project('top',(x,y)=>[front+x*s,137+(depth+y)*s])}
+ ${horizontal(front,width,189,137+depth*s)}${horizontal(side,depth,bottom+7,base)}${vertical}
  ${text(160,150,'Korpus B × H × T: '+[width,height,depth].map(de).join(' × ')+' mm')}
  ${plinth?text(160,158,'Gesamthöhe mit Sockel '+de(totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):''}
  ${text(12,196,'Planungsentwurf · Maßstab 1:'+denominator+' · Maße in mm')}

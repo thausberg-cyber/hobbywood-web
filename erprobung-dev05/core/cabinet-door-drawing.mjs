@@ -46,7 +46,7 @@ function page(title,caption,body,footer){
  <pattern id="wood" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 3L3 0" class="dim"/></pattern>
  <pattern id="door" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0L3 3" class="dim"/></pattern>
  </defs>
- <style>text{font:3.4px Arial;fill:#181818}line,rect,polygon,path,circle{fill:none;stroke:#181818;stroke-width:.5;stroke-linejoin:round}.compact text{font-size:3px}.dim,.break{stroke-width:.25}.axis,.cut,.hidden{stroke-width:.25;stroke-dasharray:6 1 1 1}.cut{stroke-width:.5}.door,.hardware-cutout{fill:white}.plate-symbol{fill:#ececec;stroke:#888;stroke-width:.2;stroke-dasharray:1.2 .8}.hardware{fill:#e2e2e2;stroke-width:.35}.section-wood{fill:url(#wood)}.section-door{fill:url(#door)}${technicalLineStyles}</style>
+ <style>text{font:3.4px Arial;fill:#181818}line,rect,polygon,path,circle{fill:none;stroke:#181818;stroke-width:.5;stroke-linejoin:round}.compact text{font-size:3px}.dim,.break{stroke-width:.25}.axis,.cut{stroke-width:.25;stroke-dasharray:6 1 1 1}.cut{stroke-width:.5}.door,.hardware-cutout{fill:white}.plate-symbol{fill:#ececec;stroke:#888;stroke-width:.2;stroke-dasharray:1.2 .8}.hardware{fill:#e2e2e2;stroke-width:.35}.section-wood{fill:url(#wood)}.section-door{fill:url(#door)}${technicalLineStyles}</style>
  ${rect(6,6,285,198)}${text(12,15,title.slice(0,105))}${text(12,23,caption)}
  ${body}${line(6,188,291,188,'dim')}${footer}</svg>`;
 }
@@ -73,7 +73,7 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
  const n=[1,2,5,10,20,50,100].find(n=>input.width/n<=121&&(input.height-bottom)/n<=86&&depth/n<=45);
  const s=1/n,X=x=>29+x*s,Y=z=>124+(bottom-z)*s,P=y=>174+(depth-y)*s;
  const project=cabinetProjection(result.parts.length?result.parts:[door.part],mountedDoorDrills(input,door));
- const topY=y=>139+(depth-y)*s;
+ const topY=y=>135+(depth-y)*s;
  const b=door.bores;
  const axes=(b.zAxes??[]).map((z,i)=>{
   const left=door.settings.hingeSide==='left',x=X(left?x0:x1),out=left?-1:1;
@@ -83,7 +83,7 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
  const openingDatum=!b.zAxes?.length?'':(()=>{
   const side=P(0),upper=Y(door.opening.z1),lower=Y(door.opening.z0);
   const upperBand=Y(b.zAxes[0]),lowerBand=Y(b.zAxes.at(-1)),dimX=side+16;
-  return line(side-6,upper,side+11,upper,'hidden')+line(side-6,lower,side+11,lower,'hidden')
+  return line(side-6,upper,side+11,upper,'hidden-edge')+line(side-6,lower,side+11,lower,'hidden-edge')
    +line(side-6,upperBand,side+11,upperBand,'axis')+line(side-6,lowerBand,side+11,lowerBand,'axis')
    +dimV(upper,upperBand,dimX,side+10,side+10,de(b.openingPositions[0].fromUpper))
    +dimV(lowerBand,lower,dimX,side+10,side+10,de(b.openingPositions.at(-1).fromLower))
@@ -98,7 +98,7 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
   +dimV(Y(input.height),Y(0),X(0)-17,X(0),X(0),de(input.height))
   +dimH(X(x0),X(x1),Y(bottom)+6,Y(z0),Y(z0),de(door.width))
   +dimV(Y(z1),Y(z0),X(input.width)+23,X(x1),X(x1),de(door.height))
-  +text(29,135,'Draufsicht')
+  +text(29,131,'Draufsicht')
   +project('top',(x,y)=>[X(x),topY(-y)])
   +dimH(X(0),X(input.width),185,topY(0),topY(0),de(input.width))
   +dimV(topY(input.depth),topY(0),X(input.width)+9,X(input.width),X(input.width),de(input.depth))
@@ -111,7 +111,7 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
  return page(title,'Korpus mit '+door.name+' · '+door.hand+' · Gesamtzeichnung · M 1:'+n,body,
   text(12,196,b.issue?(b.zAxes?.length?'Bandachsen eingezeichnet · Bohrmaße unter Anbauteile ergänzen.':'Bandpositionen und Bohrmaße unter Anbauteile prüfen.'):'A–A durch Band B1 · Bohrblätter zeigen die Lage aller Bandachsen.')
   +text(12,201,'Maße in mm · Planungsentwurf · Schnittdarstellung an DIN 919-1 orientiert')
-  +line(165,196,175,196,'hidden')+text(178,197,'Verdeckte Kanten und Umrisse'));
+  +line(165,196,175,196,'hidden-edge')+text(178,197,'Verdeckte Kanten und Umrisse'));
 }
 
 function mountedHardwareSection(X,Y,{center,back,depth,face,plateLine,plateDistance}){
@@ -207,7 +207,7 @@ export function cabinetDoorDrillSheets(input,door,title){
  if(door.tongue){
   const inset=right?door.outer[1]-door.inner[1]:door.inner[0]-door.outer[0];
   const falz=tx(inset);
-  view+=line(falz,39,falz,91,'hidden')+line(falz,114,falz,166,'hidden')
+  view+=line(falz,39,falz,91,'hidden-edge')+line(falz,114,falz,166,'hidden-edge')
    +text(162,158,'Topfmitte ab Falzkante '+de(b.cupCenter-inset)+' mm');
  }
  const tableX=162;
@@ -276,7 +276,7 @@ export function cabinetDoorDrillSheets(input,door,title){
   const datum=y+dir*Math.min(distance,26);
   const trim=y+dir*21;
   const labelY=upper?Math.min(datum-2,41):Math.max(datum+2,147);
-  return line(frontEdge-16,datum,frontEdge+6,datum,'hidden')
+  return line(frontEdge-16,datum,frontEdge+6,datum,'hidden-edge')
    +datumDimension(datum,y,frontEdge+15,frontEdge,value,shortened?trim:null)
    +text(rowX-5,labelY,upper?'Innenkante oben':'Innenkante unten','end');
  };
