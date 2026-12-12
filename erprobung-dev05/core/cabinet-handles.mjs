@@ -99,33 +99,33 @@ export function handleDrawing(handles,title){
   const edge=h.fromRight?'rechte':'linke';
   const points=h.holes.map(([x,z])=>[h.fromRight?right-x:x-left,top-z]);
   const gripCenter=h.key==='drawer'&&h.type==='pull'?(points[0][0]+points[1][0])/2:null;
-  const options=sheetSizes.map(([width,height])=>({width,height,window:templateWindow(points,width-36,height-77)}))
+  const fitPoints=gripCenter===null?points:points.map(([x,z])=>[x-Math.min(points[0][0],points[1][0])+templateMargin,z]);
+  const options=sheetSizes.map(([width,height])=>({width,height,window:templateWindow(fitPoints,width-36,height-77)}))
    .filter(o=>o.window).sort((a,b)=>a.window.offset.filter(Boolean).length-b.window.offset.filter(Boolean).length);
   const {width,height,window}=options[0]??{width:297,height:210,window:null};
   const line=(x,y,X,Y,cls='dim')=>`<line class="${cls}" x1="${x}" y1="${y}" x2="${X}" y2="${Y}"/>`;
   const text=(x,y,value,anchor='start')=>`<text x="${x}" y="${y}" text-anchor="${anchor}">${esc(value)}</text>`;
   const edgeText=(distance,side)=>distance?'Hilfslinie · '+de(distance)+' mm ab '+side:side+' anlegen';
-  function drawWindow(window,indices,leftX){
+  function drawWindow(window,indices,leftX,centered=false){
    const [dx,dz]=window.offset,[w,d]=window.size;
-   const y=52,x=h.fromRight?leftX+w:leftX,sign=h.fromRight?-1:1;
-   let ink=line(x,y,x+sign*w,y,'guide')+line(x,y,x,y+d,'guide')
-    +text(x+sign*w/2,y-1.6,edgeText(dz,'Oberkante'),'middle')
-    +`<g transform="translate(${x-sign*2} ${y+d/2}) rotate(-90)">${text(0,0,dx?edgeText(dx,h.fromRight?'rechter Außenkante':'linker Außenkante'):edge+' Außenkante anlegen','middle')}</g>`;
-   if(indices.length===2&&gripCenter!==null){
-    const centerX=x+sign*(gripCenter-dx);
-    ink+=line(centerX,y-3,centerX,y+4,'guide')+text(centerX,y+8,'Griffmitte','middle');
-   }
+   const y=52,x=h.fromRight?leftX+w:leftX,sign=h.fromRight?-1:1,mid=width/2;
+   let ink=centered
+    ?line(18,y,width-18,y,'guide')+text(mid,y-1.6,edgeText(dz,'Oberkante'),'middle')
+     +line(mid,y,mid,y+4,'guide')+text(mid,y+8,'Griffmitte','middle')
+    :line(x,y,x+sign*w,y,'guide')+line(x,y,x,y+d,'guide')
+     +text(x+sign*w/2,y-1.6,edgeText(dz,'Oberkante'),'middle')
+     +`<g transform="translate(${x-sign*2} ${y+d/2}) rotate(-90)">${text(0,0,dx?edgeText(dx,h.fromRight?'rechter Außenkante':'linker Außenkante'):edge+' Außenkante anlegen','middle')}</g>`;
    for(const i of indices){
-    const [ed,td]=points[i],px=x+sign*(ed-dx),py=y+td-dz;
+    const [ed,td]=points[i],px=centered?mid+sign*(ed-gripCenter):x+sign*(ed-dx),py=y+td-dz;
     const radius=h.diameter/2;
-    if(radius<=Math.min(ed-dx,td-dz,templateMargin-1))
+    if(radius<=Math.min(centered?templateMargin:ed-dx,td-dz,templateMargin-1))
      ink+=`<circle class="visible-edge" cx="${px}" cy="${py}" r="${radius}"/>`;
     ink+=line(px-3,py,px+3,py)+line(px,py-3,px,py+3)+text(px-sign*4,py+5,'B'+(i+1),h.fromRight?'start':'end');
    }
    return ink;
   }
   const split=!window;
-  const drawing=window?drawWindow(window,points.map((_,i)=>i),18):
+  const drawing=window?drawWindow(window,points.map((_,i)=>i),18,gripCenter!==null):
    points.map((point,i)=>drawWindow(templateWindow([point],122,height-77),[i],18+i*138)).join('');
   const x1=width-116,x2=width-16,controlY=height-13;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}">
@@ -135,11 +135,11 @@ ${text(12,14,title)}
 ${text(12,22,h.name+' · '+h.label+' · Bohrschablone M 1:1 · Ø '+de(h.diameter)+' durchgehend')}
 ${text(12,30,'Vorderseite · Bezug zur '+(h.fromRight?'rechten':'linken')+' Außenkante und Oberkante') }
 ${text(12,38,points.map((p,i)=>'B'+(i+1)+' · '+p.map(de).join(' / ')+' mm').join('     |     ')+(h.type==='pull'?'     |     Lochabstand '+de(h.spacing)+' mm':''))}
-${text(12,46,split?'Je Bohrung eine Teilvorlage. Hilfslinien im angegebenen Abstand anzeichnen.':'Anlegelinien an den Frontkanten ausrichten. Hilfslinien im angegebenen Abstand anzeichnen.')}
+${text(12,46,split?'Je Bohrung eine Teilvorlage. Hilfslinien im angegebenen Abstand anzeichnen.':gripCenter!==null?'An Oberkante und markierter Griffmitte ausrichten.':'Anlegelinien an den Frontkanten ausrichten. Hilfslinien im angegebenen Abstand anzeichnen.')}
 ${drawing}
 ${line(6,height-23,width-6,height-23)}
 ${text(12,height-16,'A4 · Tatsächliche Größe / 100 %')}
-${text(12,height-10,split&&gripCenter!==null?'Griffmitte · '+de(gripCenter)+' mm ab gewählter Außenkante':'Kontrollmaß prüfen · Bohrmitte ankörnen')}
+${text(12,height-10,gripCenter!==null?'Griffmitte · '+de(gripCenter)+' mm ab gewählter Außenkante':'Kontrollmaß prüfen · Bohrmitte ankörnen')}
 ${line(x1,controlY,x2,controlY)}${line(x1,controlY-2,x1,controlY+2)}${line(x2,controlY-2,x2,controlY+2)}
 ${text((x1+x2)/2,controlY-2,'100 mm Kontrollmaß','middle')}
 </svg>`;
