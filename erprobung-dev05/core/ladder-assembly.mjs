@@ -24,9 +24,9 @@ function frameAt(unit,index,x){
   return {x:x+origin[2]+layer.low,end:x+origin[2]+layer.high,
    rear:Math.min(...depths),front:Math.max(...depths),z:Math.min(...heights),top:Math.max(...heights)};
  })));
- const levels=[{id:'lower',height:bottomClearance+horizontalWidth,thickness},
-  {id:'top',height,thickness},...model.d.members.filter(member=>member.horizontal&&!member.splits.length)
-   .map(member=>({id:member.mark,height:member.y+member.h,thickness:member.thickness}))];
+ const levels=[{id:'lower',height:bottomClearance+horizontalWidth,thickness,railHeight:horizontalWidth},
+  {id:'top',height,thickness,railHeight:horizontalWidth},...model.d.members.filter(member=>member.horizontal&&!member.splits.length)
+   .map(member=>({id:member.mark,height:member.y+member.h,thickness:member.thickness,railHeight:member.h}))];
  const parts=localParts.map(part=>{
   const [a,b,c]=rotate(part.origin);
   return {...part,id:unit.id+'/'+part.id,origin:[a+x,b-depth,c],solid:{
@@ -105,7 +105,15 @@ function shelfShape(supports,height,thickness){
   ))throw Error('Der Fachboden überschneidet ein Rahmenholz. Wähle eine andere Auflage oder Dicke.');
  }
  const cells=strips.map(([a,b,c,d])=>[[a-x,c-rear],[b-x,c-rear],[b-x,d-rear],[a-x,d-rear]]);
- return {x,end,rear,front,top,cells,notches,leftBearing,rightBearing};
+ const bearings=supports.map((frame,index)=>{
+  const level=matchingLevel(frame,height);
+  const railStart=frame.x+frame.thickness-level.thickness-x;
+  const railEnd=railStart+level.thickness;
+  return {frameId:frame.id,railStart,railEnd,railHeight:level.railHeight,
+   contact:Math.min(end-x,railEnd)-Math.max(0,railStart),
+   side:index===0?'links':index===supports.length-1?'rechts':'mittig'};
+ });
+ return {x,end,rear,front,top,cells,notches,bearings,leftBearing,rightBearing};
 }
 
 export function ladderAssembly(frames,shelves){
@@ -125,7 +133,7 @@ export function ladderAssembly(frames,shelves){
   let geometry;
   try{geometry=shelfShape(supports,height,thickness);}
   catch(error){throw Error(name+' · '+error.message);}
-  const {x,end,rear,front,top,cells,notches,leftBearing,rightBearing}=geometry;
+  const {x,end,rear,front,top,cells,notches,bearings,leftBearing,rightBearing}=geometry;
   if(placed.some(p=>intersects(p.x,p.end,x,end)&&intersects(p.height,p.top,height,top))){
    throw Error(name+' · Überschneidet sich mit einem anderen Fachboden.');
   }
@@ -133,7 +141,7 @@ export function ladderAssembly(frames,shelves){
   parts.push({id:'shelf-'+index,origin:[x,rear,height],previewColor:[229,197,151],solid:{
    axis:'Z',uvAxes:['X','Y'],layers:[{low:0,high:thickness,cells}]
   }});
-  cuts.push({name,quantity:1,length:end-x,width:front-rear,thickness,material,height,notches,leftBearing,rightBearing});
+  cuts.push({name,quantity:1,length:end-x,width:front-rear,thickness,material,height,notches,bearings,leftBearing,rightBearing});
  }
  return {parts,cuts,dimensions:[frames.at(-1).x+frames.at(-1).thickness,
   Math.max(...frames.map(frame=>frame.height),...placed.map(shelf=>shelf.top)),

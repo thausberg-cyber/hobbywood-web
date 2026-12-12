@@ -1,6 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs';
 import {paintAssembly} from './assembly-ui.mjs?v=baugruppen-editor';
-import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=leiter-bodenfreiheit';
+import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=leiter-werkzeichnung';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -12,7 +13,7 @@ const button=(text,action,style='ghost small')=>{
 };
 const option=(value,text)=>el('option',{value,text});
 
-export function mountLadderAssembly(root,{project,sources,save}){
+export function mountLadderAssembly(root,{project,sources,save,download}){
  const draft=structuredClone(project.assembly??{kind:'ladder',frames:[],shelves:[]});
  const name=el('input',{type:'text',value:project.assembly?project.title:'Neues Leiterregal'});
  const eligible=sources.filter(p=>ladderFrame(p.input));
@@ -61,6 +62,40 @@ export function mountLadderAssembly(root,{project,sources,save}){
   }catch(error){saveStatus.textContent='Speichern: '+error.message;}
   finally{busy=false;keep.disabled=!latest;}
  },'primary');
+
+ const drawing=el('details',{class:'card'},[el('summary',{text:'Werkzeichnung'})]);
+ const drawingOutput=el('div'),drawingStatus=el('p',{class:'hint',role:'status'});
+ const title=()=>name.value.trim()||'Neues Leiterregal';
+ let downloading=false;
+ const downloadDrawing=button('Werkzeichnung als PDF laden',async()=>{
+  if(!latest?.cuts.length||downloading)return;
+  downloading=true;downloadDrawing.disabled=true;
+  const filename=title();
+  try{
+   drawingStatus.textContent='PDF wird erstellt …';
+   await download(ladderDrawingPages(latest,frames,filename),filename);
+   drawingStatus.textContent='';
+  }catch(error){drawingStatus.textContent=error.message;}
+  finally{downloading=false;downloadDrawing.disabled=!latest?.cuts.length;}
+ },'secondary');
+ drawing.append(downloadDrawing,drawingStatus,drawingOutput);
+ drawing.ontoggle=renderDrawing;
+ name.addEventListener('change',renderDrawing);
+ function renderDrawing(){
+  drawingOutput.replaceChildren();
+  downloadDrawing.disabled=downloading||!latest?.cuts.length;
+  if(!drawing.open)return;
+  if(!latest?.cuts.length){
+   drawingOutput.append(el('p',{class:'hint',text:'Füge einen Fachboden mit gültigen Auflagern hinzu.'}));
+   return;
+  }
+  for(const [index,page] of ladderDrawingPages(latest,frames,title()).entries()){
+   const image=el('img',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(page),
+    alt:'Werkzeichnung · Blatt '+(index+1),loading:'lazy',width:'1123',height:'794'});
+   image.style.cssText='display:block;width:100%;height:auto;margin-top:12px;border:1px solid #d6d6d0;';
+   drawingOutput.append(image);
+  }
+ }
 
  function numeric(value,min,onInput){
   const node=el('input',{type:'number',step:'any',min:String(min)});
@@ -126,7 +161,7 @@ export function mountLadderAssembly(root,{project,sources,save}){
   try{frames=ladderFrames(draft.frames);}
   catch(error){
    frames=[];latest=null;keep.disabled=true;addShelf.disabled=true;output.replaceChildren();
-   status.textContent=error.message;
+   status.textContent=error.message;renderDrawing();
    return;
   }
   clearanceControls.hidden=!frames.length;
@@ -160,6 +195,7 @@ export function mountLadderAssembly(root,{project,sources,save}){
    output.append(list);
    latest=result;keep.disabled=busy;
   }catch(error){status.textContent=error.message;}
+  renderDrawing();
  }
  root.replaceChildren(el('h1',{text:'Leiterregal zusammenstellen'}),field('Name der Baugruppe',name),
   el('div',{class:'card'},[el('h2',{text:'Rahmen'}),field('Rahmen aus „Meine Projekte“',source),add,
@@ -167,6 +203,6 @@ export function mountLadderAssembly(root,{project,sources,save}){
     'Speichere zuerst einen vollständig bemaßten offenen Rahmen unter „Meine Projekte“.'}),clearanceControls,frameRows]),
   el('div',{class:'card'},[el('h2',{text:'Fachböden'}),addShelf,
    el('p',{class:'hint',text:'Fachböden springen vorne und hinten je 10 mm zurück. An den Endauflagen reicht der Boden bis zur halben Sprossendicke abzüglich 2 mm. Die App berechnet die Ausklinkungen an den Pfosten.'}),shelfRows]),
-  status,keep,saveStatus,output);
+  status,keep,saveStatus,drawing,output);
  update();
 }
