@@ -18,8 +18,24 @@ export function woodGuideLayout(settings,usableDepth){
   below:classic?8:0,above:classic?9:0,groove};
 }
 
-export function woodGuideParts(layout,{opening,boxBottom,boxTop,back,mountingY,depth}){
- const front=Math.min(mountingY,depth)-8;
+export function classicGuideBoards(input,parts,{opening,back,front,boxBottom,boxTop}){
+ const fixed=new Set(['top','bottom',...(input.interior?.shelves??[]).filter(s=>s.kind==='fixed').map(s=>'interior-'+s.id)]);
+ const reaches=p=>p.origin[0]<=opening.x0+0.001&&p.max[0]>=opening.x1-0.001&&
+  p.origin[1]<front&&p.max[1]>back;
+ const boards=parts.filter(p=>fixed.has(p.id)&&reaches(p));
+ const lower=boards.filter(p=>p.max[2]+8>=boxBottom&&p.max[2]+26<=boxTop)
+  .sort((a,b)=>a.max[2]-b.max[2])[0];
+ if(!lower)return null;
+ const upper=boards.filter(p=>p.origin[2]>=lower.max[2]&&p.origin[2]-9<=boxTop)
+  .sort((a,b)=>a.origin[2]-b.origin[2])[0];
+ if(!upper||upper.origin[2]-lower.max[2]<35)return null;
+ const guideBack=Math.max(back,lower.origin[1],upper.origin[1]);
+ const guideFront=Math.min(front,lower.max[1],upper.max[1]);
+ if(guideFront<=guideBack)return null;
+ return {lower,upper,back:guideBack,front:guideFront};
+}
+
+export function woodGuideParts(layout,{opening,boxBottom,boxTop,back,front}){
  const length=front-back;
  if(length<=0)throw Error('Die nutzbare Einbautiefe reicht für durchgehende Führungsleisten nicht aus.');
  const profiles=layout.kind==='classic'?[

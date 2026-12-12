@@ -5,12 +5,13 @@ import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mj
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=linienregeln';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=schubkasten';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=griffe';
 import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=schubkasten';
-import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=schubkasten';
+import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=griffe';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
-import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=holzfuehrung';
-import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=holzfuehrung';
+import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=griffe';
+import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=griffe';
+import {cabinetHandles,handleDefaults,handleDrawing} from './core/cabinet-handles.mjs';
 export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
@@ -29,6 +30,7 @@ export function confirmCabinet(input,previous=null){
  result.door=door;
  if(drawer)result.parts=[...result.parts,...drawer.parts];
  result.drawer=drawer;
+ result.handles=cabinetHandles(input,door,drawer);
  const plinth=cabinetPlinth(input);
  if(plinth)result.parts=[...result.parts,...cabinetPlinthParts(plinth)];
  return {state:{version:VERSION,revision:(previous?.revision??0)+1,input:JSON.parse(JSON.stringify(input)),fabricationReleased:false},result};
@@ -36,7 +38,7 @@ export function confirmCabinet(input,previous=null){
 export function allowedJoints(kind){return Object.entries(interiorJointTypes).filter(([id])=>interiorJointAllowed(id,kind,kind));}
 export function acceptCabinetProposal(state,response){
  if(!state||response?.protocol!==1||response.baseRevision!==state.revision||!response.proposal?.input)throw Error('Vorschlag fehlt oder ist veraltet.');
- const next=confirmCabinet({...response.proposal.input,plinth:response.proposal.input.plinth??state.input.plinth,door:state.input.door,drawer:state.input.drawer},state);
+ const next=confirmCabinet({...response.proposal.input,plinth:response.proposal.input.plinth??state.input.plinth,door:state.input.door,drawer:state.input.drawer,handles:state.input.handles},state);
  next.state.title=state.title;return next;
 }
 export function cabinetLayoutProposal(state,message){
@@ -98,7 +100,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  const form=el('div',{class:'card'}), status=el('div',{class:'notice',role:'status'}),output=el('div'),fields={},rows=[];
  function setStatus(text){status.textContent=text;onStatus(text);}
  setStatus(state?'Bestätigte Revision '+state.revision:'Entwurf · Grunddaten festlegen');
- const changed=()=>{dirty=true;proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;setStatus('Änderungen noch nicht übernommen. Bitte Konstruktion prüfen.');refreshTabs();updateDoorPreview();updateDrawerPreview();};
+ const changed=()=>{dirty=true;proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;setStatus('Änderungen noch nicht übernommen. Bitte Konstruktion prüfen.');refreshTabs();updateDoorPreview();updateDrawerPreview();updateHandleFields();};
  function field(parent,group,key,label,initial,choices,type='number'){
   const x=choices?el('select'):el('input',{type,step:'any'});
   if(choices)for(const [v,n] of choices)x.append(el('option',{value:v,text:n}));
@@ -160,6 +162,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
     blumCheck:checkedKey};
   }
   if(drawerEnabled.checked)input.drawer=Object.fromEntries(Object.entries(drawerFields).map(([key,control])=>[key,value(control)]));
+  if(doorEnabled.checked&&handleDoor.checked||drawerEnabled.checked&&handleDrawer.checked){
+   input.handles={door:doorEnabled.checked&&handleDoor.checked,drawer:drawerEnabled.checked&&handleDrawer.checked,
+    ...Object.fromEntries(Object.entries(handleFields).map(([key,control])=>[key,key==='doorHeight'&&control.value===''?null:value(control)]))};
+  }
   return input;
  }
  function present(result){
@@ -211,6 +217,11 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    card.append(guideDetails(drawer));
    pages.push(...sheets);
   }
+  if(result.handles.length){
+   const sheet=handleDrawing(result.handles,heading);
+   card.append(svg(sheet,'Griffbohrungen · Bohrschablonen 1:1'));
+   pages.push(sheet);
+  }
   if(download){
    const pdf=el('button',{class:'secondary',type:'button',text:drawer?'Korpus mit Schubkasten als A4-PDF':door?'Korpus mit Drehtür als A4-PDF':plinth?'Korpus und Sockel als A4-PDF':'Korpuszeichnung als A4-PDF'});
    pdf.onclick=async()=>{pdf.disabled=true;try{await download(pages);}catch(e){setStatus('PDF: '+e.message);}finally{pdf.disabled=false;}};
@@ -228,6 +239,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   if(plinth)purchasePane.append(el('h3',{text:'Zukaufteile für den Sockel'}),el('ul',{},plinth.model.purchased.map(p=>el('li',{text:p.quantity+' '+p.item+' · '+p.spec}))));
   if(door)purchasePane.append(el('h3',{text:'Topfbänder für die Drehtür'}),hingeDetails(door.hinge,door.warnings,door.bores));
   if(drawer?.hardware)purchasePane.append(el('h3',{text:'Schubkastenauszug'}),guideDetails(drawer));
+  if(result.handles.length)purchasePane.append(el('h3',{text:'Griffe'}),el('ul',{},result.handles.map(h=>
+   el('li',{text:'1 × Bügelgriff · '+h.name+' · Lochabstand '+deNumber(h.spacing)+' mm'}))));
   const con=el('details',{class:'card'},[el('summary',{text:'Verbindungsdetails und Prüfhinweise'})]);
   const groups=new Map();for(const q of result.connectionChecks){const name=q.kind==='dowel'?'Runddübel':jointNames[q.type]||q.name||({mitre:'Gehrung',biscuit:'Flachdübel',interior:'Innenverbindung'})[q.kind]||'Verbindung';if(!groups.has(name))groups.set(name,[]);groups.get(name).push(q);}
   for(const [name,qs] of groups){const box=el('details',{},[el('summary',{text:name+' · '+qs.length+' Anschlüsse'})]);for(const q of qs){for(const p of [...(q.pending||[]),...(q.steps||[])])box.append(el('p',{text:p}));for(const p of q.materials||[])box.append(el('p',{text:p.name+' · '+p.quantity+' Stück'}));}con.append(box);}
@@ -293,7 +306,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    }
    if(!isActive()||dirty||state.revision!==base)return;
    const local=cabinetLayoutProposal(state,message)||cabinetPlinthProposal(state,message);
-   const {plinth,door,drawer,...cabinetInput}=state.input;
+   const {plinth,door,drawer,handles,...cabinetInput}=state.input;
    const response=local||await talk({protocol:1,input:cabinetInput,revision:base,message,history:context});
    if(!isActive()||dirty||state.revision!==base)return;
    if(response.protocol!==1||response.baseRevision!==base||typeof response.message!=='string')throw Error('Serverstand oder Antwort nicht kompatibel.');
@@ -432,6 +445,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const parts=drawer.woodParts.filter(p=>p.id.endsWith('-left'));
    return el('div',{},[
     el('p',{text:drawer.guide.name}),
+    ...(drawer.fallback?[el('p',{class:'hint',text:'Die klassische Führung benötigt einen fest eingebauten Boden direkt über und unter dem Schubkasten. Für dieses Fach wird die seitlich aufgehängte Führung verwendet.'})]:[]),
+    ...(drawer.boards?[el('p',{text:'Fest eingebaute Böden · oben '+drawer.boards.upper.name+' · unten '+drawer.boards.lower.name+' · Schubkastenhöhe aus dem Fach berechnet.'})]:[]),
     el('ul',{},parts.map(p=>el('li',{text:'2 × '+p.type+' · '+[p.size[1],p.size[0],p.size[2]].map(deNumber).join(' × ')+' mm (L × B × H) · '+p.material}))),
     el('p',{class:'hint',text:drawer.guide.groove?'Seitennut: 7 mm tief, 17 mm hoch und 25 mm unter der Oberkante.':'0,5 mm seitliches Spiel je Seite, 1 mm Spiel unter der Kippleiste.'})
    ]);
@@ -448,6 +463,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   if(!drawerEnabled.checked)return;
   drawerDetails.hidden=doorEnabled.checked;
   for(const key of ['rabbetReveal','rabbetDepth'])drawerFields[key].parentElement.hidden=drawerFields.layout.value!=='rabbet';
+  drawerFields.height.parentElement.hidden=false;
   drawerHardware.replaceChildren();
   try{
    const input=read();
@@ -458,12 +474,33 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const drawer=cabinetDrawer(input,classicalCarcass(input).result);
    drawerInfo.textContent='Frontdoppel '+drawer.frontCut.dimensions.map(deNumber).join(' × ')+' mm (B × H × D) · '+doorLayouts[drawer.settings.layout]+
     (input.door?' wie die Drehtür. ':' · ')+'Schubkasten '+[drawer.width,drawer.depth,drawer.height].map(deNumber).join(' × ')+' mm (B × T × H).';
+   drawerFields.height.parentElement.hidden=!!drawer.boards;
    drawerHardware.replaceChildren(guideDetails(drawer));
   }catch(e){drawerInfo.textContent=e.message;}
  }
+ const gripInput={...handleDefaults,...current.handles},handleFields={};
+ const handleDoor=el('input',{type:'checkbox'}),handleDrawer=el('input',{type:'checkbox'});
+ handleDoor.checked=!!gripInput.door;handleDrawer.checked=!!gripInput.drawer;
+ handleDoor.onchange=handleDrawer.onchange=changed;
+ const gripGrid=el('div',{class:'kc-project-grid'});
+ const doorGripLabel=el('label',{class:'field'},[handleDoor,' Bügelgriff an der Drehtür']);
+ const drawerGripLabel=el('label',{class:'field'},[handleDrawer,' Bügelgriff am Frontdoppel']);
+ const gripBox=el('details',{},[el('summary',{text:'Griffe'}),doorGripLabel,drawerGripLabel,gripGrid]);
+ attachments.append(gripBox);
+ field(gripGrid,handleFields,'spacing','Lochabstand der Griffe (mm)',gripInput.spacing);
+ field(gripGrid,handleFields,'diameter','Bohrdurchmesser (mm)',gripInput.diameter);
+ field(gripGrid,handleFields,'doorEdge','Drehtür · Griffachse ab Griffkante (mm)',gripInput.doorEdge);
+ field(gripGrid,handleFields,'doorHeight','Drehtür · Griffmitte ab Unterkante (mm)',gripInput.doorHeight).placeholder='Mittig';
+ function updateHandleFields(){
+  gripBox.hidden=!doorEnabled.checked&&!drawerEnabled.checked;
+  doorGripLabel.hidden=!doorEnabled.checked;
+  drawerGripLabel.hidden=!drawerEnabled.checked;
+  for(const key of ['doorEdge','doorHeight'])handleFields[key].parentElement.hidden=!doorEnabled.checked||!handleDoor.checked;
+  gripGrid.hidden=!(doorEnabled.checked&&handleDoor.checked||drawerEnabled.checked&&handleDrawer.checked);
+ }
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,attachments,update);
- const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer&&(state.input.drawer.guide??'mechanical')==='mechanical')&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
+ const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer&&(state.input.drawer.guide??'mechanical')==='mechanical'||state?.input.handles)&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
  function refreshTabs(){shell.refresh();}
- refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();
+ refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateHandleFields();
  if(state)try{present(confirmCabinet(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}
 }

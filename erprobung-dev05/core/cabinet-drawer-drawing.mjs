@@ -125,7 +125,14 @@ function woodGuideSection(drawer,title){
   +interruptedContour(shape,[],'drawer-timber')
   +interruptedContour([[X(bottom.origin[0]),Z(bottom.max[2])],[x2+25,Z(bottom.max[2])],[x2+25,low],[X(bottom.origin[0]),low]],[1],'drawer-timber')
   +text(caseEdge-3,y1-9,'Korpusseite','end');
- body+=dim(xCase,x1,top-(inset?5:14),top,de(guide.clearance));
+ if(drawer.boards){
+  const upper=Z(drawer.boards.upper.origin[2]),lower=Z(drawer.boards.lower.max[2]);
+  const right=x2+30;
+  body+=interruptedContour([[xCase,y0],[right,y0],[right,upper],[xCase,upper]],[0,1],'drawer-timber')
+   +interruptedContour([[xCase,lower],[right,lower],[right,y1],[xCase,y1]],[1,2],'drawer-timber')
+   +text(right+4,upper-4,'Fester Boden oben')+text(right+4,lower+5,'Fester Boden unten');
+ }
+ body+=dim(xCase,x1,drawer.boards?top+12:top-5,top,de(guide.clearance));
  const labelX=149;
  left.forEach((part,index)=>{
   const [width,,h]=part.size,lo=Z(part.origin[2]),hi=Z(part.origin[2]+h),end=X(opening.x0+width);

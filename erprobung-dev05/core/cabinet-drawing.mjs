@@ -1,6 +1,7 @@
 import {sockelPages} from './panel-plinth.mjs?v=linienregeln';
-import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=schubkasten';
+import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=griffe';
 import {cabinetProjection} from './cabinet-projection.mjs';
+import {handleDrills} from './cabinet-handles.mjs';
 import {technicalLineStyles} from './drawing-lines.mjs';
 
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -23,7 +24,7 @@ function openCabinetSheet(input,result,title,plinth){
  const top=Z(-height),base=Z(0);
  const drawer=result.drawer;
  const frontDepth=drawer?.yFront??depth;
- const project=cabinetProjection(result.parts);
+ const project=cabinetProjection(result.parts,handleDrills(result.handles??[]));
  const horizontal=(x,w,y,edge)=>`<g class="dim">${line(x,edge,x,y+2)}${line(x+w*s,edge,x+w*s,y+2)}${line(x,y,x+w*s,y)}<text x="${x+w*s/2}" y="${y-1.6}" text-anchor="middle">${de(w)}</text></g>`;
  const vertical=`<g class="dim">${line(front-12,top,front-2,top)}${line(front-12,base,front-2,base)}${line(front-10,top,front-10,base)}<text transform="translate(${front-12},${(top+base)/2}) rotate(-90)" text-anchor="middle">${de(height)}</text></g>`;
  return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">

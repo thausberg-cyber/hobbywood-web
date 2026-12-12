@@ -1,3 +1,4 @@
+import {handleDrills} from './cabinet-handles.mjs';
 import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
@@ -72,7 +73,7 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
  const depth=Math.max(input.depth,door.yFront);
  const n=[1,2,5,10,20,50,100].find(n=>input.width/n<=121&&(input.height-bottom)/n<=86&&depth/n<=45);
  const s=1/n,X=x=>29+x*s,Y=z=>124+(bottom-z)*s,P=y=>174+(depth-y)*s;
- const project=cabinetProjection(result.parts.length?result.parts:[door.part],mountedDoorDrills(input,door));
+ const project=cabinetProjection(result.parts.length?result.parts:[door.part],[...mountedDoorDrills(input,door),...handleDrills(result.handles??[])]);
  const topY=y=>135+(depth-y)*s;
  const b=door.bores;
  const axes=(b.zAxes??[]).map((z,i)=>{
