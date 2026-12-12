@@ -1,5 +1,5 @@
 import {sockelPages} from './panel-plinth.mjs?v=linienregeln';
-import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=linienregeln-ansichten';
+import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=linienregeln-massabstand';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {technicalLineStyles} from './drawing-lines.mjs';
 
