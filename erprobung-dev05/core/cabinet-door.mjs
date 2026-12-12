@@ -1,4 +1,4 @@
-import {cabinetDoorBores} from './cabinet-door-bores.mjs?v=falzband';
+import {cabinetDoorBores} from './cabinet-door-bores.mjs?v=salice-planung';
 
 export const doorLayouts=Object.freeze({overlay:'Aufschlagend',inset:'Zwischenschlagend',rabbet:'Überfälzt'});
 const blum='https://publications.blum.com/2026/catalogue/de/';
@@ -35,7 +35,7 @@ export const doorHinges={
   name:'Salice Universal mit Dämpfer',id:'CBP2AE9',angle:110,cupDepth:9,
   plate:'Salice Domi oder Serie 200 · Distanz nach Falzanschlag',
   docs:[
-   ['Salice · Technischer Katalog (PDF)',salice],
+   ['Salice · Planungsformel K / D / H (PDF)',salice+'#page=11'],
    ['Salice · Falzanschläge und Einbaubeispiele (PDF)',salice+'#page=15'],
    ['Salice · Domi-Montageplatten und Maße','https://www.salice.com/us/en/products/hinges/domi-snap-on-mounting-plates']
   ]

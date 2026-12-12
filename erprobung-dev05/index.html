@@ -5409,7 +5409,7 @@ async function openBoardShell(project,initial='talk'){
 async function openClassicalCabinet(project=null){
  restoreBoardShell();
  const previous=current;
- const {mountCabinet,cabinetStatusImage,confirmCabinet,CABINET_STATUS_VIEW}=await import('./cabinet-ui.mjs?v=dev05-beschlagblatt');
+ const {mountCabinet,cabinetStatusImage,confirmCabinet,CABINET_STATUS_VIEW}=await import('./cabinet-ui.mjs?v=dev05-salice-planung');
  if(current!==previous)return;
  if(!project){if(!await cpFlushDraft(current))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');resetProject('Korpus');project=current;}
  if(project===cabinetProject&&$('#classicalCabinet').childElementCount){

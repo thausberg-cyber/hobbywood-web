@@ -151,7 +151,8 @@ function mountedHardwareSection(X,Y,{center,back,depth,face,plateLine,plateDista
 function printFooter(door){
  return dimH(182,282,199,200,200,'100 mm Kontrollmaß')
   +text(12,196,'A4 quer · Drucken mit „Tatsächliche Größe“ / 100 %')
-  +text(12,201,door.hinge.id+' · '+door.hand+' · Maße in mm');
+  +text(12,201,door.bores.calculated?door.hinge.id+' · Schließlage berechnet · Schwenkweg am Falz offen':
+   door.hinge.id+' · '+door.hand+' · Maße in mm');
 }
 
 export function cabinetDoorHardwareSheet(door,title){
@@ -289,7 +290,7 @@ export function cabinetDoorDrillSheets(input,door,title){
   const labelY=datum-2;
   return line(frontEdge-16,datum,frontEdge+6,datum,'hidden')
    +datumDimension(datum,y,frontEdge+15,frontEdge,value,shortened?trim:null)
-   +text(frontEdge-27,labelY,upper?'Innenkante oben':'Innenkante unten','end');
+   +text(rowX-5,labelY,upper?'Innenkante oben':'Innenkante unten','end');
  };
  const middle=!['left','right'].includes(b.support.id);
  const sideName=middle?'Mittelwand':door.settings.hingeSide==='left'?'Linke Korpusseite':'Rechte Korpusseite';

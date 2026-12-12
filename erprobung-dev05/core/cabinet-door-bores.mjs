@@ -2,6 +2,21 @@ const round=value=>Math.round(value*1000)/1000;
 const plates={0:'173H7100',3:'173H7130',6:'175H9160',9:'175H7190'};
 const stockThickness=[16,18,19,20,21,22,23,24,25,26];
 const minGap=[.5,.8,1,1.2,1.5,1.8,2.2,2.7,3.5,4.3]; // Blum TB 3 mm, R 1 mm, nominal setting (conservative for TB 3–7).
+const salicePlateDistances=[0,2,3,4,6];
+// Salice Universalscharniere pp. 9–11, 14 and Domi BAV3M 37/32.
+// In the closed position, translate the mounting row by the offset of the cup seating plane.
+// This calculation describes the closed installation, without simulating the seven pivots.
+function nominalSaliceRabbet(door,input,coreStart,overlay,top,bottom){
+ const flangeWidth=37,flangeLength=66,cupDiameter=35;
+ if(top<door.outer[3]-door.inner[3]+flangeLength/2||bottom<door.inner[2]-door.outer[2]+flangeLength/2)return null;
+ const plateLine=round(37+0.7+input.depth-door.tongue[1]);
+ for(const plateDistance of salicePlateDistances){
+  const k=round(overlay+plateDistance-1);
+  if(k<3||k>18||k<coreStart+flangeWidth-cupDiameter)continue;
+  return {cupCenter:round(k+cupDiameter/2),plateLine,plateDistance};
+ }
+ return null;
+}
 export const doorBoreDefaults={bandCount:2,bandTop:null,bandBottom:null,saliceCup:null,salicePlateLine:null,salicePlateDistance:null,blumCupFromCore:null,blumPlateLine:null,blumPlateDistance:null,doorPilotDiameter:null,doorPilotDepth:null,sidePilotDiameter:null,sidePilotDepth:null};
 
 export function cabinetDoorBores(door,result,input){
@@ -32,7 +47,7 @@ export function cabinetDoorBores(door,result,input){
   support.start,support.end,input.depth,zAxes,blumCupFromCore,blumPlateLine,blumPlateDistance]):null;
  const positions={fromTop,fromBottom,zAxes,openingPositions,top,bottom,pitch:round(pitch),trialKey};
  const pending=issue=>({...positions,issue});
- let cupCenter,plateLine,plateDistance,plateId;
+ let cupCenter,plateLine,plateDistance,plateId,calculated=false;
  if(hinge.falzBlum){
   if(![blumCupFromCore,blumPlateLine,blumPlateDistance].every(Number.isFinite))
    return pending('Für den Blum-Falzanschlag Topfmitte ab Falzkante, Lochreihe und Plattendistanz am Probeanschlag ermitteln und eintragen.');
@@ -44,17 +59,24 @@ export function cabinetDoorBores(door,result,input){
   cupCenter=round(coreStart+blumCupFromCore);
   plateLine=blumPlateLine;plateDistance=blumPlateDistance;plateId=plates[plateDistance];
  }else if(rabbet){
-  // Actual machining dimensions from the selected and tested Salice assembly.
-  if(![saliceCup,salicePlateLine,salicePlateDistance].every(Number.isFinite))
-   return pending('Für Salice den bestätigten Topfmittelpunkt ab fertiger Bandkante, die Lochreihe ab Korpusvorderkante und die Distanz der Domi-Montageplatte eintragen.');
-  cupCenter=saliceCup;plateLine=salicePlateLine;plateDistance=salicePlateDistance;
-  if(![0,2,3,6].includes(plateDistance)||plateLine<=0||plateLine>90)
-   return pending('Für die Schraubplatte Salice Domi BAV3M eine Distanz von 0, 2, 3 oder 6 mm und eine Lochreihe bis 90 mm ab Vorderkante verwenden.');
+  if(settings.thickness<12||settings.thickness>20)
+   return pending('CBP2AE9 ist für leichte Holztüren von 12 bis 20 mm vorgesehen.');
+  const manual=[saliceCup,salicePlateLine,salicePlateDistance].some(value=>value!==null&&value!==undefined);
+  if(manual){
+   if(![saliceCup,salicePlateLine,salicePlateDistance].every(Number.isFinite))
+    return pending('Für eigene Salice-Einbaumaße alle drei Felder ausfüllen. Leere Felder verwenden die automatische Planung.');
+   cupCenter=saliceCup;plateLine=salicePlateLine;plateDistance=salicePlateDistance;
+  }else{
+   const proposal=nominalSaliceRabbet(door,input,coreStart,endFromEdge,top,bottom);
+   if(!proposal)return pending('Für dieses Falzprofil passt die automatische Salice-Auslegung nicht. Falzbreite, Bandhöhen oder eigene Einbaumaße prüfen.');
+   ({cupCenter,plateLine,plateDistance}=proposal);
+   calculated=true;
+  }
+  if(!salicePlateDistances.includes(plateDistance)||plateLine<=0||plateLine>90)
+   return pending('Für die Schraubplatte Salice Domi BAV3M eine Distanz von 0, 2, 3, 4 oder 6 mm und eine Lochreihe bis 90 mm ab Vorderkante verwenden.');
   plateId='Domi BAV3M · Distanz '+plateDistance+' mm';
   if(cupCenter-17.5<3||cupCenter-17.5>18)
    return pending('Salice gibt für CBP2AE9 einen Topfabstand K von 3 bis 18 mm an. Topfmittelpunkt und Falzanschlag abgleichen.');
-  if(settings.thickness<12||settings.thickness>20)
-   return pending('CBP2AE9 ist für leichte Holztüren von 12 bis 20 mm vorgesehen.');
  }else{
   const offset=layout==='inset'?-7:hinge.id==='71B3650'?1.5:11;
   const supports=layout==='inset'?[0,3]:[0,3,6,9];
@@ -90,6 +112,6 @@ export function cabinetDoorBores(door,result,input){
  if(doorPilot&&(screw-doorPilot.diameter/2<coreStart
    ||rabbet&&(outer[3]-inner[3]>top-22.5-doorPilot.diameter/2||inner[2]-outer[2]>bottom-22.5-doorPilot.diameter/2)))
   return pending('Eine Tür-Vorbohrung liegt im Falz. Topfposition und Vorbohrmaß prüfen.');
- return {...positions,topfReferenceOffset:hinge.falzBlum?coreStart:0,doorPilot,sidePilot,cupCenter:round(cupCenter),screw,spacing,platePitch,plateLine:round(plateLine),plateDistance,plateId,
+ return {...positions,calculated,topfReferenceOffset:hinge.falzBlum?coreStart:0,doorPilot,sidePilot,cupCenter:round(cupCenter),screw,spacing,platePitch,plateLine:round(plateLine),plateDistance,plateId,
   support,supportId,hingeFace,endFromEdge};
 }

@@ -4,11 +4,11 @@ import {render} from './core/renderer.mjs?v=cabinet-front';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=innendrittel';
-import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=beschlagblatt';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=beschlagblatt';
-import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=falzband';
-import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=beschlagblatt';
-import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=falzband';
+import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=salice-planung';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=salice-planung';
+import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=salice-planung';
+import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=salice-planung';
+import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 export const CABINET_STATUS_VIEW='cabinet-front';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
@@ -334,7 +334,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  }
  for(const [key,label] of [['saliceCup','Topfmitte ab fertiger Bandkante (mm)'],['salicePlateLine','Lochreihe ab Korpusvorderkante (mm)'],['salicePlateDistance','Distanz der Domi-Schraubplatte (mm)']])
   doorField(key,label,doorInput[key],null,saliceGrid);
- saliceGrid.append(el('p',{class:'hint',text:'Beim Salice-Falzanschlag die Maße des ausgewählten Anschlagbeispiels oder des Probeanschlags übernehmen.'}));
+ const saliceFields=[doorFields.saliceCup,doorFields.salicePlateLine,doorFields.salicePlateDistance];
+ const resetSalice=el('button',{class:'secondary',type:'button',text:'Salice-Maße automatisch berechnen'});
+ resetSalice.onclick=()=>{for(const control of saliceFields)control.value='';changed();};
+ saliceGrid.append(el('p',{class:'hint',text:'Leere Felder verwenden die automatische Planung. Für einen Sonderanschlag kannst du alle drei Maße überschreiben.'}),resetSalice);
  for(const [key,label] of [['blumCupFromCore','Blum · Topfmitte ab Falzkante (mm)'],['blumPlateLine','Blum · Lochreihe ab Korpusvorderkante (mm)'],['blumPlateDistance','Blum · Distanz der Kreuzmontageplatte (mm)']])
   doorField(key,label,doorInput[key],null,blumGrid);
  const blumVerified=el('input',{type:'checkbox'});
@@ -350,6 +353,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   return el('div',{},[
    el('p',{text:hinge.name+' '+hinge.id+' · '+hinge.angle+'° · Topf Ø 35 mm, Bohrtiefe '+hinge.cupDepth+' mm'}),
    el('p',{text:bores?.plateId?'Montageplatte '+bores.plateId+' · Distanz '+deNumber(bores.plateDistance)+' mm':hinge.plate}),
+   ...(bores?.calculated?[el('p',{text:'Berechnet · Topfmitte '+deNumber(bores.cupCenter)+' mm ab Bandkante · Lochreihe '+deNumber(bores.plateLine)+' mm ab Korpusvorderkante'}),
+    el('p',{class:'hint',text:'Berechnung für die geschlossene Tür. Der Schwenkweg am Falz ist nicht geprüft.'})]:[]),
    el('p',{class:'hint',text:bores?.issue||'Bandanzahl nach Türgewicht und -größe prüfen. Schrauben und Vorbohrung nach Werkstoff festlegen.'}),
    ...warnings.map(text=>el('p',{class:'hint',text})),
    el('ul',{},hinge.docs.map(([text,href])=>el('li',{},[el('a',{text,href,target:'_blank',rel:'noopener noreferrer'})])))
@@ -365,6 +370,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const blum=rabbet&&hingeChoice.value==='blum';
   hingeChoice.parentElement.hidden=!rabbet;
   saliceGrid.hidden=!rabbet||blum;
+  resetSalice.hidden=saliceFields.every(control=>control.value==='');
   blumGrid.hidden=!blum;
   let hardware=doorHinges[blum?'rabbetBlum':mode],warnings=[],bores=null;
   try{
@@ -379,6 +385,9 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const opening=door.opening;
    doorInfo.textContent='Lichte Öffnung '+[opening.x1-opening.x0,opening.z1-opening.z0].map(deNumber).join(' × ')+' mm · Türblatt '+[door.width,door.height,door.thickness].map(deNumber).join(' × ')+' mm (B × H × D)';
   }catch(e){doorInfo.textContent=e.message;}
+  doorFields.saliceCup.placeholder=bores?.calculated?deNumber(bores.cupCenter):'Automatisch';
+  doorFields.salicePlateLine.placeholder=bores?.calculated?deNumber(bores.plateLine):'Automatisch';
+  doorFields.salicePlateDistance.placeholder=bores?.calculated?deNumber(bores.plateDistance):'Automatisch';
   trialKey=bores?.trialKey??null;
   blumVerified.checked=!!trialKey&&checkedKey===trialKey;
   blumVerified.disabled=!trialKey||[doorFields.blumCupFromCore,doorFields.blumPlateLine,doorFields.blumPlateDistance].some(control=>control.value==='');

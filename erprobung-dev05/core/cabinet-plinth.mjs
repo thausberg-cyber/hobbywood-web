@@ -1,5 +1,5 @@
 import {classicalCarcass} from './classical-carcass.mjs';
-import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=beschlagblatt';
+import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=salice-planung';
 import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs?v=sockel-gesamtblatt';
 
 export const cabinetPlinthDefaults=Object.freeze({
