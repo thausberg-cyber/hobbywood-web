@@ -9,8 +9,8 @@ import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=bohrmitte';
 import {cabinetDoor,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=schubkasten';
 import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=bohrmitte';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
-import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=griffe';
-import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=griffarten';
+import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=tandem';
+import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=tandem';
 import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=anlegelinie';
 export const CABINET_STATUS_VIEW='cabinet-front-v2';
 export const VERSION='0.10.0-dev05 · Korpus';
@@ -216,7 +216,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }
   if(drawer){
    const sheets=cabinetDrawerPages(drawer,heading,result.handles.find(h=>h.key==='drawer'));
-   const labels=['Schubkasten mit Frontdoppel · Werkzeichnung',drawer.hardware?'Schubkasten · KA 5632 · Bohrblatt 1:1':'Schubkasten · Führungsquerschnitt'];
+   const labels=['Schubkasten mit Frontdoppel · Werkzeichnung',drawer.guide.kind==='underfloor'?'Schubkasten · Blum TANDEM · Einbau und Bearbeitung':drawer.hardware?'Schubkasten · KA 5632 · Bohrblatt 1:1':'Schubkasten · Führungsquerschnitt'];
    sheets.forEach((data,i)=>card.append(svg(data,labels[i])));
    card.append(guideDetails(drawer));
    pages.push(...sheets);
@@ -455,6 +455,12 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
     el('p',{class:'hint',text:drawer.guide.groove?'Seitennut: 7 mm tief, 17 mm hoch und 25 mm unter der Oberkante.':'0,5 mm seitliches Spiel je Seite, 1 mm Spiel unter der Kippleiste.'})
    ]);
   }
+  if(h.kind==='underfloor')return el('div',{},[
+   el('p',{text:'1 Satz · '+h.name+' · Nennlänge '+h.nominal+' mm · Art. '+h.id}),
+   el('p',{text:'Kupplung '+h.coupling+' · links und rechts'}),
+   el('p',{text:'Boden '+h.insetBottom+' mm zurückgesetzt · Mindesttiefe '+h.minimumDepth+' mm'}),
+   el('ul',{},h.docs.map(([text,href])=>el('li',{},[el('a',{text,href,target:'_blank',rel:'noopener noreferrer'})])))
+  ]);
   return el('div',{},[
    el('p',{text:'1 Garnitur · '+h.name+' · '+h.length+' mm · Art. '+h.id}),
    el('p',{text:'Einbaubreite '+deNumber(h.clearance)+' mm je Seite · Schienenhöhe '+h.height+' mm · Mindesttiefe '+h.minimumDepth+' mm'}),
@@ -527,7 +533,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }
  }
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,attachments,update);
- const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer&&(state.input.drawer.guide??'mechanical')==='mechanical'||state?.input.handles)&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
+ const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,available:()=>({talk:true,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:state?'talk':'project',onSelect:key=>{if(key==='talk')paintHistory();}});
  function refreshTabs(){shell.refresh();}
  refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateHandleFields();
  if(state)try{present(confirmCabinet(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}

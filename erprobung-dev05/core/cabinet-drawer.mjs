@@ -1,6 +1,8 @@
 import {doorDefaults,doorLayouts,doorOpenings,cabinetFrontProfile} from './cabinet-door.mjs?v=schubkasten';
 
-import {drawerGuides,classicGuideBoards,woodGuideLayout,woodGuideParts} from './drawer-wood-guides.mjs?v=bodenregel';
+import {drawerGuides,classicGuideBoards,woodGuideLayout,woodGuideParts} from './drawer-wood-guides.mjs?v=tandem';
+
+import {tandemRunner} from './drawer-tandem.mjs';
 
 export {drawerGuides};
 
@@ -59,13 +61,14 @@ export function cabinetDrawer(input,result,zone=drawerFrontZone(input)){
  const mountingY=yBack-(rabbet?rabbetDepth:0);
  const supportId=id=>({left:'side-L',right:'side-R'})[id]??'interior-'+id;
  const supports=[opening.left,opening.right].map(w=>result.parts.find(p=>p.id===supportId(w.id)));
- const mechanical=settings.guide==='mechanical';
+ const mechanical=settings.guide==='mechanical',underfloor=settings.guide==='underfloor';
  if(!Object.hasOwn(drawerGuides,settings.guide))throw Error('Schubkastenführung auswählen.');
- if(supports.some(p=>!p||mechanical&&p.size[0]<14))throw Error(mechanical?
+ if(supports.some(p=>!p||(mechanical||underfloor)&&p.size[0]<14))throw Error(mechanical||underfloor?
   'Der Auszug benötigt zwei tragende Seiten mit mindestens 14 mm Dicke.':'Die Holzführung benötigt zwei tragende Seiten.');
  const interiorRear=input.depth-result.parameters.interiorDepth;
- const usableDepth=mountingY-Math.max(interiorRear,...supports.map(p=>p.origin[1]));
- const hardware=mechanical?runners.find(r=>usableDepth+1e-6>=r.minimumDepth):null;
+ const tandemFront=Math.min(input.depth,mountingY);
+ const usableDepth=(underfloor?tandemFront:mountingY)-Math.max(interiorRear,...supports.map(p=>p.origin[1]));
+ const hardware=underfloor?tandemRunner(usableDepth):mechanical?runners.find(r=>usableDepth+1e-6>=r.minimumDepth):null;
  if(mechanical&&!hardware)throw Error('Die nutzbare Einbautiefe reicht nicht. Für den KA 5632 mit 350 mm Schubkastenlänge sind mindestens 354 mm erforderlich.');
  const requestedGuide=settings.guide;
  const nominalBottom=Math.max(z0+4,split+4),faceTop=rabbet?inner[3]:z1;
@@ -75,32 +78,35 @@ export function cabinetDrawer(input,result,zone=drawerFrontZone(input)){
   boxBottom:nominalBottom,boxTop:faceTop
  }):null;
  const fallback=requestedGuide==='classic'&&!boards;
- const guide=hardware?{...hardware,kind:'mechanical',below:0,above:0}:
+ const guide=underfloor?hardware:hardware?{...hardware,kind:'mechanical',below:0,above:0}:
   fallback?woodGuideLayout({...settings,guide:'suspended'},usableDepth):wood;
  const t=16,bottomThickness=8,rebate=5;
- const boxBottom=boards?boards.lower.max[2]+guide.below:nominalBottom;
+ const boxBottom=boards?boards.lower.max[2]+guide.below:nominalBottom+(underfloor?guide.below:0);
  const boxTop=boards?boards.upper.origin[2]-guide.above:boxBottom+requestedHeight;
  const height=boxTop-boxBottom;
- const maxTop=boards?faceTop:Math.min(opening.z1-3,faceTop);
+ const maxTop=boards?faceTop:Math.min(opening.z1-(underfloor?guide.above:3),faceTop);
  if(!Number.isFinite(height)||height<guide.height||boxTop>maxTop)
   throw Error('Die Schubkastenhöhe muss zwischen '+guide.height+' mm und der freien Höhe hinter dem Frontdoppel liegen.');
  const boxLeft=opening.x0+guide.clearance,boxRight=opening.x1-guide.clearance;
  const width=boxRight-boxLeft;
  if(width<2*t+10)throw Error('Die Öffnung ist zu schmal für Schubkasten und Führungen.');
- if(hardware&&width>hardware.recommendedWidth)throw Error('Hettich empfiehlt höchstens 550 mm Schubkastenbreite. Bitte eine schmalere Öffnung mit seitlichen Auflagen wählen.');
+ if(underfloor&&width-2*t<66)throw Error('Die lichte Schubkastenweite reicht für die beiden 33-mm-Aussparungen der TANDEM-Führung nicht aus.');
+ if(mechanical&&width>hardware.recommendedWidth)throw Error('Hettich empfiehlt höchstens 550 mm Schubkastenbreite. Bitte eine schmalere Öffnung mit seitlichen Auflagen wählen.');
  const depth=guide.length;
  if(depth<2*t+10)throw Error('Die nutzbare Einbautiefe reicht für Vorderstück, Hinterstück und Schubkastenboden nicht aus.');
  const back=mountingY-depth;
- const railFront=hardware?mountingY-hardware.frontInset:boards?.front??Math.min(mountingY,input.depth)-8;
- const railBack=hardware?railFront-depth:boards?.back??back;
+ const railFront=underfloor?tandemFront:hardware?mountingY-hardware.frontInset:boards?.front??Math.min(mountingY,input.depth)-8;
+ const railBack=underfloor?railFront-hardware.nominal:hardware?railFront-depth:boards?.back??back;
  const railZ=hardware?boxBottom+hardware.height/2:null;
- const railLow=boxBottom-guide.below,railHigh=hardware?boxBottom+hardware.height:boxTop+guide.above;
+ const railLow=boxBottom-guide.below,railHigh=underfloor?boxBottom+guide.insetBottom:hardware?boxBottom+hardware.height:boxTop+guide.above;
  if(supports.some(p=>p.max[1]<railFront-1e-6||p.origin[1]>railBack+1e-6||p.origin[2]>railLow||p.max[2]<railHigh))
   throw Error('Die tragenden Seiten decken den Montagebereich der Führung nicht ab.');
  const woodParts=hardware?[]:woodGuideParts(guide,{opening,boxBottom,boxTop,back:railBack,front:railFront});
  const frontBbox=rabbet?inner:outer,insideFront=Math.min(input.depth,mountingY);
  const obstruction=result.parts.find(p=>
-  (hardware&&overlaps(p,[opening.x0,railBack,railLow],[opening.x1,railFront,railHigh]))||
+  (mechanical&&overlaps(p,[opening.x0,railBack,railLow],[opening.x1,railFront,railHigh]))||
+  (underfloor&&[opening.x0,opening.x1-guide.railWidth].some(x=>
+   overlaps(p,[x,railBack,railLow],[x+guide.railWidth,railFront,railHigh])))||
   overlaps(p,[boxLeft,back,boxBottom],[boxRight,mountingY,boxTop])||
   overlaps(p,[frontBbox[0],insideFront,frontBbox[2]],[frontBbox[1],input.depth,frontBbox[3]])||
   woodParts.some(rail=>overlaps(p,rail.origin,rail.origin.map((v,i)=>v+rail.size[i]))));
@@ -111,6 +117,7 @@ export function cabinetDrawer(input,result,zone=drawerFrontZone(input)){
  if(rabbet)frontLayers.unshift(range(0,lipOffset,[quad(inner[0]-x0,inner[2]-z0,inner[1]-x0,inner[3]-z0)]));
  const front=timber('face','Frontdoppel · '+doorLayouts[layout],[x0,mountingY,z0],[x1-x0,thickness,z1-z0],input.material,
   {axis:'Y',uvAxes:['X','Z'],layers:frontLayers},[192,154,106]);
+ const bottomInset=underfloor?guide.insetBottom:0;
  const walls=[
   ['left','Schubkastenseite links',boxLeft,back,t,depth,'x',rebate],
   ['right','Schubkastenseite rechts',boxRight-t,back,t,depth,'x',0],
@@ -119,6 +126,16 @@ export function cabinetDrawer(input,result,zone=drawerFrontZone(input)){
  ].map(([id,name,x,y,width,length,axis,offset])=>{
   const reduced=axis==='x'?quad(offset,0,offset+width-rebate,length):quad(0,offset,width,offset+length-rebate);
   const full=quad(0,0,width,length);
+  if(underfloor){
+   // The underside of the raised floor is the mounting datum. Keep the rear corners clear for the runners.
+   const notch=Math.min(33,width/2);
+   const lower= id==='back'&&width>2*notch?[range(0,bottomInset,[quad(notch,0,width-notch,length)])]:
+    id==='front'||id==='back'?[]:[range(0,bottomInset,[full])];
+   const startZ=id==='front'?bottomInset:0;
+   const layers=[...lower,range(bottomInset,bottomInset+bottomThickness,[reduced]),range(bottomInset+bottomThickness,height,[full])]
+    .map(l=>({...l,low:l.low-startZ,high:l.high-startZ}));
+   return timber(id,name,[x,y,boxBottom+startZ],[width,length,height-startZ],material,{axis:'Z',uvAxes:['X','Y'],layers});
+  }
   const layers=[range(0,bottomThickness,[reduced])];
   if(guide.groove&&axis==='x'){
    const groove=guide.groove,remaining=width-groove.depth;
@@ -129,18 +146,19 @@ export function cabinetDrawer(input,result,zone=drawerFrontZone(input)){
   }else layers.push(range(bottomThickness,height,[full]));
   return timber(id,name,[x,y,boxBottom],[width,length,height],material,{axis:'Z',uvAxes:['X','Y'],layers});
  });
- const panel=timber('bottom','Schubkastenboden',[boxLeft+t-rebate,back+t-rebate,boxBottom],
+ const panel=timber('bottom','Schubkastenboden',[boxLeft+t-rebate,back+t-rebate,boxBottom+bottomInset],
   [w-2*(t-rebate),depth-2*(t-rebate),bottomThickness],material);
- const rails=hardware?[opening.x0,boxRight].map((x,i)=>timber('rail-'+i,'KA 5632 · Bauraum',[x,railBack,boxBottom],
+ const rails=underfloor?[opening.x0,opening.x1-guide.railWidth].map((x,i)=>timber('rail-'+i,'TANDEM 560H · Bauraum',[x,railBack,railLow],
+  [guide.railWidth,guide.nominal,boxBottom-railLow],'Stahl',null,[150,151,154])):hardware?[opening.x0,boxRight].map((x,i)=>timber('rail-'+i,'KA 5632 · Bauraum',[x,railBack,boxBottom],
   [hardware.clearance,hardware.length,hardware.height],'Stahl',null,[150,151,154])):
   woodParts.map(p=>timber(p.id,p.name,p.origin,p.size,p.material,null,[176,135,90]));
  const frontCut={name:front.name,dimensions:dimensions([x1-x0,z1-z0,thickness]),material:input.material,order:'B × H × D'};
  const cutlist=[frontCut,...[...walls,panel].map((part,i)=>({name:part.name,
-  dimensions:dimensions(i<2?[part.size[1],height,t]:i===4?part.size:[part.size[0],height,t]),
+  dimensions:dimensions(i<2?[part.size[1],height,t]:i===4?part.size:[part.size[0],part.size[2],t]),
   material,order:i===4?'B × T × D':'L × H × D'}))];
  for(const part of woodParts)cutlist.push({name:part.name,dimensions:dimensions([part.size[1],part.size[0],part.size[2]]),material:part.material,order:'L × B × H'});
  return {settings,opening,split,outer,inner,yFront,yBack,mountingY,boxBottom,boxTop,boxLeft,boxRight,
-  railZ,usableDepth,hardware,guide,boards,fallback,woodParts,width:dimensions([w])[0],depth,height,rebate,bottomThickness,
-  caseHoles:hardware?dimensions(hardware.caseHoles.map(x=>input.depth-mountingY+x)):null,
-  axisFromTop:hardware?dimensions([input.height-railZ])[0]:null,frontCut,cutlist,parts:[front,...walls,panel,...rails]};
+  railZ,usableDepth,hardware,guide,boards,fallback,woodParts,width:dimensions([w])[0],depth,height,rebate,bottomThickness,bottomInset,
+  caseHoles:mechanical?dimensions(hardware.caseHoles.map(x=>input.depth-mountingY+x)):null,
+  axisFromTop:mechanical?dimensions([input.height-railZ])[0]:null,frontCut,cutlist,parts:[front,...walls,panel,...rails]};
 }

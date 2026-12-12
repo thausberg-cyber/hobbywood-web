@@ -1,5 +1,6 @@
 export const drawerGuides=Object.freeze({
  mechanical:'Hettich KA 5632 · seitlicher Vollauszug',
+ underfloor:'Unterflurführung · Blum TANDEM 560H',
  classic:'Klassische Holzführung · Lauf-, Kipp- und Streifleisten',
  suspended:'Seitlich am Korpus aufgehängte Holzführung'
 });

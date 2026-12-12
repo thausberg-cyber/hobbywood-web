@@ -36,8 +36,8 @@ function drawerAssembly(drawer,title,handle){
  body+=text(143,123,'Frontdoppel · '+frontCut.dimensions.map(de).join(' × ')+' mm (B × H × D)')
   +text(143,131,'Schubkasten · '+[width,depth,height].map(de).join(' × ')+' mm (B × T × H)')
   +text(143,139,(hardware?'Seitliche Einbauluft · ':'Abstand zur Korpusseite · ')+de(guide.clearance)+' mm je Seite')
-  +text(143,147,hardware?'Führung · '+hardware.length+' mm · Hettich Art. '+hardware.id:guide.name)
-  +text(143,155,'Boden · '+drawer.bottomThickness+' mm · unten bündig eingefälzt')
+  +text(143,147,hardware?'Führung · '+(hardware.nominal??hardware.length)+' mm · Art. '+hardware.id:guide.name)
+  +text(143,155,'Boden · '+drawer.bottomThickness+' mm · '+(drawer.bottomInset?de(drawer.bottomInset)+' mm zurückgesetzt':'unten bündig eingefälzt'))
   +text(143,163,'Bodenfalz · '+drawer.rebate+' × '+drawer.bottomThickness+' mm (B × H)')
   +(settings.layout==='rabbet'?text(143,171,'Frontdoppel · Falztiefe '+de(settings.rabbetDepth)+' mm'): '');
  return page(title,'Schubkasten mit Frontdoppel · M 1:'+denominator,body,
@@ -158,6 +158,34 @@ function woodGuideSection(drawer,title){
   text(12,196,'Planungsentwurf · Maße in mm · Befestigung der Leisten vor Fertigung festlegen.'));
 }
 
+function tandemSheet(drawer,title){
+ const h=drawer.hardware;
+ const y=65,x=40,side=16,floor=drawer.bottomThickness;
+ const section=box(x-19,y-22,19,80)+box(x+5,y-20,side,50)
+  +box(x+side+5-drawer.rebate,y+30-h.insetBottom-floor,54,floor)
+  +box(x,y+30,h.railWidth,h.below,'metal')
+  +dim(x,x+5,y+54,y+31,'5')
+  +vdim(x+39,y+30-h.insetBottom,y+30,x+side+5,de(h.insetBottom));
+ const info=text(13,36,'Querschnitt links · rechte Seite spiegelgleich · schematisch')
+  +section+text(16,54,'Korpusseite')+text(46,49,'Schubkastenseite')
+  +text(88,y+12,'Boden')+text(88,y+36,'Verdeckte Führung')
+  +text(124,48,'Maße nach Blum · 560H mit Kupplung')
+  +text(124,57,'Nennlänge '+h.nominal+' mm · Schubkastenlänge '+drawer.depth+' mm')
+  +text(124,66,'Lichte Schubkastenweite '+de(drawer.width-32)+' mm · lichte Korpusweite minus 42 mm')
+  +text(124,75,'Schubkastenseiten 16 mm · Bodenunterseite '+h.insetBottom+' mm über Seitenunterkante')
+  +text(124,84,'Einbautiefe ab Montageebene mindestens '+h.minimumDepth+' mm')
+  +text(124,93,'1 Satz Führungen · Art. '+h.id)
+  +text(124,102,'Kupplung '+h.coupling+' · links und rechts')
+  +text(124,118,'Bearbeitung und Befestigung')
+  +text(124,128,'Hinterstück für die Führungen ausnehmen. Hakenbohrungen Ø 6 × 10 mm.')
+  +text(124,137,'Position der Haken und Kupplungen nach Blum · Bohrlehre T65.1000.02.')
+  +text(124,146,'Schienenbefestigung nach Herstellerzeichnung für die gewählte Nennlänge.')
+  +text(124,158,'Herstellerplanung · publications.blum.com/2026/catalogue/de/447/')
+  +text(124,167,'Schienenbefestigung · publications.blum.com/2026/catalogue/de/476/');
+ return page(title,'Unterflurführung · '+h.name+' · Einbau und Bearbeitung',info,
+  text(12,196,'Planungsentwurf · Montage- und Bohrmaße für den Beschlag siehe Blum-Planung.'));
+}
+
 export function cabinetDrawerPages(drawer,title,handle){
- return [drawerAssembly(drawer,title,handle),drawer.hardware?drawerBores(drawer,title):woodGuideSection(drawer,title)];
+ return [drawerAssembly(drawer,title,handle),drawer.guide.kind==='underfloor'?tandemSheet(drawer,title):drawer.hardware?drawerBores(drawer,title):woodGuideSection(drawer,title)];
 }
