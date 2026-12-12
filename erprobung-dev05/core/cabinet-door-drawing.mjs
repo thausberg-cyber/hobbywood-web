@@ -53,7 +53,7 @@ function page(title,caption,body,footer){
  ${body}${line(6,188,291,188,'dim')}${footer}</svg>`;
 }
 
-function mountedDoorDrills(input,door){
+export function mountedDoorDrills(input,door){
  const b=door.bores;
  if(b.issue)return [];
  const right=door.settings.hingeSide==='right',sign=right?-1:1;

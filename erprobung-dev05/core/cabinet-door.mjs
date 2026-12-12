@@ -73,12 +73,13 @@ export function cabinetFrontProfile(input,opening,settings,{outsideBottom,inside
  return {inner,outer,yBack,yFront:yBack+thickness-(rabbet?rabbetDepth:0)};
 }
 
-export function cabinetDoor(input,result,drawerZone=null){
+export function cabinetDoor(input,result,drawerZone=null,segment=null){
  if(!input.door)return null;
  const settings={...doorDefaults,...input.door};
+ if(segment)settings.hingeSide=segment.hingeSide;
  const {layout,hingeSide,thickness,gap,rabbetReveal,rabbetDepth}=settings;
  if(!Object.hasOwn(doorLayouts,layout)||!['left','right'].includes(hingeSide))throw Error('Einbaulage oder Türanschlag ist ungültig.');
- const opening=drawerZone?{...drawerZone.opening,z1:drawerZone.split,upperDatum:'Frontteilung'}:doorOpenings(input).find(o=>o.id===settings.opening);
+ const opening=segment?.opening??(drawerZone?{...drawerZone.opening,z1:drawerZone.split,upperDatum:'Frontteilung'}:doorOpenings(input).find(o=>o.id===settings.opening));
  if(!opening)throw Error('Die gewählte Türöffnung gibt es nicht mehr. Bitte die Öffnung unter „Anbauteile“ neu wählen.');
  const inset=layout==='inset',rabbet=layout==='rabbet';
  const hingeBoundary=hingeSide==='left'?opening.left:opening.right;
@@ -90,10 +91,10 @@ export function cabinetDoor(input,result,drawerZone=null){
  if(numeric.some(n=>!Number.isFinite(n)||n<=0))throw Error('Türdicke, Fugen und Falzmaße müssen größer als 0 mm sein.');
  if(thickness<=hinge.cupDepth&&!hinge.falzBlum)throw Error('Die Tür ist zu dünn für die Topfbohrung dieses Bands.');
  if(rabbet&&rabbetDepth>=thickness)throw Error('Die Falztiefe muss kleiner als die Türdicke sein.');
- const head=drawerZone?{outsideTop:drawerZone.split-drawerZone.gap,insideTop:drawerZone.split-gap/2}:{};
+ const head=segment?.bounds??(drawerZone?{outsideTop:drawerZone.split-drawerZone.gap,insideTop:drawerZone.split-gap/2}:{});
  const {outer,inner,yBack,yFront}=cabinetFrontProfile(input,opening,settings,head);
  if(outer[1]<=outer[0]||outer[3]<=outer[2])throw Error('Die Fugen lassen keine gültige Türfläche übrig.');
- if(!inset&&(outer[0]>=opening.x0||outer[1]<=opening.x1||outer[2]>=opening.z0||(!drawerZone&&outer[3]<=opening.z1)))
+ if(!inset&&(outer[0]>=opening.x0||outer[1]<=opening.x1||(!segment?.lowerVirtual&&outer[2]>=opening.z0)||(!drawerZone&&!segment?.upperVirtual&&outer[3]<=opening.z1)))
   throw Error('Die Frontfugen sind zu groß. Die Tür muss die Öffnung an allen vier Kanten überdecken.');
  if(rabbet&&(inner[1]<=inner[0]||inner[3]<=inner[2]))throw Error('Die Falzluft lässt keinen gültigen Falzkern übrig.');
  const [x0,x1,z0,z1]=outer;
@@ -106,13 +107,63 @@ export function cabinetDoor(input,result,drawerZone=null){
  const cells=([left,right,bottom,top])=>[[left,bottom],[right,bottom],[right,top],[left,top]];
  const layers=[{low:yBack,high:yFront,cells:[cells(outer)]}];
  if(tongue)layers.unshift({low:tongue[1],high:yBack,cells:[cells(inner)]});
- const name='Drehtür · '+doorLayouts[layout];
- const part={id:'cabinet-door',name,origin:[0,0,0],previewColor:[192,154,106],solid:{axis:'Y',uvAxes:['X','Z'],layers}};
+ const name='Drehtür'+(segment?' '+segment.number:'')+' · '+doorLayouts[layout];
+ const part={id:segment?'cabinet-door-'+segment.number:'cabinet-door',name,origin:[0,0,0],previewColor:[192,154,106],solid:{axis:'Y',uvAxes:['X','Z'],layers}};
  const warnings=[];
  if(rabbet&&rabbetChoice==='salice'&&(thickness<12||thickness>20))warnings.push('Salice gibt diese gedämpfte Ausführung für leichte Holztüren von 12 bis 20 mm an.');
  if(rabbet&&rabbetChoice==='salice'&&(hingeSide==='left'?inner[0]-x0:x1-inner[1])>=18)warnings.push('Der Falz am Band ist breiter als der verfügbare Topfabstand. Falz und Bohrbild nach Salice-Einbaubeispiel abstimmen.');
  if(!rabbet&&(thickness<16||thickness>26))warnings.push('Die Dicke liegt außerhalb der regulären Blum-Mindestfugentabelle; Anschlagversuch und Herstellerplanung prüfen.');
- const door={name,settings,opening,hinge,part,outer,inner,tongue,yBack,yFront,warnings,
+ const door={name,number:segment?.number,settings,opening,hinge,part,outer,inner,tongue,yBack,yFront,warnings,
   width:round(x1-x0),height:round(z1-z0),thickness,material:input.material,hand:hingeSide==='left'?'DIN links':'DIN rechts'};
  return {...door,bores:cabinetDoorBores(door,result,input)};
+}
+
+
+export const doorStackLimit=8;
+
+export function cabinetDoors(input,result,drawerZone=null){
+ if(!input.door)return [];
+ const settings={...doorDefaults,...input.door};
+ const count=settings.count??1;
+ if(!Number.isInteger(count)||count<1||count>doorStackLimit)throw Error('Eine bis '+doorStackLimit+' Drehtüren übereinander wählen.');
+ if(count===1)return [cabinetDoor(input,result,drawerZone)];
+ const opening=drawerZone?.opening??doorOpenings(input).find(o=>o.id===settings.opening);
+ if(!opening)throw Error('Die gewählte Türöffnung gibt es nicht mehr.');
+ const bottom=opening.z0,top=drawerZone?.split??opening.z1;
+ const frontGap=settings.layout==='rabbet'?settings.rabbetReveal:settings.gap;
+ const boards=(input.interior?.shelves??[]).filter(shelf=>
+  shelf.kind==='fixed'&&shelf.left===opening.left.id&&shelf.right===opening.right.id
+ ).map(shelf=>result.parts.find(part=>part.id==='interior-'+shelf.id))
+  .filter(part=>part&&part.origin[2]>bottom&&part.max[2]<top)
+  .sort((a,b)=>a.origin[2]-b.origin[2]);
+ const outerBottom=settings.layout==='inset'?bottom+settings.gap:frontGap;
+ const outerTop=drawerZone?top-(settings.layout==='inset'?settings.gap/2:drawerZone.gap):
+  settings.layout==='inset'?top-settings.gap:input.height-frontGap;
+ const divisions=Array.from({length:count-1},(_,i)=>{
+  const board=boards.length===count-1?boards[i]:null;
+  const center=board?(board.origin[2]+board.max[2])/2:outerBottom+(outerTop-outerBottom+frontGap)*(i+1)/count-frontGap/2;
+  return {center,board};
+ });
+ const make=(trialKeys=[])=>Array.from({length:count},(_,i)=>{
+  const lower=divisions[i-1],upper=divisions[i];
+  const z0=lower?.board?.max[2]??lower?.center??bottom;
+  const z1=upper?.board?.origin[2]??upper?.center??top;
+  const fixedLower=lower?.board&&Math.abs(lower.board.max[1]-input.depth)<.001;
+  const fixedUpper=upper?.board&&Math.abs(upper.board.max[1]-input.depth)<.001;
+  const useBoard=settings.layout==='rabbet'||settings.layout==='inset';
+  const bounds={
+   outsideBottom:lower?lower.center+frontGap/2:undefined,
+   outsideTop:upper?upper.center-frontGap/2:drawerZone?top-drawerZone.gap:undefined,
+   insideBottom:lower?(fixedLower&&useBoard?z0+settings.gap:lower.center+settings.gap/2):undefined,
+   insideTop:upper?(fixedUpper&&useBoard?z1-settings.gap:upper.center-settings.gap/2):drawerZone?top-settings.gap/2:undefined
+  };
+  return cabinetDoor({...input,door:{...input.door,blumCheck:trialKeys[i]}},result,drawerZone,{
+   number:i+1,hingeSide:settings.hingeSides?.[i]??settings.hingeSide,
+   opening:{...opening,z0,z1,upperDatum:upper&&!upper.board||!upper&&drawerZone?'Frontteilung':undefined},
+   bounds,lowerVirtual:lower&&!lower.board,upperVirtual:upper&&!upper.board
+  });
+ });
+ const doors=make();
+ const checks=doors.map(door=>door.bores.trialKey);
+ return checks.every(Boolean)&&settings.blumCheck===JSON.stringify(checks)?make(checks):doors;
 }

@@ -45,7 +45,8 @@ function gripParts(key,front,holes,vertical){
 }
 
 export function cabinetHandles(input,door,drawer){
- const targets=[['door',door,'Drehtür'],['drawer',drawer,'Frontdoppel']];
+ const doors=Array.isArray(door)?door:door?[door]:[];
+ const targets=[...doors.map(leaf=>['door',leaf,leaf.number?'Drehtür '+leaf.number:'Drehtür']),['drawer',drawer,'Frontdoppel']];
  const handles=[];
  for(const [key,front,name] of targets){
   const settings=handleSettings(input.handles,key,front);
@@ -68,7 +69,7 @@ export function cabinetHandles(input,door,drawer){
     x-radius<=safe[0]||x+radius>=safe[1]||z-radius<=safe[2]||z+radius>=safe[3]))
    throw Error('Die Griffbohrungen passen bei „'+name+'“ nicht auf die durchgehend dicke Frontfläche.');
   handles.push({key,name,type,label:handleTypes[type],diameter,spacing,holes,vertical,fromRight,front,
-   parts:gripParts(key,front,holes,vertical)});
+   parts:gripParts(front.number?key+'-'+front.number:key,front,holes,vertical)});
  }
  return handles;
 }

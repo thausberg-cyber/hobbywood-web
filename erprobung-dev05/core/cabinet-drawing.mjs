@@ -1,6 +1,6 @@
 import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
 import {sockelPages} from './panel-plinth.mjs?v=linienregeln';
-import {cabinetDoorSheet} from './cabinet-door-drawing.mjs?v=arbeitsplatte';
+import {cabinetDoorSheet,mountedDoorDrills} from './cabinet-door-drawing.mjs?v=hochschrank';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
 import {technicalLineStyles} from './drawing-lines.mjs';
@@ -12,7 +12,7 @@ const rect=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;
 const text=(x,y,value)=>`<text x="${x}" y="${y}">${escape(value)}</text>`;
 
 export function cabinetDrawingPages(input,result,title,plinth=null){
- const page=result.door?cabinetDoorSheet(input,result.door,title,plinth,result):openCabinetSheet(input,result,title,plinth);
+ const page=result.door&&(result.doors?.length??1)===1?cabinetDoorSheet(input,result.door,title,plinth,result):openCabinetSheet(input,result,title,plinth);
  return plinth?[page,...sockelPages(plinth.model,{title:title+' · Plattensockel',status:'Planungsentwurf',compact:true})]:[page];
 }
 
@@ -21,20 +21,22 @@ function openCabinetSheet(input,result,title,plinth){
  const totalHeight=(plinth?.totalHeight??height)+(worktop?.thickness??0);
  const left=worktop?.part.origin[0]??0,rear=worktop?.part.origin[1]??0;
  const handles=result.handles??[];
- const frontDepth=Math.max(depth,worktop?.part.max[1]??0,result.drawer?.yFront??0,...handles.flatMap(h=>h.parts.map(p=>p.max[1])));
+ const doors=result.doors??[];
+ const frontDepth=Math.max(depth,...doors.map(door=>door.yFront),worktop?.part.max[1]??0,result.drawer?.yFront??0,...handles.flatMap(h=>h.parts.map(p=>p.max[1])));
  const {denominator,scale:s,front,side,top,bottom,planX,planTop,planBottom,notes}=cabinetSheetLayout(worktop?.width??width,totalHeight,frontDepth-rear);
  const offset=plinth?.origin[2]??0, Z=v=>bottom+(offset+v)*s;
  const base=Z(0),caseTop=Z(-height),caseX=front-left*s;
  const drawer=result.drawer;
- const project=cabinetProjection(result.parts,handleDrills(handles));
+ const project=cabinetProjection(result.parts,[...doors.flatMap(door=>mountedDoorDrills(input,door)),...handleDrills(handles)]);
  const horizontal=(x,w,y,edge)=>`<g class="dim">${line(x,edge,x,y+2)}${line(x+w*s,edge,x+w*s,y+2)}${line(x,y,x+w*s,y)}<text x="${x+w*s/2}" y="${y-1.6}" text-anchor="middle">${de(w)}</text></g>`;
  const vertical=`<g class="dim">${line(front-12,caseTop,caseX-2,caseTop)}${line(front-12,base,caseX-2,base)}${line(front-10,caseTop,front-10,base)}<text transform="translate(${front-12},${(caseTop+base)/2}) rotate(-90)" text-anchor="middle">${de(height)}</text></g>`;
  return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
  <style>text{font:4px Arial;fill:#222}rect,line{stroke:#222;stroke-width:.35;fill:none}.dim line{stroke-width:.25}${technicalLineStyles}</style>
  ${rect(6,6,285,198)}
- ${text(12,15,title)}${text(12,23,'Korpus'+(drawer?' mit Schubkasten':'')+(plinth?(drawer?' und Plattensockel':' mit Plattensockel'):'')+' · Gesamtzeichnung')}
- ${text(front,top-5,drawer?'Vorderansicht':'Vorderansicht · offener Korpus')}${text(side,top-5,'Seitenansicht von links')}${text(planX,planTop-3,'Draufsicht')}
+ ${text(12,15,title)}${text(12,23,'Korpus'+(doors.length>1?' mit '+doors.length+' Drehtüren übereinander':'')+(drawer?' mit Schubkasten':'')+(plinth?(drawer?' und Plattensockel':' mit Plattensockel'):'')+' · Gesamtzeichnung')}
+ ${text(front,top-5,drawer||doors.length?'Vorderansicht':'Vorderansicht · offener Korpus')}${text(side,top-5,'Seitenansicht von links')}${text(planX,planTop-3,'Draufsicht')}
  ${project('front',(x,z)=>[caseX+x*s,Z(z)])}
+ ${doors.map(door=>text(caseX+(door.outer[0]+door.outer[1])*s/2-2,Z(-(door.outer[2]+door.outer[3])/2)+1.4,'T'+door.number)).join('')}
  ${project('left',(y,z)=>[side+(frontDepth+y)*s,Z(z)])}
  ${project('top',(x,y)=>[planX+(x-left)*s,planTop+(frontDepth+y)*s])}
  ${horizontal(planX-left*s,width,planBottom+7,planBottom)}${horizontal(side+(frontDepth-depth)*s,depth,bottom+7,base)}${vertical}
