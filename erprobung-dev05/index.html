@@ -1652,6 +1652,7 @@ function boardInsetEdge(o,e,offsets){
  return hi>lo+1e-6?{p:{x:p.x+lo*e.u.x,y:p.y+lo*e.u.y},q:{x:p.x+hi*e.u.x,y:p.y+hi*e.u.y}}:null;
 }
 
+const BOARD_JUICE_OFFSET={min:10,max:25};
 function boardJuiceGroove(c,outline=boardOutline(c.base),holes=[]){
  const grooves=c.operations.filter(op=>op.type==='juice_groove');
  const result={groove:null,errors:[],questions:[]};
@@ -1663,7 +1664,7 @@ function boardJuiceGroove(c,outline=boardOutline(c.base),holes=[]){
   if(value==null)result.questions.push({id:id+'-'+key,text:'Saftnut: '+label+' festlegen.'});
   else if(!(value>0))result.errors.push('Saftnut: '+label+' muss größer als null sein.');
  }
- if(offset!=null&&(offset<15||offset>20))result.errors.push('Saftnut: Kante-zu-Kante-Abstand zwischen 15 und 20 mm wählen.');
+ if(offset!=null&&(offset<BOARD_JUICE_OFFSET.min||offset>BOARD_JUICE_OFFSET.max))result.errors.push('Saftnut: Kante-zu-Kante-Abstand zwischen '+BOARD_JUICE_OFFSET.min+' und '+BOARD_JUICE_OFFSET.max+' mm wählen.');
  if(depth>0&&radius>0&&depth>=radius)result.errors.push('Saftnut: Die Tiefe muss kleiner als der Fräserradius sein.');
  if(T>0&&depth>=T)result.errors.push('Saftnut: Die Tiefe muss kleiner als die Brettdicke sein.');
  if(result.errors.length||result.questions.length||!outline.ready||!(T>0))return result;
@@ -4947,7 +4948,7 @@ function cOperationHtml(op,c){
   const g=boardJuiceGroove(c).groove;
   return '<section class="card"><h4>Saftnut · Oberseite</h4><div class="wdFields">'+
    f('offset','Brettkante bis Nutkante (mm)')+f('value','Radius des Halbrundfräsers (mm)')+f('depth','Frästiefe (mm)')+
-   '</div><p class="hint">Umlaufend mit der Handoberfräse. Abstand 15–20 mm. Die Frästiefe liegt unter dem Fräserradius.'+
+   '</div><p class="hint">Umlaufend mit der Handoberfräse. Abstand '+BOARD_JUICE_OFFSET.min+'–'+BOARD_JUICE_OFFSET.max+' mm. Die Frästiefe liegt unter dem Fräserradius.'+
    (g?' Nutöffnung '+drawingFormat(2*g.half)+' mm · Fräserachse '+drawingFormat(g.axis)+' mm ab Brettkante.':'')+
    '</p><button class="ghost" data-c-remove-operation="'+op.id+'">Bearbeitung entfernen</button></section>';
  }
