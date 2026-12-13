@@ -1,6 +1,6 @@
 import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
 import {sockelPages} from './panel-plinth.mjs?v=linienregeln';
-import {cabinetDoorSheet,mountedDoorDrills} from './cabinet-door-drawing.mjs?v=hochschrank';
+import {cabinetDoorSheet,mountedDoorDrills} from './cabinet-door-drawing.mjs?v=layout-standard';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
 import {technicalLineStyles} from './drawing-lines.mjs';

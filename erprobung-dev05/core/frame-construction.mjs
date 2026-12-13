@@ -619,9 +619,9 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
  }
  if(!physicalEdges&&d.profile){const depth=d.profile.depth*s;a+=rect(x+v-depth,y+b-depth,w-2*v+2*depth,h-2*b+2*depth,'hidden');}
  a+=dh(x,x+w,y-9,y,f(W))+dv(y,y+h,x-9,x,f(H));
- if(feet)a+=dv(lowerY,y+h,x+v+5,x+v,f(p.bottomClearance));
- if(head)a+=dv(y,upperY,x+v+5,x+v,f(p.topRecess));
- if(v>=4)a+=dh(x,x+v,y-4,y,f(V));if(b>=4)a+=dv(upperY,upperY+b,x+v+5,x+v,f(B));
+ if(feet)a+=dv(lowerY,y+h,x-5,x,f(p.bottomClearance));
+ if(head)a+=dv(y,upperY,x-5,x,f(p.topRecess));
+ if(v>=4)a+=dh(x,x+v,y-4,y,f(V));if(b>=4)a+=dv(upperY,upperY+b,x-5,x,f(B));
  a+=text(x,y+h+5,'Vorderansicht · M 1:'+f(1/s),'tiny');
  const sideX=x+w+L.sideGap,belowY=y+h+L.topGap;
  a+=rect(sideX,y,t,h,'white')+rect(x,belowY,w,t,'white');

@@ -1,9 +1,10 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiterregal-blattanordnung';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiterregal-layoutpruefung';
+import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=zuschnitt-baugruppen';
 import {groupCuts} from './core/cut-list.mjs';
-import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=leiter-oberboden';
+import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=layout-standard';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -81,14 +82,24 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
  const drawing=el('details',{class:'card'},[el('summary',{text:'Werkzeichnung'})]);
  const drawingOutput=el('div'),drawingStatus=el('p',{class:'hint',role:'status'});
  const title=()=>name.value.trim()||'Neues Leiterregal';
- let downloading=false;
+ let downloading=false,checkedDrawing=null;
+ function checkedPages(){
+  const name=title();
+  if(checkedDrawing?.result===latest&&checkedDrawing.name===name)return checkedDrawing.pages;
+  const layout=createDrawingSheetLayout(document);
+  try{
+   const pages=ladderDrawingPages(latest,frames,name,layout);
+   checkedDrawing={result:latest,name,pages};
+   return pages;
+  }finally{layout.close();}
+ }
  const downloadDrawing=button('Werkzeichnung als PDF laden',async()=>{
   if(!latest||downloading)return;
   downloading=true;downloadDrawing.disabled=true;
   const filename=title();
   try{
    drawingStatus.textContent='PDF wird erstellt …';
-   await download(ladderDrawingPages(latest,frames,filename),filename);
+   await download(checkedPages(),filename);
    drawingStatus.textContent='';
   }catch(error){drawingStatus.textContent=error.message;}
   finally{downloading=false;downloadDrawing.disabled=!latest;}
@@ -104,7 +115,16 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    drawingOutput.append(el('p',{class:'hint',text:'Füge eine Leiter hinzu und prüfe die Eingaben.'}));
    return;
   }
-  for(const [index,page] of ladderDrawingPages(latest,frames,title()).entries()){
+  let pages;
+  try{
+   pages=checkedPages();
+   if(!downloading)drawingStatus.textContent='';
+  }catch(error){
+   drawingStatus.textContent=error.message;
+   downloadDrawing.disabled=true;
+   return;
+  }
+  for(const [index,page] of pages.entries()){
    const image=el('img',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(page),
     alt:'Werkzeichnung · Blatt '+(index+1),loading:'lazy',width:'1123',height:'794'});
    image.style.cssText='display:block;width:100%;height:auto;margin-top:12px;border:1px solid #d6d6d0;';

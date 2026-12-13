@@ -4,7 +4,7 @@ import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
 const escape=value=>String(value).replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]));
-const text=(x,y,value,anchor='start')=>`<text x="${x}" y="${y}" text-anchor="${anchor}">${escape(value)}</text>`;
+const text=(x,y,value,anchor='start',dimension=false)=>`<text ${dimension?'data-label-placement="dimension" ':''}x="${x}" y="${y}" text-anchor="${anchor}">${escape(value)}</text>`;
 const line=(x,y,a,b,kind='')=>`<line class="${kind}" x1="${x}" y1="${y}" x2="${a}" y2="${b}"/>`;
 const rect=(x,y,width,height,kind='')=>`<rect class="${kind}" x="${x}" y="${y}" width="${width}" height="${height}"/>`;
 const outline=(points,kind='')=>`<polygon class="${kind}" points="${points.map(p=>p.join(',')).join(' ')}"/>`;
@@ -15,11 +15,11 @@ const tick=(x,y)=>line(x-1,y+1,x+1,y-1,'dim');
 function dimH(a,b,y,refA,refB,label){
  const left=Math.min(a,b),right=Math.max(a,b);
  return line(a,refA,a,y+2,'dim')+line(b,refB,b,y+2,'dim')+line(left-1,y,right+1,y,'dim')
-  +tick(a,y)+tick(b,y)+text((a+b)/2,y-1.6,label,'middle');
+  +tick(a,y)+tick(b,y)+text((a+b)/2,y-1.6,label,'middle',true);
 }
 function dimV(a,b,x,refA,refB,label){
  return line(refA,a,x-2,a,'dim')+line(refB,b,x-2,b,'dim')+line(x,Math.min(a,b)-1,x,Math.max(a,b)+1,'dim')
-  +tick(x,a)+tick(x,b)+`<g transform="translate(${x-1.7},${(a+b)/2}) rotate(-90)">${text(0,0,label,'middle')}</g>`;
+  +tick(x,a)+tick(x,b)+`<g transform="translate(${x-1.7},${(a+b)/2}) rotate(-90)">${text(0,0,label,'middle',true)}</g>`;
 }
 const cutMark=(a,b,y,letter)=>line(a,y,b,y,'cut')
  +path(`M ${a-1.3},${y-3.5} L ${a},${y-1} L ${a+1.3},${y-3.5} M ${b-1.3},${y-3.5} L ${b},${y-1} L ${b+1.3},${y-3.5}`,'dim')
@@ -35,7 +35,7 @@ function datumDimension(datum,axis,x,refX,value,omittedAt=null){
  const labelY=gap?(omittedAt+axis)/2:(a+b)/2;
  return '<g class="datum-measure">'+line(refX,datum,x,datum,'dim')+line(refX,axis,x,axis,'dim')
   +measuring+tick(x,datum)+tick(x,axis)
-  +`<g transform="translate(${x-1.7},${labelY}) rotate(-90)">${text(0,0,de(value),'middle')}</g></g>`;
+  +`<g transform="translate(${x-1.7},${labelY}) rotate(-90)">${text(0,0,de(value),'middle',true)}</g></g>`;
 }
 
 export function cabinetInteriorParts(result){
@@ -295,7 +295,7 @@ export function cabinetDoorDrillSheets(input,door,title){
   +path(`M ${rowX-5} 49 h 4 l -1.5 -1.2 m 1.5 1.2 l -1.5 1.2 M ${rowX-5} 140 h 4 l -1.5 -1.2 m 1.5 1.2 l -1.5 1.2`,'dim')
   +dimH(rowX,frontEdge,38,44,44,de(b.plateLine))
   +dimV(68-16,68+16,boardX-4,rowX,rowX,'32')
-  +line(frontEdge,87,frontEdge-5,94,'dim')+text(frontEdge-7,95,'Vorderkante','end')
+  +line(frontEdge,87,frontEdge+2,89,'dim')+text(frontEdge+3,90,'Vorderkante')
   +text(156,29,'Grau: Montageplatte · Kreuze: Schraubpunkte')
   +plateDatum(68,b.openingPositions[0].fromUpper,true)
   +plateDatum(119,b.openingPositions.at(-1).fromLower,false);

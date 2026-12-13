@@ -1,0 +1,175 @@
+// SVG coordinates are in millimetres. Measure the actual browser glyphs so
+// the preview and the export use the same positions and font sizes.
+const clearance=.18;
+const drawingEdges='line,path,rect,circle,ellipse,polygon,polyline';
+const coordinates=/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi;
+
+function bounds(points){
+ const xs=points.map(point=>point.x),ys=points.map(point=>point.y);
+ return {left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)};
+}
+
+const expand=(box,amount)=>({
+ left:box.left-amount,right:box.right+amount,top:box.top-amount,bottom:box.bottom+amount
+});
+const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+const inside=(box,area)=>box.left>=area.left&&box.right<=area.right&&box.top>=area.top&&box.bottom<=area.bottom;
+const moved=(box,x,y)=>({left:box.left+x,right:box.right+x,top:box.top+y,bottom:box.bottom+y});
+const point=(matrix,x,y)=>({x:matrix.a*x+matrix.c*y+matrix.e,y:matrix.b*x+matrix.d*y+matrix.f});
+
+function corners({x,y,width,height},matrix){
+ return [[x,y],[x+width,y],[x+width,y+height],[x,y+height]].map(([u,v])=>point(matrix,u,v));
+}
+
+function edges(element,matrix){
+ const {localName:kind}=element;
+ const at=(x,y)=>point(matrix,x,y);
+ if(kind==='line')return [segment(at(element.x1.baseVal.value,element.y1.baseVal.value),
+  at(element.x2.baseVal.value,element.y2.baseVal.value))];
+ if(kind==='rect'){
+  const rim=corners(element.getBBox(),matrix);
+  return rim.map((a,i)=>segment(a,rim[(i+1)%rim.length]));
+ }
+ if(kind==='path'&&!/[^MLZ0-9eE+.,\s-]/.test(element.getAttribute('d'))){
+  const paths=element.getAttribute('d').match(/M[^M]*/g)??[];
+  return paths.flatMap(path=>{
+   const numbers=(path.match(coordinates)??[]).map(Number);
+   const pts=[];
+   for(let i=0;i<numbers.length-1;i+=2)pts.push(at(numbers[i],numbers[i+1]));
+   if(path.includes('Z')&&pts.length)pts.push(pts[0]);
+   return pts.slice(1).map((end,i)=>segment(pts[i],end));
+  });
+ }
+ if(typeof element.getTotalLength!=='function')return [];
+ const length=element.getTotalLength();
+ const count=Math.ceil(length/.75);
+ if(!count)return [];
+ const step=length/count,points=[];
+ for(let i=0;i<=count;i++)points.push(element.getPointAtLength(step*i));
+ return points.slice(1).flatMap((b,i)=>{
+  const a=points[i];
+  return Math.hypot(b.x-a.x,b.y-a.y)>step+.02?[]:[segment(at(a.x,a.y),at(b.x,b.y))];
+ });
+}
+
+function segment(a,b){
+ return {a,b,box:expand(bounds([a,b]),.26)};
+}
+
+function crosses({a,b,box},label){
+ if(!overlap(box,label))return false;
+ return segmentInterval(a,b,expand(label,.25))!==null;
+}
+
+function segmentInterval(a,b,{left,right,top,bottom}){
+ let from=0,to=1;
+ for(const [p,q,low,high] of [[a.x,b.x,left,right],[a.y,b.y,top,bottom]]){
+  const d=q-p;
+  if(Math.abs(d)<1e-8){
+   if(p<low||p>high)return null;
+  }else{
+   const first=(low-p)/d,last=(high-p)/d;
+   from=Math.max(from,Math.min(first,last));
+   to=Math.min(to,Math.max(first,last));
+   if(from>to)return null;
+  }
+ }
+ return [from,to];
+}
+
+function clippedEdges(element,toSheet,shadow){
+ const boundary=element.closest('[clip-path]');
+ const id=boundary?.getAttribute('clip-path').match(/^url\(#([^)]*)\)$/)?.[1];
+ const rect=id&&shadow.getElementById(id)?.firstElementChild;
+ const parts=edges(element,toSheet(element));
+ if(rect?.localName!=='rect')return parts;
+ const local={x:rect.x.baseVal.value,y:rect.y.baseVal.value,
+  width:rect.width.baseVal.value,height:rect.height.baseVal.value};
+ const clip=bounds(corners(local,toSheet(boundary)));
+ return parts.flatMap(({a,b})=>{
+  const interval=segmentInterval(a,b,clip);
+  const position=t=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+  return interval?[segment(position(interval[0]),position(interval[1]))]:[];
+ });
+}
+
+const offsets={
+ fixed:[[0,0]],
+ text:[[0,0],[0,-1.2],[0,1.2],[0,-2.5],[0,2.5],[0,4],[0,-4]],
+ dimension:[[0,0],[1.5,0],[-1.5,0],[0,-1.2],[0,-2.5],[3.5,0],[-3.5,0],[3.5,-1.2],[-3.5,-1.2],
+  [0,-4],[3.5,-2.5],[-3.5,-2.5],[6,0],[-6,0],[6,-2.5],[-6,-2.5],[3.5,-4],[-3.5,-4]],
+ marker:[[0,0],[0,-1.5],[0,1.5],[2,0],[-2,0],[0,-3],[3,-1.5],[-3,-1.5]],
+ part:[[0,0],[0,-1.5],[0,1.5],[2,0],[-2,0],[4,-1.5],[-4,-1.5],[6,-3],[-6,-3],
+  [9,-4],[-9,-4],[12,-5],[-12,-5],[14,0],[-14,0],[18,0],[-18,0],[20,-3],[-20,-3]]
+};
+
+function label(text,toSheet,page,strict){
+ const m=toSheet(text),rect=text.getBBox();
+ const type=text.dataset.labelPlacement||(text.classList.contains('heading')?'fixed':
+  text.closest('.dim,.measure,[data-connector-dimension]')?(strict?'marker':'dimension'):'text');
+ const area=text.closest('[data-label-area]')?.dataset.labelArea.split(' ').map(Number)??page;
+ // Keep the text box at normal font size. The ink does not cover the
+ // whole typographic ascender/descender box returned by getBBox().
+ const ink={...rect,x:rect.x,y:rect.y+rect.height*.12,width:rect.width,height:rect.height*.78};
+ return {text,m,type,area:{left:area[0],top:area[1],right:area[2],bottom:area[3]},
+  box:bounds(corners(ink,m))};
+}
+
+function place(label,placed,geometry){
+ const {m,type,area,box,text}=label;
+ for(const [u,v] of offsets[type]){
+  const x=m.a*u+m.c*v,y=m.b*u+m.d*v;
+  const candidate=moved(box,x,y),guard=expand(candidate,clearance);
+  if(!inside(guard,area)||placed.some(existing=>overlap(existing,guard))||
+   geometry.some(edge=>crosses(edge,candidate)))continue;
+  if(u||v)text.setAttribute('transform',((text.getAttribute('transform')??'')+` translate(${u} ${v})`).trim());
+
+  placed.push(guard);
+  return true;
+ }
+ return false;
+}
+
+export function createDrawingSheetLayout(document){
+ const host=document.createElement('div');
+ host.setAttribute('aria-hidden','true');
+ host.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none';
+ const shadow=host.attachShadow({mode:'closed'});
+ document.body.append(host);
+ return {
+  fit(svg){
+   this.problem='';
+   shadow.innerHTML=svg;
+   const drawing=shadow.firstElementChild, inverse=drawing.getScreenCTM().inverse();
+   const toSheet=element=>inverse.multiply(element.getScreenCTM());
+   const frame=drawing.viewBox.baseVal;
+   const page=[frame.x,frame.y,frame.x+frame.width,frame.y+frame.height];
+   const strict=Boolean(drawing.querySelector('[data-label-area]'));
+   const geometry=Array.from(drawing.querySelectorAll(drawingEdges))
+    .filter(element=>!element.closest('defs')&&document.defaultView.getComputedStyle(element).stroke!=='none').flatMap(element=>clippedEdges(element,toSheet,shadow));
+   const labels=Array.from(drawing.querySelectorAll('text'),element=>label(element,toSheet,page,strict));
+   const placed=[];
+   for(const type of ['fixed','text','dimension','marker','part']){
+    for(const entry of labels.filter(item=>item.type===type)){
+     if(!place(entry,placed,geometry)){
+      this.problem=entry.text.textContent;
+      return null;
+     }
+    }
+   }
+   return new XMLSerializer().serializeToString(drawing);
+  },
+  close(){host.remove();}
+ };
+}
+
+export function prepareDrawingPages(document,pages){
+ const layout=createDrawingSheetLayout(document);
+ try{
+  return pages.map((page,index)=>{
+   const fitted=layout.fit(page);
+   if(!fitted)throw Error('Das Zeichnungslayout auf Blatt '+(index+1)+' konnte bei „'+layout.problem+'“ nicht lesbar gesetzt werden.');
+   return fitted;
+  });
+ }finally{layout.close();}
+}

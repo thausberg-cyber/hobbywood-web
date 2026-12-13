@@ -3022,7 +3022,7 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
  if(truncated)body+=text(228,177,'Weitere Angaben siehe App.','small');
 
  if(m.geometryReady){
-  body+=dh(X(minX),X(maxX),Y(maxY),Y(maxY)-14,f(maxX-minX)+' gesamt');
+  if(W>b.length+.001)body+=dh(X(minX),X(maxX),Y(maxY),Y(maxY)-14,f(W)+' gesamt');
   const es=scale,Z=z=>frontTop+(z1-z)*es,SX=z=>sideX+(z-z0)*es;
   let front='<g data-view="front" data-scale="'+n(es)+'" data-origin-x="24" data-origin-y="'+n(frontTop)+'">'+text(24,frontTop-4,'VORDERANSICHT · M 1:'+denominator,'bold');
   let side='<g data-view="side" data-scale="'+n(es)+'" data-origin-x="'+n(sideX)+'" data-origin-y="58" data-projection="folded-depth">'+text(sideX,48,'SEITENANSICHT','bold')+text(sideX,52,'VON LINKS · M 1:'+denominator,'small');
@@ -3445,8 +3445,8 @@ function drawingPages(model,{title='Werkzeichnung',status='Entwurf - Maße noch 
  ['Dübelbohrung und äußeres Sackloch', 'liegen eng beieinander.', 'Positionen und Bohrtiefen einhalten.', 'Verlaufen / zu tiefes Bohren kann', 'zum Durchbruch führen.', 'Tiefenanschlag verwenden.'].forEach((v,i)=>b+=text(154,154+i*4.5,v,'small'));}
  return [first,frame(2,'Ablageboden · Bohrbild, Schnitt und Stückliste',b+'</g>')];
 }
-function drawingPrintHtml(model,options={}){
- const pages=drawingPages(model,options);const warnings=model.warnings.map(drawingEscape).join(' · ');
+async function drawingPrintHtml(model,options={}){
+ const pages=await checkedDrawingSheets(drawingPages(model,options));const warnings=model.warnings.map(drawingEscape).join(' · ');
  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Werkzeichnung</title><style>@page{size:A4 landscape;margin:0}*{box-sizing:border-box}body{margin:0;background:#ddd;font-family:Arial,sans-serif}.actions{padding:16px;background:#fff}button{padding:10px;margin:4px}.page{width:297mm;height:210mm;margin:12px auto;background:#fff}.page img{display:block;width:297mm;height:210mm}@media print{body{background:white}.actions{display:none}.page{margin:0;break-after:page;page-break-after:always}.page:last-child{break-after:auto;page-break-after:auto}}</style><\/head><body><div class="actions"><button onclick="window.close()">Schließen</button><p>Bildschirmvorschau. Zum Drucken in der App „A4-PDF herunterladen“ wählen und die PDF-Datei öffnen. Originalgröße / 100 %.</p><p>${warnings}</p></div>${pages.map((svg,i)=>`<section class="page"><img alt="Werkzeichnung Blatt ${i+1}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}"></section>`).join('')}<\/body><\/html>`;
 }
 
@@ -3998,7 +3998,7 @@ function drawingImportSource(project){return drawingSource(project);}
 
 // Offline PDF packaging. Each A4 page contains one 300-dpi drawing image.
 function drawingPdfBytes(images){
- if(!Array.isArray(images)||!images.length||images.length>8)throw Error('Eine bis acht Zeichnungsseiten erforderlich.');
+ if(!Array.isArray(images)||!images.length)throw Error('Mindestens eine Zeichnungsseite erforderlich.');
  const encoder=new TextEncoder(),chunks=[],offsets=[0];let length=0;
  const add=value=>{const bytes=typeof value==='string'?encoder.encode(value):value;chunks.push(bytes);length+=bytes.length;};
  const object=(id,value)=>{offsets[id]=length;add(`${id} 0 obj\n`);add(value);add('\nendobj\n');};
@@ -4023,9 +4023,13 @@ function drawingPdfBytes(images){
 function drawingPdfBlob(model,options={}){
  return drawingPagesPdfBlob(drawingPages(model,options));
 }
+async function checkedDrawingSheets(pages){
+ const {prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=layout-standard');
+ return prepareDrawingPages(document,pages);
+}
 async function drawingPagesPdfBlob(pages){
  const images=[];
- for(const svg of pages){
+ for(const svg of await checkedDrawingSheets(pages)){
   const img=new Image();
   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Zeichnung konnte nicht rechtzeitig geladen werden.')),20000);img.onload=()=>{clearTimeout(timer);resolve()};img.onerror=()=>{clearTimeout(timer);reject(Error('Zeichnung konnte nicht geladen werden.'))};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
   const canvas=document.createElement('canvas'),portrait=img.naturalWidth<img.naturalHeight;canvas.width=portrait?2480:3508;canvas.height=portrait?3508:2480;
@@ -4122,7 +4126,7 @@ function wdRender(){
  $('#wdSuggestBiscuit')&&($('#wdSuggestBiscuit').onclick=()=>{const size=biscuitRecommendation(wdParams().thickness);if(size){current.woodDrawingDraft={...wdParams(),biscuitSize:size};delete current.woodDrawingImportStamp;wdRender();}else alert('Für diese Materialdicke gibt es keine eindeutige Vorauswahl. Bitte Größe manuell wählen und Herstellergrenzen prüfen.');});
  $('#wdConfirmed').onchange=()=>wdPreview();
  $('#wdSave').onclick=wdSave;
- $('#wdOpenPreview').onclick=()=>{const m=buildDrawing(wdParams());if(m.ok){const d=current.woodDrawing,unsaved=!d||!wdSame(wdParams(),d.params)||$('#wdConfirmed').checked!==!!d.confirmed||wdImportBlocks();openPrintableHtml(drawingPrintHtml(m,{title:wdTitle(),status:unsaved?'Vorschau · Eingaben noch nicht übernommen':wdStateText()}));}};
+ $('#wdOpenPreview').onclick=()=>{const m=buildDrawing(wdParams());if(m.ok){const d=current.woodDrawing,unsaved=!d||!wdSame(wdParams(),d.params)||$('#wdConfirmed').checked!==!!d.confirmed||wdImportBlocks();openDrawingPrint(m,{title:wdTitle(),status:unsaved?'Vorschau · Eingaben noch nicht übernommen':wdStateText()});}};
  $('#wdPrint').onclick=async()=>{
   const project=current,m=buildDrawing(wdParams()),saved=project.woodDrawing;
   if(wdImportBlocks(project)||!m.ok||!saved||!wdSame(wdParams(),saved.params)||drawingStatus(project)==='stale'||$('#wdConfirmed').checked!==!!saved.confirmed)return alert('Bitte die Maße zuerst übernehmen und speichern.');
@@ -4299,7 +4303,7 @@ function wdRenderSolid(params){
  $('#wdConfirmed').onchange=wdPreviewSolid;
  $('#wdSave').onclick=wdSave;
  $('#wdOpenPreview').onclick=()=>{
-  const m=buildDrawing(wdParams());if(m.ok)openPrintableHtml(drawingPrintHtml(m,{title:wdTitle(),status:wdSolidStatus()}));
+  const m=buildDrawing(wdParams());if(m.ok)openDrawingPrint(m,{title:wdTitle(),status:wdSolidStatus()});
  };
  $('#wdPrint').onclick=async()=>{
   const project=current,m=buildDrawing(wdParams()),saved=project.woodDrawing;
@@ -4376,7 +4380,7 @@ function wdRenderBoardAssembly(params){
  if($('#wdAssemblyRestore'))$('#wdAssemblyRestore').onclick=()=>{delete current.woodDrawingDraft;delete current.woodDrawingChoosing;wdRender();};
  $('#wdConfirmed').checked=!!current.woodDrawing?.confirmed&&wdSame(params,current.woodDrawing.params);
  $('#wdConfirmed').onchange=wdPreviewBoardAssembly;$('#wdSave').onclick=wdSave;
- $('#wdOpenPreview').onclick=()=>{const m=buildDrawing(wdParams());if(assemblyCanOutput(m))openPrintableHtml(drawingPrintHtml(m,{title:wdTitle(),status:wdAssemblyStatus()}));};
+ $('#wdOpenPreview').onclick=()=>{const m=buildDrawing(wdParams());if(assemblyCanOutput(m))openDrawingPrint(m,{title:wdTitle(),status:wdAssemblyStatus()});};
  $('#wdPrint').onclick=async()=>{
   const project=current,m=buildDrawing(wdParams()),saved=project.woodDrawing;
   if(!assemblyCanOutput(m)||!saved||!wdSame(m.p,saved.params)||drawingStatus(project)==='stale'||$('#wdConfirmed').checked!==!!saved.confirmed)return;
@@ -4472,7 +4476,7 @@ function wdRenderTray(params){
  $('#wdChangeModel').onclick=()=>{current.woodDrawingChoosing=true;wdRender();};
  $('#wdConfirmed').checked=!!current.woodDrawing?.confirmed&&drawingStatus(current)==='checked'&&wdSame(params,current.woodDrawing.params);
  $('#wdConfirmed').onchange=wdPreviewTray;$('#wdSave').onclick=wdSave;
- $('#wdOpenPreview').onclick=()=>{const m=buildDrawing(wdParams());if(m.ok)openPrintableHtml(drawingPrintHtml(m,{title:wdTitle(),status:wdTrayStatus()}));};
+ $('#wdOpenPreview').onclick=()=>{const m=buildDrawing(wdParams());if(m.ok)openDrawingPrint(m,{title:wdTitle(),status:wdTrayStatus()});};
  $('#wdPrint').onclick=async()=>{
   const project=current,m=buildDrawing(wdParams()),saved=project.woodDrawing;
   if(!m.ok||!saved||!wdSame(m.p,saved.params)||drawingStatus(project)==='stale'||$('#wdConfirmed').checked!==!!saved.confirmed)return;
@@ -5307,9 +5311,17 @@ function workshopSheetHtml(project=current){
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} – Werkstattbogen</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#182019;font-size:11pt;margin:0;padding-top:17mm}.sheetActions{position:fixed;z-index:99;top:0;left:0;right:0;display:flex;gap:8px;justify-content:flex-end;padding:7px 12px;background:#f7f6f1;border-bottom:1px solid #dcdedb}.sheetActions button{width:auto;border:1px solid #dcdedb;border-radius:9px;padding:8px 12px;background:#fff;color:#182019;font-weight:700}.sheetActions .primary{background:#183327;color:#fff}h1{font-size:22pt;margin:0 0 4mm}h2{font-size:15pt;border-bottom:1px solid #bbb;padding-bottom:2mm;margin:8mm 0 4mm}p{line-height:1.4}.top{display:grid;grid-template-columns:1fr 52mm;gap:8mm;align-items:start}.top img{width:52mm;height:40mm;object-fit:cover;border:1px solid #ccc}.meta{font-size:9pt;color:#666}.dims{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm 6mm}.dim{padding:2mm 0;border-bottom:1px solid #ddd}table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border-bottom:1px solid #ccc;padding:2.2mm;text-align:left;vertical-align:top}th{background:#f0f2f0}ol{list-style:none;padding:0;margin:0}ol li{display:grid;grid-template-columns:9mm 1fr;gap:3mm;margin:0 0 4mm;page-break-inside:avoid}ol li span{width:8mm;height:8mm;border-radius:50%;background:#183327;color:#fff;display:grid;place-items:center;font-weight:bold;font-size:9pt}.section{page-break-inside:auto}@media print{html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#000!important}body{padding:0;width:auto}.sheetActions{display:none!important}.top{display:block}.top img{float:right;margin:0 0 4mm 6mm}h1,h2{break-after:avoid;page-break-after:avoid}h2+table{break-before:avoid}thead{break-after:avoid}ol li span{background:transparent!important;color:#000!important;border-radius:0!important}table{table-layout:auto}.cutTable{table-layout:fixed}.cutTable tbody{break-inside:avoid}th,td{overflow-wrap:break-word;word-break:normal}h2{margin-top:6mm}.section li{line-height:1.3}ol li{margin-bottom:2.5mm}thead{display:table-header-group}tr{break-inside:avoid}ol li{display:block;break-inside:avoid}ol li span{display:inline-block;text-align:center;line-height:8mm;float:left;margin-right:3mm}ol li div{margin-left:12mm}section{clear:both}}</style><\/head><body><div class="sheetActions"><button onclick="if(window.opener){window.close()}else{history.back()}">Zurück zur App</button><button class="primary" onclick="(async()=>{this.disabled=true;try{await Promise.all(Array.from(document.images,img=>img.decode?img.decode().catch(()=>{}):Promise.resolve()));if(document.fonts)await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));window.focus();window.print()}finally{this.disabled=false}})()">Drucken / PDF</button></div><div class="top"><div><div class="meta">look, talk ’n build · Werkstattbogen · ${esc(APP_VERSION)}</div><h1>${title}</h1>${project.woodDrawing?'<p><strong>Werkzeichnung: '+esc(wdStateText(project))+'</strong>. Geometrische Maße siehe separate A4-Werkzeichnung. Bauanleitung und Einkaufsliste auf Übereinstimmung prüfen.</p>':''}<p><strong>${esc(state.message)}</strong></p><p>${desc}</p>${dims.length?`<h2>Hauptmaße</h2><div class="dims">${dims.map(x=>`<div class="dim">${x}</div>`).join('')}</div>`:''}</div>${image?`<img src="${image}" alt="Projektfoto">`:''}</div>${wdSheetGeometry(project)}${wdSolidGlueNote(project)}<section class="section"><h2>Zuschnitt- / Materialliste</h2>${cut}</section>${purchased?`<section class="section"><h2>Bestand / Einkauf</h2>${purchased}</section>`:''}${deferredPanel(project,false)}${state.open.length?`<section class="section"><h2>Offene Punkte vor der Ausführung</h2><ul>${state.open.map(x=>`<li>${escGerman(x)}</li>`).join('')}</ul></section>`:''}<section class="section"><h2>${state.current&&!state.open.length?'Schritt für Schritt':'Vorbereitung der Bauanleitung'}</h2><ol>${steps}</ol></section>${notes?`<section class="section"><h2>Wichtige Hinweise</h2><ul>${notes}</ul></section>`:''}<\/body><\/html>`;
 }
 function printActionsHtml(){return `<div class="printActions"><button onclick="window.close()">Zurück zur App</button> <button onclick="(async()=>{this.disabled=true;try{await Promise.all(Array.from(document.images,img=>img.decode?img.decode().catch(()=>{}):Promise.resolve()));if(document.fonts)await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));window.focus();window.print()}finally{this.disabled=false}})()">Drucken / PDF</button></div>`}
-function openPrintableHtml(html){
+function openDrawingPrint(model,options){
+ const windowForDrawing=window.open('','_blank');
+ if(!windowForDrawing){alert('Die Druckseite konnte nicht geöffnet werden. Bitte Pop-ups für diese Seite erlauben.');return;}
+ drawingPrintHtml(model,options).then(html=>{
+  if(!windowForDrawing.closed)openPrintableHtml(html,windowForDrawing);
+ }).catch(error=>{windowForDrawing.close();alert(error.message);});
+}
+function openPrintableHtml(html,existingWindow=null){
   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
-  const w=window.open(url,'_blank');
+  const w=existingWindow||window.open(url,'_blank');
+  if(existingWindow)existingWindow.location.replace(url);
   if(!w){URL.revokeObjectURL(url);alert('Die Druckseite konnte nicht geöffnet werden. Bitte Pop-ups für diese Seite erlauben.');return}
   const cleanup=setInterval(()=>{if(w.closed){clearInterval(cleanup);URL.revokeObjectURL(url)}},1000);
 }
@@ -5449,7 +5461,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=dev05-hochschrank');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=dev05-layout-standard');}
 async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'){
  const before=current,screen=$('.screen.active')?.id;
  if(!await cpFlushDraft(before))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
@@ -5459,7 +5471,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=leiterregal-blattanordnung'):Promise.all([
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=layout-standard'):Promise.all([
    import('./assembly-ui.mjs?v=zuschnitt-baugruppen'),cabinetModule()
   ]),
   dbGetProjects()
@@ -5548,7 +5560,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=leiter-oberboden').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=layout-standard').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);

@@ -1,5 +1,5 @@
 import {ladderBracing} from './ladder-bracing.mjs?v=leiter-oberboden';
-import {buildFrameConstruction,framePreviewSolids} from '../frame-ui.mjs?v=leiter-oberboden';
+import {buildFrameConstruction,framePreviewSolids} from '../frame-ui.mjs?v=layout-standard';
 
 const epsilon=1e-7;
 const axes={X:'Y',Y:'Z',Z:'X'};

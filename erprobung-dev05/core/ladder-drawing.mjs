@@ -4,7 +4,7 @@ import {technicalLineStyles,interruptedContour} from './drawing-lines.mjs';
 const n=value=>Number(value.toFixed(5));
 const mm=value=>n(value).toLocaleString('de-DE',{maximumFractionDigits:5});
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const txt=(x,y,value,cls='',anchor='start')=>`<text x="${n(x)}" y="${n(y)}" class="${cls}" text-anchor="${anchor}">${escape(value)}</text>`;
+const txt=(x,y,value,cls='',anchor='start',placement='')=>`<text ${placement?'data-label-placement=+placement+ ':''}x="${n(x)}" y="${n(y)}" class="${cls}" text-anchor="${anchor}">${escape(value)}</text>`;
 const line=(x,y,X,Y,cls='dim')=>`<path class="${cls}" d="M${n(x)},${n(y)} L${n(X)},${n(Y)}"/>`;
 const box=(x,y,w,h,cls='')=>`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" class="${cls}"/>`;
 const polygon=(points,cls)=>`<path class="${cls}" d="M${points.map(point=>point.map(n).join(',')).join(' L')} Z"/>`;
@@ -15,18 +15,18 @@ const pinDiameter=6;
 const columnWidth=133;
 const columnGap=7;
 const columnTop=32;
-const column=(body,x)=>'<g transform="translate('+x+' '+columnTop+')">'+body+'</g>';
+const column=(body,x)=>'<g data-label-area="'+[x-2,30,x+columnWidth+2,194].join(' ')+'" transform="translate('+x+' '+columnTop+')">'+body+'</g>';
 
 function dimX(x,X,y,from,label,{leader=false}={}){
  const ticks=at=>line(at-.8,y+1,at+.8,y-1);
  return line(x,from,x,y+1.6)+line(X,from,X,y+1.6)+line(x,y,X,y)+ticks(x)+ticks(X)+
-  (leader?line(X,y,X+4,y-2)+txt(X+5,y-2,label,'measure'):txt((x+X)/2,y-1.6,label,'measure','middle'));
+  (leader?line(X,y,X+4,y-2)+txt(X+5,y-2,label,'measure','start','dimension'):txt((x+X)/2,y-1.6,label,'measure','middle','dimension'));
 }
 
 function dimY(y,Y,x,from,label){
  const ticks=at=>line(x-.9,at+.9,x+.9,at-.9);
  return line(from,y,x+1.6,y)+line(from,Y,x+1.6,Y)+line(x,y,x,Y)+ticks(y)+ticks(Y)+
-  `<g transform="translate(${n(x-1.5)} ${n((y+Y)/2)}) rotate(-90)">${txt(0,0,label,'measure','middle')}</g>`;
+  `<g transform="translate(${n(x-1.5)} ${n((y+Y)/2)}) rotate(-90)">${txt(0,0,label,'measure','middle','dimension')}</g>`;
 }
 
 function shelfOutline(shelf){
@@ -58,7 +58,7 @@ function plan(shelf,compact,single=false,columnLayout=false){
  body+=polygon(shelfOutline(shelf).map(([u,v])=>[x+u*s,y+v*s]),'visible-edge');
  body+=dimX(x,x+w,y-6,y,mm(L))+dimY(y,y+d,x-6,x,mm(D));
  body+=txt(x,y+d+5,'Vorderkante')+txt(x+w,y-8,'Hinterkante','','end');
- body+=line(x-3,mid,x+w+3,mid,'axis')+txt(x-4,mid+1,'A','','end')+txt(x+w+4,mid+1,'A');
+ body+=line(x-3,mid,x+w+3,mid,'axis')+txt(x-3,mid-1.6,'A','','end','marker')+txt(x+w+3,mid-1.6,'A','','start','marker');
  for(const bearing of bearings){
   for(const z of [bearing.railStart,bearing.railEnd]){
    const u=x+z*s;
@@ -135,9 +135,10 @@ function sheet(title,subtitle,body,number,total){
  .rung{fill:url(#ladder-rung);stroke:#181818;stroke-width:.5}.shelf{fill:url(#ladder-shelf)}
  .pin{fill:#ccc;stroke:#181818;stroke-width:.22}.eye{fill:white;stroke:#181818;stroke-width:.35}
  </style><rect width="297" height="210" fill="white"/>${box(7,6,283,198,'border')}
- ${txt(12,15,title,'title')}${txt(12,22,subtitle,'heading')}${line(7,26,290,26)}
- ${body}${line(7,195,290,195)}${txt(12,200.5,'Werkzeichnung · Druck 100 % · Maße in mm')}
- ${txt(285,200.5,'Blatt '+number+' / '+total,'','end')}</svg>`;
+ <g data-label-area="8 7 289 25">${txt(12,15,title,'title')}${txt(12,22,subtitle,'heading')}</g>${line(7,26,290,26)}
+ <g data-label-area="8 27 289 194.5">${body}</g>${line(7,195,290,195)}
+ <g data-label-area="8 196 289 204">${txt(12,200.5,'Werkzeichnung · Druck 100 % · Maße in mm')}
+ <text x="285" y="200.5" text-anchor="end" data-sheet-number="">Blatt ${number} / ${total}</text></g></svg>`;
 }
 
 function groupByGeometry(items,key){
@@ -150,7 +151,7 @@ function groupByGeometry(items,key){
  return [...groups.values()];
 }
 
-function overview(result,frames,ladderNames,shelfNames,columnLayout=false){
+function overview(result,frames,ladderNames,shelfNames,columnLayout=false,labels=true){
  const [width,height,depth]=result.dimensions;
  const stacked=scaleFor(width,height+depth,columnLayout?110:240,columnLayout?122:126);
  const beside=scaleFor(2*width,Math.max(height,depth),columnLayout?94:212,columnLayout?115:133);
@@ -165,19 +166,48 @@ function overview(result,frames,ladderNames,shelfNames,columnLayout=false){
  body+=dimX(x,x+w,bottom+5,bottom,mm(width))+dimY(frontTop,bottom,x-6,x,mm(height));
  body+=dimY(planY,planY+d,planX-6,planX,mm(depth));
  if(sideBySide)body+=txt(planX+w/2,planY+d+6,'Draufsicht','','middle');
+ if(!labels)return body+txt(12,190,'Einbaupositionen und Auflagehöhen stehen auf dem Blatt „Einbaumaße“.');
  frames.forEach((frame,index)=>{
   const at=x+(frame.x+frame.thickness/2)*s;
   body+=txt(at,bottom-frame.height*s-2,ladderNames[index]+'·'+(index+1),'measure','middle');
  });
+ const braced=new Set((result.bracing?.details??[]).map(brace=>frames[brace.left-1].id));
  result.cuts.forEach((shelf,index)=>{
   const part=result.parts.find(part=>part.id==='shelf-'+index);
-  const [first,second]=shelf.bearings;
+  const bay=Math.max(0,shelf.bearings.findIndex((bearing,i)=>
+   i<shelf.bearings.length-1&&!braced.has(bearing.frameId)));
+  const first=shelf.bearings[bay],second=shelf.bearings[bay+1];
   const at=x+(part.origin[0]+(first.railEnd+second.railStart)/2)*s,z=bottom-(shelf.height+shelf.thickness)*s;
-  body+=txt(at,z-1.6,shelfNames[index]+'·'+(index+1)+' ('+mm(shelf.height)+')','measure','middle');
+  body+=txt(at,z-1.6,shelfNames[index]+'·'+(index+1)+' ('+mm(shelf.height)+')','measure','middle','part');
  });
  if(columnLayout)return body+
   txt(0,159,'L Leiter · F Fachboden · Klammer = Auflagehöhe');
  return body+txt(12,190,'L = Leiter · F = Fachboden · Zahl nach dem Punkt = Einbauposition · Klammer = Auflagehöhe in mm');
+}
+
+function overviewPositions(result,frames,ladderNames,shelfNames){
+ const frameRows=frames.map((frame,i)=>[ladderNames[i]+'·'+(i+1),mm(frame.x),mm(frame.height)]);
+ const shelfRows=result.cuts.map((shelf,i)=>{
+  const part=result.parts.find(part=>part.id==='shelf-'+i);
+  return [shelfNames[i]+'·'+(i+1),mm(part.origin[0]),mm(part.origin[0]+shelf.length),mm(shelf.height)];
+ });
+ const pages=[];
+ function table(heading,columns,rows){
+  for(let start=0;start<rows.length;start+=32){
+   const xs=[12,65,123,181];
+   let body=txt(12,34,heading,'heading')+
+    txt(12,41,'Alle Einbaumaße ab linker Außenkante oder ab Boden.');
+   columns.forEach((label,i)=>{body+=txt(xs[i],49,label,'heading');});
+   body+=line(12,51,285,51);
+   rows.slice(start,start+32).forEach((row,i)=>{
+    row.forEach((label,j)=>{body+=txt(xs[j],56+4.2*i,label);});
+   });
+   pages.push(['Einbaumaße · '+heading,body]);
+  }
+ }
+ table('Leitern',['Kennung','Linke Außenkante','Oberkante'],frameRows);
+ table('Fachböden',['Kennung','Linkes Ende','Rechtes Ende','Auflagehöhe'],shelfRows);
+ return pages;
 }
 
 function frameBoreHeights(frameIndex,details){
@@ -271,7 +301,7 @@ function braceDetail(brace,frames,columnLayout=false){
   for(const [index,shelf] of brace.spreaders.entries()){
    body+=box(X(brace.start),Z(shelf.top),(brace.end-brace.start)*s,(shelf.top-shelf.height)*s,'visible-edge');
    const label=shelf.name+(index>0&&index<brace.spreaders.length-1?' · mittig':' · Spreizboden');
-   body+=txt((X(brace.start)+X(brace.end))/2,Z(shelf.top)-2,columnLayout?shelf.name:label,'measure','middle');
+   body+=txt((X(brace.start)+X(brace.end))/2,Z(shelf.top)-2,columnLayout?shelf.name:label,'measure','middle','part');
   }
  }else for(const z of brace.rim)body+=box(X(brace.start),Z(z+brace.cut.width),brace.cut.length*s,brace.cut.width*s,'visible-edge');
  const [a,b,c,d]=brace.points;
@@ -298,7 +328,7 @@ function braceDetail(brace,frames,columnLayout=false){
  }
  if(brace.spreaders){
   if(columnLayout)body+='<g transform="translate(-182 -17)">';
-  body+=txt(182,119,'Knotenschnitt · Durchgangsöffnung','heading');
+  body+=txt(182,columnLayout?121:119,'Knotenschnitt · Durchgangsöffnung','heading');
   body+='<g data-brace-section="pin">'+
    box(189,126,13,9,'rung')+box(204,126,13,9,'rung')+
    box(189,148,13,11,'rung')+box(204,148,13,11,'rung')+
@@ -339,7 +369,7 @@ function shelfColumn(shelf){
  return output;
 }
 
-export function ladderDrawingPages(result,frames,title){
+export function ladderDrawingPages(result,frames,title,layout){
  const boreHeights=frames.map((_,index)=>frameBoreHeights(index,result.bracing?.details??[]));
  const patterns=new Map(frames.map((frame,index)=>[frame,boreHeights[index]]));
  const ladders=groupByGeometry(frames,frame=>[frame.depth,frame.height,frame.thickness,
@@ -361,17 +391,18 @@ export function ladderDrawingPages(result,frames,title){
    flush();
    sheets.push([heading,full()]);
   }else if(pending){
-   const [other, ,first]=pending;
+   const [other,otherFull,first]=pending;
    const divider=12+columnWidth+columnGap/2;
    sheets.push([other.split(' · ')[0]+' / '+heading.split(' · ')[0],
     (other==='Gesamtübersicht'?'':txt(12,32,other,'heading'))+txt(12+columnWidth+columnGap,32,heading,'heading')+
     line(divider,30,divider,191,'border')+
-    column(first(),12)+column(compact(),12+columnWidth+columnGap)]);
+    column(first(),12)+column(compact(),12+columnWidth+columnGap),[[other,otherFull],[heading,full]]]);
    pending=null;
   }else pending=[heading,full,compact];
  }
  const overviewFits=result.dimensions[0]<=2200;
- add('Gesamtübersicht',()=>overview(result,frames,ladderNames,shelfNames),
+ const overviewHeading='Gesamtübersicht';
+ add(overviewHeading,()=>overview(result,frames,ladderNames,shelfNames),
   overviewFits?()=>overview(result,frames,ladderNames,shelfNames,true):null);
  for(const [index,{item,positions}] of ladders.entries()){
   const bores=patterns.get(item);
@@ -411,5 +442,30 @@ export function ladderDrawingPages(result,frames,title){
    ()=>braceDetail(brace,frames,true));
  }
  flush();
- return sheets.map(([subtitle,body],index)=>sheet(title,subtitle,body,index+1,sheets.length));
+ if(!layout)return sheets.map(([subtitle,body],index)=>sheet(title,subtitle,body,index+1,sheets.length));
+ const pages=[];
+ function checked(subtitle,body){
+  return layout.fit(sheet(title,subtitle,body,1,1));
+ }
+ function fullPage(subtitle,body){
+  const pdf=checked(subtitle,body);
+  if(pdf){pages.push(pdf);return;}
+  if(subtitle===overviewHeading){
+   const overviewOnly=checked(subtitle,overview(result,frames,ladderNames,shelfNames,false,false));
+   if(overviewOnly){
+    pages.push(overviewOnly);
+    overviewPositions(result,frames,ladderNames,shelfNames).forEach(([heading,table])=>fullPage(heading,table));
+    return;
+   }
+  }
+  throw Error('Blattanordnung für „'+subtitle+'“ konnte nicht lesbar gesetzt werden.');
+ }
+ for(const [subtitle,body,fallback] of sheets){
+  const fitted=checked(subtitle,body);
+  if(fitted)pages.push(fitted);
+  else if(fallback)fallback.forEach(([heading,render])=>fullPage(heading,render()));
+  else fullPage(subtitle,body);
+ }
+ return pages.map((page,index)=>page.replace(/(data-sheet-number="">)Blatt 1 \/ 1</,
+  (_match,start)=>start+'Blatt '+(index+1)+' / '+pages.length+'<'));
 }
