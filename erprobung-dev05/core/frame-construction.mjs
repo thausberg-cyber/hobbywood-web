@@ -1,4 +1,4 @@
-import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=rahmen-anschluss';
+import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=leiter-oberboden';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
@@ -85,17 +85,17 @@ function frameCornerMaterial(m,x,y,z){
 function frameMaterial(m,x,y,z){
  const {p}=m,W=p.width,H=p.height,V=p.verticalWidth,B=p.horizontalWidth;
  if(x<0||x>W||y<0||y>H||z<0||z>p.thickness)return null;
- const localX=Math.min(x,W-x),clearance=p.bottomClearance||0;
- if(clearance&&y>H-clearance)return localX<V?'vertical':null;
- const localY=Math.min(y,H-clearance-y);
+ const localX=Math.min(x,W-x),lower=H-(p.bottomClearance||0),upper=p.topRecess||0;
+ if(y>lower||y<upper)return localX<V?'vertical':null;
+ const localY=Math.min(y-upper,lower-y);
  return frameCornerMaterial(m,localX,localY,z);
 }
 
 function frameGeometry(m,clip={}){
  if(m.def.mitre)throw Error('Die rechtwinklige Profilgeometrie ist nicht für Gehrungen bestimmt.');
  const {p,d}=m,W=p.width,H=p.height,V=p.verticalWidth,B=p.horizontalWidth,D=p.thickness,dep=d.profile?.depth||0;
- const lower=H-(p.bottomClearance||0);
- const xs=uniq([0,V-dep,V,W-V,W-V+dep,W,...(clip.xMax!==undefined?[clip.xMax]:[])]),ys=uniq([0,B-dep,B,lower-B,lower-B+dep,lower,H,...(clip.yMin!==undefined?[clip.yMin]:[])]),zs=uniq([0,D,...(m.def.division?Array.from({length:m.def.division-1},(_,i)=>D*(i+1)/m.def.division):[]),...(frameProfileInterval(m)||[])]);
+ const lower=H-(p.bottomClearance||0),upper=p.topRecess||0;
+ const xs=uniq([0,V-dep,V,W-V,W-V+dep,W,...(clip.xMax!==undefined?[clip.xMax]:[])]),ys=uniq([0,upper,upper+B-dep,upper+B,lower-B,lower-B+dep,lower,H,...(clip.yMin!==undefined?[clip.yMin]:[])]),zs=uniq([0,D,...(m.def.division?Array.from({length:m.def.division-1},(_,i)=>D*(i+1)/m.def.division):[]),...(frameProfileInterval(m)||[])]);
  const nx=xs.length-1,ny=ys.length-1,nz=zs.length-1,cells=new Map(),at=(i,j,k)=>cells.get(i+','+j+','+k)||null;
  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)for(let k=0;k<nz;k++){const mat=frameMaterial(m,(xs[i]+xs[i+1])/2,(ys[j]+ys[j+1])/2,(zs[k]+zs[k+1])/2);if(mat&&(clip.xMax===undefined||(xs[i]+xs[i+1])/2<clip.xMax)&&(clip.yMin===undefined||(ys[j]+ys[j+1])/2>clip.yMin))cells.set(i+','+j+','+k,mat);}
  const groups=new Map(),pointKey=p=>p.map(v=>Number(v.toFixed(8))).join(','),edgeKey=(a,b)=>[pointKey(a),pointKey(b)].sort().join('|');
@@ -128,7 +128,7 @@ const hwNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const hwString=(v,max=2000)=>typeof v==='string'&&v.length<=max;
 
 function hwFramePart(p){
- if(fnum(p.bottomClearance)>0)throw Error('Beschlagbohrungen sind für Rahmen mit Bodenfreiheit noch nicht hinterlegt.');
+ if(fnum(p.bottomClearance)>0||fnum(p.topRecess)>0)throw Error('Beschlagbohrungen sind für Rahmen mit zurückgesetzten Querhölzern noch nicht hinterlegt.');
  const {width:W,height:H,thickness:D,verticalWidth:V,horizontalWidth:B}=p;
  if(![W,H,D,V,B].every(v=>hwNumber(v)&&v>0)||W<=2*V||H<=2*B)throw Error('Rahmengrundmaße zuerst vollständig eingeben.');
  const voids=[{x:V,y:B,width:W-2*V,height:H-2*B,z:0,depth:D}];
@@ -324,7 +324,7 @@ const FRAME_JOINTS={
  angle_dowel:{number:'E2',name:'Gehrung mit Winkeldübeln',mitre:true,connector:'angle'}
 };
 
-const FCON_FIELDS=[['width','Außenbreite'],['height','Außenhöhe'],['verticalWidth','Breite der aufrechten Hölzer'],['horizontalWidth','Breite der waagerechten Hölzer'],['bottomClearance','Bodenfreiheit unter dem unteren Querholz'],['thickness','Gemeinsame Rahmendicke D'],['grooveWidth','Nutbreite'],['grooveDepth','Nuttiefe'],['grooveOffset','Nut: Abstand ab Vorderfläche'],['looseDepth','Falscher Zapfen: Einstecktiefe rechtwinklig zur Gehrung je Teil'],['connectorDiameter','Rundholzdübel: Durchmesser'],['connectorLength','Rundholzdübel: Gesamtlänge'],['angleLegHorizontal','Winkeldübel: waagerechter Schenkel ab Achsschnittpunkt'],['angleLegVertical','Winkeldübel: aufrechter Schenkel ab Achsschnittpunkt'],['angleRadius','Winkeldübel: Biegeradius der Achse'],['connectorCount','Dübel je Ecke in der Rahmenebene'],['connectorFirst','Erste Dübelachse ab äußerem Fugenende'],['connectorSpacing','Dübelachsabstand entlang der Fuge'],['connectorRows','Reihen über die Rahmendicke'],['connectorFaceMargin','Erste Reihe: Achse ab Vorderfläche'],['connectorRowSpacing','Reihenachsabstand über D'],['glueAir','Bohrgrund: Luft je Dübelende'],['biscuitSize','Flachdübelgröße'],['biscuitDepth','Frästiefe je Gehrungsfläche'],['biscuitSlotLength','Tatsächliche Fräslänge auf der Gehrungsfläche'],['biscuitCenter','Fräsmitte ab äußerem Fugenende'],['biscuitRows','Flachdübel übereinander je Ecke'],['biscuitFirst','Erste Fräsachse ab Vorderfläche'],['biscuitSpacing','Fräsachsabstand über D']];
+const FCON_FIELDS=[['width','Außenbreite'],['height','Außenhöhe'],['verticalWidth','Breite der aufrechten Hölzer'],['horizontalWidth','Breite der waagerechten Hölzer'],['bottomClearance','Bodenfreiheit unter dem unteren Querholz'],['topRecess','Rücksprung des oberen Querholzes'],['thickness','Gemeinsame Rahmendicke D'],['grooveWidth','Nutbreite'],['grooveDepth','Nuttiefe'],['grooveOffset','Nut: Abstand ab Vorderfläche'],['looseDepth','Falscher Zapfen: Einstecktiefe rechtwinklig zur Gehrung je Teil'],['connectorDiameter','Rundholzdübel: Durchmesser'],['connectorLength','Rundholzdübel: Gesamtlänge'],['angleLegHorizontal','Winkeldübel: waagerechter Schenkel ab Achsschnittpunkt'],['angleLegVertical','Winkeldübel: aufrechter Schenkel ab Achsschnittpunkt'],['angleRadius','Winkeldübel: Biegeradius der Achse'],['connectorCount','Dübel je Ecke in der Rahmenebene'],['connectorFirst','Erste Dübelachse ab äußerem Fugenende'],['connectorSpacing','Dübelachsabstand entlang der Fuge'],['connectorRows','Reihen über die Rahmendicke'],['connectorFaceMargin','Erste Reihe: Achse ab Vorderfläche'],['connectorRowSpacing','Reihenachsabstand über D'],['glueAir','Bohrgrund: Luft je Dübelende'],['biscuitSize','Flachdübelgröße'],['biscuitDepth','Frästiefe je Gehrungsfläche'],['biscuitSlotLength','Tatsächliche Fräslänge auf der Gehrungsfläche'],['biscuitCenter','Fräsmitte ab äußerem Fugenende'],['biscuitRows','Flachdübel übereinander je Ecke'],['biscuitFirst','Erste Fräsachse ab Vorderfläche'],['biscuitSpacing','Fräsachsabstand über D']];
 
 const FRAME_TEXT_FIELDS=['joint','material','through','mitreFace','profileFace','viewScale','connectorPlacement','biscuitPlacement'];
 
@@ -362,13 +362,14 @@ function frameRoundSizeChoice(p){
  return FRAME_ROUND_SIZES.some(([a,b])=>a===d&&b===l)?d+'x'+l:Number.isFinite(d)||Number.isFinite(l)?'custom':'';
 }
 
-function frameDerivedParams(input){const p=frameBiscuitParams(input);if(String(p.bottomClearance??'').trim()==='')p.bottomClearance=0;if(FRAME_JOINTS[p.joint]?.connector==='dowel')p.glueAir=FRAME_ROUND_GLUE_AIR;return p;}
+function frameDerivedParams(input){const p=frameBiscuitParams(input);for(const key of ['bottomClearance','topRecess'])if(String(p[key]??'').trim()==='')p[key]=0;if(FRAME_JOINTS[p.joint]?.connector==='dowel')p.glueAir=FRAME_ROUND_GLUE_AIR;return p;}
 
 function frameSignature(input){const p=frameDerivedParams(input||{});return JSON.stringify([FRAME_KIND,...FRAME_TEXT_FIELDS.map(k=>p[k]??''),...FCON_FIELDS.map(([k])=>Number.isFinite(fn(p[k]))?fn(p[k]):String(p[k]??'')),frameFillingSignature(p.filling),p.hardwareMachining||null,p.members||[],p.memberCrossing||null]);}
 
 function frameSheetRows(p,def,d){
  const f=ff,W=p.width,H=p.height,V=p.verticalWidth,B=p.horizontalWidth,D=p.thickness;
  const rows=['Außen '+f(W)+' × '+f(H)+' mm','Aufrecht B = '+f(V)+' · waagerecht B = '+f(B),'D = '+f(D)+' mm · '+p.material];
+ if(p.topRecess)rows.push('Oberes Querholz '+f(p.topRecess)+' mm unter Pfostenoberkante');
  if(p.bottomClearance)rows.push('Bodenfreiheit '+f(p.bottomClearance)+' mm · Unterkante Querholz');
  if(def?.division)rows.push('Dickenteilung D/'+def.division+' = '+f(D/def.division)+' mm');
  if(p.joint.startsWith('tenon'))rows.push('Zapfenlänge '+f(d.receivingWidth)+' · Breite '+f(d.joiningWidth)+' mm');
@@ -431,11 +432,12 @@ function buildFrameConstruction(input){
  for(const k of ['width','height','verticalWidth','horizontalWidth','thickness'])num(k);
  const {width:W,height:H,verticalWidth:V,horizontalWidth:B,thickness:D}=p;
  p.bottomClearance=String(p.bottomClearance).trim()===''?0:num('bottomClearance',{zero:true});
- const clearance=p.bottomClearance;
- if(W<=2*V||H<=2*B+clearance)errors.push('Außenmaße und Bodenfreiheit müssen eine positive lichte Rahmenöffnung ergeben.');
+ p.topRecess=String(p.topRecess).trim()===''?0:num('topRecess',{zero:true});
+ const clearance=p.bottomClearance+p.topRecess;
+ if(W<=2*V||H<=2*B+clearance)errors.push('Außenmaße und Rücksprünge der Querhölzer müssen eine positive lichte Rahmenöffnung ergeben.');
  if(clearance>0&&(!['lap','tenon','dowel_butt'].includes(p.joint)||p.filling||p.hardwareMachining?.operations?.length||
    p.joint!=='lap'&&p.through!=='vertical')){
-  errors.push('Bodenfreiheit ist bei offenen Rahmen mit Überplattung, Schlitz und Zapfen oder stumpfer Runddübelverbindung und durchgehenden Pfosten möglich. Beschlagbohrungen entfernen, falls vorhanden.');
+  errors.push('Zurückgesetzte Querhölzer sind bei offenen Rahmen mit Überplattung, Schlitz und Zapfen oder stumpfer Runddübelverbindung und durchgehenden Pfosten möglich. Beschlagbohrungen entfernen, falls vorhanden.');
  }
  if(!p.material.trim())pending.push('Holzart / Material festlegen.');
  if(p.material.length>300)errors.push('Materialbezeichnung zu lang.');
@@ -542,6 +544,7 @@ function frameRuleNotes(p,def=FRAME_JOINTS[p.joint],d={}){
  if(!def)return [];
  const notes=['90°-Rahmenecken; aufrechte und waagerechte Hölzer jeweils paarweise gleich. Längsfaser in jedem Rahmenholz.'];
  if(def.division)notes.push('Dickenteilung '+(def.division===2?'D/2 = '+ff(p.thickness/2):'D/3 = '+ff(p.thickness/3))+' mm.');
+ if(p.topRecess>0)notes.push('Oberkante des oberen Querholzes '+ff(p.topRecess)+' mm unter Pfostenoberkante.');
  if(p.bottomClearance>0)notes.push('Aufrechte Hölzer laufen bis zum Boden. Unterkante des unteren Querholzes '+ff(p.bottomClearance)+' mm ab Unterkante der aufrechten Hölzer.');
  if(p.joint==='lap')notes.push('Gegenläufige Ausarbeitung; Überplattungslänge entspricht jeweils der Breite des Gegenstücks.');
  if(p.joint==='lap_mitre')notes.push('Gehrung auf der '+(p.mitreFace==='front'?'Vorder':'Rück')+'seite; andere Dickenhälfte rechtwinklig überplattet.');
@@ -582,17 +585,18 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   if(p.joint.startsWith('tenon'))mode=z>D/3&&z<2*D/3?(p.through==='vertical'?'horizontal':'vertical'):p.joint==='tenon_mitre'?'mitre':p.through==='vertical'?'vertical':'horizontal';
   return mode==='mitre'?(y/B<x/V?'horizontal':'vertical'):mode;
  }
- const {x,y}=L,w=W*s,h=H*s,t=D*s,v=V*s,b=B*s,feet=p.bottomClearance*s,lowerY=y+h-feet;
- const opening=rect(x+v,y+b,w-2*v,h-2*b-feet,d.filling?.ok&&!d.splitFilling?'mirror-face':'white');
- let a=feet?'<g data-bottom-clearance="'+n(p.bottomClearance)+'">'+
-  '<path class="wood" d="M'+[x,y].map(n)+' H'+n(x+w)+' V'+n(y+h)+' H'+n(x+w-v)+
-  ' V'+n(lowerY)+' H'+n(x+v)+' V'+n(y+h)+' H'+n(x)+' Z"/>'+opening+'</g>':
+ const {x,y}=L,w=W*s,h=H*s,t=D*s,v=V*s,b=B*s,feet=p.bottomClearance*s,head=p.topRecess*s,upperY=y+head,lowerY=y+h-feet;
+ const opening=rect(x+v,upperY+b,w-2*v,h-2*b-feet-head,d.filling?.ok&&!d.splitFilling?'mirror-face':'white');
+ let a=feet||head?'<g data-bottom-clearance="'+n(p.bottomClearance)+'" data-top-recess="'+n(p.topRecess)+'">'+
+  '<path class="wood" d="M'+[x,y].map(n)+' H'+n(x+v)+(head?' V'+n(upperY)+' H'+n(x+w-v)+' V'+n(y):'')+
+  ' H'+n(x+w)+' V'+n(y+h)+(feet?' H'+n(x+w-v)+' V'+n(lowerY)+' H'+n(x+v)+' V'+n(y+h):'')+
+  ' H'+n(x)+' Z"/>'+opening+'</g>':
   rect(x,y,w,h,'wood')+opening;
- for(const [cx,cy,sx,sy]of [[x,y,1,1],[x+w,y,-1,1],[x,lowerY,1,-1],[x+w,lowerY,-1,-1]]){
+ for(const [cx,cy,sx,sy]of [[x,upperY,1,1],[x+w,upperY,-1,1],[x,lowerY,1,-1],[x+w,lowerY,-1,-1]]){
   const front=owner(V/2,B/2,.00001),mitre=def.mitre&&!(p.joint==='lap_mitre'&&p.mitreFace==='back');
   if(!physicalEdges)a+=mitre?line(cx,cy,cx+sx*v,cy+sy*b):front==='vertical'?line(cx+sx*v,cy,cx+sx*v,cy+sy*b):line(cx,cy+sy*b,cx+sx*v,cy+sy*b);
  }
- for(const [cx,cy,sx,sy]of [[x,y,1,1],[x+w,y,-1,1],[x,lowerY,1,-1],[x+w,lowerY,-1,-1]]){
+ for(const [cx,cy,sx,sy]of [[x,upperY,1,1],[x+w,upperY,-1,1],[x,lowerY,1,-1],[x+w,lowerY,-1,-1]]){
   let body='';
   if(!physicalEdges&&def.division&&!def.loose){
    if(p.joint==='lap')body+=line(V,0,V,B,'hidden');
@@ -616,7 +620,8 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
  if(!physicalEdges&&d.profile){const depth=d.profile.depth*s;a+=rect(x+v-depth,y+b-depth,w-2*v+2*depth,h-2*b+2*depth,'hidden');}
  a+=dh(x,x+w,y-9,y,f(W))+dv(y,y+h,x-9,x,f(H));
  if(feet)a+=dv(lowerY,y+h,x+v+5,x+v,f(p.bottomClearance));
- if(v>=4)a+=dh(x,x+v,y-4,y,f(V));if(b>=4)a+=dv(y,y+b,x+v+5,x+v,f(B));
+ if(head)a+=dv(y,upperY,x+v+5,x+v,f(p.topRecess));
+ if(v>=4)a+=dh(x,x+v,y-4,y,f(V));if(b>=4)a+=dv(upperY,upperY+b,x+v+5,x+v,f(B));
  a+=text(x,y+h+5,'Vorderansicht · M 1:'+f(1/s),'tiny');
  const sideX=x+w+L.sideGap,belowY=y+h+L.topGap;
  a+=rect(sideX,y,t,h,'white')+rect(x,belowY,w,t,'white');
@@ -641,7 +646,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
  if(def.connector==='dowel')for(const row of d.rows)for(const axis of d.axes){
   const r=p.connectorDiameter/2,mitre=!!def.mitre,cY=mitre?axis/Math.SQRT2:p.through==='horizontal'?B:axis,cX=mitre?axis/Math.SQRT2:p.through==='vertical'?V:axis,span=mitre?d.boreDepth/Math.SQRT2:d.boreDepth,cap=mitre?r/Math.SQRT2:r;
   for(const flip of [false,true]){
-   const cy=flip?lowerY-cY*s:y+cY*s,z=sideX+row*s,lo=cy-span*s,hi=cy+span*s;
+   const cy=flip?lowerY-cY*s:upperY+cY*s,z=sideX+row*s,lo=cy-span*s,hi=cy+span*s;
    if(mitre||p.through==='horizontal')a+=`<g data-hidden-projection="side-dowel"><ellipse cx="${n(z)}" cy="${n(lo)}" rx="${n(r*s)}" ry="${n(cap*s)}" class="hidden"/><ellipse cx="${n(z)}" cy="${n(hi)}" rx="${n(r*s)}" ry="${n(cap*s)}" class="hidden"/>${line(z-r*s,lo,z-r*s,hi,'hidden')}${line(z+r*s,lo,z+r*s,hi,'hidden')}</g>`;
    else a+=`<g data-hidden-projection="side-dowel"><circle cx="${n(z)}" cy="${n(cy)}" r="${n(r*s)}" class="hidden"/></g>`;
    const cx=flip?x+w-cX*s:x+cX*s,zz=belowY+row*s;
@@ -736,7 +741,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   cutX=Math.max(cutX,Math.min(W/2,(far+p.angleLegHorizontal+p.glueAir+W/2)/2));
   cutY=Math.max(cutY,Math.min(H/2,(far+p.angleLegVertical+p.glueAir+H/2)/2));
  }
- a+=`<g data-cut-source="1-1" data-cut-x="${n(cutX)}" data-clear-stock="true">`+line(x+cutX*s,y-2,x+cutX*s,y+b+2,'section-axis')+arrow(x+cutX*s,y-1,-1,0)+arrow(x+cutX*s,y+b+1,-1,0)+text(x+cutX*s+2,y+b+6,'1–1','bold')+'</g>';
+ a+=`<g data-cut-source="1-1" data-cut-x="${n(cutX)}" data-clear-stock="true">`+line(x+cutX*s,upperY-2,x+cutX*s,upperY+b+2,'section-axis')+arrow(x+cutX*s,upperY-1,-1,0)+arrow(x+cutX*s,upperY+b+1,-1,0)+text(x+cutX*s+2,upperY+b+6,'1–1','bold')+'</g>';
  a+=`<g data-cut-source="2-2" data-cut-y="${n(H-cutY)}" data-clear-stock="true">`+line(x+w-v-3,y+h-cutY*s,x+w+3,y+h-cutY*s,'section-axis')+arrow(x+w-v-2,y+h-cutY*s,0,1)+arrow(x+w+2,y+h-cutY*s,0,1)+text(L.id==='compact'?x+w+6:x+w-v-10,y+h-cutY*s+1,'2–2','bold')+'</g>';
  const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(data,box.w);
  let dataY=box.y;for(const row of wrapped){a+=text(box.x,dataY,row,'tiny');dataY+=box.step;}
@@ -761,7 +766,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   a+=`<g clip-path="url(#frame-clear-${which})">`;
   if(physicalEdges){
    const edges=frameProjectedEdges(m,which===1?'side':'top',which===1?{xMax:cutX}:{yMin:H-cutY});
-   for(const edge of edges){const project=pt=>which===1?[ax+pt[0]*q,ay+pt[1]*q]:[bx+(pt[0]-W+V)*q,by+pt[1]*q];a+=`<g data-detail-edge="${which}" data-edge-visibility="${edge.visible?'visible':'hidden'}">`+line(...project(edge.a),...project(edge.b),edge.visible?'visible-edge':'hidden')+'</g>';}
+   for(const edge of edges){const project=pt=>which===1?[ax+pt[0]*q,ay+(pt[1]-p.topRecess)*q]:[bx+(pt[0]-W+V)*q,by+pt[1]*q];a+=`<g data-detail-edge="${which}" data-edge-visibility="${edge.visible?'visible':'hidden'}">`+line(...project(edge.a),...project(edge.b),edge.visible?'visible-edge':'hidden')+'</g>';}
   }else{
    if(which===1)a+=rect(ax,ay,Z,Y,'visible-edge')+line(ax,ay+Y,ax,ay+Y+ext)+line(ax+Z,ay+Y,ax+Z,ay+Y+ext);
    else a+=rect(bx,by,X,Z,'visible-edge')+line(bx-ext,by,bx,by)+line(bx-ext,by+Z,bx,by+Z);

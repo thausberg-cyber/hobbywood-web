@@ -5459,7 +5459,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=spreizboeden-auswahl'):Promise.all([
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=leiter-oberboden'):Promise.all([
    import('./assembly-ui.mjs?v=zuschnitt-baugruppen'),cabinetModule()
   ]),
   dbGetProjects()
@@ -5548,7 +5548,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=rahmen-anschluss').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=leiter-oberboden').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);

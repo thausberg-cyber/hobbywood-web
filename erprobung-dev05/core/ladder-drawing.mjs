@@ -8,9 +8,10 @@ const txt=(x,y,value,cls='',anchor='start')=>`<text x="${n(x)}" y="${n(y)}" clas
 const line=(x,y,X,Y,cls='dim')=>`<path class="${cls}" d="M${n(x)},${n(y)} L${n(X)},${n(Y)}"/>`;
 const box=(x,y,w,h,cls='')=>`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" class="${cls}"/>`;
 const polygon=(points,cls)=>`<path class="${cls}" d="M${points.map(point=>point.map(n).join(',')).join(' L')} Z"/>`;
-const scaleFor=(width,height,maxWidth,maxHeight)=>[1,.5,.2,.1,.05,.02,.01,.005].find(s=>width*s<=maxWidth&&height*s<=maxHeight)
+const scaleFor=(width,height,maxWidth,maxHeight)=>[1,.5,.4,.25,.2,.125,.1,1/12.5,.05,1/25,.02,.01,.005].find(s=>width*s<=maxWidth&&height*s<=maxHeight)
  ??Math.min(maxWidth/width,maxHeight/height);
 const scaleLabel=s=>'M 1:'+mm(1/s);
+const pinDiameter=6;
 
 function dimX(x,X,y,from,label,{leader=false}={}){
  const ticks=at=>line(at-.8,y+1,at+.8,y-1);
@@ -42,13 +43,13 @@ function shelfOutline(shelf){
 }
 
 function plan(shelf,compact,single=false){
- const {length:L,width:D,thickness,material,bearings}=shelf,s=scaleFor(L,D,single?158:244,single?44:compact?64:82);
- const x=27,y=52,w=L*s,d=D*s,mid=y+d/2;
+ const {length:L,width:D,thickness,material,bearings}=shelf,s=scaleFor(L,D,single?158:244,single?49:compact?68:86);
+ const w=L*s,d=D*s,x=27+((single?158:244)-w)/2,y=49,mid=y+d/2;
  let body=txt(12,33,'Draufsicht · '+scaleLabel(s)+' · Maße in mm','heading')+
   txt(285,33,'Dicke '+mm(thickness)+' · '+material,'','end');
  body+=polygon(shelfOutline(shelf).map(([u,v])=>[x+u*s,y+v*s]),'visible-edge');
  body+=dimX(x,x+w,y-8,y,mm(L))+dimY(y,y+d,x-8,x,mm(D));
- body+=txt(x,y+d+7,'Vorderkante')+txt(single?185:285,40,'Hinterkante oben','','end');
+ body+=txt(x,y+d+7,'Vorderkante')+txt(x+w,y-10,'Hinterkante','','end');
  body+=line(x-3,mid,x+w+3,mid,'axis')+txt(x-4,mid+1,'A','','end')+txt(x+w+4,mid+1,'A');
  for(const bearing of bearings){
   for(const z of [bearing.railStart,bearing.railEnd]){
@@ -122,6 +123,7 @@ function sheet(title,subtitle,body,number,total){
  .measure{paint-order:stroke;stroke:white;stroke-width:.7}.dim,.axis,.hatch{stroke:#181818;stroke-width:.17;fill:none}
  .axis{stroke-dasharray:3 1 .5 1}.contact{stroke:#181818;stroke-width:.6}.border{fill:none;stroke:#181818;stroke-width:.22}
  .rung{fill:url(#ladder-rung);stroke:#181818;stroke-width:.5}.shelf{fill:url(#ladder-shelf)}
+ .pin{fill:#ccc;stroke:#181818;stroke-width:.22}.eye{fill:white;stroke:#181818;stroke-width:.35}
  </style><rect width="297" height="210" fill="white"/>${box(7,6,283,198,'border')}
  ${txt(12,15,title,'title')}${txt(12,22,subtitle,'heading')}${line(7,26,290,26)}
  ${body}${line(7,195,290,195)}${txt(12,200.5,'Werkzeichnung · Druck 100 % · Maße in mm')}
@@ -139,40 +141,84 @@ function groupByGeometry(items,key){
 }
 
 function overview(result,frames,ladderNames,shelfNames){
- const [width,height,depth]=result.dimensions,s=scaleFor(width,height+depth,240,119);
- const x=27,bottom=52+height*s,top=bottom+22;
+ const [width,height,depth]=result.dimensions;
+ const stacked=scaleFor(width,height+depth,240,126);
+ const beside=scaleFor(2*width,height>depth?height:depth,212,133);
+ const sideBySide=beside>stacked,s=sideBySide?beside:stacked;
+ const w=width*s,h=height*s,d=depth*s,gap=34;
+ const x=(297-w*(sideBySide?2:1)-(sideBySide?gap:0))/2;
+ const frontTop=49,bottom=frontTop+h;
+ const planX=sideBySide?x+w+gap:x,planY=sideBySide?frontTop:bottom+17;
  const project=cabinetProjection(result.parts);
  let body=txt(12,34,'Vorderansicht und Draufsicht · '+scaleLabel(s),'heading')+
-  project('front',(x0,z)=>[x+x0*s,bottom+z*s])+project('top',(x0,y)=>[x+x0*s,top+(depth-y)*s]);
- body+=dimX(x,x+width*s,bottom+11,bottom,mm(width))+dimY(bottom-height*s,bottom,x-9,x,mm(height));
- body+=dimY(top,top+depth*s,x-9,x,mm(depth));
+  project('front',(x0,z)=>[x+x0*s,bottom+z*s])+project('top',(x0,y)=>[planX+x0*s,planY+(depth-y)*s]);
+ body+=dimX(x,x+w,bottom+8,bottom,mm(width))+dimY(frontTop,bottom,x-9,x,mm(height));
+ body+=dimY(planY,planY+d,planX-9,planX,mm(depth));
+ if(sideBySide)body+=txt(planX+w/2,planY+d+6,'Draufsicht','','middle');
  frames.forEach((frame,index)=>{
   const at=x+(frame.x+frame.thickness/2)*s;
   body+=txt(at,bottom-frame.height*s-2,ladderNames[index]+'·'+(index+1),'measure','middle');
  });
  result.cuts.forEach((shelf,index)=>{
   const part=result.parts.find(part=>part.id==='shelf-'+index);
-  const at=x+(part.origin[0]+shelf.length/2)*s,z=bottom-(shelf.height+shelf.thickness)*s;
+  const [first,second]=shelf.bearings;
+  const at=x+(part.origin[0]+(first.railEnd+second.railStart)/2)*s,z=bottom-(shelf.height+shelf.thickness)*s;
   body+=txt(at,z-1.6,shelfNames[index]+'·'+(index+1)+' ('+mm(shelf.height)+')','measure','middle');
  });
  return body+txt(12,190,'L = Leiter · F = Fachboden · Zahl nach dem Punkt = Einbauposition · Klammer = Auflagehöhe in mm');
 }
 
-function ladderDetail(frame){
- const s=scaleFor(frame.depth,frame.height,115,126),x=28,bottom=48+frame.height*s;
+function frameBoreHeights(frameIndex,details){
+ const heights=details.filter(brace=>brace.spreaders).flatMap(({left,right,points})=>{
+  if(left===frameIndex+1)return [points[0].z,points[3].z];
+  if(right===frameIndex+1)return [points[1].z,points[2].z];
+  return [];
+ });
+ return [...new Set(heights.map(n))].sort((a,b)=>a-b);
+}
+
+function ladderDetail(frame,boreHeights){
+ const s=scaleFor(frame.depth,frame.height,113,132),x=28,bottom=46+frame.height*s;
+ const rear=x+frame.depth*s,postX=Math.max(108,rear+16),postWidth=frame.thickness*s,dataX=199;
+ const Z=height=>bottom-height*s;
  const project=cabinetProjection(frame.parts);
  let body=txt(12,36,'Seitenansicht der Leiter · '+scaleLabel(s),'heading')+
   project('left',(y,z)=>[x+y*s,bottom+z*s]);
- body+=dimX(x,x+frame.depth*s,bottom+9,bottom,mm(frame.depth))+
-  dimY(bottom-frame.height*s,bottom,x-9,x,mm(frame.height));
- body+=txt(155,43,'Rahmendicke '+mm(frame.thickness)+' mm · Bodenfreiheit '+mm(frame.bottomClearance)+' mm');
- body+=txt(155,55,'Zuschnitt L × B × D (mm)','heading');
- for(const [i,cut] of frame.cuts.entries()){
-  body+=txt(155,62+5*i,cut.quantity+' × '+cut.name+' · '+[cut.length,cut.width,cut.thickness].map(mm).join(' × '));
+ body+=dimX(x,rear,bottom+9,bottom,mm(frame.depth))+
+  dimY(Z(frame.height),bottom,x-9,x,mm(frame.height));
+ body+=txt(x,bottom+15,'Vorne')+txt(rear,bottom+15,'Hinten','','end');
+ if(frame.topRecess)body+=dimY(Z(frame.height),Z(frame.height-frame.topRecess),rear+7,rear,mm(frame.topRecess));
+ if(boreHeights.length){
+  const center=postX+postWidth/2,r=pinDiameter*s/2;
+  body+=txt(postX,36,'Hinterer Pfosten · Rückansicht','heading')+
+   box(postX,Z(frame.height),postWidth,frame.height*s,'visible-edge');
+  for(const [index,height] of boreHeights.entries()){
+   const y=Z(height),inside=rear-frame.verticalWidth*s;
+   body+=`<g data-stiftbohrung="${n(height)}">`+
+    line(inside,y-r,rear,y-r,'hidden-edge')+line(inside,y+r,rear,y+r,'hidden-edge')+
+    line(inside-1,y,rear+1,y,'axis')+
+    `<circle cx="${n(center)}" cy="${n(y)}" r="${n(r)}" class="visible-edge"/>`+
+    line(center-1.6,y,center+1.6,y,'axis')+line(center,y-1.6,center,y+1.6,'axis')+
+    txt(postX+postWidth+3,y+1,'H'+(index+1),'measure')+'</g>';
+  }
+  body+=txt(dataX,44,'Stiftbohrungen · Ø 6 mm (Planmaß)','heading')+
+   txt(dataX,50,'Mittig in der Rahmendicke, von hinten')+
+   txt(dataX,56,'Achshöhen ab Unterkante Pfosten (mm)');
+  for(let i=0;i<boreHeights.length;i+=4){
+   body+=txt(dataX,63+5*Math.floor(i/4),boreHeights.slice(i,i+4)
+    .map((height,j)=>'H'+(i+j+1)+' '+mm(height)).join(' · '));
+  }
  }
- body+=txt(155,171,'Auflagehöhen ab Boden (mm)','heading');
- const heights=frame.levels.map(level=>mm(level.height)).sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
- for(let i=0;i<heights.length;i+=7)body+=txt(155,177+6*Math.floor(i/7),heights.slice(i,i+7).join(' · '));
+ const data=boreHeights.length?dataX:155,infoY=boreHeights.length?Math.max(82,68+5*Math.ceil(boreHeights.length/4)):44;
+ body+=txt(data,infoY,'Rahmendicke '+mm(frame.thickness)+' mm · Bodenfreiheit '+mm(frame.bottomClearance)+' mm');
+ if(frame.topRecess)body+=txt(data,infoY+5,'Oberes Querholz '+mm(frame.topRecess)+' mm zurückgesetzt');
+ body+=txt(data,infoY+13,'Zuschnitt L × B × D (mm)','heading');
+ for(const [i,cut] of frame.cuts.entries()){
+  body+=txt(data,infoY+20+5*i,cut.quantity+' × '+cut.name+' · '+[cut.length,cut.width,cut.thickness].map(mm).join(' × '));
+ }
+ body+=txt(data,162,'Auflagehöhen ab Boden (mm)','heading');
+ const heights=frame.levels.map(level=>level.height).sort((a,b)=>a-b).map(mm);
+ for(let i=0;i<heights.length;i+=7)body+=txt(data,168+5*Math.floor(i/7),heights.slice(i,i+7).join(' · '));
  return body;
 }
 
@@ -189,7 +235,7 @@ function compactNotchTable(notches){
 function braceDetail(brace,frames){
  const frame=frames[brace.left-1],right=frames[brace.right-1],x0=frame.x;
  const width=right.x+right.thickness-x0,height=Math.max(frame.height,right.height);
- const s=scaleFor(width,height,145,116),left=28,bottom=167;
+ const s=scaleFor(width,height,145,131),left=28+(145-width*s)/2,bottom=176;
  const X=x=>left+(x-x0)*s,Z=z=>bottom-z*s;
  let body=txt(12,35,'Rückseitige Ebene · Leiterfolge wie in der Vorderansicht · '+scaleLabel(s),'heading');
  for(const post of [frame,right])body+=box(X(post.x),Z(post.height),post.thickness*s,post.height*s,'visible-edge');
@@ -220,13 +266,18 @@ function braceDetail(brace,frames){
  }
  if(brace.spreaders){
   body+=txt(182,119,'Knotenschnitt · Durchgangsöffnung','heading');
-  body+=box(189,126,28,8,'rung')+box(189,148,28,11,'rung');
-  body+=box(202,124,2,38,'border')+box(199,124,8,2,'border')+box(199,160,8,2,'border');
-  body+=box(199,139,14,4,'border')+line(213,141,248,141,'visible-edge');
-  body+=line(217,153,254,153,'hidden-edge')+line(217,151,217,158,'contact');
-  body+=txt(224,134,'Stift von hinten · mittig im Pfosten');
-  body+=txt(224,149,'Öse mittig im freien Stiftabschnitt');
-  body+=txt(224,159,'Druckauflage des unteren Bodens oberhalb');
+  body+='<g data-brace-section="pin">'+
+   box(189,126,13,9,'rung')+box(204,126,13,9,'rung')+
+   polygon([[189,135],[195,135],[195,148],[202,148],[202,159],[189,159]],'rung')+
+   box(204,148,13,11,'rung')+
+   line(202,126,202,135,'visible-edge')+line(204,126,204,135,'visible-edge')+
+   line(202,148,202,159,'visible-edge')+line(204,148,204,159,'visible-edge')+
+   box(202.2,124,1.6,37,'pin')+box(199,139,14,4,'eye')+
+   line(203,123,203,162,'axis')+line(213,141,249,141,'visible-edge')+'</g>';
+  body+=txt(224,130,'Rückseite · Stift mittig im Pfosten');
+  body+=txt(224,136,'Ø 6 mm · Planmaß · schematisch');
+  body+=txt(224,149,'Öse im freien Stiftabschnitt');
+  body+=txt(224,157,'Durchgangsöffnung zum Regalfeld');
   body+=txt(182,168,'Stiftachsen je '+mm(brace.offset)+' mm außerhalb der Spreizböden');
   body+=txt(182,174,'Öffnung nach Ösenmaß · Stift axial sichern');
   body+=txt(12,188,'Planungsmaße. Spreizböden lösbar gegen Anheben sichern. Beschläge und Tragfähigkeit prüfen.');
@@ -239,8 +290,10 @@ function braceDetail(brace,frames){
 }
 
 export function ladderDrawingPages(result,frames,title){
+ const boreHeights=frames.map((_,index)=>frameBoreHeights(index,result.bracing?.details??[]));
+ const patterns=new Map(frames.map((frame,index)=>[frame,boreHeights[index]]));
  const ladders=groupByGeometry(frames,frame=>[frame.depth,frame.height,frame.thickness,
-  frame.parts.map(part=>part.solid),frame.cuts]);
+  frame.parts.map(part=>part.solid),frame.cuts,patterns.get(frame)]);
  const shelves=groupByGeometry(result.cuts,shelf=>[shelf.length,shelf.width,shelf.thickness,shelf.material,shelf.notches,
   shelf.bearings.map(({frameId,...bearing})=>bearing)]);
  const ladderNames=[],shelfNames=[];
@@ -248,7 +301,7 @@ export function ladderDrawingPages(result,frames,title){
  shelves.forEach((group,i)=>group.positions.forEach(index=>{shelfNames[index]='F'+(i+1);}));
  const sheets=[['Gesamtübersicht',overview(result,frames,ladderNames,shelfNames)]];
  for(const [index,{item,positions}] of ladders.entries()){
-  sheets.push(['L'+(index+1)+' · Leiter · '+positions.length+' Stück',ladderDetail(item)]);
+  sheets.push(['L'+(index+1)+' · Leiter · '+positions.length+' Stück',ladderDetail(item,patterns.get(item))]);
  }
  for(const [index,{item:shelf,positions}] of shelves.entries()){
   const lengths=new Set(shelves.map(({item})=>item.length));

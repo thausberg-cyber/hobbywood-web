@@ -1,5 +1,5 @@
-import {ladderBracing} from './ladder-bracing.mjs?v=spreizboeden-auswahl';
-import {buildFrameConstruction,framePreviewSolids} from '../frame-ui.mjs?v=rahmen-anschluss';
+import {ladderBracing} from './ladder-bracing.mjs?v=leiter-oberboden';
+import {buildFrameConstruction,framePreviewSolids} from '../frame-ui.mjs?v=leiter-oberboden';
 
 const epsilon=1e-7;
 const axes={X:'Y',Y:'Z',Z:'X'};
@@ -17,7 +17,7 @@ function frameAt(unit,index,x){
  if(!model.confirmable||model.d.filling?.enabled){
   throw Error('Rahmen '+(index+1)+' · '+(model.errors[0]||model.pending[0]||'Eine offene Rahmenkonstruktion wählen.'));
  }
- const {width:depth,height,thickness,horizontalWidth,verticalWidth,bottomClearance}=model.p;
+ const {width:depth,height,thickness,horizontalWidth,verticalWidth,bottomClearance,topRecess}=model.p;
  const localParts=framePreviewSolids(model);
  const obstructions=localParts.flatMap(({origin,solid})=>solid.layers.flatMap(layer=>layer.cells.map(cell=>{
   const depths=cell.map(([u])=>u+origin[0]-depth);
@@ -26,7 +26,7 @@ function frameAt(unit,index,x){
    rear:Math.min(...depths),front:Math.max(...depths),z:Math.min(...heights),top:Math.max(...heights)};
  })));
  const levels=[{id:'lower',height:bottomClearance+horizontalWidth,thickness,railHeight:horizontalWidth},
-  {id:'top',height,thickness,railHeight:horizontalWidth},...model.d.members.filter(member=>member.horizontal&&!member.splits.length)
+  {id:'top',height:height-topRecess,thickness,railHeight:horizontalWidth},...model.d.members.filter(member=>member.horizontal&&!member.splits.length)
    .map(member=>({id:member.mark,height:member.y+member.h,thickness:member.thickness,railHeight:member.h}))];
  const parts=localParts.map(part=>{
   const [a,b,c]=rotate(part.origin);
@@ -35,7 +35,7 @@ function frameAt(unit,index,x){
   }};
  });
  return {id:unit.id,title:unit.title,x,depth,height,thickness,levels,parts,obstructions,
-  verticalWidth,bottomClearance,cuts:model.parts};
+  verticalWidth,bottomClearance,topRecess,cuts:model.parts};
 }
 
 export function ladderFrames(units){
@@ -65,9 +65,9 @@ export function shelfLevels(frames,shelf){
   .sort((a,b)=>a-b);
 }
 
-export function changeLadderClearance(draft,clearance){
+export function changeLadderClearance(draft,changes){
  const previous=ladderFrames(draft.frames);
- const units=draft.frames.map(unit=>({...unit,input:{...unit.input,bottomClearance:clearance}}));
+ const units=draft.frames.map(unit=>({...unit,input:{...unit.input,...changes}}));
  const frames=ladderFrames(units);
  const shelves=draft.shelves.map(shelf=>{
   const options=shelfLevels(frames,shelf);

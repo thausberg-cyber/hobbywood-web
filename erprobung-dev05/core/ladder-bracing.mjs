@@ -60,7 +60,7 @@ export function ladderBracing(frames,braces,shelves){
     throw Error(name+' · Riegelhöhe und -tiefe prüfen. Die Tiefe muss in die hinteren Pfosten passen.');
    }
    const lower=Math.max(left.levels[0].height,right.levels[0].height);
-   const upper=Math.min(left.height-left.levels[1].railHeight,right.height-right.levels[1].railHeight);
+   const upper=Math.min(left.levels[1].height-left.levels[1].railHeight,right.levels[1].height-right.levels[1].railHeight);
    const clear=[];
    let cursor=lower;
    const blocked=shelves.filter(shelf=>overlaps(start,end,shelf.x,shelf.end)&&

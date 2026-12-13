@@ -1,9 +1,9 @@
-import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=spreizboeden-auswahl';
+import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=spreizboeden-auswahl';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiter-oberboden';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=zuschnitt-baugruppen';
 import {groupCuts} from './core/cut-list.mjs';
-import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=spreizboeden-auswahl';
+import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=leiter-oberboden';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -22,15 +22,26 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
  const name=el('input',{type:'text',value:project.assembly?project.title:'Neues Leiterregal'});
  const eligible=sources.filter(p=>ladderFrame(p.input));
  const source=el('select',{},eligible.map(p=>option(p.id,p.title)));
- const clearance=el('input',{type:'number',step:'any',min:'0',placeholder:'Bodenfreiheit eingeben'});
+ const frameSettings=[
+  ['bottomClearance','Bodenfreiheit unter dem unteren Querholz (mm)'],
+  ['topRecess','Rücksprung des oberen Querholzes (mm)']
+ ].map(([key,label])=>({key,label,input:el('input',{type:'number',step:'any',min:'0'})}));
  const applyClearance=button('Für alle Rahmen übernehmen',()=>{
   try{
-   if(!Number.isFinite(clearance.valueAsNumber)||clearance.valueAsNumber<0)throw Error('Bodenfreiheit ab 0 mm eingeben.');
-   Object.assign(draft,changeLadderClearance(draft,clearance.valueAsNumber));
+   const changes={};
+   for(const {key,label,input} of frameSettings){
+    if(input.value==='')continue;
+    if(!Number.isFinite(input.valueAsNumber)||input.valueAsNumber<0)throw Error(label+' · Maß ab 0 mm eingeben.');
+    changes[key]=input.valueAsNumber;
+   }
+   Object.assign(draft,changeLadderClearance(draft,changes));
    update();
   }catch(error){status.textContent=error.message;}
  },'secondary small');
- const clearanceControls=el('div',{class:'miniActions'},[field('Bodenfreiheit unter dem unteren Querholz (mm)',clearance),applyClearance]);
+ const clearanceControls=el('div',{class:'miniActions'},[
+  ...frameSettings.map(({label,input})=>field(label,input)),applyClearance,
+  el('p',{class:'hint',text:'Für einen bündigen oberen Fachboden den Rücksprung in Fachbodendicke einstellen.'})
+ ]);
  const frameRows=el('div'),shelfRows=el('div'),output=el('div');
  const status=el('p',{class:'hint',role:'status'}),saveStatus=el('p',{class:'hint',role:'status'});
  let frames=[],latest=null,busy=false;
@@ -255,8 +266,10 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    return;
   }
   clearanceControls.hidden=!frames.length;
-  const firstClearance=frames[0]?.bottomClearance;
-  clearance.value=frames.length&&frames.every(frame=>frame.bottomClearance===firstClearance)?firstClearance:'';
+  for(const {key,input} of frameSettings){
+   const value=frames[0]?.[key];
+   input.value=frames.length&&frames.every(frame=>frame[key]===value)?value:'';
+  }
   addShelf.disabled=frames.length<2;
   drawShelves();
   drawBraces();

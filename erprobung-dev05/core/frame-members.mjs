@@ -8,7 +8,7 @@ const escape = value => String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<'
 function memberSpan(params,direction) {
  return direction==='vertical'
   ? number(params.width)-2*number(params.verticalWidth)
-  : number(params.height)-2*number(params.horizontalWidth)-(number(params.bottomClearance)||0);
+  : number(params.height)-2*number(params.horizontalWidth)-(number(params.bottomClearance)||0)-(number(params.topRecess)||0);
 }
 
 function fixedAxis(params,member) {
