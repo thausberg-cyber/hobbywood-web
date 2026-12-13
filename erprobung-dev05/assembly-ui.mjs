@@ -1,9 +1,17 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=zuschnitt-nach-massen';
+import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=zuschnitt-baugruppen';
 import {render} from './core/renderer.mjs';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
+
+const dimensionText=cut=>size(cut.dimensions)+(cut.material?' · '+cut.material:'');
+export function groupedCutList(cuts){
+ return el('ul',{},cuts.map(cut=>el('li',{},[
+    el('strong',{text:cut.quantity+' × '+dimensionText(cut)}),
+    el('div',{class:'hint',text:cut.names.map(([name,quantity])=>quantity+' × '+name).join(' · ')})
+   ])));
+}
 
 export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
  canvas.width=width;canvas.height=height;
@@ -210,11 +218,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    output.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
     el('p',{text:'Gesamtmaß · '+bounds+' (B × H × T)'}),canvas]));
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
-   const dimensionText=cut=>size(cut.dimensions)+(cut.material?' · '+cut.material:'');
-   list.append(el('ul',{},latest.groupedCuts.map(cut=>el('li',{},[
-    el('strong',{text:cut.quantity+' × '+dimensionText(cut)}),
-    el('div',{class:'hint',text:cut.names.map(([name,quantity])=>quantity+' × '+name).join(' · ')})
-   ]))));
+   list.append(groupedCutList(latest.groupedCuts));
    const details=el('details',{},[el('summary',{text:'Zuordnung je Korpus und Anbauteil'})]);
    const appendCuts=(title,cuts)=>details.append(el('h3',{text:title}),
     el('ul',{},cuts.map(cut=>el('li',{text:(cut.quantity??1)+' × '+cut.name+' · '+dimensionText(cut)}))));

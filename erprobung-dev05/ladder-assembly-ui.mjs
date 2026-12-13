@@ -1,6 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
 import {ladderDrawingPages} from './core/ladder-drawing.mjs';
-import {paintAssembly} from './assembly-ui.mjs?v=baugruppen-editor';
+import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=zuschnitt-baugruppen';
+import {groupCuts} from './core/cut-list.mjs';
 import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=leiter-werkzeichnung';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -181,8 +182,13 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    output.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
     el('p',{text:'Gesamtmaß · '+size(result.dimensions)+' (B × H × T)'}),canvas]));
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
+   const cuts=[...frames.flatMap(frame=>frame.cuts),...result.cuts];
+   list.append(groupedCutList(groupCuts(cuts.map(cut=>({
+    ...cut,dimensions:[cut.length,cut.width,cut.thickness]
+   })))));
+   const details=el('details',{},[el('summary',{text:'Zuordnung je Rahmen und Fachboden'})]);
    function appendCuts(title,cuts){
-    list.append(el('h3',{text:title}),el('ul',{},cuts.map(p=>el('li',{text:p.quantity+' × '+p.name+' · '+
+    details.append(el('h3',{text:title}),el('ul',{},cuts.map(p=>el('li',{text:p.quantity+' × '+p.name+' · '+
      size([p.length,p.width,p.thickness])+' · '+p.material+(p.height===undefined?'':' · Auflagehöhe '+de(p.height)+' mm')},
      p.notches?[el('ul',{},[
       el('li',{text:'Auflagertiefe links '+de(p.leftBearing)+' mm, rechts '+de(p.rightBearing)+' mm'}),
@@ -192,6 +198,7 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    }
    for(const [i,frame] of frames.entries())appendCuts((i+1)+'. '+frame.title,frame.cuts);
    if(result.cuts.length)appendCuts('Fachböden',result.cuts);
+   list.append(details);
    output.append(list);
    latest=result;keep.disabled=busy;
   }catch(error){status.textContent=error.message;}

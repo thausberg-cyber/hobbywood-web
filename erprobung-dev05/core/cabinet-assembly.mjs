@@ -1,3 +1,4 @@
+import {groupCuts} from './cut-list.mjs';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthDefaults} from './cabinet-plinth.mjs?v=linienregeln';
 import {cabinetWorktop,worktopDefaults} from './cabinet-worktop.mjs';
 
@@ -25,21 +26,6 @@ function cabinetCuts(result,input){
   ...doors.map(door=>({name:door.name+' · '+door.hand,dimensions:[door.height,door.width,door.thickness],material:door.material})),
   ...(result.drawer?.cutlist??[])
  ];
-}
-
-function collectCuts(modules,shared){
- const grouped=new Map();
- function add(cut){
-  const material=cut.material?.trim()??'';
-  const key=JSON.stringify([cut.dimensions,material.toLocaleLowerCase('de-DE')]);
-  if(!grouped.has(key))grouped.set(key,{material,dimensions:cut.dimensions,quantity:0,names:new Map()});
-  const group=grouped.get(key),quantity=cut.quantity??1;
-  group.quantity+=quantity;
-  group.names.set(cut.name,(group.names.get(cut.name)??0)+quantity);
- }
- modules.forEach(module=>module.cuts.forEach(add));
- shared.forEach(add);
- return [...grouped.values()].map(group=>({...group,names:[...group.names]}));
 }
 
 function plateRanges(settings){
@@ -125,5 +111,5 @@ export function cabinetAssembly(settings,confirmCabinet){
  const minY=Math.min(deepest,...plates.map(plate=>plate.part.origin[1]));
  const maxY=Math.max(0,...plates.map(plate=>plate.part.max[1]),...modules.flatMap(m=>
   m.parts.filter(p=>p.max&&p.id.startsWith('handle-')).map(p=>p.max[1]-m.frontY)));
- return {parts,modules,cuts,groupedCuts:collectCuts(modules,cuts),width,height,extentWidth:maxX-minX,extentDepth:maxY-minY};
+ return {parts,modules,cuts,groupedCuts:groupCuts([...modules.flatMap(module=>module.cuts),...cuts]),width,height,extentWidth:maxX-minX,extentDepth:maxY-minY};
 }
