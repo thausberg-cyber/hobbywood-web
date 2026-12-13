@@ -14,59 +14,32 @@ function place(part,delta,prefix){
 }
 
 const plinthCuts=p=>p?.model.parts.map(part=>({name:part.name,quantity:part.quantity,
- dimensions:[part.length,part.width,part.thickness],material:part.material,
- match:[part.note,part.name==='Positionierungsklotz'?null:p.model.joints]}))??[];
-const worktopCut=(w,name='Arbeitsplatte')=>({name,groupName:'Arbeitsplatte',dimensions:[w.width,w.depth,w.thickness],material:w.material});
+ dimensions:[part.length,part.width,part.thickness],material:part.material}))??[];
+const worktopCut=(w,name='Arbeitsplatte')=>({name,dimensions:[w.width,w.depth,w.thickness],material:w.material});
 
-const mm=value=>Number(value.toFixed(3));
-const boardId=id=>({left:'side-L',right:'side-R'})[id]??'interior-'+id;
-const stable=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)
- ?Object.fromEntries(Object.keys(v).sort().map(key=>[key,v[key]])):v);
 function cabinetCuts(result,input){
- const parts=new Map(result.parts.map(part=>[part.id,part]));
+ const materials=new Map(result.parts.map(part=>[part.id,part.materialName]));
  const doors=result.doors??(result.door?[result.door]:[]);
- const drawer=result.drawer;
- const complex=input.mitreSpec||result.connectionChecks?.some(check=>check.kind==='interior');
- // Keep planning-only operations together only when their original construction agrees.
- const construction=complex?Object.fromEntries(Object.entries(input).filter(([key])=>
-  !['door','drawer','handles','worktop','plinth'].includes(key))):null;
- const handleMatch=front=>result.handles?.filter(handle=>handle.front===front).map(handle=>
-  [handle.diameter,handle.holes.map(([x,z])=>[mm(x-front.outer[0]),mm(z-front.outer[2])])]);
  return [
-  ...result.cutlist.map(cut=>{
-   const part=parts.get(cut.id);
-   const plates=doors.filter(door=>boardId(door.opening[door.settings.hingeSide].id)===cut.id).map(door=>
-    [door.hinge.id,door.bores.zAxes?.map(z=>mm(z-part.origin[2])),door.bores.plateLine,door.bores.plateDistance,door.bores.sidePilot]);
-   const slides=drawer&&[drawer.opening.left,drawer.opening.right].some(wall=>boardId(wall.id)===cut.id)
-    ?[drawer.settings,drawer.caseHoles,mm(drawer.railZ-part.origin[2])]:null;
-   const features=part?.features?.map(({id,...feature})=>stable(feature)).sort();
-   return {name:cut.name,dimensions:cut.grainFirstDimensions,material:part?.materialName??input.material,
-    match:[cut.material==='caseMaterial'?input.materialKind??'panel':'panel',cut.shape,cut.grain,cut.thicknessAxis,
-     input.corner,part?.solid?.layers,features,plates,slides,construction]};
-  }),
-  ...doors.map(door=>({name:door.name+' · '+door.hand,groupName:door.name.replace(/^Drehtür \d+/,'Drehtür')+' · '+door.hand,
-   dimensions:[door.height,door.width,door.thickness],material:door.material,
-   match:[input.materialKind??'panel',door.settings.layout,door.hinge.id,
-    door.tongue?[door.settings.rabbetDepth,door.inner.map((v,i)=>mm(v-door.outer[i]))]:null,door.bores.fromTop,door.bores.cupCenter,
-    door.bores.doorPilot,handleMatch(door)]})),
-  ...(drawer?.cutlist??[]).map(cut=>({...cut,match:[cut.order,drawer.settings,drawer.width,drawer.depth,drawer.height,
-   cut===drawer.frontCut?handleMatch(drawer):null]}))
+  ...result.cutlist.map(cut=>({name:cut.name,dimensions:cut.grainFirstDimensions,material:materials.get(cut.id)??input.material})),
+  ...doors.map(door=>({name:door.name+' · '+door.hand,dimensions:[door.height,door.width,door.thickness],material:door.material})),
+  ...(result.drawer?.cutlist??[])
  ];
 }
 
 function collectCuts(modules,shared){
  const grouped=new Map();
- function add(cut,source){
-  const name=cut.groupName??cut.name;
-  const key=stable([name,cut.material,cut.dimensions,cut.match]);
-  if(!grouped.has(key))grouped.set(key,{name,material:cut.material,dimensions:cut.dimensions,quantity:0,sources:new Set()});
-  const group=grouped.get(key);
-  group.quantity+=cut.quantity??1;
-  group.sources.add(source);
+ function add(cut){
+  const material=cut.material?.trim()??'';
+  const key=JSON.stringify([cut.dimensions,material.toLocaleLowerCase('de-DE')]);
+  if(!grouped.has(key))grouped.set(key,{material,dimensions:cut.dimensions,quantity:0,names:new Map()});
+  const group=grouped.get(key),quantity=cut.quantity??1;
+  group.quantity+=quantity;
+  group.names.set(cut.name,(group.names.get(cut.name)??0)+quantity);
  }
- modules.forEach((module,i)=>module.cuts.forEach(cut=>add(cut,'Korpus '+(i+1))));
- shared.forEach(cut=>add(cut,cut.name.startsWith('Arbeitsplatte')?cut.name:'Gemeinsamer Sockel'));
- return [...grouped.values()].map(group=>({...group,sources:[...group.sources]}));
+ modules.forEach(module=>module.cuts.forEach(add));
+ shared.forEach(add);
+ return [...grouped.values()].map(group=>({...group,names:[...group.names]}));
 }
 
 function plateRanges(settings){

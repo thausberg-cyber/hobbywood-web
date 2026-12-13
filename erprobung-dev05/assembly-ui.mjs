@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=zuschnitt-gruppiert';
+import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=zuschnitt-nach-massen';
 import {render} from './core/renderer.mjs';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -212,8 +212,8 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
    const dimensionText=cut=>size(cut.dimensions)+(cut.material?' · '+cut.material:'');
    list.append(el('ul',{},latest.groupedCuts.map(cut=>el('li',{},[
-    el('strong',{text:cut.quantity+' × '+cut.name}),' · '+dimensionText(cut),
-    el('div',{class:'hint',text:cut.sources.join(', ')})
+    el('strong',{text:cut.quantity+' × '+dimensionText(cut)}),
+    el('div',{class:'hint',text:cut.names.map(([name,quantity])=>quantity+' × '+name).join(' · ')})
    ]))));
    const details=el('details',{},[el('summary',{text:'Zuordnung je Korpus und Anbauteil'})]);
    const appendCuts=(title,cuts)=>details.append(el('h3',{text:title}),
