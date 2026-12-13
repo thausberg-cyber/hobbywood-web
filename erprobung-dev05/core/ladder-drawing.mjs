@@ -193,7 +193,12 @@ function braceDetail(brace,frames){
  const X=x=>left+(x-x0)*s,Z=z=>bottom-z*s;
  let body=txt(12,35,'Rückseitige Ebene · Leiterfolge wie in der Vorderansicht · '+scaleLabel(s),'heading');
  for(const post of [frame,right])body+=box(X(post.x),Z(post.height),post.thickness*s,post.height*s,'visible-edge');
- for(const z of brace.rim)body+=box(X(brace.start),Z(z+brace.cut.width),brace.cut.length*s,brace.cut.width*s,'visible-edge');
+ if(brace.spreaders){
+  for(const [index,shelf] of brace.spreaders.entries()){
+   body+=box(X(brace.start),Z(shelf.top),(brace.end-brace.start)*s,(shelf.top-shelf.height)*s,'visible-edge');
+   body+=txt((X(brace.start)+X(brace.end))/2,Z(shelf.top)-2,shelf.name+(index===1?' · mittig':' · Spreizboden'),'measure','middle');
+  }
+ }else for(const z of brace.rim)body+=box(X(brace.start),Z(z+brace.cut.width),brace.cut.length*s,brace.cut.width*s,'visible-edge');
  const [a,b,c,d]=brace.points;
  body+=line(X(a.x),Z(a.z),X(c.x),Z(c.z),'visible-edge')+
   line(X(b.x),Z(b.z),X(d.x),Z(d.z),'visible-edge');
@@ -204,7 +209,7 @@ function braceDetail(brace,frames){
  }
  body+=dimX(X(a.x),X(b.x),bottom+10,Z(a.z),mm(b.x-a.x));
  body+=dimY(Z(d.z),Z(a.z),X(a.x)-11,X(a.x),mm(d.z-a.z));
- body+=txt(182,46,'Anschlusspunkte an der Pfostenrückseite','heading');
+ body+=txt(182,46,brace.spreaders?'Anschlusspunkte · Mitte der Querbolzen':'Anschlusspunkte an der Pfostenrückseite','heading');
  body+=txt(182,52,'X ab Außenkante der linken Leiter · Z ab Boden (mm)');
  for(const [i,point] of brace.points.entries()){
   body+=txt(182,61+i*6,point.id+' · X '+mm(point.x-x0)+' · Z '+mm(point.z));
@@ -213,9 +218,23 @@ function braceDetail(brace,frames){
  for(const [i,diagonal] of brace.diagonals.entries()){
   body+=txt(182,101+i*6,diagonal.from+'–'+diagonal.to+' · '+mm(diagonal.length)+' mm');
  }
- body+=txt(182,124,'Zwei Riegel · L × H × T (mm)','heading');
- body+=txt(182,131,[brace.cut.length,brace.cut.width,brace.cut.thickness].map(mm).join(' × '));
- body+=txt(12,189,'Planungsmaße. Befestigung, Beschläge und Tragfähigkeit gesondert festlegen.');
+ if(brace.spreaders){
+  body+=txt(182,119,'Knotenschnitt · Durchgangsöffnung','heading');
+  body+=box(189,126,28,8,'rung')+box(189,148,28,11,'rung');
+  body+=box(202,124,2,38,'border')+box(199,124,8,2,'border')+box(199,160,8,2,'border');
+  body+=box(199,139,14,4,'border')+line(213,141,248,141,'visible-edge');
+  body+=line(217,153,254,153,'hidden-edge')+line(217,151,217,158,'contact');
+  body+=txt(224,134,'Stift von hinten · mittig im Pfosten');
+  body+=txt(224,149,'Öse mittig im freien Stiftabschnitt');
+  body+=txt(224,159,'Druckauflage des unteren Bodens oberhalb');
+  body+=txt(182,168,'Stiftachsen je '+mm(brace.offset)+' mm außerhalb der Spreizböden');
+  body+=txt(182,174,'Öffnung nach Ösenmaß · Stift axial sichern');
+  body+=txt(12,188,'Planungsmaße. Spreizböden lösbar gegen Anheben sichern. Beschläge und Tragfähigkeit prüfen.');
+ }else{
+  body+=txt(182,124,'Zwei Riegel · L × H × T (mm)','heading');
+  body+=txt(182,131,[brace.cut.length,brace.cut.width,brace.cut.thickness].map(mm).join(' × '));
+  body+=txt(12,189,'Planungsmaße. Befestigung, Beschläge und Tragfähigkeit gesondert festlegen.');
+ }
  return body;
 }
 

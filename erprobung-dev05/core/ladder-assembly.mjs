@@ -1,4 +1,4 @@
-import {ladderBracing} from './ladder-bracing.mjs';
+import {ladderBracing} from './ladder-bracing.mjs?v=spreizboeden';
 import {buildFrameConstruction,framePreviewSolids} from '../frame-ui.mjs?v=rahmen-anschluss';
 
 const epsilon=1e-7;
@@ -138,7 +138,7 @@ export function ladderAssembly(frames,shelves,braces=[]){
   if(placed.some(p=>intersects(p.x,p.end,x,end)&&intersects(p.height,p.top,height,top))){
    throw Error(name+' · Überschneidet sich mit einem anderen Fachboden.');
   }
-  placed.push({x,end,rear,front,height,top});
+  placed.push({x,end,rear,front,height,top,notches,id:shelf.id,left:shelf.left,right:shelf.right,name});
   parts.push({id:'shelf-'+index,origin:[x,rear,height],previewColor:[229,197,151],solid:{
    axis:'Z',uvAxes:['X','Y'],layers:[{low:0,high:thickness,cells}]
   }});

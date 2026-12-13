@@ -5459,7 +5459,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=zugkreuz'):Promise.all([
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=spreizboeden'):Promise.all([
    import('./assembly-ui.mjs?v=zuschnitt-baugruppen'),cabinetModule()
   ]),
   dbGetProjects()

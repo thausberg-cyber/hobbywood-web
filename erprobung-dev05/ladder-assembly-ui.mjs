@@ -1,9 +1,9 @@
-import {braceDefaults} from './core/ladder-bracing.mjs';
+import {braceDefaults,spreaderShelfSets} from './core/ladder-bracing.mjs?v=spreizboeden';
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=zugkreuz';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=spreizboeden';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=zuschnitt-baugruppen';
 import {groupCuts} from './core/cut-list.mjs';
-import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=zugkreuz';
+import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=spreizboeden';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -18,6 +18,7 @@ const option=(value,text)=>el('option',{value,text});
 export function mountLadderAssembly(root,{project,sources,save,download}){
  const draft=structuredClone(project.assembly??{kind:'ladder',frames:[],shelves:[]});
  draft.braces??=[];
+ for(const shelf of draft.shelves)shelf.id??=crypto.randomUUID();
  const name=el('input',{type:'text',value:project.assembly?project.title:'Neues Leiterregal'});
  const eligible=sources.filter(p=>ladderFrame(p.input));
  const source=el('select',{},eligible.map(p=>option(p.id,p.title)));
@@ -41,12 +42,12 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
  },'secondary');
  add.disabled=!eligible.length;
  const addShelf=button('Fachboden hinzufügen',()=>{
-  const shelf={left:frames[0].id,right:frames.at(-1).id,thickness:19,material: draft.frames[0].input.material||''};
+  const shelf={id:crypto.randomUUID(),left:frames[0].id,right:frames.at(-1).id,thickness:19,material: draft.frames[0].input.material||''};
   const levels=shelfLevels(frames,shelf);
   const taken=draft.shelves.map(s=>s.height);
   shelf.height=levels.find(level=>level>levels[0]&&!taken.includes(level))??levels.find(level=>!taken.includes(level))??null;
   draft.shelves.push(shelf);
-  drawShelves();preview();
+  drawShelves();drawBraces();preview();
   shelfRows.lastElementChild.querySelector('select').focus();
  },'secondary');
  const keep=button('Baugruppe speichern',async()=>{
@@ -138,7 +139,7 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
      shelf[key]=select.value;
      if(!shelfLevels(frames,shelf).includes(shelf.height))shelf.height=null;
      setLevels();
-     preview();
+     drawBraces();preview();
     };
     return field(label,select);
    }
@@ -150,25 +151,32 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
     level.value=choices.includes(shelf.height)?String(shelf.height):'';
    }
    setLevels();
-   level.onchange=()=>{shelf.height=level.value===''?null:Number(level.value);preview();};
+   level.onchange=()=>{shelf.height=level.value===''?null:Number(level.value);drawBraces();preview();};
    const thickness=numeric(shelf.thickness,0,value=>{shelf.thickness=value;preview();});
    const material=el('input',{type:'text',value:shelf.material});
    material.oninput=()=>{shelf.material=material.value;preview();};
    return el('div',{class:'card'},[el('h3',{text:'Fachboden '+(index+1)}),el('div',{class:'kc-project-grid'},[
     endpoint('left','Linker Auflagerrahmen'),endpoint('right','Rechter Auflagerrahmen'),field('Auflagehöhe ab Fußboden (mm)',level),
     field('Fachbodendicke (mm)',thickness),field('Werkstoff',material)
-   ]),button('Fachboden entfernen',()=>{draft.shelves.splice(index,1);drawShelves();preview();})]);
+   ]),button('Fachboden entfernen',()=>{draft.shelves.splice(index,1);drawShelves();drawBraces();preview();})]);
   }));
  }
  const braceRows=el('div');
  const addBrace=button('Zugkreuz hinzufügen',()=>{
   const [left,right]=braceFields().find(([a,b])=>!draft.braces.some(brace=>brace.left===a.id&&brace.right===b.id))??[];
   if(!left)return;
-  draft.braces.push({...braceDefaults,left:left.id,right:right.id});
+  const brace={...braceDefaults,left:left.id,right:right.id,kind:'spreaders',offset:20};
+  defaultSpreaderSet(brace);
+  draft.braces.push(brace);
   drawBraces();preview();
  },'secondary');
  function braceFields(){
   return frames.slice(0,-1).map((frame,i)=>[frame,frames[i+1]]);
+ }
+ function defaultSpreaderSet(brace){
+  const first=spreaderShelfSets(draft.shelves,brace.left,brace.right)[0];
+  brace.lower=first?.[0].id;
+  brace.upper=first?.[2].id;
  }
  function drawBraces(){
   const fields=braceFields();
@@ -182,12 +190,32 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
     if(select.value==='')brace.left=brace.right=null;
     else [brace.left,brace.right]=fields[Number(select.value)].map(frame=>frame.id);
     addBrace.disabled=!fields.some(([a,b])=>!draft.braces.some(brace=>brace.left===a.id&&brace.right===b.id));
+    if(brace.kind==='spreaders')defaultSpreaderSet(brace);
+    drawBraces();preview();
+   };
+   const mode=el('select',{},[option('spreaders','Zwei Fachfelder · mit Spreizböden'),option('rails','Mit oberem und unterem Riegel')]);
+   mode.value=brace.kind??'rails';
+   mode.onchange=()=>{
+    brace.kind=mode.value;
+    if(brace.kind==='spreaders'){brace.offset??=20;defaultSpreaderSet(brace);}
+    drawBraces();preview();
+   };
+   const sets=spreaderShelfSets(draft.shelves,brace.left,brace.right);
+   const name=shelf=>'Fachboden '+(draft.shelves.indexOf(shelf)+1);
+   const interval=el('select',{},[option('','Spreizböden wählen'),...sets.map(([lower,,upper],i)=>option(i,name(lower)+' bis '+name(upper)))]);
+   const current=sets.findIndex(([lower,,upper])=>brace.lower===lower.id&&brace.upper===upper.id);
+   interval.value=current<0?'':String(current);
+   interval.onchange=()=>{
+    const set=interval.value===''?null:sets[Number(interval.value)];
+    brace.lower=set?.[0].id;brace.upper=set?.[2].id;
     preview();
    };
    return el('div',{class:'card'},[el('h3',{text:'Zugkreuz '+(index+1)}),el('div',{class:'kc-project-grid'},[
-    field('Regalfeld · Zugkreuz '+(index+1),select),
-    field('Riegelhöhe (mm)',numeric(brace.height,0,value=>{brace.height=value;preview();})),
-    field('Riegeltiefe (mm)',numeric(brace.depth,0,value=>{brace.depth=value;preview();}))
+    field('Regalfeld · Zugkreuz '+(index+1),select),field('Ausführung · Zugkreuz '+(index+1),mode),
+    ...(brace.kind==='spreaders'?[field('Unterer und oberer Spreizboden',interval),
+     field('Abstand der Stiftachse zur Bodenkante (mm)',numeric(brace.offset,0,value=>{brace.offset=value;preview();}))]:[
+     field('Riegelhöhe (mm)',numeric(brace.height,0,value=>{brace.height=value;preview();})),
+     field('Riegeltiefe (mm)',numeric(brace.depth,0,value=>{brace.depth=value;preview();}))])
    ]),button('Zugkreuz entfernen',()=>{draft.braces.splice(index,1);drawBraces();preview();})]);
   }));
  }
