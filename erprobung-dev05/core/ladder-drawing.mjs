@@ -143,7 +143,7 @@ function overview(result,frames,ladderNames,shelfNames){
  const x=27,bottom=52+height*s,top=bottom+22;
  const project=cabinetProjection(result.parts);
  let body=txt(12,34,'Vorderansicht und Draufsicht · '+scaleLabel(s),'heading')+
-  project('front',(x0,z)=>[x+x0*s,bottom+z*s])+project('top',(x0,y)=>[x+x0*s,top+depth*s+y*s]);
+  project('front',(x0,z)=>[x+x0*s,bottom+z*s])+project('top',(x0,y)=>[x+x0*s,top+(depth-y)*s]);
  body+=dimX(x,x+width*s,bottom+11,bottom,mm(width))+dimY(bottom-height*s,bottom,x-9,x,mm(height));
  body+=dimY(top,top+depth*s,x-9,x,mm(depth));
  frames.forEach((frame,index)=>{
