@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=hochschrank';
+import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=arbeitsplatten-teilbereiche';
 import {render} from './core/renderer.mjs';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -13,6 +13,7 @@ export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
 
 export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,save}){
  const draft=structuredClone(project.assembly??assemblyDefaults);
+ for(const unit of draft.units)unit.id??=crypto.randomUUID();
  const name=el('input',{type:'text'});
  name.value=project.title||'Neue Baugruppe';
  const source=el('select',{'aria-label':'Gespeicherter Korpus'});
@@ -33,7 +34,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  add.onclick=()=>{
   const p=sources.find(p=>p.id===source.value);
   if(!p)return;
-  draft.units.push({title:p.customTitle||p.title||'Korpus',revision:p.classicalCabinet.revision,
+  draft.units.push({id:crypto.randomUUID(),title:p.customTitle||p.title||'Korpus',revision:p.classicalCabinet.revision,
    input:structuredClone(p.classicalCabinet.input),gap:0});
   drawRows();preview();
  };
@@ -73,7 +74,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    earlier.disabled=i===0;later.disabled=i===draft.units.length-1;
    const duplicate=el('button',{class:'secondary small',type:'button',text:'Korpus duplizieren'});
    duplicate.onclick=()=>{
-    draft.units.splice(i+1,0,{...structuredClone(unit),gap:0});
+    draft.units.splice(i+1,0,{...structuredClone(unit),id:crypto.randomUUID(),gap:0});
     drawRows();preview();
     rows.children[i+1]?.querySelector('input[type="number"]')?.focus();
     if(latest)status.textContent=unit.title+' als Korpus '+(i+2)+' eingefügt. Speichere die Baugruppe, um die Kopie zu behalten.';
@@ -100,6 +101,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
     el('div',{class:'miniActions'},controls)
    ]);
   }));
+  drawSections();
  }
  function attachment(key,label,defaults,fields){
   const checkbox=el('input',{type:'checkbox'}),controls=el('div',{class:'kc-project-grid'});
@@ -120,8 +122,82 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   attachmentBox.append(el('label',{class:'field'},[checkbox,' '+label]),controls);
  }
  attachment('plinth','Durchgehender Sockel',cabinetPlinthDefaults,[['height','Sockelhöhe (mm)'],['inset','Umlaufender Rücksprung (mm)']]);
- attachment('worktop','Durchgehende Arbeitsplatte',worktopDefaults,[['thickness','Plattendicke (mm)'],['left','Überstand links (mm)'],
-  ['right','Überstand rechts (mm)'],['rear','Überstand hinten (mm)'],['front','Überstand vor der fertigen Front (mm)']]);
+ const worktopMode=el('select',{'aria-label':'Arbeitsplatten'},[
+  el('option',{value:'none',text:'Keine gemeinsame Arbeitsplatte'}),
+  el('option',{value:'all',text:'Durchgehende Arbeitsplatte'}),
+  el('option',{value:'sections',text:'Arbeitsplatten über Teilstrecken'})
+ ]);
+ worktopMode.value=draft.worktop?'all':draft.worktops?.length?'sections':'none';
+ const fullValues={...worktopDefaults,...draft.worktop},sectionValues=draft.worktops??[];
+ if(draft.worktop)draft.worktop=fullValues;
+ const full=el('div',{class:'kc-project-grid'}),sections=el('div'),sectionRows=el('div');
+ const addSection=el('button',{class:'secondary',type:'button',text:'Teilstrecke hinzufügen'});
+ const plateFields=[['thickness','Plattendicke (mm)'],['left','Überstand links (mm)'],
+  ['right','Überstand rechts (mm)'],['rear','Überstand hinten (mm)'],['front','Überstand vor der fertigen Front (mm)']];
+ function fillPlateFields(node,values){
+  for(const [key,label] of plateFields)node.append(field(label,number(values[key],label,value=>{values[key]=value;})));
+  const material=el('input',{type:'text',placeholder:'Werkstoff des ersten Korpus'});
+  material.value=values.material;
+  material.oninput=()=>{values.material=material.value;preview();};
+  node.append(field('Werkstoff der Arbeitsplatte',material));
+ }
+ fillPlateFields(full,fullValues);
+ function firstUncovered(){
+  const covered=new Set();
+  for(const plate of sectionValues){
+   const a=draft.units.findIndex(unit=>unit.id===plate.from),b=draft.units.findIndex(unit=>unit.id===plate.to);
+   if(a<0||b<0)continue;
+   for(let i=Math.min(a,b);i<=Math.max(a,b);i++)covered.add(i);
+  }
+  return draft.units.find((unit,i)=>!covered.has(i));
+ }
+ function addPlate(){
+  const first=firstUncovered();
+  if(!first)return;
+  sectionValues.push({...worktopDefaults,from:first.id,to:first.id});
+  drawSections();preview();
+ }
+ addSection.onclick=addPlate;
+ sections.append(sectionRows,addSection);
+ worktopMode.onchange=()=>{
+  draft.worktop=worktopMode.value==='all'?fullValues:null;
+  if(worktopMode.value==='sections'){
+   draft.worktops=sectionValues;
+   if(!sectionValues.length)addPlate();
+  }else delete draft.worktops;
+  drawSections();preview();
+ };
+ function drawSections(){
+  full.hidden=worktopMode.value!=='all';
+  sections.hidden=worktopMode.value!=='sections';
+  if(sections.hidden)return;
+  addSection.disabled=!firstUncovered();
+  sectionRows.replaceChildren(...sectionValues.map((plate,index)=>{
+   const a=draft.units.findIndex(unit=>unit.id===plate.from),b=draft.units.findIndex(unit=>unit.id===plate.to);
+   if(a>=0&&b>=0&&a>b)[plate.from,plate.to]=[plate.to,plate.from];
+   const grid=el('div',{class:'kc-project-grid'});
+   for(const [key,label] of [['from','Erster Korpus'],['to','Letzter Korpus']]){
+    const select=el('select',{'aria-label':'Arbeitsplatte '+(index+1)+' · '+label},[
+     el('option',{value:'',text:'Korpus wählen'}),...draft.units.map((unit,i)=>el('option',{value:unit.id,text:(i+1)+'. '+unit.title}))
+    ]);
+    select.value=draft.units.some(unit=>unit.id===plate[key])?plate[key]:'';
+    select.onchange=()=>{
+     plate[key]=select.value;
+     const from=draft.units.findIndex(unit=>unit.id===plate.from),to=draft.units.findIndex(unit=>unit.id===plate.to);
+     if(from>=0&&to>=0&&from>to)plate[key==='from'?'to':'from']=select.value;
+     drawSections();preview();
+     const current=sectionRows.children[index]?.querySelectorAll('select')[key==='from'?0:1];
+     current?.focus();
+    };
+    grid.append(field(label,select));
+   }
+   fillPlateFields(grid,plate);
+   const remove=el('button',{class:'ghost small',type:'button',text:'Teilstrecke entfernen'});
+   remove.onclick=()=>{sectionValues.splice(index,1);drawSections();preview();};
+   return el('div',{class:'card'},[el('h3',{text:'Arbeitsplatte '+(index+1)}),grid,remove]);
+  }));
+ }
+ attachmentBox.append(field('Arbeitsplatten',worktopMode),full,sections);
 
  function preview(){
   latest=null;output.replaceChildren();keep.disabled=true;
@@ -138,7 +214,8 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    for(const [i,m] of latest.modules.entries())list.append(...cuts((i+1)+'. '+m.title,m.cuts));
    if(latest.cuts.length)list.append(...cuts('Durchgehende Anbauteile',latest.cuts));
    output.append(list);
-   status.textContent=draft.worktop||draft.plinth?'Einzelne Sockel oder Platten werden in der Baugruppe durch das entsprechende durchgehende Teil ersetzt.':'';
+   status.textContent=draft.worktops?.length?'Die gemeinsame Platte ersetzt Einzelplatten nur im gewählten Bereich.':
+    draft.worktop||draft.plinth?'Die gemeinsamen Anbauteile ersetzen die jeweiligen Einzelteile.':'';
    keep.disabled=busy;
   }catch(error){status.textContent=error.message;}
  }
