@@ -5463,6 +5463,11 @@ async function openBoardShell(project,initial='talk'){
    project.updatedAt=new Date().toISOString();
    if(await cPersist(project)){
     await updateSaved();
+    if(current===project){
+     const status=$('#cStatus');
+     if(status)status.textContent='Änderungen werden auf diesem Gerät gespeichert.';
+     refreshBoardShell();
+    }
     saveBoardStatus.textContent='Projekt auf diesem Gerät gespeichert.';
    }else saveBoardStatus.textContent=project.constructionSaveError;
   }finally{saveBoard.disabled=false;}
