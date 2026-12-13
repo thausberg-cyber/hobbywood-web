@@ -1,4 +1,4 @@
-import {buildFrameConstruction,framePreviewSolids} from '../frame-ui.mjs?v=leiter-bodenfreiheit';
+import {buildFrameConstruction,framePreviewSolids} from '../frame-ui.mjs?v=rahmen-anschluss';
 
 const epsilon=1e-7;
 const axes={X:'Y',Y:'Z',Z:'X'};

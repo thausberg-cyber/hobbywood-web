@@ -6,8 +6,8 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=leiter-bodenfreiheit';
-import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers} from './core/frame-members.mjs?v=leiter-bodenfreiheit';
+} from './core/frame-construction.mjs?v=rahmen-anschluss';
+import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=rahmen-anschluss';
 import {frameFieldSolids} from './core/frame-fields.mjs';
 
 export {frameNew, buildFrameConstruction};
@@ -272,6 +272,23 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   extensions.open=!!form.querySelector('.frame-extensions[open]');
   const choices={horizontal:'Waagerecht',vertical:'Senkrecht'};
   const plurals={traverse:'Traversen',sprosse:'Sprossen',steg:'Stege'};
+  if(memberInputs.length){
+   const common=sharedFrameMemberJoint(memberInputs),joint=common?.joint??'';
+   const edit=(key,value,rebuild)=>{
+    const params=load().params;
+    const values=key==='joint'?{joint:value,...(value==='dowel'?{dowelDiameter:'',dowelLength:''}:
+     value==='biscuit'?{biscuitSize:''}:value==='tenon'?{tenonDepth:''}:{})}:{[key]:value};
+    draft({...params,members:params.members.map(member=>({...member,...values}))},rebuild);
+   };
+   const jointChoices={...(!common?{'':'Gemeinsamen Anschluss wählen'}:{}),butt:'Stumpf',tenon:'Zapfen',dowel:'Runddübel',biscuit:'Flachdübel'};
+   const dimension=(key,label)=>field(key,label,{values:common,decimal:true,change:value=>edit(key,value,false)});
+   extensions.append(el('div',{class:'card'},[el('h4',{text:'Gemeinsamer Anschluss an die Friese'}),grid([
+    field('joint','Anschluss für alle Traversen, Stege und Sprossen',{values:{joint},choices:jointChoices,change:value=>{if(value)edit('joint',value,true);}}),
+    ...(joint==='dowel'?[dimension('dowelDiameter','Dübeldurchmesser (mm)'),dimension('dowelLength','Dübellänge (mm)')]:[]),
+    ...(joint==='biscuit'?[field('biscuitSize','Flachdübelgröße',{values:common,choices:{'':'Bitte wählen','0':'0','10':'10','20':'20'},change:value=>edit('biscuitSize',value,false)})]:[]),
+    ...(joint==='tenon'?[dimension('tenonDepth','Zapfenlänge je Ende (mm)')]:[])
+   ]),...(!common?[el('p',{class:'hint',text:'Das gespeicherte Projekt enthält unterschiedliche Anschlüsse. Die gemeinsame Auswahl übernimmt den Anschluss für alle Erweiterungen.'})]:[])]));
+  }
   for(const [kind,name] of Object.entries(plurals)){
    const group=memberInputs.filter(m=>m?.kind===kind);
    if(!group.length)continue;
@@ -319,11 +336,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    axis.querySelector('input').dataset.memberAxis=index;
    extensions.append(el('div',{class:'card'},[el('h4',{text:title}),grid([
     ...(member?.kind==='traverse'?[]:[memberField('direction','Ausrichtung',choices)]),
-    axis,
-    memberField('joint','Anschluss an die Friese',{butt:'Stumpf',tenon:'Zapfen',dowel:'Runddübel',biscuit:'Flachdübel'}),
-    ...(member?.joint==='dowel'?[memberField('dowelDiameter','Dübeldurchmesser (mm)'),memberField('dowelLength','Dübellänge (mm)')]:[]),
-    ...(member?.joint==='biscuit'?[memberField('biscuitSize','Flachdübelgröße',{'':'Bitte wählen','0':'0','10':'10','20':'20'})]:[]),
-    ...(member?.joint==='tenon'?[memberField('tenonDepth','Zapfenlänge je Ende (mm)')]:[])
+    axis
    ]),...(divergent?[el('p',{class:'hint',text:'Gespeicherte Einzelmaße '+(member?.width||'offen')+' × '+(member?.thickness||'Rahmendicke')+' mm'})]:[]),remove]));
   });
   const remaining=Math.max(0,FRAME_MEMBER_LIMIT-memberInputs.length);
