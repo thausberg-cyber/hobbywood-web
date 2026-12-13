@@ -8,10 +8,14 @@ const txt=(x,y,value,cls='',anchor='start')=>`<text x="${n(x)}" y="${n(y)}" clas
 const line=(x,y,X,Y,cls='dim')=>`<path class="${cls}" d="M${n(x)},${n(y)} L${n(X)},${n(Y)}"/>`;
 const box=(x,y,w,h,cls='')=>`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" class="${cls}"/>`;
 const polygon=(points,cls)=>`<path class="${cls}" d="M${points.map(point=>point.map(n).join(',')).join(' L')} Z"/>`;
-const scaleFor=(width,height,maxWidth,maxHeight)=>[1,.5,.4,.25,.2,.125,.1,1/12.5,.05,1/25,.02,.01,.005].find(s=>width*s<=maxWidth&&height*s<=maxHeight)
+const scaleFor=(width,height,maxWidth,maxHeight)=>[1,.5,.4,.25,.2,.125,.1,1/12.5,1/16,.05,1/25,.02,.01,.005].find(s=>width*s<=maxWidth&&height*s<=maxHeight)
  ??Math.min(maxWidth/width,maxHeight/height);
 const scaleLabel=s=>'M 1:'+mm(1/s);
 const pinDiameter=6;
+const columnWidth=133;
+const columnGap=7;
+const columnTop=32;
+const column=(body,x)=>'<g transform="translate('+x+' '+columnTop+')">'+body+'</g>';
 
 function dimX(x,X,y,from,label,{leader=false}={}){
  const ticks=at=>line(at-.8,y+1,at+.8,y-1);
@@ -42,14 +46,18 @@ function shelfOutline(shelf){
  return [...edge,...edge.slice().reverse().map(([x,y])=>[x,D-y])];
 }
 
-function plan(shelf,compact,single=false){
- const {length:L,width:D,thickness,material,bearings}=shelf,s=scaleFor(L,D,single?158:244,single?49:compact?68:86);
- const w=L*s,d=D*s,x=27+((single?158:244)-w)/2,y=49,mid=y+d/2;
- let body=txt(12,33,'Draufsicht · '+scaleLabel(s)+' · Maße in mm','heading')+
-  txt(285,33,'Dicke '+mm(thickness)+' · '+material,'','end');
+function plan(shelf,compact,single=false,columnLayout=false){
+ const {length:L,width:D,thickness,material,bearings}=shelf;
+ const area=columnLayout?108:single?158:244;
+ const s=scaleFor(L,D,area,columnLayout?41:single?49:compact?68:86);
+ const w=L*s,d=D*s,x=(columnLayout?15:27)+(area-w)/2,y=columnLayout?20:49,mid=y+d/2;
+ let body=columnLayout
+  ?txt(0,9,'Draufsicht · '+scaleLabel(s),'heading')+txt(columnWidth,9,mm(thickness)+' mm · '+material,'','end')
+  :txt(12,33,'Draufsicht · '+scaleLabel(s)+' · Maße in mm','heading')+
+   txt(285,33,'Dicke '+mm(thickness)+' · '+material,'','end');
  body+=polygon(shelfOutline(shelf).map(([u,v])=>[x+u*s,y+v*s]),'visible-edge');
- body+=dimX(x,x+w,y-8,y,mm(L))+dimY(y,y+d,x-8,x,mm(D));
- body+=txt(x,y+d+7,'Vorderkante')+txt(x+w,y-10,'Hinterkante','','end');
+ body+=dimX(x,x+w,y-6,y,mm(L))+dimY(y,y+d,x-6,x,mm(D));
+ body+=txt(x,y+d+5,'Vorderkante')+txt(x+w,y-8,'Hinterkante','','end');
  body+=line(x-3,mid,x+w+3,mid,'axis')+txt(x-4,mid+1,'A','','end')+txt(x+w+4,mid+1,'A');
  for(const bearing of bearings){
   for(const z of [bearing.railStart,bearing.railEnd]){
@@ -65,6 +73,7 @@ function plan(shelf,compact,single=false){
   body+=line(center,edge,center,y-1)+txt(center,y-2,'N'+(index+1),'measure','middle');
   nextLabel=center+9;
  }
+ if(columnLayout)return {body,bottom:y+d+5};
  return body+txt(12,single?107:compact?129:145,'Bezugskante für alle Längenmaße: linkes Brettende. Rücksprung an Vorder- und Hinterkante je 10 mm.');
 }
 
@@ -84,10 +93,11 @@ function notchTable(notches,start,y){
  return body;
 }
 
-function section(shelf,bearing,frameNo,index,left,top,compact){
+function section(shelf,bearing,frameNo,index,left,top,compact,columnLayout=false){
  const {railStart,railEnd,railHeight,contact,side}=bearing,rail=railEnd-railStart;
- const s=scaleFor(rail+24,railHeight+shelf.thickness,54,compact?24:60);
- const x=left+18,y=top+(compact?49:82),w=rail*s,r=railHeight*s,t=shelf.thickness*s,extra=12;
+ const s=scaleFor(rail+24,railHeight+shelf.thickness,columnLayout?28:54,columnLayout?30:compact?24:60);
+ const x=left+(columnLayout?12:18),w=rail*s,r=railHeight*s,t=shelf.thickness*s,extra=columnLayout?6:12;
+ const y=top+(columnLayout?23+t:compact?45:77);
  const a=side==='links'?x+w-contact*s:x-extra;
  const b=side==='rechts'?x+contact*s:x+w+extra;
  const cutLeft=side!=='links',cutRight=side!=='rechts';
@@ -97,18 +107,18 @@ function section(shelf,bearing,frameNo,index,left,top,compact){
  body+=box(x,y,w,r,'rung')+interruptedContour(shelfPts,[...(cutLeft?[3]:[]),...(cutRight?[1]:[])],'shelf');
  const contactLeft=side==='links'?a:x,contactRight=side==='rechts'?b:x+w;
  body+=line(contactLeft,y,contactRight,y,'contact');
- body+=dimX(x,x+w,y+r+6,y+r,mm(rail));
+ body+=dimX(x,x+w,y+r+4,y+r,mm(rail));
  body+=dimY(y,y+r,x-5,x,mm(railHeight));
- body+=dimY(y-t,y,b+5,b,mm(shelf.thickness));
- body+=dimX(contactLeft,contactRight,y-t-7,y,mm(contact),{leader:contact*s<6});
+ body+=dimY(y-t,y,b+4,b,mm(shelf.thickness));
+ body+=dimX(contactLeft,contactRight,y-t-5,y,mm(contact),{leader:contact*s<6});
  if(side!=='mittig'){
   const middle=x+w/2;
   body+=line(middle,y-t-5,middle,y+r+1,'axis');
   const end=side==='links'?a:b;
-  body+=dimX(Math.min(middle,end),Math.max(middle,end),y-t-14,y-t,
+  body+=dimX(Math.min(middle,end),Math.max(middle,end),y-t-10,y-t,
    mm(Math.abs(end-middle)/s),{leader:true});
  }
- body+=txt(left+2,top+(compact?80:155),'Auflagertiefe '+mm(contact)+' mm'+(side==='mittig'?'':' · 2 mm bis Sprossenmitte'));
+ if(!columnLayout)body+=txt(left+2,top+(compact?80:155),'Auflagertiefe '+mm(contact)+' mm'+(side==='mittig'?'':' · 2 mm bis Sprossenmitte'));
  return body;
 }
 
@@ -140,20 +150,20 @@ function groupByGeometry(items,key){
  return [...groups.values()];
 }
 
-function overview(result,frames,ladderNames,shelfNames){
+function overview(result,frames,ladderNames,shelfNames,columnLayout=false){
  const [width,height,depth]=result.dimensions;
- const stacked=scaleFor(width,height+depth,240,126);
- const beside=scaleFor(2*width,height>depth?height:depth,212,133);
+ const stacked=scaleFor(width,height+depth,columnLayout?110:240,columnLayout?122:126);
+ const beside=scaleFor(2*width,Math.max(height,depth),columnLayout?94:212,columnLayout?115:133);
  const sideBySide=beside>stacked,s=sideBySide?beside:stacked;
- const w=width*s,h=height*s,d=depth*s,gap=34;
- const x=(297-w*(sideBySide?2:1)-(sideBySide?gap:0))/2;
- const frontTop=49,bottom=frontTop+h;
- const planX=sideBySide?x+w+gap:x,planY=sideBySide?frontTop:bottom+17;
+ const w=width*s,h=height*s,d=depth*s,gap=columnLayout?17:34;
+ const x=(columnLayout?columnWidth+5:297)/2-(w*(sideBySide?2:1)+(sideBySide?gap:0))/2;
+ const frontTop=columnLayout?18:49,bottom=frontTop+h;
+ const planX=sideBySide?x+w+gap:x,planY=sideBySide?frontTop:bottom+(columnLayout?12:15);
  const project=cabinetProjection(result.parts);
- let body=txt(12,34,'Vorderansicht und Draufsicht · '+scaleLabel(s),'heading')+
+ let body=txt(columnLayout?0:12,columnLayout?9:34,'Vorderansicht und Draufsicht · '+scaleLabel(s),'heading')+
   project('front',(x0,z)=>[x+x0*s,bottom+z*s])+project('top',(x0,y)=>[planX+x0*s,planY+(depth-y)*s]);
- body+=dimX(x,x+w,bottom+8,bottom,mm(width))+dimY(frontTop,bottom,x-9,x,mm(height));
- body+=dimY(planY,planY+d,planX-9,planX,mm(depth));
+ body+=dimX(x,x+w,bottom+5,bottom,mm(width))+dimY(frontTop,bottom,x-6,x,mm(height));
+ body+=dimY(planY,planY+d,planX-6,planX,mm(depth));
  if(sideBySide)body+=txt(planX+w/2,planY+d+6,'Draufsicht','','middle');
  frames.forEach((frame,index)=>{
   const at=x+(frame.x+frame.thickness/2)*s;
@@ -165,6 +175,8 @@ function overview(result,frames,ladderNames,shelfNames){
   const at=x+(part.origin[0]+(first.railEnd+second.railStart)/2)*s,z=bottom-(shelf.height+shelf.thickness)*s;
   body+=txt(at,z-1.6,shelfNames[index]+'·'+(index+1)+' ('+mm(shelf.height)+')','measure','middle');
  });
+ if(columnLayout)return body+
+  txt(0,159,'L Leiter · F Fachboden · Klammer = Auflagehöhe');
  return body+txt(12,190,'L = Leiter · F = Fachboden · Zahl nach dem Punkt = Einbauposition · Klammer = Auflagehöhe in mm');
 }
 
@@ -177,20 +189,23 @@ function frameBoreHeights(frameIndex,details){
  return [...new Set(heights.map(n))].sort((a,b)=>a-b);
 }
 
-function ladderDetail(frame,boreHeights){
- const s=scaleFor(frame.depth,frame.height,113,132),x=28,bottom=46+frame.height*s;
- const rear=x+frame.depth*s,postX=Math.max(108,rear+16),postWidth=frame.thickness*s,dataX=199;
+function ladderDetail(frame,boreHeights,columnLayout=false){
+ const post=Boolean(boreHeights.length);
+ const s=scaleFor(frame.depth+(columnLayout&&post?frame.thickness:0),frame.height,columnLayout?(post?83:105):113,columnLayout?100:132);
+ const x=columnLayout?13:28,bottom=(columnLayout?17:46)+frame.height*s;
+ const rear=x+frame.depth*s,postX=columnLayout?Math.max(82,rear+15):Math.max(108,rear+16);
+ const postWidth=frame.thickness*s,dataX=columnLayout?0:199;
  const Z=height=>bottom-height*s;
  const project=cabinetProjection(frame.parts);
- let body=txt(12,36,'Seitenansicht der Leiter · '+scaleLabel(s),'heading')+
+ let body=txt(columnLayout?0:12,columnLayout?9:36,'Seitenansicht der Leiter · '+scaleLabel(s),'heading')+
   project('left',(y,z)=>[x+y*s,bottom+z*s]);
- body+=dimX(x,rear,bottom+9,bottom,mm(frame.depth))+
+ body+=dimX(x,rear,bottom+6,bottom,mm(frame.depth))+
   dimY(Z(frame.height),bottom,x-9,x,mm(frame.height));
- body+=txt(x,bottom+15,'Vorne')+txt(rear,bottom+15,'Hinten','','end');
+ body+=txt(x,bottom+10,'Vorne')+txt(rear,bottom+10,'Hinten','','end');
  if(frame.topRecess)body+=dimY(Z(frame.height),Z(frame.height-frame.topRecess),rear+7,rear,mm(frame.topRecess));
  if(boreHeights.length){
   const center=postX+postWidth/2,r=pinDiameter*s/2;
-  body+=txt(postX,36,'Hinterer Pfosten · Rückansicht','heading')+
+  body+=txt(postX,columnLayout?14:36,columnLayout?'Rückansicht Pfosten':'Hinterer Pfosten · Rückansicht','heading')+
    box(postX,Z(frame.height),postWidth,frame.height*s,'visible-edge');
   for(const [index,height] of boreHeights.entries()){
    const y=Z(height),inside=rear-frame.verticalWidth*s;
@@ -201,24 +216,36 @@ function ladderDetail(frame,boreHeights){
     line(center-1.6,y,center+1.6,y,'axis')+line(center,y-1.6,center,y+1.6,'axis')+
     txt(postX+postWidth+3,y+1,'H'+(index+1),'measure')+'</g>';
   }
-  body+=txt(dataX,44,'Stiftbohrungen · Ø 6 mm (Planmaß)','heading')+
-   txt(dataX,50,'Mittig in der Rahmendicke, von hinten')+
-   txt(dataX,56,'Achshöhen ab Unterkante Pfosten (mm)');
-  for(let i=0;i<boreHeights.length;i+=4){
-   body+=txt(dataX,63+5*Math.floor(i/4),boreHeights.slice(i,i+4)
-    .map((height,j)=>'H'+(i+j+1)+' '+mm(height)).join(' · '));
+  if(columnLayout){
+   const code=boreHeights.map((height,i)=>'H'+(i+1)+' '+mm(height)).join(' · ');
+   body+=txt(columnWidth,9,'Stiftbohrungen Ø 6 mm · Planmaß','heading','end');
+   body+=txt(columnWidth,bottom+8,'H ab Pfostenunterkante: '+code,'','end');
+  }else{
+   body+=txt(dataX,44,'Stiftbohrungen · Ø 6 mm (Planmaß)','heading')+
+    txt(dataX,50,'Mittig in der Rahmendicke, von hinten')+
+    txt(dataX,56,'Achshöhen ab Unterkante Pfosten (mm)');
+   for(let i=0;i<boreHeights.length;i+=4){
+    body+=txt(dataX,63+5*Math.floor(i/4),boreHeights.slice(i,i+4)
+     .map((height,j)=>'H'+(i+j+1)+' '+mm(height)).join(' · '));
+   }
   }
  }
- const data=boreHeights.length?dataX:155,infoY=boreHeights.length?Math.max(82,68+5*Math.ceil(boreHeights.length/4)):44;
- body+=txt(data,infoY,'Rahmendicke '+mm(frame.thickness)+' mm · Bodenfreiheit '+mm(frame.bottomClearance)+' mm');
- if(frame.topRecess)body+=txt(data,infoY+5,'Oberes Querholz '+mm(frame.topRecess)+' mm zurückgesetzt');
- body+=txt(data,infoY+13,'Zuschnitt L × B × D (mm)','heading');
+ const data=columnLayout?0:post?dataX:155;
+ const infoY=columnLayout?bottom+15:post?Math.max(82,68+5*Math.ceil(boreHeights.length/4)):44;
+ const info='Rahmendicke '+mm(frame.thickness)+' · Bodenfreiheit '+mm(frame.bottomClearance);
+ body+=txt(data,infoY,info+(columnLayout?' · Rücksprung oben '+mm(frame.topRecess):' mm'));
+ if(!columnLayout&&frame.topRecess)body+=txt(data,infoY+5,'Oberes Querholz '+mm(frame.topRecess)+' mm zurückgesetzt');
+ body+=txt(data,infoY+(columnLayout?5:13),'Zuschnitt L × B × D (mm)','heading');
  for(const [i,cut] of frame.cuts.entries()){
-  body+=txt(data,infoY+20+5*i,cut.quantity+' × '+cut.name+' · '+[cut.length,cut.width,cut.thickness].map(mm).join(' × '));
+  body+=txt(data,infoY+(columnLayout?10:20)+4.5*i,cut.quantity+' × '+cut.name+' · '+[cut.length,cut.width,cut.thickness].map(mm).join(' × '));
  }
- body+=txt(data,162,'Auflagehöhen ab Boden (mm)','heading');
  const heights=frame.levels.map(level=>level.height).sort((a,b)=>a-b).map(mm);
- for(let i=0;i<heights.length;i+=7)body+=txt(data,168+5*Math.floor(i/7),heights.slice(i,i+7).join(' · '));
+ if(columnLayout){
+  body+=txt(data,infoY+10+4.5*frame.cuts.length,'Auflagehöhen: '+heights.join(' · '));
+ }else{
+  body+=txt(data,162,'Auflagehöhen ab Boden (mm)','heading');
+  for(let i=0;i<heights.length;i+=7)body+=txt(data,168+5*Math.floor(i/7),heights.slice(i,i+7).join(' · '));
+ }
  return body;
 }
 
@@ -232,17 +259,19 @@ function compactNotchTable(notches){
  return body;
 }
 
-function braceDetail(brace,frames){
+function braceDetail(brace,frames,columnLayout=false){
  const frame=frames[brace.left-1],right=frames[brace.right-1],x0=frame.x;
  const width=right.x+right.thickness-x0,height=Math.max(frame.height,right.height);
- const s=scaleFor(width,height,145,131),left=28+(145-width*s)/2,bottom=176;
+ const s=scaleFor(width,height,columnLayout?56:145,columnLayout?80:131);
+ const left=columnLayout?8+(56-width*s)/2:28+(145-width*s)/2,bottom=columnLayout?93:176;
  const X=x=>left+(x-x0)*s,Z=z=>bottom-z*s;
- let body=txt(12,35,'Rückseitige Ebene · Leiterfolge wie in der Vorderansicht · '+scaleLabel(s),'heading');
+ let body=txt(columnLayout?0:12,columnLayout?9:35,(columnLayout?'Rückansicht · ':'Rückseitige Ebene · Leiterfolge wie in der Vorderansicht · ')+scaleLabel(s),'heading');
  for(const post of [frame,right])body+=box(X(post.x),Z(post.height),post.thickness*s,post.height*s,'visible-edge');
  if(brace.spreaders){
   for(const [index,shelf] of brace.spreaders.entries()){
    body+=box(X(brace.start),Z(shelf.top),(brace.end-brace.start)*s,(shelf.top-shelf.height)*s,'visible-edge');
-   body+=txt((X(brace.start)+X(brace.end))/2,Z(shelf.top)-2,shelf.name+(index>0&&index<brace.spreaders.length-1?' · mittig':' · Spreizboden'),'measure','middle');
+   const label=shelf.name+(index>0&&index<brace.spreaders.length-1?' · mittig':' · Spreizboden');
+   body+=txt((X(brace.start)+X(brace.end))/2,Z(shelf.top)-2,columnLayout?shelf.name:label,'measure','middle');
   }
  }else for(const z of brace.rim)body+=box(X(brace.start),Z(z+brace.cut.width),brace.cut.length*s,brace.cut.width*s,'visible-edge');
  const [a,b,c,d]=brace.points;
@@ -253,18 +282,22 @@ function braceDetail(brace,frames){
   body+=txt(X(point.x)+(point===a||point===d?-3:3),Z(point.z)-1.5,point.id,'measure',
    point===a||point===d?'end':'start');
  }
- body+=dimX(X(a.x),X(b.x),bottom+10,Z(a.z),mm(b.x-a.x));
- body+=dimY(Z(d.z),Z(a.z),X(a.x)-11,X(a.x),mm(d.z-a.z));
- body+=txt(182,46,brace.spreaders?'Anschlusspunkte · Mitte der Querbolzen':'Anschlusspunkte an der Pfostenrückseite','heading');
- body+=txt(182,52,'X ab Außenkante der linken Leiter · Z ab Boden (mm)');
+ body+=dimX(X(a.x),X(b.x),bottom+5,Z(a.z),mm(b.x-a.x));
+ body+=dimY(Z(d.z),Z(a.z),X(a.x)-7,X(a.x),mm(d.z-a.z));
+ const data=columnLayout?72:182,top=columnLayout?17:46;
+ body+=txt(data,top,columnLayout?'Anschlusspunkte':brace.spreaders?'Anschlusspunkte · Mitte der Querbolzen':'Anschlusspunkte an der Pfostenrückseite','heading');
+ body+=columnLayout?txt(data,top+5,'X ab linker Außenkante · Z ab Boden'):
+  txt(data,top+6,'X ab Außenkante der linken Leiter · Z ab Boden (mm)');
  for(const [i,point] of brace.points.entries()){
-  body+=txt(182,61+i*6,point.id+' · X '+mm(point.x-x0)+' · Z '+mm(point.z));
+  body+=txt(data,top+(columnLayout?11:15)+i*(columnLayout?5:6),point.id+' · X '+mm(point.x-x0)+' · Z '+mm(point.z));
  }
- body+=txt(182,94,'Achsabstände der Diagonalen','heading');
+ const diagonalY=columnLayout?54:94;
+ body+=txt(data,diagonalY,'Achsabstände der Diagonalen','heading');
  for(const [i,diagonal] of brace.diagonals.entries()){
-  body+=txt(182,101+i*6,diagonal.from+'–'+diagonal.to+' · '+mm(diagonal.length)+' mm');
+  body+=txt(data,diagonalY+7+i*6,diagonal.from+'–'+diagonal.to+' · '+mm(diagonal.length)+' mm');
  }
  if(brace.spreaders){
+  if(columnLayout)body+='<g transform="translate(-182 -17)">';
   body+=txt(182,119,'Knotenschnitt · Durchgangsöffnung','heading');
   body+='<g data-brace-section="pin">'+
    box(189,126,13,9,'rung')+box(204,126,13,9,'rung')+
@@ -278,13 +311,32 @@ function braceDetail(brace,frames){
   body+=txt(224,157,'Durchgangsöffnung zum Regalfeld');
   body+=txt(182,168,'Stiftachsen je '+mm(brace.offset)+' mm außerhalb der Spreizböden');
   body+=txt(182,174,'Öffnung nach Ösenmaß · Stift axial sichern');
-  body+=txt(12,188,'Planungsmaße. Spreizböden lösbar gegen Anheben sichern. Beschläge und Tragfähigkeit prüfen.');
+  body+=columnLayout?'</g>'+txt(data,76,'Spreizböden gegen Anheben sichern.')+
+   txt(data,81,'Beschläge und Tragfähigkeit prüfen.'):
+   txt(12,190,'Planungsmaße. Spreizböden lösbar gegen Anheben sichern. Beschläge und Tragfähigkeit prüfen.');
  }else{
-  body+=txt(182,124,'Zwei Riegel · L × H × T (mm)','heading');
-  body+=txt(182,131,[brace.cut.length,brace.cut.width,brace.cut.thickness].map(mm).join(' × '));
-  body+=txt(12,189,'Planungsmaße. Befestigung, Beschläge und Tragfähigkeit gesondert festlegen.');
+  body+=txt(data,columnLayout?76:124,'Zwei Riegel · L × H × T (mm)','heading');
+  body+=txt(data,columnLayout?82:131,[brace.cut.length,brace.cut.width,brace.cut.thickness].map(mm).join(' × '));
+  body+=txt(columnLayout?0:12,columnLayout?109:190,'Planungsmaße. Befestigung, Beschläge und Tragfähigkeit gesondert festlegen.');
  }
  return body;
+}
+
+function shelfColumn(shelf){
+ const {body,bottom}=plan(shelf,true,true,true);
+ const tableY=bottom+8;
+ let output=body+txt(0,tableY,'Ausklinkungen · vorne und hinten je 10 mm Rücksprung','heading');
+ if(shelf.notches.length){
+  shelf.notches.forEach(({position,length,depth},i)=>{
+   output+=txt(0,tableY+5+i*4.5,'N'+(i+1)+' · ab links '+mm(position)+' · Länge '+mm(length)+' · Tiefe '+mm(depth));
+  });
+ }else output+=txt(0,tableY+5,'Keine Ausklinkungen');
+ const sectionY=tableY+Math.max(1,shelf.notches.length)*4.5+7;
+ output+=txt(0,sectionY,'Schnitt A–A · Auflager','heading');
+ shelf.bearings.forEach((bearing,i)=>{
+  output+=section(shelf,bearing,null,i,i*(shelf.bearings.length===3?44:66),sectionY+2,true,true);
+ });
+ return output;
 }
 
 export function ladderDrawingPages(result,frames,title){
@@ -297,9 +349,35 @@ export function ladderDrawingPages(result,frames,title){
  const ladderNames=[],shelfNames=[];
  ladders.forEach((group,i)=>group.positions.forEach(index=>{ladderNames[index]='L'+(i+1);}));
  shelves.forEach((group,i)=>group.positions.forEach(index=>{shelfNames[index]='F'+(i+1);}));
- const sheets=[['Gesamtübersicht',overview(result,frames,ladderNames,shelfNames)]];
+ const sheets=[];
+ let pending=null;
+ function flush(){
+  if(!pending)return;
+  sheets.push([pending[0],pending[1]()]);
+  pending=null;
+ }
+ function add(heading,full,compact){
+  if(!compact){
+   flush();
+   sheets.push([heading,full()]);
+  }else if(pending){
+   const [other, ,first]=pending;
+   const divider=12+columnWidth+columnGap/2;
+   sheets.push([other.split(' · ')[0]+' / '+heading.split(' · ')[0],
+    (other==='Gesamtübersicht'?'':txt(12,32,other,'heading'))+txt(12+columnWidth+columnGap,32,heading,'heading')+
+    line(divider,30,divider,191,'border')+
+    column(first(),12)+column(compact(),12+columnWidth+columnGap)]);
+   pending=null;
+  }else pending=[heading,full,compact];
+ }
+ const overviewFits=result.dimensions[0]<=2200;
+ add('Gesamtübersicht',()=>overview(result,frames,ladderNames,shelfNames),
+  overviewFits?()=>overview(result,frames,ladderNames,shelfNames,true):null);
  for(const [index,{item,positions}] of ladders.entries()){
-  sheets.push(['L'+(index+1)+' · Leiter · '+positions.length+' Stück',ladderDetail(item,patterns.get(item))]);
+  const bores=patterns.get(item);
+  const fits=item.cuts.length<=4&&bores.length<=2&&item.levels.length<=8;
+  add('L'+(index+1)+' · Leiter · '+positions.length+' Stück',()=>ladderDetail(item,bores),
+   fits?()=>ladderDetail(item,bores,true):null);
  }
  for(const [index,{item:shelf,positions}] of shelves.entries()){
   const lengths=new Set(shelves.map(({item})=>item.length));
@@ -307,9 +385,11 @@ export function ladderDrawingPages(result,frames,title){
   const heading='F'+(index+1)+' · Fachboden'+size+' · '+positions.length+' Stück';
   if(shelf.bearings.length<=3&&shelf.notches.length<=5){
    const sections=shelf.bearings.map((bearing,i)=>section(shelf,bearing,null,i,12+i*92,111,true)).join('');
-   sheets.push([heading,plan(shelf,true,true)+compactNotchTable(shelf.notches)+txt(12,112,'Schnitt A–A · Auflager','heading')+sections]);
+   add(heading,()=>plan(shelf,true,true)+compactNotchTable(shelf.notches)+txt(12,112,'Schnitt A–A · Auflager','heading')+sections,
+    shelf.notches.length<=3&&shelf.material.length<=28?()=>shelfColumn(shelf):null);
    continue;
   }
+  flush();
   const compactPlan=shelf.notches.length>5;
   const firstNotches=notchTable(shelf.notches.slice(0,notchRows),0,compactPlan?136:151);
   sheets.push([heading+' · Draufsicht und Ausklinkungen',plan(shelf,compactPlan)+firstNotches]);
@@ -327,7 +407,9 @@ export function ladderDrawingPages(result,frames,title){
   }
  }
  for(const brace of result.bracing?.details??[]){
-  sheets.push([brace.name+' · Leiter '+brace.left+'–'+brace.right,braceDetail(brace,frames)]);
+  add(brace.name+' · Leiter '+brace.left+'–'+brace.right,()=>braceDetail(brace,frames),
+   ()=>braceDetail(brace,frames,true));
  }
+ flush();
  return sheets.map(([subtitle,body],index)=>sheet(title,subtitle,body,index+1,sheets.length));
 }
