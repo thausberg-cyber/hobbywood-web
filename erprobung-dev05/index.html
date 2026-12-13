@@ -4551,7 +4551,6 @@ function cSync(project=current){
 function cArchive(project){if(!project.constructionLegacy)project.constructionLegacy={analysis:project.analysis||null,reconstruction:project.reconstruction||null,woodDrawing:project.woodDrawing||null,woodDrawingDraft:project.woodDrawingDraft||null,purchasedParts:project.purchasedParts||[],at:new Date().toISOString()};}
 async function cPersist(project=current){
  const snapshot=JSON.parse(JSON.stringify(project)),key=project.id;
- delete snapshot.constructionSaveError;
  const next=(cSaveQueues.get(key)||Promise.resolve()).catch(()=>{}).then(async()=>{
   const c=snapshot.construction;
   if(c&&c.confirmedRevision===c.revision&&(snapshot.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(snapshot))){
@@ -5454,26 +5453,7 @@ async function openBoardShell(project,initial='talk'){
  const log=move($('#chatLog')),composer=move($('#talkPane .talkComposer')),form=move($('#woodDrawingBox')),material=move($('#material')),purchase=move($('#purchased')),guide=move($('#steps'));
  material.classList.remove('pane');purchase.classList.remove('pane');guide.classList.remove('pane');
  const open=el('details',{},[el('summary',{text:'Offene Angaben und Werkstattskizzen'}),move($('#editableOpen')),move($('#projectSketchRequest')),move($('#projectDrawingAction'))]);proposalBox.append(open);
- const saveBoard=el('button',{class:'secondary',type:'button',text:'Projekt speichern'});
- const saveBoardStatus=el('p',{class:'hint',role:'status'});
- saveBoard.onclick=async()=>{
-  saveBoard.disabled=true;
-  saveBoardStatus.textContent='Projekt wird gespeichert …';
-  try{
-   project.updatedAt=new Date().toISOString();
-   if(await cPersist(project)){
-    await updateSaved();
-    if(current===project){
-     const status=$('#cStatus');
-     if(status)status.textContent='Änderungen werden auf diesem Gerät gespeichert.';
-     refreshBoardShell();
-    }
-    saveBoardStatus.textContent='Projekt auf diesem Gerät gespeichert.';
-   }else saveBoardStatus.textContent=project.constructionSaveError;
-  }finally{saveBoard.disabled=false;}
- };
- projectPane.append(el('div',{},[saveBoard,saveBoardStatus]),form);
- exit.onclick=()=>goStart();root.hidden=false;$('#workWindow').hidden=true;
+ projectPane.append(form);exit.onclick=()=>goStart();root.hidden=false;$('#workWindow').hidden=true;
  const tabs=$('#record .tabs');if(tabs)tabs.hidden=true;
  boardShellProject=project;boardShellParts={summary,status,output};
  try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
