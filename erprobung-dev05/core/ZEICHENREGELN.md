@@ -1,6 +1,12 @@
-# Zeichenregeln für Korpus und Plattensockel
+# Zeichenregeln für Werkzeichnungen
 
 - In Vorder-, Seiten- und Draufsicht werden die Kanten aus derselben Bauteilgeometrie auf die jeweilige Ansicht projiziert. Sichtbare Kanten erscheinen als breite Volllinien. Verdeckte Kanten und Umrisse erscheinen als schmale Strichlinien. Bei deckungsgleichen Linien hat die sichtbare Kontur Vorrang.
 - Die Strichlinie kennzeichnet eine verdeckte Kontur. Mittellinien und Schnittverläufe verwenden weiterhin Strichpunktlinien. Maß- und Maßhilfslinien bleiben schmale Volllinien.
 - Begrenzungen abgebrochener oder unterbrochener Ansichten und Schnitte werden als schmale, gleichmäßig gewellte Freihandlinien ausgegeben. Die Regel arbeitet in Blattmillimetern und gilt auch in den 1:1-Bohrbildern. Die Schraffur reicht bis an die Wellenlinie.
 - Berücksichtigt wird die im Konstruktionsmodell festgelegte Bauteil- und Bohrgeometrie. Schematisch geführte Beschläge und Fräshüllen sind in den zugehörigen Details gekennzeichnet.
+
+## Durchgangsöffnungen im Schnitt
+
+- Eine Durchgangsöffnung bleibt im Schnitt als Freiraum stehen. Die Schraffur endet an den tatsächlichen Schnittkanten. Sichtbare Begrenzungen der Öffnung und der Bohrung werden als breite Volllinien durchgezeichnet. Die Bohrungsachse ist eine schmale Strichpunktlinie.
+- Beim Seilkreuz des Leiterregals ist die freigegebene Vorlage verbindlich. Die Durchgangsöffnung erscheint rechteckig, mit geraden seitlichen Begrenzungen. Oberhalb und unterhalb der Öffnung liegt auf beiden Seiten der mittigen Stiftbohrung je eine schraffierte Holzfläche. Die Öse sitzt im freien Abschnitt des Stahlstifts. Der Seilverlauf beginnt an der Öse und führt zum Regalfeld.
+- Der Zeichnungsgenerator wendet die Regel bei jeder neu erzeugten Werkzeichnung an. Vor der Freigabe prüfen, dass die Öffnung frei von Holzschraffur ist und ihre sichtbaren Kanten im PDF vollständig erscheinen. Beim schematischen Knotenschnitt bleibt Ø 6 mm ein ausdrücklich gekennzeichnetes Planmaß. Die Öffnungsgröße richtet sich nach der gewählten Öse.
