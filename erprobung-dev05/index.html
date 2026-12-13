@@ -1652,6 +1652,103 @@ function boardInsetEdge(o,e,offsets){
  return hi>lo+1e-6?{p:{x:p.x+lo*e.u.x,y:p.y+lo*e.u.y},q:{x:p.x+hi*e.u.x,y:p.y+hi*e.u.y}}:null;
 }
 
+function boardJuiceGroove(c,outline=boardOutline(c.base),holes=[]){
+ const grooves=c.operations.filter(op=>op.type==='juice_groove');
+ const result={groove:null,errors:[],questions:[]};
+ if(!grooves.length)return result;
+ if(grooves.length>1){result.errors.push('Pro Brett ist eine umlaufende Saftnut vorgesehen.');return result;}
+ const {id,target,face,offset,depth,value:radius}=grooves[0],T=c.base.thickness;
+ if(target!=='base'||face!=='top')result.errors.push('Die Saftnut gehört auf die Oberseite des Grundbretts.');
+ for(const [key,value,label] of [['offset',offset,'Abstand zur Brettkante'],['value',radius,'Fräserradius'],['depth',depth,'Nuttiefe']]){
+  if(value==null)result.questions.push({id:id+'-'+key,text:'Saftnut: '+label+' festlegen.'});
+  else if(!(value>0))result.errors.push('Saftnut: '+label+' muss größer als null sein.');
+ }
+ if(offset!=null&&(offset<15||offset>20))result.errors.push('Saftnut: Kante-zu-Kante-Abstand zwischen 15 und 20 mm wählen.');
+ if(depth>0&&radius>0&&depth>=radius)result.errors.push('Saftnut: Die Tiefe muss kleiner als der Fräserradius sein.');
+ if(T>0&&depth>=T)result.errors.push('Saftnut: Die Tiefe muss kleiner als die Brettdicke sein.');
+ if(result.errors.length||result.questions.length||!outline.ready||!(T>0))return result;
+ const half=Math.sqrt(depth*(2*radius-depth)),axis=offset+half;
+ const inset=distance=>{
+  const offsets=Object.fromEntries(outline.edges.map(edge=>[edge.id,distance]));
+  const segments=outline.edges.map(edge=>boardInsetEdge(outline,edge,offsets));
+  return segments.every(Boolean)?segments:null;
+ };
+ const center=inset(axis),inner=inset(offset+2*half);
+ if(!center||!inner){result.errors.push('Saftnut: Die Kontur bietet für den gewählten Abstand und die Nutbreite keinen geschlossenen Umlauf.');return result;}
+ if(outline.edges.some(edge=>{const finish=boardEdgeFinish(c,edge.id);return ['chamfer','round'].includes(finish.treatment)&&finish.value>=offset;}))
+  result.errors.push('Saftnut: Kantenprofil und Nut überschneiden sich.');
+ const intersects=(x,y,r)=>center.some(({p,q})=>{
+  const u=q.x-p.x,v=q.y-p.y,t=Math.max(0,Math.min(1,((x-p.x)*u+(y-p.y)*v)/(u*u+v*v)));
+  return Math.hypot(x-p.x-t*u,y-p.y-t*v)<=r+half;
+ });
+ if(holes.some(h=>intersects(h.x,h.y,h.r))||c.operations.some(op=>op.type==='bore'&&op.target==='base'&&op.diameter>0
+   &&(op.face==='top'||op.depth+depth>=T)&&op.positions?.some(p=>p.u!=null&&p.v!=null&&intersects(p.u,p.v,op.diameter/2))))
+  result.errors.push('Saftnut: Die Nut überschneidet eine Bohrung oder einen Randausschnitt.');
+ if(c.parts.some(part=>part.type==='sliding_batten')&&depth>=T*2/3)
+  result.errors.push('Saftnut: Über den Gratnuten bleibt bei dieser Tiefe kein Holz stehen.');
+ if(!result.errors.length)result.groove={offset,depth,radius,half,axis,T,center,inner,edges:outline.edges};
+ return result;
+}
+
+function applyBoardJuiceGroove(computed,c,outline,holes){
+ const {groove,errors,questions}=boardJuiceGroove(c,outline,holes);
+ if(!groove&&!errors.length&&!questions.length)return computed;
+ computed.juiceGroove=groove;
+ computed.errors.push(...errors);
+ computed.questions.push(...questions);
+ computed.ready&&=!errors.length&&!questions.length;
+ if(groove){
+  const f=drawingFormat;
+  computed.notes.push('Umlaufende Saftnut · Kante zu Kante '+f(groove.offset)+' mm · Nutöffnung '+f(2*groove.half)+' mm · Tiefe '+f(groove.depth)+' mm · Radius '+f(groove.radius)+' mm.');
+  computed.steps.push('Saftnut auf der Oberseite mit Handoberfräse und Halbrundfräser R '+f(groove.radius)+' fräsen. Fräserachse '+f(groove.axis)+' mm ab Brettkante führen und '+f(groove.depth)+' mm Frästiefe einstellen.');
+ }
+ return computed;
+}
+
+function boardJuicePlan(g,{X,Y,n,line,text}){
+ if(!g)return '';
+ const xy=p=>n(X(p.x))+','+n(Y(p.y));
+ const outward=(p,e)=>({x:p.x-g.half*e.normal.x,y:p.y-g.half*e.normal.y});
+ const r=n(Math.abs(X(g.half)-X(0)));
+ let outer='M'+xy(outward(g.center[0].p,g.edges[0]));
+ for(const [i,edge] of g.edges.entries()){
+  const j=(i+1)%g.edges.length;
+  outer+=' L'+xy(outward(g.center[i].q,edge))+' A'+r+','+r+' 0 0 0 '+xy(outward(g.center[j].p,g.edges[j]));
+ }
+ const path=segments=>'M'+segments.map(({p})=>xy(p)).join(' L')+' Z';
+ const {p,q}=g.center[0],edge=g.edges[0],mx=(p.x+q.x)/2,my=(p.y+q.y)/2;
+ const ax=X(mx-edge.normal.x*(g.half+g.offset)),ay=Y(my-edge.normal.y*(g.half+g.offset));
+ const bx=X(mx+edge.normal.x*g.half),by=Y(my+edge.normal.y*g.half);
+ return '<g data-board-juice-groove=""><path class="body" fill="none" d="'+outer+' Z"/><path class="body" fill="none" d="'+path(g.inner)+'"/><path class="axis" fill="none" d="'+path(g.center)+'"/>'+
+  drawingSectionMark({n,line,text},{id:'S',x1:ax,y1:ay,x2:bx,y2:by,direction:'right',reference:'Saftnut-Schnitt',captionX:(ax+bx)/2,captionY:Math.min(ay,by)-6})+'</g>';
+}
+
+function boardJuiceSection(g,title,inline=false){
+ const {text,line,rect,n,f,dh,dv}=svgTools();
+ const run=g.offset+2*g.half+12,s=Math.min(1,112/run,95/g.T),x=28,y=inline?151:64;
+ const X=u=>n(x+u*s),Y=v=>n(y+v*s);
+ const near=g.offset,far=near+2*g.half,arc=n(g.radius*s);
+ const top='M'+X(0)+','+Y(0)+' H'+X(near)+' A'+arc+','+arc+' 0 0 0 '+X(far)+','+Y(0)+' H'+X(run);
+ const wave=Array.from({length:25},(_,i)=>' L'+(X(run)+.5*Math.sin(i*Math.PI/6)).toFixed(3)+','+Y(g.T*i/24)).join('');
+ const bottom='M'+X(run)+','+Y(g.T)+' H'+X(0)+' V'+Y(0);
+ const caption='S–S · Saftnut, örtlicher Querschnitt · M 1:'+f(1/s);
+ const detail='<style>[data-section-detail="S-S"] text{stroke:none}[data-section-detail="S-S"] .axis{stroke-dasharray:3 1 1 1}</style><g data-section-detail="S-S" style="fill:none;stroke:#111;stroke-width:.2">'+
+  '<defs><pattern id="juice-hatch" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0,3 L3,0" stroke="#777" stroke-width=".2"/></pattern></defs>'+
+  '<path d="'+top+wave+' H'+X(0)+' Z" style="fill:url(#juice-hatch);stroke:none"/>'+
+  '<path d="'+top+' '+bottom+'" style="stroke-width:.35"/>'+
+  '<path d="M'+X(run)+','+Y(0)+wave+'"/>'+
+  line(X(g.axis),Y(-3),X(g.axis),Y(g.depth+1),'axis')+
+  dh(X(0),X(near),Y(0),Y(0)-15,f(g.offset))+dh(X(near),X(far),Y(0),Y(0)-8,f(2*g.half))+
+  dv(Y(0),Y(g.depth),X(far),X(run)+8,f(g.depth))+
+  text(168,y-3,'Handoberfräse · Halbrundfräser R '+f(g.radius)+' mm','bold')+
+  text(168,y+4,'Fräserachse ab Brettkante '+f(g.axis)+' mm')+
+  text(168,y+11,'Frästiefe ab Oberseite '+f(g.depth)+' mm')+'</g>';
+ if(inline)return text(28,y-23,caption,'bold')+detail;
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><style>text{font:2.7px Arial;fill:#111;stroke:none}.bold{font-weight:bold;font-size:3.2px}line,rect{stroke:#111;stroke-width:.2;fill:none}.axis{stroke-dasharray:3 1 1 1}</style>'+
+  rect(6,6,285,198)+text(12,16,title,'bold')+text(12,25,caption,'bold')+line(6,30,291,30)+detail+
+  line(28,186,78,186)+text(28,193,'Kontrollmaß 50 mm · Druck 100 %')+'</svg>';
+}
+
 function boardGrain(c,o=boardOutline(c.base)){
  const b=c.base,mode=b.grainReference||'axis',questions=[],errors=[];let vector=null,label='';
  if(mode==='axis'){if(b.grain==='length'){vector={x:1,y:0};label='entlang X';}else if(b.grain==='width'){vector={x:0,y:1};label='entlang Y';}}
@@ -1731,7 +1828,7 @@ function circularContourSvg(o,cuts,{X,Y,n,line}){
 }
 
 function boardContourScale(c,o){const T=c.base.thickness;return drawingOverviewScale(c.viewScale,Math.min(170/(o.length+T+20),100/(o.width+T),90/o.width,20/T));}
-function boardContourPages(c,o,{title,status},tools){
+function boardContourPages(c,o,{title,status,juiceGroove},tools){
  if(!o.ready||!(c.base.thickness>0))return [];const choice=boardContourScale(c,o);if(!choice.ok)return [];const {text,line,rect,n,f,dh,dv}=tools,s=choice.scale,T=c.base.thickness,X=x=>28+x*s,Y=y=>58+(o.width-y)*s,frontY=58+o.width*s+23,sideX=28+o.length*s+14;
  const finishText=op=>op.treatment==='chamfer'?'Fase '+f(op.value)+' × 45°':op.treatment==='round'?'R '+f(op.value):op.treatment==='break'?'Kanten brechen':'unbearbeitet';
  const groups=[];for(const edge of o.edges){const finish=boardEdgeFinish(c,edge.id);if(!['chamfer','round'].includes(finish.treatment)||!(finish.value>0))continue;const key=finish.treatment+'/'+finish.value;let group=groups.find(g=>g.key===key);if(!group){group={key,finish,edges:[],id:'F'+(groups.length+1)};groups.push(group);}group.edges.push(edge);}
@@ -1741,7 +1838,13 @@ function boardContourPages(c,o,{title,status},tools){
  let body=text(28,46,'DRAUFSICHT · M 1:'+choice.denominator,'bold')+'<path data-board-outline="'+o.shape+'" class="body" d="'+o.points.map((p,i)=>(i?'L':'M')+n(X(p.x))+','+n(Y(p.y))).join(' ')+' Z"/>';
  if(cuts.length)body=text(28,46,'DRAUFSICHT · M 1:'+choice.denominator,'bold')+circularContourSvg(o,cuts,{X,Y,n,line});
  for(const e of o.edges){const x1=X(e.p.x),y1=Y(e.p.y),x2=X(e.q.x),y2=Y(e.q.y),dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=-dy/L,ny=dx/L,d=7;
-  const a={x:x1+nx*d,y:y1+ny*d},b={x:x2+nx*d,y:y2+ny*d};body+='<g data-contour-edge="'+e.id+'" data-real-length="'+n(e.length)+'">'+line(x1,y1,a.x+nx*2,a.y+ny*2)+line(x2,y2,b.x+nx*2,b.y+ny*2)+line(a.x,a.y,b.x,b.y)+text((a.x+b.x)/2+nx*2,(a.y+b.y)/2+ny*2,e.id+' = '+f(e.length),'measure','middle')+'</g>';
+  const a={x:x1+nx*d,y:y1+ny*d},b={x:x2+nx*d,y:y2+ny*d};
+  const labelX=(a.x+b.x)/2+nx*2,labelY=(a.y+b.y)/2+ny*2,label=e.id+' = '+f(e.length);
+  const angle=(Math.atan2(dy,dx)*180/Math.PI+270)%180-90;
+  const dimension=juiceGroove&&Math.abs(angle)>25
+   ?'<g transform="translate('+n(labelX)+','+n(labelY)+') rotate('+n(angle)+')">'+text(0,0,label,'measure','middle')+'</g>'
+   :text(labelX,labelY,label,'measure','middle');
+  body+='<g data-contour-edge="'+e.id+'" data-real-length="'+n(e.length)+'">'+line(x1,y1,a.x+nx*2,a.y+ny*2)+line(x2,y2,b.x+nx*2,b.y+ny*2)+line(a.x,a.y,b.x,b.y)+dimension+'</g>';
   const op=boardEdgeFinish(c,e.id),offsets=Object.fromEntries(o.edges.map(edge=>{const f=boardEdgeFinish(c,edge.id);return [edge.id,['chamfer','round'].includes(f.treatment)?f.value||0:0];}));if(offsets[e.id]>0){const inset=boardInsetEdge(o,e,offsets);if(inset)body+='<g data-edge-finish="'+e.id+'" data-treatment="'+op.treatment+'">'+cutLinePieces(inset.p,inset.q,cuts).map(part=>line(X(part.p.x),Y(part.p.y),X(part.q.x),Y(part.q.y))).join('')+'</g>';}
  }
  for(const h of cuts){const r=h.r;body+='<g data-hole-center="'+h.label+'">'+line(X(h.x-r-2),Y(h.y),X(h.x+r+2),Y(h.y),'axis')+line(X(h.x),Y(h.y-r-2),X(h.x),Y(h.y+r+2),'axis')+text(X(h.x)+3,Y(h.y)-3,h.label+' · Ø '+f(h.diameter),'measure')+'</g>';}
@@ -1761,7 +1864,8 @@ function boardContourPages(c,o,{title,status},tools){
  if(seg){const x1=X(seg.a.x),y1=Y(seg.a.y),x2=X(seg.b.x),y2=Y(seg.b.y),L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L;body+='<g data-grain-reference="'+grain.mode+'" data-grain-edge="'+(grain.edge||'')+'" data-grain-x="'+grain.vector.x+'" data-grain-y="'+grain.vector.y+'">'+line(x1,y1,x2,y2)+line(x2,y2,x2-ux*2-uy,y2-uy*2+ux)+line(x2,y2,x2-ux*2+uy,y2-uy*2-ux)+line(x1,y1,x1+ux*2-uy,y1+uy*2+ux)+line(x1,y1,x1+ux*2+uy,y1+uy*2-ux)+text((x1+x2)/2,(y1+y2)/2-3,'Faser','measure','middle')+'</g>';}
  body+=text(222,174,'Faser: '+(grain.label||'offen'),'small')+text(222,182,'Zuschnitt in Faserrichtung:','small')+text(222,188,blank?f(blank.length)+' × '+f(blank.width)+' × '+f(T):'Faserrichtung noch offen','small');
  groups.forEach(g=>{const e=g.edges[0],mx=(e.p.x+e.q.x)/2,my=(e.p.y+e.q.y)/2,angle=Math.atan2(-e.u.y,e.u.x)*180/Math.PI;body+='<g transform="translate('+n(X(mx))+','+n(Y(my))+') rotate('+n(angle)+')">'+drawingSectionMark(tools,{id:g.id,x1:0,y1:-4,x2:0,y2:4,direction:'right',captionX:0,captionY:-12})+'</g>';});
- const center={x:o.points.reduce((a,p)=>a+p.x,0)/o.points.length,y:o.points.reduce((a,p)=>a+p.y,0)/o.points.length};o.points.forEach((p,i)=>{const dx=center.x-p.x,dy=center.y-p.y,L=Math.hypot(dx,dy);body+=text(X(p.x)+dx/L*5,Y(p.y)-dy/L*5,'P'+(i+1),'small','middle');});
+ const center={x:o.points.reduce((a,p)=>a+p.x,0)/o.points.length,y:o.points.reduce((a,p)=>a+p.y,0)/o.points.length};o.points.forEach((p,i)=>{const dx=center.x-p.x,dy=center.y-p.y,L=Math.hypot(dx,dy);const labelAt=juiceGroove?-4:5;body+=text(X(p.x)+dx/L*labelAt,Y(p.y)-dy/L*labelAt,'P'+(i+1),'small','middle');});
+ body+=boardJuicePlan(juiceGroove,{X,Y,n,line,text});
  const pages=[frame(body,1)];if(!profiles&&!cuts.length)return pages;
  let detail=text(20,48,cuts.length?'BOHRUNGEN UND RANDAUSSCHNITTE · MASSANGABEN':'KANTENPROFILE · ÖRTLICHE SCHNITTE M 1:1','bold');
  if(cuts.length){
@@ -1797,7 +1901,7 @@ const C_PATHS={
  accessory:['name','length','width','height','longAxis','insertionAxis','leadingEdge','fullyInside','rimThickness','clearance','floorDatum','targetIds','centered','centerX','centerY','topBelow']
 };
 const C_NUMBER_FIELDS=new Set(['along','normalOffset','shapeA','shapeB','shapeC','shapeD','shapeAngle','shapeHeight','shapeOffset','length','width','thickness','lamellaCount','positionerDiameter','positionerLength','positionerSize','cross','height','runLength','edgeDistance','endInset','tenonWidth','dowelLength','panelInsertion','endSize','value','diameter','depth','offset','u','v','count','rimThickness','clearance','centerX','centerY','topBelow']);
-const C_ENUMS={grainReference:['axis','parallel','perpendicular'],grainEdge:['A','B','C','D'],shapeAlignment:['centered','offset'],shape:['rectangle','square','triangle','rhombus','trapezoid'],edgeRef:['A','B','C','D'],grain:['length','width'],stock:['single','laminated'],positioning:['plain','round','biscuit','domino'],cutMode:['edge','inside'],type:['circular_cut','sliding_batten','end_strip','stop_strip','edge','bore','groove','end'],edge:['left','right','front','back'],entrySide:['start','end'],mount:['surface','edge'],direction:['above','below'],span:['body','overall'],joint:['sliding-batten-v1','breadboard-end-v1','glue','round-6','biscuit'],wedgeMode:['side','sawn','plain'],endShape:['none','chamfer','round'],endPlane:['plan','elevation'],treatment:['none','break','chamfer','round'],face:['top','bottom','inner','outer'],run:['through'],datum:['shoulder','part-top'],longAxis:['x','y'],insertionAxis:['x','y'],leadingEdge:['short','long'],floorDatum:['support-bottom']};
+const C_ENUMS={grainReference:['axis','parallel','perpendicular'],grainEdge:['A','B','C','D'],shapeAlignment:['centered','offset'],shape:['rectangle','square','triangle','rhombus','trapezoid'],edgeRef:['A','B','C','D'],grain:['length','width'],stock:['single','laminated'],positioning:['plain','round','biscuit','domino'],cutMode:['edge','inside'],type:['circular_cut','juice_groove','sliding_batten','end_strip','stop_strip','edge','bore','groove','end'],edge:['left','right','front','back'],entrySide:['start','end'],mount:['surface','edge'],direction:['above','below'],span:['body','overall'],joint:['sliding-batten-v1','breadboard-end-v1','glue','round-6','biscuit'],wedgeMode:['side','sawn','plain'],endShape:['none','chamfer','round'],endPlane:['plan','elevation'],treatment:['none','break','chamfer','round'],face:['top','bottom','inner','outer'],run:['through'],datum:['shoulder','part-top'],longAxis:['x','y'],insertionAxis:['x','y'],leadingEdge:['short','long'],floorDatum:['support-bottom']};
 function cClean(key,value){
  if(C_NUMBER_FIELDS.has(key)){const n=cNum(value);if(n!==null&&(!Number.isFinite(n)||(['shapeOffset','normalOffset'].includes(key)?n < -10000:n<0)||n>10000))throw Error('Ungültiges Maß: '+key);return n;}
  if(Object.hasOwn(C_ENUMS,key)){if(value===null||value==='')return null;if(!C_ENUMS[key].includes(value))throw Error('Ungültige Auswahl: '+key);return value;}
@@ -1897,7 +2001,7 @@ function constructionAssistantSchema(){return {actions:['set_base','set_title','
 function constructionChangesText(c,changes){
  const labels={shape:'Grundform',shapeA:'Kante / Seite A',shapeB:'Kante B',shapeC:'Kante C',shapeD:'Kante D',grainReference:'Faserbezug',grainEdge:'Bezugskante der Faser',shapeAngle:'Innenwinkel bei P1',shapeHeight:'Konturhöhe',shapeOffset:'Seitlicher Versatz',shapeAlignment:'Ausrichtung der parallelen Kanten',edgeRef:'Kante',along:'Mittelpunkt ab Kantenanfang',normalOffset:'Mittelpunktabstand zur Kante',cutMode:'Bohrungsart',length:'Länge',width:'Breite',thickness:'Dicke',material:'Material',grain:'Faserrichtung',stock:'Brettaufbau',positioning:'Positionierung',cross:'Querdicke',height:'Höhe',runLength:'Leistenlänge',edge:'Bezugskante',edgeDistance:'Abstand zur Bezugskante',endInset:'Anfangsabstand',entrySide:'Einschubseite',treatment:'Kantenausführung',value:'Bearbeitungsmaß',diameter:'Bohrdurchmesser',depth:'Tiefe',offset:'Lage',positions:'Bohrungsmitten',longAxis:'Zubehörausrichtung',insertionAxis:'Bewegungsrichtung',title:'Titel',viewScale:'Maßstab',lamellaCount:'Anzahl Bretter',positionerDiameter:'Verbinderdicke',positionerLength:'Verbinderlänge',positionerSize:'Flachdübelgröße',centered:'Mittige Lage',fullyInside:'Vollständiger Einschub',topBelow:'Höhenlage ab Brettunterseite',count:'Anzahl',name:'Bezeichnung'};
  const values={axis:'entlang einer Brettachse',parallel:'parallel zur Bezugskante',perpendicular:'rechtwinklig zur Bezugskante',rectangle:'Rechteck',square:'Quadrat',triangle:'Dreieck',rhombus:'Raute',trapezoid:'Trapez',length:'entlang der Länge',width:'entlang der Breite',single:'Einzelbrett',laminated:'verleimte Brettfläche',plain:'stumpf verleimt',round:'gerundet / Runddübel nach Auswahl',biscuit:'Flachdübel',domino:'Dominos',chamfer:'gefast',none:'ohne Bearbeitung',break:'Kanten gebrochen',top:'Oberseite',bottom:'Unterseite',inner:'Innenseite',x:'X · Brettlänge',y:'Y · Brettbreite',short:'kurze Kante vorn',long:'lange Kante vorn',above:'nach oben',below:'nach unten',start:'Anfangsseite',end:'Endseite',left:'links',right:'rechts',front:'vorn',back:'hinten'};
- const describe=v=>v===null||v===undefined?'noch offen':typeof v==='boolean'?(v?'ja':'nein'):Array.isArray(v)?v.map(p=>p&&typeof p==='object'?'U '+p.u+' / V '+p.v:String(p)).join('; '):typeof v==='object'?(v.name||C_PART_TYPES[v.type]||({circular_cut:'Durchgangsbohrung / Randausschnitt',bore:'Sackloch / Bohrbild',groove:'Nut',edge:'Kantenbearbeitung'}[v.type])||'Ergänzung'):values[v]||String(v);
+ const describe=v=>v===null||v===undefined?'noch offen':typeof v==='boolean'?(v?'ja':'nein'):Array.isArray(v)?v.map(p=>p&&typeof p==='object'?'U '+p.u+' / V '+p.v:String(p)).join('; '):typeof v==='object'?(v.name||C_PART_TYPES[v.type]||({juice_groove:'Saftnut',circular_cut:'Durchgangsbohrung / Randausschnitt',bore:'Sackloch / Bohrbild',groove:'Nut',edge:'Kantenbearbeitung'}[v.type])||'Ergänzung'):values[v]||String(v);
  return changes.map(x=>{if(x.field==='added')return 'Ergänzt: '+describe(x.after);if(x.field==='removed')return 'Entfernt: '+describe(x.before);const item=c.parts.find(p=>p.id===x.target)||c.accessories.find(a=>a.id===x.target)||c.operations.find(o=>o.id===x.target),target=x.target==='base'?'Grundbrett':x.target==='project'?'Projekt':item?.name||({edge:'Freie Kanten',bore:'Sackloch / Bohrbild',groove:'Nut'}[item?.type])||'Bauteil';return target+' · '+(labels[x.field]||'Angabe')+': '+describe(x.after);}).join('; ');
 }
 
@@ -1944,6 +2048,7 @@ function constructionBattenBody(c){
 }
 function constructionMachining(m,tools,P){
  if(!m.canonicalOperations)return '';const {n,line,circle,rect,text,f}=tools;let out='<g data-construction-machining="'+P.view+'">';
+ if(P.view==='plan'&&m.juiceGroove)out+=boardJuicePlan(m.juiceGroove,{...tools,X:x=>P.X(m.body.x+x),Y:y=>P.Y(m.body.y+y)});
  for(const op of m.canonicalOperations){const g=op.g;if(!g)continue;
   if(op.type==='bore'&&op.positions?.length&&op.diameter>0&&op.depth>0){
    const seen=new Set();for(const pos of op.positions){if(pos.u===null||pos.v===null)continue;const Xw=g.x+(op.axis==='y'?pos.v:pos.u),Yw=g.y+(op.axis==='y'?pos.u:pos.v),Z=op.face==='bottom'?g.z:g.z+g.thickness,R=op.diameter/2;
@@ -2032,6 +2137,7 @@ function constructionComputeRect(input){
  for(const a of c.parts)if(a.type==='end_strip'&&a.wedgeMode==='sawn'){ask(a.id+'-sawn-detail','Die Sägefugen der Keilzapfen müssen vor der Fertigungszeichnung vollständig bemaßt werden; diese Detailfelder sind im neuen Baukasten noch nicht freigegeben.');}
  for(const raw of c.operations){
   const op={...raw};
+  if(op.type==='juice_groove')continue;
   if(op.type==='groove'&&(op.offset===null||op.offset===undefined)){const acc=c.accessories.find(a=>a.floorDatum==='support-bottom'&&a.targetIds?.includes(op.target)),part=c.parts.find(a=>a.id===op.target);if(acc&&cKnown(acc.height)&&cKnown(part?.height)&&cKnown(b.thickness))op.offset=part.height-b.thickness/3-acc.height;}
   if(!['edge','end','bore','groove'].includes(op.type)){errors.push('Unbekannte Bearbeitungsart.');continue;}
   const targets=op.target==='*'?['base',...c.parts.map(a=>a.id)]:[op.target];
@@ -2117,12 +2223,12 @@ function constructionComputeRect(input){
  return {construction:c,model,geometryReady,ready,errors:[...new Set(errors)],warnings:[...new Set(warnings)],questions:uniqueQuestions,notes,parts,steps,operations,accessories};
 }
 function constructionCompute(input){
- const c=constructionValidate(input);if(!boardUsesContour(c))return constructionComputeRect(c);
+ const c=constructionValidate(input);if(!boardUsesContour(c))return applyBoardJuiceGroove(constructionComputeRect(c),c);
  const outline=boardOutline(c.base),base=boardResolvedBase(c),derived=JSON.parse(JSON.stringify(c));derived.base=base;derived.parts=[];derived.accessories=[];derived.operations=derived.operations.filter(op=>op.type==='edge'&&!op.edgeRef);
  const o=constructionComputeRect(derived);o.construction=c;o.outline=outline;o.base=base;const grain=boardGrain(c,outline),blank=boardGrainBlank(outline,grain);o.grain=grain;o.questions.push(...grain.questions);o.errors.push(...grain.errors);o.questions=o.questions.filter(q=>!['base-length','base-width'].includes(q.id));o.questions.push(...outline.questions);o.errors.push(...outline.errors);
  const scale=outline.ready&&base.thickness>0?boardContourScale(c,outline):null;if(scale&&!scale.ok)o.errors.push(scale.error);
  if(c.parts.length)o.questions.push({id:'contour-attachments',text:'Anbauteile sind gespeichert. Anschlüsse an den bezeichneten Konturkanten benötigen noch eine freigegebene Ableitung; sie werden in dieser Konturvorschau nicht dargestellt.'});
- if(c.accessories.length||c.operations.some(op=>!['edge','circular_cut'].includes(op.type)))o.questions.push({id:'contour-machining',text:'Zusätzliche Bearbeitungen und Zubehör sind gespeichert. Ihre Einbaulage an dieser Kontur muss noch abgeglichen werden; sie werden hier nicht als fertig dargestellt.'});
+ if(c.accessories.length||c.operations.some(op=>!['edge','circular_cut','juice_groove'].includes(op.type)))o.questions.push({id:'contour-machining',text:'Zusätzliche Bearbeitungen und Zubehör sind gespeichert. Ihre Einbaulage an dieser Kontur muss noch abgeglichen werden; sie werden hier nicht als fertig dargestellt.'});
  for(const op of c.operations.filter(op=>op.type==='edge'&&op.edgeRef)){if(op.target!=='base'||!outline.edges.some(e=>e.id===op.edgeRef))o.errors.push('Die abweichende Kantenvorgabe verweist auf keine gültige Kante dieser Grundfläche.');if(!['none','break','chamfer','round'].includes(op.treatment)||(['chamfer','round'].includes(op.treatment)&&!(op.value>0)))o.questions.push({id:op.id+'-finish',text:'Ausführung und Maß der Kante '+op.edgeRef+' festlegen.'});}
  const cuts=boardCircularCuts(c,outline);o.circularCuts=cuts.cuts;o.questions.push(...cuts.questions);o.errors.push(...cuts.errors);o.notes.push(...cuts.notes);o.steps.push(...cuts.notes.map(n=>'Nach Zeichnung herstellen: '+n));
  const profileKinds=new Set(outline.edges.map(e=>boardEdgeFinish(c,e.id)).filter(op=>['chamfer','round'].includes(op.treatment)).map(op=>op.treatment+'/'+op.value));if(profileKinds.size&&(base.thickness>90||profileKinds.size>2&&base.thickness>40))o.questions.push({id:'contour-profile-layout',text:'Die Kantenprofile passen in 1:1 noch nicht auf das gemeinsame A4-Detailblatt. Eine andere Blatteinteilung ist erforderlich.'});
@@ -2138,12 +2244,12 @@ function constructionCompute(input){
  o.steps.push('Faserverlauf '+(grain.label||'noch festlegen')+' anreißen und beim Zuschnitt beibehalten.');
  o.steps.push('Die '+outline.name+'-Kontur aus den angegebenen Punkten und Kanten anreißen. Umhüllendes Zuschnittmaß ist keine rechteckige Fertigkontur. Anschließend auf die festgelegte Kontur bearbeiten.');
  o.steps.push(...outline.edges.map(e=>'Kante '+e.id+' ('+cShort(Number(e.length.toFixed(3)))+' mm): '+edgeName(boardEdgeFinish(c,e.id))+'.'));
- o.geometryReady=outline.ready&&base.thickness>0&&!!scale?.ok;o.ready=o.geometryReady&&!o.errors.length&&!o.questions.length;return o;
+ o.geometryReady=outline.ready&&base.thickness>0&&!!scale?.ok;o.ready=o.geometryReady&&!o.errors.length&&!o.questions.length;return applyBoardJuiceGroove(o,c,outline,cuts.cuts);
 }
 function BOARD_SHAPES_FOR_SUMMARY(c){return boardOutline(c.base).name;}
 function constructionSummary(input){const o=constructionCompute(input),c=o.construction,b=boardResolvedBase(c);return CONSTRUCTION_FAMILIES[c.family]+' · '+(BOARD_SHAPES_FOR_SUMMARY(c))+' · '+[b.length,b.width,b.thickness].map(cShort).join(' × ')+' mm · '+(b.material||'Material offen')+' · '+c.parts.length+' Erweiterungen · Stand '+c.revision;}
 function constructionAnalysis(input){const o=constructionCompute(input);return {object:input.title||CONSTRUCTION_FAMILIES[input.family],summary:constructionSummary(input),recognized:o.notes,assumptions:[],unknown:[...o.errors,...o.questions.filter(q=>!(input.deferred||[]).includes(q.id)).map(q=>q.text)],safety_notes:o.warnings,stateVersion:2,deferralVersion:1,deferred:o.questions.filter(q=>(input.deferred||[]).includes(q.id)).map(q=>({question:q.text,reason:'Wird später geklärt.',aliases:[]})),revision:input.revision,enough_information:o.ready,next_request:{type:o.ready?'done':'question',prompt:o.errors[0]||o.questions[0]?.text||''}};}
-function constructionPlan(input){const o=constructionCompute(input);return {title:input.title||'Meine Brettkonstruktion',summary:constructionSummary(input),construction:constructionSummary(input)+'\n'+o.notes.join('\n'),materials:o.parts.map(p=>({item:p.name,quantity:p.quantity+' Stück',spec:p.material})),cutlist:o.parts.map(p=>({part:p.name,qty:p.quantity,length_mm:p.length,width_mm:p.width,thickness_mm:p.thickness,material:p.material,direction_basis:'fiber',note:p.note||''})),tools:[],steps:o.steps,open_points:[...o.errors,...o.questions.map(q=>q.text)],safety_notes:o.warnings,decision_support:[],main_dimensions:[boardResolvedBase(o.construction).length,boardResolvedBase(o.construction).width,o.construction.base.thickness].map(cShort),planSchemaVersion:2,sourceRevision:input.revision,constructionRevision:input.revision};}
+function constructionPlan(input){const o=constructionCompute(input);return {title:input.title||'Meine Brettkonstruktion',summary:constructionSummary(input),construction:constructionSummary(input)+'\n'+o.notes.join('\n'),materials:o.parts.map(p=>({item:p.name,quantity:p.quantity+' Stück',spec:p.material})),cutlist:o.parts.map(p=>({part:p.name,qty:p.quantity,length_mm:p.length,width_mm:p.width,thickness_mm:p.thickness,material:p.material,direction_basis:'fiber',note:p.note||''})),tools:o.juiceGroove?["Handoberfräse","Halbrundfräser R "+drawingFormat(o.juiceGroove.radius)+" mm"]:[],steps:o.steps,open_points:[...o.errors,...o.questions.map(q=>q.text)],safety_notes:o.warnings,decision_support:[],main_dimensions:[boardResolvedBase(o.construction).length,boardResolvedBase(o.construction).width,o.construction.base.thickness].map(cShort),planSchemaVersion:2,sourceRevision:input.revision,constructionRevision:input.revision};}
 function constructionKnowledge(input){const o=constructionCompute(input);return 'VERBINDLICHER KONSTRUKTIONSSTAND '+input.revision+'\n'+constructionSummary(input)+'\n'+o.notes.join('\n')+'\nOFFEN:\n'+[...o.errors,...o.questions.map(q=>q.text)].join('\n')+'\nFrühere Freitexte sind historische Gesprächsbeiträge, keine zweite Geometrie. Maßänderungen nur durch geprüfte Änderungsaufträge. Werkzeugfragen betreffen die Fertigung, nicht die geometrische Existenz der Konstruktion.';}
 function constructionDrawingModel(input){
  const o=constructionCompute(input);let m=o.model;
@@ -2157,6 +2263,7 @@ function constructionDrawingModel(input){
    if(!assemblyCanOutput(m))return {...o,renderModel:null};
   }
  }
+ m.juiceGroove=o.juiceGroove;
  m.canonicalFinishes=Object.fromEntries(['base',...input.parts.map(a=>a.id)].map(id=>[id,constructionEdge(input,id)]));
  const drawnParts=new Map(m.components.map(g=>[g.id==='panel'?'base':g.id,g]));
  m.canonicalOperations=o.operations
@@ -2173,7 +2280,7 @@ function constructionDrawingModel(input){
  return {...o,renderModel:m};
 }
 function constructionPages(input,{title=input.title||'Brettkonstruktion'}={}){
- if(boardUsesContour(input)){const o=constructionCompute(input),status='Stand '+input.revision+' · '+(o.ready?(input.confirmedRevision===input.revision?'Maße bestätigt':'Entwurf · Maße noch bestätigen'):'Entwurf · offene Angaben; Zusatzteile nicht dargestellt');return boardContourPages(input,o.outline,{title,status},svgTools());}
+ if(boardUsesContour(input)){const o=constructionCompute(input),status='Stand '+input.revision+' · '+(o.ready?(input.confirmedRevision===input.revision?'Maße bestätigt':'Entwurf · Maße noch bestätigen'):'Entwurf · offene Angaben; Zusatzteile nicht dargestellt');const pages=boardContourPages(input,o.outline,{title,status,juiceGroove:o.juiceGroove},svgTools());return appendBoardJuiceSection(pages,o.juiceGroove,title);}
  const o=constructionDrawingModel(input);if(!o.renderModel)return [];
  const status='Stand '+input.revision+' · '+(o.ready?(input.confirmedRevision===input.revision?'Maße bestätigt':'Entwurf · Maße noch bestätigen'):'Entwurf · offene Bauteile und Bearbeitungen fehlen in der Darstellung');
  const pages=drawingPages(o.renderModel,{title,status});
@@ -2189,7 +2296,18 @@ function constructionPages(input,{title=input.title||'Brettkonstruktion'}={}){
  }
  const boreNotes=o.operations.filter(op=>op.type==='bore'&&op.positions?.length&&op.positions.every(pt=>pt.u!==null&&pt.v!==null)).map(op=>'Bauteil '+(o.renderModel.components.findIndex(g=>(g.id==='panel'?'base':g.id)===op.target)+1)+' · '+(op.face==='bottom'?'Unterseite':'Oberseite')+' · Ø '+f(op.diameter)+' × '+f(op.depth)+' tief · U/V: '+op.positions.map(pt=>f(pt.u)+'/'+f(pt.v)).join('; ')+' mm');
  if(boreNotes.length&&pages.length>1&&!(o.renderModel.connections?.length)){const legend=text(24,164,'BOHRMITTEN · U ab Bauteilanfang, V ab linker Querkante; Zuordnung nach Bauteilnummer','small')+boreNotes.slice(0,2).map((note,i)=>text(24,170+i*5,note,'small')).join('');pages[pages.length-1]=pages.at(-1).replace('</svg>',legend+'</svg>');}
- return pages;
+ const g=o.juiceGroove;
+ if(g&&pages.length===1&&!input.parts.length&&!input.accessories.length&&input.operations.every(op=>['edge','juice_groove'].includes(op.type))
+  &&g.T<=35&&68+(o.renderModel.p.width+g.T)/o.renderModel.overviewDenominator<121){
+  return [pages[0].replace('S–S · Saftnut-Schnitt','S–S').replace('</svg>',boardJuiceSection(g,title,true)+'</svg>')];
+ }
+ return appendBoardJuiceSection(pages,g,title);
+}
+function appendBoardJuiceSection(pages,groove,title){
+ if(!groove||!pages.length)return pages;
+ const total=pages.length+1;
+ return [...pages.map((page,i)=>page.replace(/Blatt \d+\/\d+/, 'Blatt '+(i+1)+'/'+total)),
+  boardJuiceSection(groove,title).replace('</svg>',svgTools().text(260,198,'Blatt '+total+'/'+total)+'</svg>')];
 }
 
 // Section-plane indication shared by drawing families. Coordinates are paper millimetres.
@@ -2981,7 +3099,7 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
  const sideX=24+W*scale+16,frontTop=58+T*scale+10;
 
  let body='<g data-view="plan" data-scale="'+n(scale)+'" data-origin-x="24" data-origin-y="58">'+text(24,40,'DRAUFSICHT · '+(m.geometryReady?'M 1:'+f(1/scale):'Anordnung teilweise schematisch'),'bold');
- body+=rect(X(b.x),Y(b.y+b.width),b.length*scale,b.width*scale)+text(m.battenConnections.length?X(b.x+b.length/2):X(b.x)+3,Y(b.y+b.width)+Math.min(14,b.width*scale/2),'1 · Grundbrett','bold',m.battenConnections.length?'middle':'start');
+ body+=rect(X(b.x),Y(b.y+b.width),b.length*scale,b.width*scale)+text(m.juiceGroove||m.battenConnections.length?X(b.x+b.length/2):X(b.x)+3,m.juiceGroove?Y(b.y+b.width/2):Y(b.y+b.width)+Math.min(14,b.width*scale/2),'1 · Grundbrett','bold',m.juiceGroove||m.battenConnections.length?'middle':'start');
  body+=dh(X(b.x),X(b.x+b.length),Y(b.y+b.width),Y(b.y+b.width)-6,f(m.geometryReady?b.length:p.length))+dv(Y(b.y+b.width),Y(b.y),X(b.x),X(b.x)-(m.connections.some(c=>c.wedge?.mode&&c.wedge.mode!=='plain')?16:8),f(m.geometryReady?b.width:p.width));
  m.components.slice(1).forEach((g,i)=>{
   if(m.geometryReady&&!g.unresolved){
@@ -4695,7 +4813,7 @@ function cRender(){
  const qhtml=o.errors.map(t=>'<li class="notice">Widerspruch: '+esc(t)+'</li>').join('')+o.questions.map(q=>'<li>'+esc(q.text)+((c.deferred||[]).includes(q.id)?' <em>· später klären</em>':'')+'</li>').join('');
  box.innerHTML='<h3>Brettkonstruktion · gemeinsamer Stand '+c.revision+'</h3><p>Grundbrett festlegen, danach im Werkstatt-Talk ausarbeiten. Zeichnung, Materialliste und Anleitung verwenden dieselben Angaben.</p><p id="cStatus" role="status">'+esc(current.constructionSaveError||'Änderungen werden auf diesem Gerät gespeichert.')+'</p><h4>1 · Brettfläche</h4><div class="wdFields">'+cShapeFields(c)+field('thickness','Dicke Z (mm)')+field('material','Holzart / Material')+cGrainFields(c)+field('stock','Aufbau',{options:{single:'Einzelbrett',laminated:'Aus mehreren Brettern verleimt'}})+(b.stock==='laminated'?field('positioning','Verleimung und Positionierung',{options:C_POSITIONING}):'')+'</div>'+
  (b.stock==='laminated'&&b.positioning!=='plain'?'<div class="wdFields">'+field('lamellaCount','Anzahl der verleimten Bretter')+(b.positioning==='round'||b.positioning==='domino'?field('positionerDiameter',b.positioning==='domino'?'Domino-Dicke (mm)':'Runddübel-Ø (mm)')+field('positionerLength','Verbinderlänge (mm)'):field('positionerSize','Flachdübelgröße',{options:{0:'0',10:'10',20:'20'}}))+'</div><p class="hint">Die genaue Lamellenaufteilung und Verbinderachsen werden erst aus tatsächlichen Einzelmaßen festgelegt. Werkzeugmaße nach Hersteller prüfen.</p>':'')+
- cOrientationSvg(c)+'<details data-c-section="edges"><summary>2 · Freie Kanten</summary><div class="wdFields">'+(edge?cInput('treatment','Ausführung',edge.treatment,{operation:edge.id,options:{none:'Ohne Bearbeitung',break:'Kanten brechen',chamfer:'Fasen bei 45°',round:'Runden'}})+(['chamfer','round'].includes(edge.treatment)?cInput('value',edge.treatment==='round'?'Radius R (mm)':'Fasenmaß (mm)',edge.value,{operation:edge.id}):''):'')+'</div><p class="hint">Gemeinsame Vorgabe: 3-mm-Fase. Eine Projektentscheidung ersetzt die Vorgabe. Anschlussflächen und Passungen bleiben ausgenommen.</p><h4>Einzelne Kanten abweichend bearbeiten</h4><p>Eine allgemeine Kantenvorgabe gilt weiter. Hier nur gewünschte Abweichungen ergänzen.</p>'+boardOutline(c.base).edges.map(edge=>'<button class="ghost" data-c-edge-finish="'+edge.id+'">Kante '+edge.id+' bearbeiten</button>').join('')+'</details><details data-c-section="parts"><summary>3 · Erweiterungen</summary>'+c.parts.map(p=>cPartHtml(p,c,o.model)).join('')+'<div class="composerActions">'+Object.entries(C_PART_TYPES).map(([k,label])=>'<button class="ghost" data-c-add-part="'+k+'">'+esc(label)+' ergänzen</button>').join('')+'<button class="secondary" data-c-discuss>Passende Erweiterungen besprechen</button></div></details><details data-c-section="operations"><summary>4 · Bearbeitungen und Zubehör</summary>'+c.operations.filter(op=>op.type!=='edge'||op.target!=='*').map(op=>cOperationHtml(op,c)).join('')+'<div class="composerActions"><button class="ghost" data-c-add-operation="circular_cut">Durchgangsbohrung / Randausschnitt ergänzen</button><button class="ghost" data-c-add-operation="bore">Sackloch ergänzen</button><button class="ghost" data-c-add-operation="groove">Nut ergänzen</button><button class="ghost" data-c-add-accessory>Zubehör ergänzen</button></div>'+c.accessories.map(a=>cAccessoryHtml(a)).join('')+'</details><h4>Gemeinsamer Stand prüfen</h4>'+(qhtml?'<ul>'+qhtml+'</ul>':'<p class="ok notice">Maße und unterstützte Bearbeitungen sind vollständig zugeordnet.</p>')+c.questions.map(q=>'<p>'+esc(q.text)+' <button class="ghost" data-c-resolve="'+q.id+'">Als abgeglichen markieren</button></p>').join('')+'<div class="composerActions"><button class="secondary" id="cConfirm" '+(!o.ready?'disabled':'')+'>Konstruktion prüfen und übernehmen</button><button id="cPdf" '+(!o.ready||c.confirmedRevision!==c.revision?'disabled':'')+'>A4-PDF herunterladen</button><button class="ghost" data-c-go-talk>Im Werkstatt-Talk weiterarbeiten</button></div><p class="hint">'+(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:'Entwurf · noch nicht bestätigt')+' · Längen in mm · PDF-Druck 100 % / Originalgröße.</p><label>Maßstab der Gesamtansichten<select id="cScale">'+Object.entries(DRAWING_SCALES).map(([k,v])=>'<option value="'+k+'" '+((c.viewScale||'auto')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="wdPreview" id="cPreview"></div><details data-c-section="history"><summary>Änderungen nachvollziehen</summary>'+c.history.slice(-8).reverse().map(h=>'<p>Stand '+h.revision+' · '+esc(h.source==='talk'?'Werkstatt-Talk':h.source==='choice'?'Vorschlag ausgewählt':h.source==='migration'?'Übernommener Altstand':'Eingabe')+' · '+esc(h.text||constructionChangesText(c,h.changes||[])||'')+'</p>').join('')+'</details>';
+ cOrientationSvg(c)+'<details data-c-section="edges"><summary>2 · Freie Kanten</summary><div class="wdFields">'+(edge?cInput('treatment','Ausführung',edge.treatment,{operation:edge.id,options:{none:'Ohne Bearbeitung',break:'Kanten brechen',chamfer:'Fasen bei 45°',round:'Runden'}})+(['chamfer','round'].includes(edge.treatment)?cInput('value',edge.treatment==='round'?'Radius R (mm)':'Fasenmaß (mm)',edge.value,{operation:edge.id}):''):'')+'</div><p class="hint">Gemeinsame Vorgabe: 3-mm-Fase. Eine Projektentscheidung ersetzt die Vorgabe. Anschlussflächen und Passungen bleiben ausgenommen.</p><h4>Einzelne Kanten abweichend bearbeiten</h4><p>Eine allgemeine Kantenvorgabe gilt weiter. Hier nur gewünschte Abweichungen ergänzen.</p>'+boardOutline(c.base).edges.map(edge=>'<button class="ghost" data-c-edge-finish="'+edge.id+'">Kante '+edge.id+' bearbeiten</button>').join('')+'</details><details data-c-section="parts"><summary>3 · Erweiterungen</summary>'+c.parts.map(p=>cPartHtml(p,c,o.model)).join('')+'<div class="composerActions">'+Object.entries(C_PART_TYPES).map(([k,label])=>'<button class="ghost" data-c-add-part="'+k+'">'+esc(label)+' ergänzen</button>').join('')+'<button class="secondary" data-c-discuss>Passende Erweiterungen besprechen</button></div></details><details data-c-section="operations"><summary>4 · Bearbeitungen und Zubehör</summary>'+c.operations.filter(op=>op.type!=='edge'||op.target!=='*').map(op=>cOperationHtml(op,c)).join('')+'<div class="composerActions"><button class="ghost" data-c-add-operation="circular_cut">Durchgangsbohrung / Randausschnitt ergänzen</button><button class="ghost" data-c-add-operation="bore">Sackloch ergänzen</button><button class="ghost" data-c-add-operation="groove">Nut ergänzen</button>'+(c.operations.some(op=>op.type==='juice_groove')?'':'<button class="ghost" data-c-add-operation="juice_groove">Saftnut ergänzen</button>')+'<button class="ghost" data-c-add-accessory>Zubehör ergänzen</button></div>'+c.accessories.map(a=>cAccessoryHtml(a)).join('')+'</details><h4>Gemeinsamer Stand prüfen</h4>'+(qhtml?'<ul>'+qhtml+'</ul>':'<p class="ok notice">Maße und unterstützte Bearbeitungen sind vollständig zugeordnet.</p>')+c.questions.map(q=>'<p>'+esc(q.text)+' <button class="ghost" data-c-resolve="'+q.id+'">Als abgeglichen markieren</button></p>').join('')+'<div class="composerActions"><button class="secondary" id="cConfirm" '+(!o.ready?'disabled':'')+'>Konstruktion prüfen und übernehmen</button><button id="cPdf" '+(!o.ready||c.confirmedRevision!==c.revision?'disabled':'')+'>A4-PDF herunterladen</button><button class="ghost" data-c-go-talk>Im Werkstatt-Talk weiterarbeiten</button></div><p class="hint">'+(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:'Entwurf · noch nicht bestätigt')+' · Längen in mm · PDF-Druck 100 % / Originalgröße.</p><label>Maßstab der Gesamtansichten<select id="cScale">'+Object.entries(DRAWING_SCALES).map(([k,v])=>'<option value="'+k+'" '+((c.viewScale||'auto')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><div class="wdPreview" id="cPreview"></div><details data-c-section="history"><summary>Änderungen nachvollziehen</summary>'+c.history.slice(-8).reverse().map(h=>'<p>Stand '+h.revision+' · '+esc(h.source==='talk'?'Werkstatt-Talk':h.source==='choice'?'Vorschlag ausgewählt':h.source==='migration'?'Übernommener Altstand':'Eingabe')+' · '+esc(h.text||constructionChangesText(c,h.changes||[])||'')+'</p>').join('')+'</details>';
  const edgeEditors=box.querySelectorAll('[data-board-edge-selector]');
  if(![...edgeEditors].some(el=>el.dataset.boardEdgeSelector===box.dataset.boardEdgeEditor)){
   box.dataset.boardEdgeEditor=edgeEditors.length===1?edgeEditors[0].dataset.boardEdgeSelector:'';
@@ -4763,6 +4881,15 @@ function cPartHtml(p,c,model){
   '<details data-c-section="part-'+p.id+'"><summary>Details ändern</summary><div class="wdFields">'+details+'</div></details>'+opposite+remove+'</section>';
 }
 function cOperationHtml(op,c){
+ if(op.type==='juice_groove'){
+  const f=(k,label)=>cInput(k,label,op[k],{operation:op.id});
+  const g=boardJuiceGroove(c).groove;
+  return '<section class="card"><h4>Saftnut · Oberseite</h4><div class="wdFields">'+
+   f('offset','Brettkante bis Nutkante (mm)')+f('value','Radius des Halbrundfräsers (mm)')+f('depth','Frästiefe (mm)')+
+   '</div><p class="hint">Umlaufend mit der Handoberfräse. Abstand 15–20 mm. Die Frästiefe liegt unter dem Fräserradius.'+
+   (g?' Nutöffnung '+drawingFormat(2*g.half)+' mm · Fräserachse '+drawingFormat(g.axis)+' mm ab Brettkante.':'')+
+   '</p><button class="ghost" data-c-remove-operation="'+op.id+'">Bearbeitung entfernen</button></section>';
+ }
  if(op.type==='circular_cut'){
  const f=(k,l,opts={})=>cInput(k,l,op[k],{operation:op.id,...opts});
  return '<section class="card" data-board-edge-editor="operation-'+op.id+'"><h4>Durchgangsbohrung / Randausschnitt</h4><div class="wdFields">'+f('cutMode','Ausführung',{options:{edge:'Angeschnittene Bohrung an der Kante',inside:'Durchgangsbohrung innerhalb des Bretts'}})+f('edgeRef','Bezugskante',{edgeSelector:'operation-'+op.id,options:Object.fromEntries(boardOutline(c.base).edges.map(e=>[e.id,'Kante '+e.id+' · ab P'+(boardOutline(c.base).edges.indexOf(e)+1)]))})+f('diameter','Bohrdurchmesser (mm)')+f('along','Mittelpunkt ab Kantenanfang entlang der Kante (mm)')+f('normalOffset','Mittelpunktabstand rechtwinklig zur Kante (mm)')+'</div><p class="hint">Durchgehend durch die Brettdicke. Abstand 0 = Mittelpunkt auf der Kante, positiver Abstand = ins Brett, negativer Abstand = außerhalb. Kanten A, B, C, D laufen ab P1 gegen den Uhrzeigersinn. Bohrungsränder bleiben zunächst unbearbeitet. Pro Ausschnitt ein Eintrag; keine Maßermittlung aus dem Foto.</p><button class="ghost" data-c-remove-operation="'+op.id+'">Bearbeitung entfernen</button></section>';
@@ -4830,7 +4957,7 @@ document.addEventListener('click',async e=>{
  }
  if(button.dataset.cAddPart){const p=constructionPartDefaults(button.dataset.cAddPart,newId());delete p.id;return cCommit([{action:'add_part',id:newId(),values:p}]);}
  for(const[k,action]of [['cRemovePart','remove_part'],['cRemoveOperation','remove_operation'],['cRemoveAccessory','remove_accessory']])if(button.dataset[k])return cCommit([{action,id:button.dataset[k]}]);
- if(button.dataset.cAddOperation){const type=button.dataset.cAddOperation;if(type==='circular_cut')return cCommit([{action:'add_operation',id:newId(),values:{type,target:'base',cutMode:'edge',edgeRef:null,diameter:null,along:null,normalOffset:0}}]);return cCommit([{action:'add_operation',id:newId(),values:{type,target:current.construction.parts[0]?.id||'base',face:type==='bore'?'bottom':'inner',...(type==='groove'?{run:'through',offset:null,width:null,depth:null}:{diameter:null,depth:null,positions:[],count:null})}}]);}
+ if(button.dataset.cAddOperation){const type=button.dataset.cAddOperation;if(type==='juice_groove')return cCommit([{action:'add_operation',id:newId(),values:{type,target:'base',face:'top',offset:17.5,value:null,depth:null}}]);if(type==='circular_cut')return cCommit([{action:'add_operation',id:newId(),values:{type,target:'base',cutMode:'edge',edgeRef:null,diameter:null,along:null,normalOffset:0}}]);return cCommit([{action:'add_operation',id:newId(),values:{type,target:current.construction.parts[0]?.id||'base',face:type==='bore'?'bottom':'inner',...(type==='groove'?{run:'through',offset:null,width:null,depth:null}:{diameter:null,depth:null,positions:[],count:null})}}]);}
  if(button.hasAttribute('data-c-add-accessory'))return cCommit([{action:'add_accessory',id:newId(),values:{name:'Zubehör',length:null,width:null,height:null,longAxis:null,insertionAxis:null,leadingEdge:null,fullyInside:null,centered:null,topBelow:null}}]);
  if(button.hasAttribute('data-c-go-talk')||button.hasAttribute('data-c-discuss')){switchTab('talkPane');if(button.hasAttribute('data-c-discuss'))$('#chatInput').value='Welche Erweiterungen passen zu meiner vorhandenen Brettkonstruktion? Bitte erkläre mir die Möglichkeiten und schlage passende Varianten zur Auswahl vor.';$('#chatInput').focus();return;}
  if(button.hasAttribute('data-c-go-drawing'))return boardShell?boardShell.select('project'):switchTab('woodDrawingPane');
