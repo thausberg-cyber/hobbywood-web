@@ -1,8 +1,9 @@
+import {braceDefaults} from './core/ladder-bracing.mjs';
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiterregal-typen';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=zugkreuz';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=zuschnitt-baugruppen';
 import {groupCuts} from './core/cut-list.mjs';
-import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=rahmen-anschluss';
+import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=zugkreuz';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -16,6 +17,7 @@ const option=(value,text)=>el('option',{value,text});
 
 export function mountLadderAssembly(root,{project,sources,save,download}){
  const draft=structuredClone(project.assembly??{kind:'ladder',frames:[],shelves:[]});
+ draft.braces??=[];
  const name=el('input',{type:'text',value:project.assembly?project.title:'Neues Leiterregal'});
  const eligible=sources.filter(p=>ladderFrame(p.input));
  const source=el('select',{},eligible.map(p=>option(p.id,p.title)));
@@ -158,6 +160,37 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    ]),button('Fachboden entfernen',()=>{draft.shelves.splice(index,1);drawShelves();preview();})]);
   }));
  }
+ const braceRows=el('div');
+ const addBrace=button('Zugkreuz hinzufügen',()=>{
+  const [left,right]=braceFields().find(([a,b])=>!draft.braces.some(brace=>brace.left===a.id&&brace.right===b.id))??[];
+  if(!left)return;
+  draft.braces.push({...braceDefaults,left:left.id,right:right.id});
+  drawBraces();preview();
+ },'secondary');
+ function braceFields(){
+  return frames.slice(0,-1).map((frame,i)=>[frame,frames[i+1]]);
+ }
+ function drawBraces(){
+  const fields=braceFields();
+  addBrace.disabled=!fields.some(([a,b])=>!draft.braces.some(brace=>brace.left===a.id&&brace.right===b.id));
+  braceRows.replaceChildren(...draft.braces.map((brace,index)=>{
+   const selected=fields.findIndex(([a,b])=>brace.left===a.id&&brace.right===b.id);
+   const select=el('select',{},[option('','Regalfeld wählen'),...fields.map(([a,b],i)=>
+    option(i,'Leiter '+(i+1)+' bis '+(i+2)+' · '+a.title+' / '+b.title))]);
+   select.value=selected<0?'':String(selected);
+   select.onchange=()=>{
+    if(select.value==='')brace.left=brace.right=null;
+    else [brace.left,brace.right]=fields[Number(select.value)].map(frame=>frame.id);
+    addBrace.disabled=!fields.some(([a,b])=>!draft.braces.some(brace=>brace.left===a.id&&brace.right===b.id));
+    preview();
+   };
+   return el('div',{class:'card'},[el('h3',{text:'Zugkreuz '+(index+1)}),el('div',{class:'kc-project-grid'},[
+    field('Regalfeld · Zugkreuz '+(index+1),select),
+    field('Riegelhöhe (mm)',numeric(brace.height,0,value=>{brace.height=value;preview();})),
+    field('Riegeltiefe (mm)',numeric(brace.depth,0,value=>{brace.depth=value;preview();}))
+   ]),button('Zugkreuz entfernen',()=>{draft.braces.splice(index,1);drawBraces();preview();})]);
+  }));
+ }
  function refreshFrames(){
   try{frames=ladderFrames(draft.frames);}
   catch(error){
@@ -170,19 +203,20 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
   clearance.value=frames.length&&frames.every(frame=>frame.bottomClearance===firstClearance)?firstClearance:'';
   addShelf.disabled=frames.length<2;
   drawShelves();
+  drawBraces();
   preview();
  }
  function preview(){
   latest=null;keep.disabled=true;output.replaceChildren();status.textContent='';saveStatus.textContent='';
   try{
-   const result=ladderAssembly(frames,draft.shelves);
+   const result=ladderAssembly(frames,draft.shelves,draft.braces);
    const canvas=el('canvas',{'aria-label':'Räumliche Gesamtansicht des Leiterregals'});
    canvas.style.cssText='max-width:100%;height:auto;';
    paintAssembly(canvas,result,800,400,'axonometric');
    output.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
     el('p',{text:'Gesamtmaß · '+size(result.dimensions)+' (B × H × T)'}),canvas]));
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
-   const cuts=[...frames.flatMap(frame=>frame.cuts),...result.cuts];
+   const cuts=[...frames.flatMap(frame=>frame.cuts),...result.cuts,...result.bracing.cuts];
    list.append(groupedCutList(groupCuts(cuts.map(cut=>({
     ...cut,dimensions:[cut.length,cut.width,cut.thickness]
    })))));
@@ -198,7 +232,12 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    }
    for(const [i,frame] of frames.entries())appendCuts((i+1)+'. '+frame.title,frame.cuts);
    if(result.cuts.length)appendCuts('Fachböden',result.cuts);
+   if(result.bracing.cuts.length)appendCuts('Riegel der Zugkreuze',result.bracing.cuts);
    list.append(details);
+   for(const brace of result.bracing.details){
+    output.append(el('div',{class:'card'},[el('h3',{text:brace.name+' · Leiter '+brace.left+'–'+brace.right}),
+     el('p',{text:brace.diagonals.map(d=>d.from+'–'+d.to+' · '+de(d.length)+' mm').join(' / ')+' · Achsabstand der Anschlusspunkte'})]));
+   }
    output.append(list);
    latest=result;keep.disabled=busy;
   }catch(error){status.textContent=error.message;}
@@ -210,6 +249,8 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
     'Speichere zuerst einen vollständig bemaßten offenen Rahmen unter „Meine Projekte“.'}),clearanceControls,frameRows]),
   el('div',{class:'card'},[el('h2',{text:'Fachböden'}),addShelf,
    el('p',{class:'hint',text:'Fachböden springen vorne und hinten je 10 mm zurück. An den Endauflagen reicht der Boden bis zur halben Sprossendicke abzüglich 2 mm. Die App berechnet die Ausklinkungen an den Pfosten.'}),shelfRows]),
+  el('div',{class:'card'},[el('h2',{text:'Rückseitiges Zugkreuz'}),addBrace,braceRows,
+   el('p',{class:'hint',text:'Die Zeichnung gibt Achsmaße für die Planung an. Beschläge, Befestigung und Tragfähigkeit sind gesondert festzulegen.'})]),
   status,keep,saveStatus,drawing,output);
  update();
 }

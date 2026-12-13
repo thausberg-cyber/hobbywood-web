@@ -1,3 +1,4 @@
+import {ladderBracing} from './ladder-bracing.mjs';
 import {buildFrameConstruction,framePreviewSolids} from '../frame-ui.mjs?v=rahmen-anschluss';
 
 const epsilon=1e-7;
@@ -116,7 +117,7 @@ function shelfShape(supports,height,thickness){
  return {x,end,rear,front,top,cells,notches,bearings,leftBearing,rightBearing};
 }
 
-export function ladderAssembly(frames,shelves){
+export function ladderAssembly(frames,shelves,braces=[]){
  if(!frames.length)throw Error('Füge einen gespeicherten Rahmen hinzu.');
  const parts=frames.flatMap(frame=>frame.parts),cuts=[],placed=[];
  for(const [index,shelf] of shelves.entries()){
@@ -137,13 +138,15 @@ export function ladderAssembly(frames,shelves){
   if(placed.some(p=>intersects(p.x,p.end,x,end)&&intersects(p.height,p.top,height,top))){
    throw Error(name+' · Überschneidet sich mit einem anderen Fachboden.');
   }
-  placed.push({x,end,height,top});
+  placed.push({x,end,rear,front,height,top});
   parts.push({id:'shelf-'+index,origin:[x,rear,height],previewColor:[229,197,151],solid:{
    axis:'Z',uvAxes:['X','Y'],layers:[{low:0,high:thickness,cells}]
   }});
   cuts.push({name,quantity:1,length:end-x,width:front-rear,thickness,material,height,notches,bearings,leftBearing,rightBearing});
  }
- return {parts,cuts,dimensions:[frames.at(-1).x+frames.at(-1).thickness,
+ const bracing=ladderBracing(frames,braces,placed);
+ parts.push(...bracing.parts);
+ return {parts,cuts,bracing,dimensions:[frames.at(-1).x+frames.at(-1).thickness,
   Math.max(...frames.map(frame=>frame.height),...placed.map(shelf=>shelf.top)),
   Math.max(...frames.map(frame=>frame.depth))]};
 }

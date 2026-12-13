@@ -186,6 +186,39 @@ function compactNotchTable(notches){
  return body;
 }
 
+function braceDetail(brace,frames){
+ const frame=frames[brace.left-1],right=frames[brace.right-1],x0=frame.x;
+ const width=right.x+right.thickness-x0,height=Math.max(frame.height,right.height);
+ const s=scaleFor(width,height,145,116),left=28,bottom=167;
+ const X=x=>left+(x-x0)*s,Z=z=>bottom-z*s;
+ let body=txt(12,35,'Rückseitige Ebene · Leiterfolge wie in der Vorderansicht · '+scaleLabel(s),'heading');
+ for(const post of [frame,right])body+=box(X(post.x),Z(post.height),post.thickness*s,post.height*s,'visible-edge');
+ for(const z of brace.rim)body+=box(X(brace.start),Z(z+brace.cut.width),brace.cut.length*s,brace.cut.width*s,'visible-edge');
+ const [a,b,c,d]=brace.points;
+ body+=line(X(a.x),Z(a.z),X(c.x),Z(c.z),'visible-edge')+
+  line(X(b.x),Z(b.z),X(d.x),Z(d.z),'visible-edge');
+ for(const point of brace.points){
+  body+=`<circle cx="${n(X(point.x))}" cy="${n(Z(point.z))}" r="0.8" class="visible-edge"/>`;
+  body+=txt(X(point.x)+(point===a||point===d?-3:3),Z(point.z)-1.5,point.id,'measure',
+   point===a||point===d?'end':'start');
+ }
+ body+=dimX(X(a.x),X(b.x),bottom+10,Z(a.z),mm(b.x-a.x));
+ body+=dimY(Z(d.z),Z(a.z),X(a.x)-11,X(a.x),mm(d.z-a.z));
+ body+=txt(182,46,'Anschlusspunkte an der Pfostenrückseite','heading');
+ body+=txt(182,52,'X ab Außenkante der linken Leiter · Z ab Boden (mm)');
+ for(const [i,point] of brace.points.entries()){
+  body+=txt(182,61+i*6,point.id+' · X '+mm(point.x-x0)+' · Z '+mm(point.z));
+ }
+ body+=txt(182,94,'Achsabstände der Diagonalen','heading');
+ for(const [i,diagonal] of brace.diagonals.entries()){
+  body+=txt(182,101+i*6,diagonal.from+'–'+diagonal.to+' · '+mm(diagonal.length)+' mm');
+ }
+ body+=txt(182,124,'Zwei Riegel · L × H × T (mm)','heading');
+ body+=txt(182,131,[brace.cut.length,brace.cut.width,brace.cut.thickness].map(mm).join(' × '));
+ body+=txt(12,189,'Planungsmaße. Befestigung, Beschläge und Tragfähigkeit gesondert festlegen.');
+ return body;
+}
+
 export function ladderDrawingPages(result,frames,title){
  const ladders=groupByGeometry(frames,frame=>[frame.depth,frame.height,frame.thickness,
   frame.parts.map(part=>part.solid),frame.cuts]);
@@ -222,6 +255,9 @@ export function ladderDrawingPages(result,frames,title){
    }
    sheets.push([heading+' · Schnitt A–A durch die Sprossenauflagen',body]);
   }
+ }
+ for(const brace of result.bracing?.details??[]){
+  sheets.push([brace.name+' · Leiter '+brace.left+'–'+brace.right,braceDetail(brace,frames)]);
  }
  return sheets.map(([subtitle,body],index)=>sheet(title,subtitle,body,index+1,sheets.length));
 }
