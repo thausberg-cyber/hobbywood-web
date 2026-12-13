@@ -1,9 +1,9 @@
-import {braceDefaults,spreaderShelfSets} from './core/ladder-bracing.mjs?v=spreizboeden';
+import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=spreizboeden-auswahl';
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=spreizboeden';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=spreizboeden-auswahl';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=zuschnitt-baugruppen';
 import {groupCuts} from './core/cut-list.mjs';
-import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=spreizboeden';
+import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=spreizboeden-auswahl';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -174,9 +174,31 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
   return frames.slice(0,-1).map((frame,i)=>[frame,frames[i+1]]);
  }
  function defaultSpreaderSet(brace){
-  const first=spreaderShelfSets(draft.shelves,brace.left,brace.right)[0];
+  const first=spreaderShelfSets(frames,draft.shelves,brace.left,brace.right)[0];
   brace.lower=first?.[0].id;
-  brace.upper=first?.[2].id;
+  brace.upper=first?.at(-1).id;
+ }
+ function addSpreaders(brace){
+  const first=frames.findIndex(frame=>frame.id===brace.left);
+  const a=frames[first],b=frames[first+1];
+  if(!a||b?.id!==brace.right){status.textContent='Wähle zuerst ein Regalfeld.';return;}
+  const existing=shelvesCoveringBay(frames,draft.shelves,brace.left,brace.right);
+  const offset=brace.offset||20,thickness=19,limit=Math.min(a.height,b.height);
+  const used=draft.shelves.filter(shelf=>Number.isFinite(shelf.height)&&
+   frames.findIndex(frame=>frame.id===shelf.left)<first+1&&frames.findIndex(frame=>frame.id===shelf.right)>first);
+  const free=shelfLevels(frames,brace).filter(height=>height>offset&&height+thickness+offset<limit&&
+   used.every(shelf=>height+thickness<=shelf.height||height>=shelf.height+shelf.thickness));
+  const usable=existing.filter(shelf=>shelf.height>offset&&shelf.height+shelf.thickness+offset<limit);
+  const choices=usable.length?[...free].sort((a,b)=>Math.abs(b-usable[0].height)-Math.abs(a-usable[0].height)).slice(0,1):
+   free.length>=2?[free[0],free.at(-1)]:[];
+  if(!choices.length){
+   status.textContent='Für zwei Spreizböden fehlen freie gemeinsame Auflagehöhen. Prüfe die vorhandenen Fachböden und waagerechten Rahmenhölzer.';
+   return;
+  }
+  for(const height of choices)draft.shelves.push({id:crypto.randomUUID(),left:brace.left,right:brace.right,
+   height,thickness,material:draft.frames[first].input.material||''});
+  defaultSpreaderSet(brace);
+  drawShelves();drawBraces();preview();
  }
  function drawBraces(){
   const fields=braceFields();
@@ -200,23 +222,29 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
     if(brace.kind==='spreaders'){brace.offset??=20;defaultSpreaderSet(brace);}
     drawBraces();preview();
    };
-   const sets=spreaderShelfSets(draft.shelves,brace.left,brace.right);
+   const sets=spreaderShelfSets(frames,draft.shelves,brace.left,brace.right);
    const name=shelf=>'Fachboden '+(draft.shelves.indexOf(shelf)+1);
-   const interval=el('select',{},[option('','Spreizböden wählen'),...sets.map(([lower,,upper],i)=>option(i,name(lower)+' bis '+name(upper)))]);
-   const current=sets.findIndex(([lower,,upper])=>brace.lower===lower.id&&brace.upper===upper.id);
+   const interval=el('select',{},[option('','Spreizböden wählen'),...sets.map((set,i)=>option(i,name(set[0])+' bis '+name(set.at(-1))))]);
+   let current=sets.findIndex(set=>brace.lower===set[0].id&&brace.upper===set.at(-1).id);
+   if(current<0&&sets.length===1){defaultSpreaderSet(brace);current=0;}
    interval.value=current<0?'':String(current);
    interval.onchange=()=>{
     const set=interval.value===''?null:sets[Number(interval.value)];
-    brace.lower=set?.[0].id;brace.upper=set?.[2].id;
+    brace.lower=set?.[0].id;brace.upper=set?.at(-1).id;
     preview();
    };
+   interval.disabled=sets.length===0;
+   const help=brace.kind==='spreaders'&&!sets.length?el('div',{},[
+    el('p',{class:'hint',text:'Für dieses Regalfeld fehlen zwei geeignete Fachböden. Sie dürfen über weitere Leitern durchlaufen.'}),
+    button('Fehlende Spreizböden ergänzen',()=>addSpreaders(brace),'secondary small')
+   ]):null;
    return el('div',{class:'card'},[el('h3',{text:'Zugkreuz '+(index+1)}),el('div',{class:'kc-project-grid'},[
     field('Regalfeld · Zugkreuz '+(index+1),select),field('Ausführung · Zugkreuz '+(index+1),mode),
     ...(brace.kind==='spreaders'?[field('Unterer und oberer Spreizboden',interval),
      field('Abstand der Stiftachse zur Bodenkante (mm)',numeric(brace.offset,0,value=>{brace.offset=value;preview();}))]:[
      field('Riegelhöhe (mm)',numeric(brace.height,0,value=>{brace.height=value;preview();})),
      field('Riegeltiefe (mm)',numeric(brace.depth,0,value=>{brace.depth=value;preview();}))])
-   ]),button('Zugkreuz entfernen',()=>{draft.braces.splice(index,1);drawBraces();preview();})]);
+   ]),...(help?[help]:[]),button('Zugkreuz entfernen',()=>{draft.braces.splice(index,1);drawBraces();preview();})]);
   }));
  }
  function refreshFrames(){

@@ -4,10 +4,22 @@ const rectangle=(width,height)=>[[0,0],[width,0],[width,height],[0,height]];
 
 export const braceDefaults={height:60,depth:30};
 
-export function spreaderShelfSets(shelves,left,right){
- const ordered=shelves.filter(s=>s.left===left&&s.right===right&&Number.isFinite(s.height))
+export function shelvesCoveringBay(frames,shelves,left,right){
+ const order=new Map(frames.map((frame,index)=>[frame.id,index]));
+ const a=order.get(left),b=order.get(right);
+ if(a===undefined||b!==a+1)return [];
+ return shelves.filter(s=>order.get(s.left)<=a&&order.get(s.right)>=b&&Number.isFinite(s.height))
   .sort((a,b)=>a.height-b.height);
- return ordered.slice(0,-2).map((_,i)=>ordered.slice(i,i+3));
+}
+
+export function spreaderShelfSets(frames,shelves,left,right){
+ const posts=frames.filter(frame=>frame.id===left||frame.id===right);
+ if(posts.length!==2)return [];
+ const ordered=shelvesCoveringBay(frames,shelves,left,right);
+ const usable=s=>posts.every(frame=>frame.verticalWidth>10&&s.height<frame.height-epsilon);
+ return ordered.flatMap((lower,i)=>ordered.slice(i+1,i+3)
+  .filter(upper=>usable(lower)&&usable(upper)&&upper.height>lower.height+epsilon)
+  .map(upper=>ordered.slice(i,ordered.indexOf(upper)+1))).sort((a,b)=>b.length-a.length);
 }
 
 export function ladderBracing(frames,braces,shelves){
@@ -26,18 +38,19 @@ export function ladderBracing(frames,braces,shelves){
   const start=left.x+left.thickness,end=right.x,width=end-start;
   if(width<=epsilon)throw Error(name+' · Zwischen den beiden Leitern ist kein freies Regalfeld.');
   if(spreaders){
-   const set=spreaderShelfSets(shelves,brace.left,brace.right)
-    .find(([lower,,upper])=>lower.id===brace.lower&&upper.id===brace.upper);
-   if(!set)throw Error(name+' · Wähle drei aufeinanderfolgende Fachböden zwischen denselben zwei Leitern.');
-   const [lower,middle,upper]=set;
-   if([lower,upper].some(shelf=>!shelf.notches.some(notch=>notch.position<epsilon)||
-    !shelf.notches.some(notch=>Math.abs(notch.position+notch.length-(shelf.end-shelf.x))<epsilon))){
+   const set=spreaderShelfSets(frames,shelves,brace.left,brace.right)
+    .find(set=>set[0].id===brace.lower&&set.at(-1).id===brace.upper);
+   if(!set)throw Error(name+' · Wähle einen unteren und einen oberen Spreizboden, die beide das gewählte Regalfeld überdecken.');
+   const lower=set[0],upper=set.at(-1);
+   if([lower,upper].some(shelf=>!shelf.notches.some(notch=>
+    Math.abs(shelf.x+notch.position+notch.length-start)<epsilon
+   )||!shelf.notches.some(notch=>Math.abs(shelf.x+notch.position-end)<epsilon))){
     throw Error(name+' · Beide Spreizböden brauchen Anschlagschultern an den hinteren Pfosten.');
    }
    const offset=brace.offset;
    if(!Number.isFinite(offset)||offset<=0)throw Error(name+' · Abstand der Stiftachse zum Spreizboden eingeben.');
    z1=lower.height-offset;z2=upper.top+offset;
-   if(z1<=0||z1>=middle.height||z2>=Math.min(left.height,right.height)){
+   if(z1<=0||z2>=Math.min(left.height,right.height)){
     throw Error(name+' · Der untere und obere Haltepunkt müssen im Pfosten liegen. Abstand zu den Spreizböden prüfen.');
    }
    selected=set;

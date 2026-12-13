@@ -1,4 +1,4 @@
-import {ladderBracing} from './ladder-bracing.mjs?v=spreizboeden';
+import {ladderBracing} from './ladder-bracing.mjs?v=spreizboeden-auswahl';
 import {buildFrameConstruction,framePreviewSolids} from '../frame-ui.mjs?v=rahmen-anschluss';
 
 const epsilon=1e-7;

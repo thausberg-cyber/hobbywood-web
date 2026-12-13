@@ -196,7 +196,7 @@ function braceDetail(brace,frames){
  if(brace.spreaders){
   for(const [index,shelf] of brace.spreaders.entries()){
    body+=box(X(brace.start),Z(shelf.top),(brace.end-brace.start)*s,(shelf.top-shelf.height)*s,'visible-edge');
-   body+=txt((X(brace.start)+X(brace.end))/2,Z(shelf.top)-2,shelf.name+(index===1?' · mittig':' · Spreizboden'),'measure','middle');
+   body+=txt((X(brace.start)+X(brace.end))/2,Z(shelf.top)-2,shelf.name+(index>0&&index<brace.spreaders.length-1?' · mittig':' · Spreizboden'),'measure','middle');
   }
  }else for(const z of brace.rim)body+=box(X(brace.start),Z(z+brace.cut.width),brace.cut.length*s,brace.cut.width*s,'visible-edge');
  const [a,b,c,d]=brace.points;
