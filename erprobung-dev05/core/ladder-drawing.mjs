@@ -268,10 +268,8 @@ function braceDetail(brace,frames){
   body+=txt(182,119,'Knotenschnitt · Durchgangsöffnung','heading');
   body+='<g data-brace-section="pin">'+
    box(189,126,13,9,'rung')+box(204,126,13,9,'rung')+
-   polygon([[189,135],[195,135],[195,148],[202,148],[202,159],[189,159]],'rung')+
-   box(204,148,13,11,'rung')+
-   line(202,126,202,135,'visible-edge')+line(204,126,204,135,'visible-edge')+
-   line(202,148,202,159,'visible-edge')+line(204,148,204,159,'visible-edge')+
+   box(189,148,13,11,'rung')+box(204,148,13,11,'rung')+
+   line(189,135,189,148,'visible-edge')+line(217,135,217,148,'visible-edge')+
    box(202.2,124,1.6,37,'pin')+box(199,139,14,4,'eye')+
    line(203,123,203,162,'axis')+line(213,141,249,141,'visible-edge')+'</g>';
   body+=txt(224,130,'Rückseite · Stift mittig im Pfosten');

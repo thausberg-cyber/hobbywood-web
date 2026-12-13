@@ -1,6 +1,6 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiter-oberboden';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=knotenschnitt';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=zuschnitt-baugruppen';
 import {groupCuts} from './core/cut-list.mjs';
 import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=leiter-oberboden';
