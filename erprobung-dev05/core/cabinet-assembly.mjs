@@ -13,8 +13,61 @@ function place(part,delta,prefix){
  return copy;
 }
 
-const plinthCuts=p=>p?.model.parts.map(part=>({name:part.quantity+' × '+part.name,dimensions:[part.length,part.width,part.thickness],material:part.material}))??[];
-const worktopCut=(w,name='Arbeitsplatte')=>({name,dimensions:[w.width,w.depth,w.thickness],material:w.material});
+const plinthCuts=p=>p?.model.parts.map(part=>({name:part.name,quantity:part.quantity,
+ dimensions:[part.length,part.width,part.thickness],material:part.material,
+ match:[part.note,part.name==='Positionierungsklotz'?null:p.model.joints]}))??[];
+const worktopCut=(w,name='Arbeitsplatte')=>({name,groupName:'Arbeitsplatte',dimensions:[w.width,w.depth,w.thickness],material:w.material});
+
+const mm=value=>Number(value.toFixed(3));
+const boardId=id=>({left:'side-L',right:'side-R'})[id]??'interior-'+id;
+const stable=value=>JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)
+ ?Object.fromEntries(Object.keys(v).sort().map(key=>[key,v[key]])):v);
+function cabinetCuts(result,input){
+ const parts=new Map(result.parts.map(part=>[part.id,part]));
+ const doors=result.doors??(result.door?[result.door]:[]);
+ const drawer=result.drawer;
+ const complex=input.mitreSpec||result.connectionChecks?.some(check=>check.kind==='interior');
+ // Keep planning-only operations together only when their original construction agrees.
+ const construction=complex?Object.fromEntries(Object.entries(input).filter(([key])=>
+  !['door','drawer','handles','worktop','plinth'].includes(key))):null;
+ const handleMatch=front=>result.handles?.filter(handle=>handle.front===front).map(handle=>
+  [handle.diameter,handle.holes.map(([x,z])=>[mm(x-front.outer[0]),mm(z-front.outer[2])])]);
+ return [
+  ...result.cutlist.map(cut=>{
+   const part=parts.get(cut.id);
+   const plates=doors.filter(door=>boardId(door.opening[door.settings.hingeSide].id)===cut.id).map(door=>
+    [door.hinge.id,door.bores.zAxes?.map(z=>mm(z-part.origin[2])),door.bores.plateLine,door.bores.plateDistance,door.bores.sidePilot]);
+   const slides=drawer&&[drawer.opening.left,drawer.opening.right].some(wall=>boardId(wall.id)===cut.id)
+    ?[drawer.settings,drawer.caseHoles,mm(drawer.railZ-part.origin[2])]:null;
+   const features=part?.features?.map(({id,...feature})=>stable(feature)).sort();
+   return {name:cut.name,dimensions:cut.grainFirstDimensions,material:part?.materialName??input.material,
+    match:[cut.material==='caseMaterial'?input.materialKind??'panel':'panel',cut.shape,cut.grain,cut.thicknessAxis,
+     input.corner,part?.solid?.layers,features,plates,slides,construction]};
+  }),
+  ...doors.map(door=>({name:door.name+' · '+door.hand,groupName:door.name.replace(/^Drehtür \d+/,'Drehtür')+' · '+door.hand,
+   dimensions:[door.height,door.width,door.thickness],material:door.material,
+   match:[input.materialKind??'panel',door.settings.layout,door.hinge.id,
+    door.tongue?[door.settings.rabbetDepth,door.inner.map((v,i)=>mm(v-door.outer[i]))]:null,door.bores.fromTop,door.bores.cupCenter,
+    door.bores.doorPilot,handleMatch(door)]})),
+  ...(drawer?.cutlist??[]).map(cut=>({...cut,match:[cut.order,drawer.settings,drawer.width,drawer.depth,drawer.height,
+   cut===drawer.frontCut?handleMatch(drawer):null]}))
+ ];
+}
+
+function collectCuts(modules,shared){
+ const grouped=new Map();
+ function add(cut,source){
+  const name=cut.groupName??cut.name;
+  const key=stable([name,cut.material,cut.dimensions,cut.match]);
+  if(!grouped.has(key))grouped.set(key,{name,material:cut.material,dimensions:cut.dimensions,quantity:0,sources:new Set()});
+  const group=grouped.get(key);
+  group.quantity+=cut.quantity??1;
+  group.sources.add(source);
+ }
+ modules.forEach((module,i)=>module.cuts.forEach(cut=>add(cut,'Korpus '+(i+1))));
+ shared.forEach(cut=>add(cut,cut.name.startsWith('Arbeitsplatte')?cut.name:'Gemeinsamer Sockel'));
+ return [...grouped.values()].map(group=>({...group,sources:[...group.sources]}));
+}
 
 function plateRanges(settings){
  const units=settings.units;
@@ -57,9 +110,7 @@ export function cabinetAssembly(settings,confirmCabinet){
    first:i,last:i,name:'Arbeitsplatte · Korpus '+(i+1)});
   modules.push({title:unit.title,x,gap,width:input.width,base,top:base+input.height,front:input.depth-front,
    rear:-front,bearingRear:(input.backMode==='applied'?input.backThickness:0)-front,material:input.material,parts:result.parts,frontY:front,plinth:localPlinth,worktop:result.worktop,
-   cuts:[...result.cutlist.map(p=>({name:p.name,dimensions:p.grainFirstDimensions,material:input.material})),
-    ...(result.doors??(result.door?[result.door]:[])).map(door=>({name:door.name+' · '+door.hand,dimensions:[door.height,door.width,door.thickness],material:door.material})),
-    ...(result.drawer?.cutlist??[]),...plinthCuts(localPlinth),...(result.worktop?[worktopCut(result.worktop)]:[])]});
+   cuts:[...cabinetCuts(result,input),...plinthCuts(localPlinth),...(result.worktop?[worktopCut(result.worktop)]:[])]});
  }
  const cuts=[];
  const deepest=Math.min(...modules.map(m=>m.rear));
@@ -101,5 +152,5 @@ export function cabinetAssembly(settings,confirmCabinet){
  const minY=Math.min(deepest,...plates.map(plate=>plate.part.origin[1]));
  const maxY=Math.max(0,...plates.map(plate=>plate.part.max[1]),...modules.flatMap(m=>
   m.parts.filter(p=>p.max&&p.id.startsWith('handle-')).map(p=>p.max[1]-m.frontY)));
- return {parts,modules,cuts,width,height,extentWidth:maxX-minX,extentDepth:maxY-minY};
+ return {parts,modules,cuts,groupedCuts:collectCuts(modules,cuts),width,height,extentWidth:maxX-minX,extentDepth:maxY-minY};
 }

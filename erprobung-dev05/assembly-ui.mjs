@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=arbeitsplatten-teilbereiche';
+import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=zuschnitt-gruppiert';
 import {render} from './core/renderer.mjs';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -210,9 +210,17 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    output.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
     el('p',{text:'Gesamtmaß · '+bounds+' (B × H × T)'}),canvas]));
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
-   const cuts=(title,parts)=>[el('h3',{text:title}),el('ul',{},parts.map(p=>el('li',{text:p.name+' · '+size(p.dimensions)+(p.material?' · '+p.material:'')})))];
-   for(const [i,m] of latest.modules.entries())list.append(...cuts((i+1)+'. '+m.title,m.cuts));
-   if(latest.cuts.length)list.append(...cuts('Durchgehende Anbauteile',latest.cuts));
+   const dimensionText=cut=>size(cut.dimensions)+(cut.material?' · '+cut.material:'');
+   list.append(el('ul',{},latest.groupedCuts.map(cut=>el('li',{},[
+    el('strong',{text:cut.quantity+' × '+cut.name}),' · '+dimensionText(cut),
+    el('div',{class:'hint',text:cut.sources.join(', ')})
+   ]))));
+   const details=el('details',{},[el('summary',{text:'Zuordnung je Korpus und Anbauteil'})]);
+   const appendCuts=(title,cuts)=>details.append(el('h3',{text:title}),
+    el('ul',{},cuts.map(cut=>el('li',{text:(cut.quantity??1)+' × '+cut.name+' · '+dimensionText(cut)}))));
+   latest.modules.forEach((module,i)=>appendCuts((i+1)+'. '+module.title,module.cuts));
+   if(latest.cuts.length)appendCuts('Gemeinsame Anbauteile',latest.cuts);
+   list.append(details);
    output.append(list);
    status.textContent=draft.worktops?.length?'Die gemeinsame Platte ersetzt Einzelplatten nur im gewählten Bereich.':
     draft.worktop||draft.plinth?'Die gemeinsamen Anbauteile ersetzen die jeweiligen Einzelteile.':'';

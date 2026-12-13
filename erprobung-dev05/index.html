@@ -5460,7 +5460,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  }
  const [editor,projects]=await Promise.all([
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=leiter-werkzeichnung'):Promise.all([
-   import('./assembly-ui.mjs?v=arbeitsplatten-teilbereiche'),cabinetModule()
+   import('./assembly-ui.mjs?v=zuschnitt-gruppiert'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
