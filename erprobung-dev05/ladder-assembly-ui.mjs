@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiterregal-typen';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=zuschnitt-baugruppen';
 import {groupCuts} from './core/cut-list.mjs';
 import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=rahmen-anschluss';
@@ -69,7 +69,7 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
  const title=()=>name.value.trim()||'Neues Leiterregal';
  let downloading=false;
  const downloadDrawing=button('Werkzeichnung als PDF laden',async()=>{
-  if(!latest?.cuts.length||downloading)return;
+  if(!latest||downloading)return;
   downloading=true;downloadDrawing.disabled=true;
   const filename=title();
   try{
@@ -77,17 +77,17 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    await download(ladderDrawingPages(latest,frames,filename),filename);
    drawingStatus.textContent='';
   }catch(error){drawingStatus.textContent=error.message;}
-  finally{downloading=false;downloadDrawing.disabled=!latest?.cuts.length;}
+  finally{downloading=false;downloadDrawing.disabled=!latest;}
  },'secondary');
  drawing.append(downloadDrawing,drawingStatus,drawingOutput);
  drawing.ontoggle=renderDrawing;
  name.addEventListener('change',renderDrawing);
  function renderDrawing(){
   drawingOutput.replaceChildren();
-  downloadDrawing.disabled=downloading||!latest?.cuts.length;
+  downloadDrawing.disabled=downloading||!latest;
   if(!drawing.open)return;
-  if(!latest?.cuts.length){
-   drawingOutput.append(el('p',{class:'hint',text:'Füge einen Fachboden mit gültigen Auflagern hinzu.'}));
+  if(!latest){
+   drawingOutput.append(el('p',{class:'hint',text:'Füge eine Leiter hinzu und prüfe die Eingaben.'}));
    return;
   }
   for(const [index,page] of ladderDrawingPages(latest,frames,title()).entries()){

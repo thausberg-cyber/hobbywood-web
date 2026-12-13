@@ -1,3 +1,4 @@
+import {cabinetProjection} from './cabinet-projection.mjs';
 import {technicalLineStyles,interruptedContour} from './drawing-lines.mjs';
 
 const n=value=>Number(value.toFixed(5));
@@ -40,14 +41,14 @@ function shelfOutline(shelf){
  return [...edge,...edge.slice().reverse().map(([x,y])=>[x,D-y])];
 }
 
-function plan(shelf,compact){
- const {length:L,width:D,thickness,height,material,bearings}=shelf,s=scaleFor(L,D,244,compact?64:82);
+function plan(shelf,compact,single=false){
+ const {length:L,width:D,thickness,material,bearings}=shelf,s=scaleFor(L,D,single?158:244,single?44:compact?64:82);
  const x=27,y=52,w=L*s,d=D*s,mid=y+d/2;
  let body=txt(12,33,'Draufsicht · '+scaleLabel(s)+' · Maße in mm','heading')+
-  txt(285,33,'Dicke '+mm(thickness)+' · Auflagehöhe '+mm(height)+' · '+material,'','end');
+  txt(285,33,'Dicke '+mm(thickness)+' · '+material,'','end');
  body+=polygon(shelfOutline(shelf).map(([u,v])=>[x+u*s,y+v*s]),'visible-edge');
  body+=dimX(x,x+w,y-8,y,mm(L))+dimY(y,y+d,x-8,x,mm(D));
- body+=txt(x,y+d+7,'Vorderkante')+txt(285,40,'Hinterkante oben','','end');
+ body+=txt(x,y+d+7,'Vorderkante')+txt(single?185:285,40,'Hinterkante oben','','end');
  body+=line(x-3,mid,x+w+3,mid,'axis')+txt(x-4,mid+1,'A','','end')+txt(x+w+4,mid+1,'A');
  for(const bearing of bearings){
   for(const z of [bearing.railStart,bearing.railEnd]){
@@ -63,7 +64,7 @@ function plan(shelf,compact){
   body+=line(center,edge,center,y-1)+txt(center,y-2,'N'+(index+1),'measure','middle');
   nextLabel=center+9;
  }
- return body+txt(12,compact?129:145,'Bezugskante für alle Längenmaße: linkes Brettende. Rücksprung an Vorder- und Hinterkante je 10 mm.');
+ return body+txt(12,single?107:compact?129:145,'Bezugskante für alle Längenmaße: linkes Brettende. Rücksprung an Vorder- und Hinterkante je 10 mm.');
 }
 
 const notchRows=9;
@@ -90,7 +91,7 @@ function section(shelf,bearing,frameNo,index,left,top,compact){
  const b=side==='rechts'?x+contact*s:x+w+extra;
  const cutLeft=side!=='links',cutRight=side!=='rechts';
  const shelfPts=[[a,y-t],[b,y-t],[b,y],[a,y]];
- let body=txt(left+2,top+5,'Auflager '+(index+1)+' · Rahmen '+frameNo+' · '+side,'heading')+
+ let body=txt(left+2,top+5,'Auflager '+(index+1)+(frameNo?' · Leiter '+frameNo:'')+' · '+side,'heading')+
   txt(left+2,top+10,scaleLabel(s));
  body+=box(x,y,w,r,'rung')+interruptedContour(shelfPts,[...(cutLeft?[3]:[]),...(cutRight?[1]:[])],'shelf');
  const contactLeft=side==='links'?a:x,contactRight=side==='rechts'?b:x+w;
@@ -106,7 +107,7 @@ function section(shelf,bearing,frameNo,index,left,top,compact){
   body+=dimX(Math.min(middle,end),Math.max(middle,end),y-t-14,y-t,
    mm(Math.abs(end-middle)/s),{leader:true});
  }
- body+=txt(left+2,top+(compact?81:155),'Auflagertiefe '+mm(contact)+' mm'+(side==='mittig'?'':' · 2 mm bis Sprossenmitte'));
+ body+=txt(left+2,top+(compact?80:155),'Auflagertiefe '+mm(contact)+' mm'+(side==='mittig'?'':' · 2 mm bis Sprossenmitte'));
  return body;
 }
 
@@ -127,24 +128,99 @@ function sheet(title,subtitle,body,number,total){
  ${txt(285,200.5,'Blatt '+number+' / '+total,'','end')}</svg>`;
 }
 
+function groupByGeometry(items,key){
+ const groups=new Map();
+ items.forEach((item,index)=>{
+  const geometry=JSON.stringify(key(item),(_,value)=>typeof value==='number'?n(value):value);
+  if(!groups.has(geometry))groups.set(geometry,{item,positions:[]});
+  groups.get(geometry).positions.push(index);
+ });
+ return [...groups.values()];
+}
+
+function overview(result,frames,ladderNames,shelfNames){
+ const [width,height,depth]=result.dimensions,s=scaleFor(width,height+depth,240,119);
+ const x=27,bottom=52+height*s,top=bottom+22;
+ const project=cabinetProjection(result.parts);
+ let body=txt(12,34,'Vorderansicht und Draufsicht · '+scaleLabel(s),'heading')+
+  project('front',(x0,z)=>[x+x0*s,bottom+z*s])+project('top',(x0,y)=>[x+x0*s,top+depth*s+y*s]);
+ body+=dimX(x,x+width*s,bottom+11,bottom,mm(width))+dimY(bottom-height*s,bottom,x-9,x,mm(height));
+ body+=dimY(top,top+depth*s,x-9,x,mm(depth));
+ frames.forEach((frame,index)=>{
+  const at=x+(frame.x+frame.thickness/2)*s;
+  body+=txt(at,bottom-frame.height*s-2,ladderNames[index]+'·'+(index+1),'measure','middle');
+ });
+ result.cuts.forEach((shelf,index)=>{
+  const part=result.parts.find(part=>part.id==='shelf-'+index);
+  const at=x+(part.origin[0]+shelf.length/2)*s,z=bottom-(shelf.height+shelf.thickness)*s;
+  body+=txt(at,z-1.6,shelfNames[index]+'·'+(index+1)+' ('+mm(shelf.height)+')','measure','middle');
+ });
+ return body+txt(12,190,'L = Leiter · F = Fachboden · Zahl nach dem Punkt = Einbauposition · Klammer = Auflagehöhe in mm');
+}
+
+function ladderDetail(frame){
+ const s=scaleFor(frame.depth,frame.height,115,126),x=28,bottom=48+frame.height*s;
+ const project=cabinetProjection(frame.parts);
+ let body=txt(12,36,'Seitenansicht der Leiter · '+scaleLabel(s),'heading')+
+  project('left',(y,z)=>[x+y*s,bottom+z*s]);
+ body+=dimX(x,x+frame.depth*s,bottom+9,bottom,mm(frame.depth))+
+  dimY(bottom-frame.height*s,bottom,x-9,x,mm(frame.height));
+ body+=txt(155,43,'Rahmendicke '+mm(frame.thickness)+' mm · Bodenfreiheit '+mm(frame.bottomClearance)+' mm');
+ body+=txt(155,55,'Zuschnitt L × B × D (mm)','heading');
+ for(const [i,cut] of frame.cuts.entries()){
+  body+=txt(155,62+5*i,cut.quantity+' × '+cut.name+' · '+[cut.length,cut.width,cut.thickness].map(mm).join(' × '));
+ }
+ body+=txt(155,171,'Auflagehöhen ab Boden (mm)','heading');
+ const heights=frame.levels.map(level=>mm(level.height)).sort((a,b)=>a.localeCompare(b,'de',{numeric:true}));
+ for(let i=0;i<heights.length;i+=7)body+=txt(155,177+6*Math.floor(i/7),heights.slice(i,i+7).join(' · '));
+ return body;
+}
+
+function compactNotchTable(notches){
+ let body=txt(202,48,'Ausklinkungen vorne und hinten','heading');
+ if(!notches.length)return body+txt(202,54,'Keine Ausklinkungen');
+ body+=txt(202,54,'Nr. · Beginn ab links · Länge · Tiefe');
+ notches.forEach(({position,length,depth},i)=>{
+  body+=txt(202,61+i*5,'N'+(i+1)+' · '+[position,length,depth].map(mm).join(' · '));
+ });
+ return body;
+}
+
 export function ladderDrawingPages(result,frames,title){
- const frameNumbers=new Map(frames.map((frame,index)=>[frame.id,index+1]));
- const sheets=[];
- for(const shelf of result.cuts){
+ const ladders=groupByGeometry(frames,frame=>[frame.depth,frame.height,frame.thickness,
+  frame.parts.map(part=>part.solid),frame.cuts]);
+ const shelves=groupByGeometry(result.cuts,shelf=>[shelf.length,shelf.width,shelf.thickness,shelf.material,shelf.notches,
+  shelf.bearings.map(({frameId,...bearing})=>bearing)]);
+ const ladderNames=[],shelfNames=[];
+ ladders.forEach((group,i)=>group.positions.forEach(index=>{ladderNames[index]='L'+(i+1);}));
+ shelves.forEach((group,i)=>group.positions.forEach(index=>{shelfNames[index]='F'+(i+1);}));
+ const sheets=[['Gesamtübersicht',overview(result,frames,ladderNames,shelfNames)]];
+ for(const [index,{item,positions}] of ladders.entries()){
+  sheets.push(['L'+(index+1)+' · Leiter · '+positions.length+' Stück',ladderDetail(item)]);
+ }
+ for(const [index,{item:shelf,positions}] of shelves.entries()){
+  const lengths=new Set(shelves.map(({item})=>item.length));
+  const size=lengths.size===2?(shelf.length===Math.min(...lengths)?' klein':' groß'):'';
+  const heading='F'+(index+1)+' · Fachboden'+size+' · '+positions.length+' Stück';
+  if(shelf.bearings.length<=3&&shelf.notches.length<=5){
+   const sections=shelf.bearings.map((bearing,i)=>section(shelf,bearing,null,i,12+i*92,111,true)).join('');
+   sheets.push([heading,plan(shelf,true,true)+compactNotchTable(shelf.notches)+txt(12,112,'Schnitt A–A · Auflager','heading')+sections]);
+   continue;
+  }
   const compactPlan=shelf.notches.length>5;
   const firstNotches=notchTable(shelf.notches.slice(0,notchRows),0,compactPlan?136:151);
-  sheets.push([shelf.name+' · Draufsicht und Ausklinkungen',plan(shelf,compactPlan)+firstNotches]);
+  sheets.push([heading+' · Draufsicht und Ausklinkungen',plan(shelf,compactPlan)+firstNotches]);
   for(let i=notchRows;i<shelf.notches.length;i+=33){
-   sheets.push([shelf.name+' · Ausklinkungen',notchTable(shelf.notches.slice(i,i+33),i,34)]);
+   sheets.push([heading+' · Ausklinkungen',notchTable(shelf.notches.slice(i,i+33),i,34)]);
   }
   for(let i=0;i<shelf.bearings.length;i+=6){
    let body='';
    const bearings=shelf.bearings.slice(i,i+6);
    for(const [index,bearing] of bearings.entries()){
     const x=12+(index%3)*92,y=27+Math.floor(index/3)*83;
-    body+=section(shelf,bearing,frameNumbers.get(bearing.frameId),i+index,x,y,bearings.length>3);
+    body+=section(shelf,bearing,null,i+index,x,y,bearings.length>3);
    }
-   sheets.push([shelf.name+' · Schnitt A–A durch die Sprossenauflagen',body]);
+   sheets.push([heading+' · Schnitt A–A durch die Sprossenauflagen',body]);
   }
  }
  return sheets.map(([subtitle,body],index)=>sheet(title,subtitle,body,index+1,sheets.length));
