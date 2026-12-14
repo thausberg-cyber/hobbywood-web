@@ -10,13 +10,18 @@ const text=(x,y,label,cls='',anchor='start')=>`<text class="${cls}" x="${n(x)}" 
 
 function horizontal(x,end,y,edge,label){
  const tick=at=>line(at-.9,y+.9,at+.9,y-.9);
- return line(x,edge,x,y+1.6)+line(end,edge,end,y+1.6)+line(x,y,end,y)+tick(x)+tick(end)+
-  text((x+end)/2,y-1.6,label,'measure','middle');
+ const outside=end-x<Math.max(9,label.length*2.2);
+ const lineEnd=outside?end+Math.max(10,label.length*2.2+3):end;
+ return line(x,edge,x,y+1.6)+line(end,edge,end,y+1.6)+line(x,y,lineEnd,y)+tick(x)+tick(end)+
+  (outside?text(end+2,y-1.6,label,'measure'):text((x+end)/2,y-1.6,label,'measure','middle'));
 }
 function vertical(y,end,x,edge,label){
  const tick=at=>line(x-.9,at+.9,x+.9,at-.9);
- return line(x-1.6,y,edge,y)+line(x-1.6,end,edge,end)+line(x,y,x,end)+tick(y)+tick(end)+
-  `<g transform="translate(${n(x-1.6)} ${n((y+end)/2)}) rotate(-90)">${text(0,0,label,'measure','middle')}</g>`;
+ const outside=end-y<Math.max(9,label.length*2.2);
+ const lineEnd=outside?end+Math.max(10,label.length*2.2+3):end;
+ const labelY=outside?lineEnd-1:(y+end)/2;
+ return line(x-1.6,y,edge,y)+line(x-1.6,end,edge,end)+line(x,y,x,lineEnd)+tick(y)+tick(end)+
+  `<g transform="translate(${n(x-1.6)} ${n(labelY)}) rotate(-90)">${text(0,0,label,'measure',outside?'start':'middle')}</g>`;
 }
 
 export function cabinetAssemblyDrawingPages(result,title){

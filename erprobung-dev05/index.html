@@ -5764,8 +5764,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=schrankzeile-zeichnung'):Promise.all([
-   import('./assembly-ui.mjs?v=schrankzeile-zeichnung'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=schrankzeile-gesamtmasse'):Promise.all([
+   import('./assembly-ui.mjs?v=schrankzeile-gesamtmasse'),cabinetModule()
   ]),
   dbGetProjects()
  ]);

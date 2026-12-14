@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=schrankzeile-zeichnung';
-import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=schrankzeile-zeichnung';
+import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=schrankzeile-gesamtmasse';
 import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=gesamtzeichnung';
 import {render} from './core/renderer.mjs';
 
