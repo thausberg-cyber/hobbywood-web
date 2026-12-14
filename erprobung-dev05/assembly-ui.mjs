@@ -1,7 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=statusbild-20261214';
-import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=schrankzeile-gesamtmasse';
-import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=gesamtzeichnung';
+import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
+import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haengeschrank-oberkante';
 import {render} from './core/renderer.mjs';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
@@ -97,6 +97,8 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    edit.onclick=()=>editUnit(unit,i);
    const controls=[edit,duplicate,earlier,later,rowsButton('Entfernen',()=>draft.units.splice(i,1))];
    const doorFields=[];
+   if(unit.input.cabinetKind==='hanging')doorFields.push(field('Montagehöhe · Oberkante Korpus ab fertigem Fußboden (mm)',
+    number(unit.input.mountingHeight??'','Montagehöhe Korpus '+(i+1),n=>{unit.input.mountingHeight=n;})));
    if(unit.input.door&&(unit.input.door.count??1)===1){
     const hinge=el('select',{'aria-label':'Türanschlag Korpus '+(i+1)},[
      el('option',{value:'left',text:'DIN links'}),el('option',{value:'right',text:'DIN rechts'})

@@ -48,16 +48,20 @@ export function cabinetAssembly(settings,confirmCabinet){
   if(settings.plinth)delete input.plinth;
   if(ranges.some(range=>i>=range.first&&i<=range.last))delete input.worktop;
   if(input.cabinetKind==='hanging'&&settings.plinth)throw Error('Ein gemeinsamer Sockel ist für stehende Korpusse vorgesehen.');
+  if(input.cabinetKind==='hanging'&&(!Number.isFinite(input.mountingHeight)||input.mountingHeight<0))
+   throw Error('Korpus '+(i+1)+' · Montagehöhe bis zur Oberkante ab fertigem Fußboden eingeben.');
+  if(input.cabinetKind==='hanging'&&input.mountingHeight<input.height)
+   throw Error('Korpus '+(i+1)+' · Die Montagehöhe der Oberkante muss mindestens der Korpushöhe entsprechen.');
   const {result}=confirmCabinet(input);
   const localPlinth=cabinetPlinth(input);
-  const base=settings.plinth?.height??localPlinth?.model.p.height??0;
+  const base=input.cabinetKind==='hanging'?input.mountingHeight-input.height:settings.plinth?.height??localPlinth?.model.p.height??0;
   const front=Math.max(input.depth,result.door?.yFront??0,result.drawer?.yFront??0);
   const x=width+gap;
   parts.push(...result.parts.map(p=>place(p,[x,-front,base],(i+1)+'-')));
   width=x+input.width;
   if(result.worktop)plates.push({part:place(result.worktop.part,[x,-front,base],(i+1)+'-'),
    first:i,last:i,name:'Arbeitsplatte · Korpus '+(i+1)});
-  modules.push({title:unit.title,x,gap,width:input.width,base,top:base+input.height,front:input.depth-front,
+  modules.push({title:unit.title,x,gap,width:input.width,base,top:base+input.height,mountingHeight:input.cabinetKind==='hanging'?input.mountingHeight:null,front:input.depth-front,
    rear:-front,bearingRear:(input.backMode==='applied'?input.backThickness:0)-front,material:input.material,parts:result.parts,frontY:front,plinth:localPlinth,worktop:result.worktop,
    edgeBanding:result.edgeBanding,cuts:result.stockCuts.map(cut=>cut.hand?{...cut,name:cut.name+' · '+cut.hand}:cut)});
  }

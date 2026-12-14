@@ -24,6 +24,11 @@ export function cabinetStatusImage(result){
  return canvas.toDataURL('image/png');
 }
 export function confirmCabinet(input,previous=null){
+ if(input.cabinetKind==='hanging'&&input.mountingHeight!=null&&
+  (!Number.isFinite(input.mountingHeight)||input.mountingHeight<0))
+  throw Error('Montagehöhe: Oberkante des Hängeschrank-Korpus ab fertigem Fußboden in mm eingeben.');
+ if(input.cabinetKind==='hanging'&&Number.isFinite(input.mountingHeight)&&input.mountingHeight<input.height)
+  throw Error('Montagehöhe: Die Oberkante muss mindestens der Korpushöhe entsprechen.');
  const {result}=classicalCarcass(input);
  const zone=drawerFrontZone(input);
  const drawer=cabinetDrawer(input,result,zone);
@@ -49,7 +54,7 @@ export function confirmCabinet(input,previous=null){
 export function allowedJoints(kind){return Object.entries(interiorJointTypes).filter(([id])=>interiorJointAllowed(id,kind,kind));}
 export function acceptCabinetProposal(state,response){
  if(!state||response?.protocol!==1||response.baseRevision!==state.revision||!response.proposal?.input)throw Error('Vorschlag fehlt oder ist veraltet.');
- const next=confirmCabinet({...response.proposal.input,plinth:response.proposal.input.plinth??state.input.plinth,door:state.input.door,drawer:state.input.drawer,handles:state.input.handles,worktop:state.input.worktop,edgeBanding:state.input.edgeBanding},state);
+ const next=confirmCabinet({...response.proposal.input,plinth:response.proposal.input.plinth??state.input.plinth,door:state.input.door,drawer:state.input.drawer,handles:state.input.handles,worktop:state.input.worktop,edgeBanding:state.input.edgeBanding,mountingHeight:response.proposal.input.mountingHeight??state.input.mountingHeight},state);
  next.state.title=state.title;return next;
 }
 export function cabinetLayoutProposal(state,message){
@@ -136,6 +141,9 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  field(form,fields,'layout','Korpusanordnung',current.layout,Object.entries(carcassLayouts).map(([k,v])=>[k,v.name]));
  field(form,fields,'corner','Eckverbindung',current.corner,['stumpf','Runddübel','Flachdübel','Gehrung','Falz','Fingerzinken','Schwalbenschwanzzinken'].map(x=>[x,x]));
  field(form,fields,'cabinetKind','Aufstellung',current.cabinetKind,[['standing','Stehmöbel'],['hanging','Hängemöbel']]);
+ const mountingHeight=field(form,fields,'mountingHeight','Montagehöhe · Oberkante Korpus ab fertigem Fußboden (mm)',current.mountingHeight);
+ mountingHeight.parentElement.hidden=current.cabinetKind!=='hanging';
+ fields.cabinetKind.onchange=()=>{mountingHeight.parentElement.hidden=fields.cabinetKind.value!=='hanging';};
  field(form,fields,'backMode','Rückwand',current.backMode,[['none','Ohne'],['applied','Aufgesetzt'],['rebate','Gefälzt'],['groove','Eingenutet']]);
  for(const [key,label] of [['backThickness','Rückwanddicke'],['backGrooveDepth','Nuttiefe'],['backGrooveWidth','Nutbreite'],['backRearLip','Rückwandrücksprung']])field(form,fields,key,label+' (mm)',current[key]);
  const extraKeys=['dowelDiameter','dowelLength','dowelCount','dowelMargin','biscuitSpec','mitreSpec','cornerRebateDepth','fingerCount','fingerStart','dovetailCount','dovetailSlope','dovetailRound','dovetailTailRole','backMaterial','backFitClearance'];
@@ -227,7 +235,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  }
  function read(){
   const input={...constructionDetails};const value=x=>x.type==='number'?(x.value.trim()===''?NaN:Number(x.value)):x.value;
-  for(const [k,x] of Object.entries(fields))if(k!=='title')input[k]=value(x);
+  for(const [k,x] of Object.entries(fields))if(k!=='title'&&(k!=='mountingHeight'||fields.cabinetKind.value==='hanging'))input[k]=value(x);
   if(banding.size)input.edgeBanding=Object.fromEntries(banding);
   if(plinthEnabled.checked){
    input.plinth={...state?.input.plinth};
@@ -345,7 +353,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const groups=new Map();for(const q of result.connectionChecks){const name=q.kind==='dowel'?'Runddübel':jointNames[q.type]||q.name||({mitre:'Gehrung',biscuit:'Flachdübel',interior:'Innenverbindung'})[q.kind]||'Verbindung';if(!groups.has(name))groups.set(name,[]);groups.get(name).push(q);}
   for(const [name,qs] of groups){const box=el('details',{},[el('summary',{text:name+' · '+qs.length+' Anschlüsse'})]);for(const q of qs){for(const p of [...(q.pending||[]),...(q.steps||[])])box.append(el('p',{text:p}));for(const p of q.materials||[])box.append(el('p',{text:p.name+' · '+p.quantity+' Stück'}));}con.append(box);}
   for(const w of groupWarnings(result.warnings))con.append(el('p',{text:w.text+' ('+w.count+'×)'}));output.append(con);
-  summary.textContent=state.title+' · '+[state.input.width,state.input.height,state.input.depth].map(deNumber).join(' × ')+' mm · '+state.input.material+' · Revision '+state.revision+(plinth?' · Gesamthöhe mit Sockel '+deNumber(plinth.totalHeight)+' mm':'');
+  summary.textContent=state.title+' · '+[state.input.width,state.input.height,state.input.depth].map(deNumber).join(' × ')+' mm · '+state.input.material+' · Revision '+state.revision+(plinth?' · Gesamthöhe mit Sockel '+deNumber(plinth.totalHeight)+' mm':'')+(state.input.cabinetKind==='hanging'?' · Oberkante ab Fußboden '+(Number.isFinite(state.input.mountingHeight)?deNumber(state.input.mountingHeight)+' mm':'offen'):'');
   refreshTabs();
  }
  for(const p of current.interior?.partitions||[])addRow('partition',p);for(const p of current.interior?.shelves||[])addRow('shelf',p);
