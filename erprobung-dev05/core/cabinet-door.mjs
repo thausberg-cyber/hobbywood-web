@@ -42,6 +42,9 @@ export const doorHinges={
  }
 };
 export const doorDefaults={layout:'overlay',opening:'whole',hingeSide:'left',thickness:19,gap:2,rabbetReveal:7,rabbetDepth:6};
+export function frontMaterial(value,fallback){
+ return (typeof value==='string'?value.trim():'')||fallback;
+}
 const round=value=>Math.round(value*1000)/1000;
 
 export function doorOpenings(input){
@@ -108,13 +111,14 @@ export function cabinetDoor(input,result,drawerZone=null,segment=null){
  const layers=[{low:yBack,high:yFront,cells:[cells(outer)]}];
  if(tongue)layers.unshift({low:tongue[1],high:yBack,cells:[cells(inner)]});
  const name='Drehtür'+(segment?' '+segment.number:'')+' · '+doorLayouts[layout];
- const part={id:segment?'cabinet-door-'+segment.number:'cabinet-door',name,origin:[0,0,0],previewColor:[192,154,106],solid:{axis:'Y',uvAxes:['X','Z'],layers}};
+ const material=frontMaterial(settings.leafMaterials?.[(segment?.number??1)-1],frontMaterial(settings.material,input.material));
+ const part={id:segment?'cabinet-door-'+segment.number:'cabinet-door',name,material,origin:[0,0,0],previewColor:[192,154,106],solid:{axis:'Y',uvAxes:['X','Z'],layers}};
  const warnings=[];
  if(rabbet&&rabbetChoice==='salice'&&(thickness<12||thickness>20))warnings.push('Salice gibt diese gedämpfte Ausführung für leichte Holztüren von 12 bis 20 mm an.');
  if(rabbet&&rabbetChoice==='salice'&&(hingeSide==='left'?inner[0]-x0:x1-inner[1])>=18)warnings.push('Der Falz am Band ist breiter als der verfügbare Topfabstand. Falz und Bohrbild nach Salice-Einbaubeispiel abstimmen.');
  if(!rabbet&&(thickness<16||thickness>26))warnings.push('Die Dicke liegt außerhalb der regulären Blum-Mindestfugentabelle; Anschlagversuch und Herstellerplanung prüfen.');
  const door={name,number:segment?.number,settings,opening,hinge,part,outer,inner,tongue,yBack,yFront,warnings,
-  width:round(x1-x0),height:round(z1-z0),thickness,material:input.material,hand:hingeSide==='left'?'DIN links':'DIN rechts'};
+  width:round(x1-x0),height:round(z1-z0),thickness,material,hand:hingeSide==='left'?'DIN links':'DIN rechts'};
  return {...door,bores:cabinetDoorBores(door,result,input)};
 }
 

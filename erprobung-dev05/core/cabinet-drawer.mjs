@@ -1,4 +1,4 @@
-import {doorDefaults,doorLayouts,doorOpenings,cabinetFrontProfile} from './cabinet-door.mjs?v=schubkasten';
+import {doorDefaults,doorLayouts,doorOpenings,cabinetFrontProfile,frontMaterial} from './cabinet-door.mjs?v=frontwerkstoff';
 
 import {drawerGuides,classicGuideBoards,woodGuideLayout,woodGuideParts} from './drawer-wood-guides.mjs?v=tandem';
 
@@ -115,7 +115,7 @@ export function cabinetDrawer(input,result,zone=drawerFrontZone(input)){
  const lipOffset=yBack-mountingY;
  const frontLayers=[range(lipOffset,thickness,[quad(0,0,x1-x0,z1-z0)])];
  if(rabbet)frontLayers.unshift(range(0,lipOffset,[quad(inner[0]-x0,inner[2]-z0,inner[1]-x0,inner[3]-z0)]));
- const front=timber('face','Frontdoppel · '+doorLayouts[layout],[x0,mountingY,z0],[x1-x0,thickness,z1-z0],input.material,
+ const front=timber('face','Frontdoppel · '+doorLayouts[layout],[x0,mountingY,z0],[x1-x0,thickness,z1-z0],frontMaterial(settings.frontMaterial,input.material),
   {axis:'Y',uvAxes:['X','Z'],layers:frontLayers},[192,154,106]);
  const bottomInset=underfloor?guide.insetBottom:0;
  const walls=[
@@ -152,7 +152,7 @@ export function cabinetDrawer(input,result,zone=drawerFrontZone(input)){
   [guide.railWidth,guide.nominal,boxBottom-railLow],'Stahl',null,[150,151,154])):hardware?[opening.x0,boxRight].map((x,i)=>timber('rail-'+i,'KA 5632 · Bauraum',[x,railBack,boxBottom],
   [hardware.clearance,hardware.length,hardware.height],'Stahl',null,[150,151,154])):
   woodParts.map(p=>timber(p.id,p.name,p.origin,p.size,p.material,null,[176,135,90]));
- const frontCut={name:front.name,dimensions:dimensions([x1-x0,z1-z0,thickness]),material:input.material,order:'B × H × D'};
+ const frontCut={name:front.name,dimensions:dimensions([x1-x0,z1-z0,thickness]),material:front.material,order:'B × H × D'};
  const cutlist=[frontCut,...[...walls,panel].map((part,i)=>({name:part.name,
   dimensions:dimensions(i<2?[part.size[1],height,t]:i===4?part.size:[part.size[0],part.size[2],t]),
   material,order:i===4?'B × T × D':'L × H × D'}))];

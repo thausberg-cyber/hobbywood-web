@@ -5735,7 +5735,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=plattenkern');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=frontwerkstoff');}
 async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'){
  const before=current,screen=$('.screen.active')?.id;
  if(!await cpFlushDraft(before))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');

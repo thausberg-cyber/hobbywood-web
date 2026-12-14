@@ -7,10 +7,10 @@ import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=linienregeln';
 import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=layout-standard';
-import {cabinetDoor,cabinetDoors,doorStackLimit,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=hochschrank';
+import {cabinetDoor,cabinetDoors,doorStackLimit,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=frontwerkstoff';
 import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=layout-standard';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
-import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=einbautiefe';
+import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=frontwerkstoff';
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=kompakt';
 import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=hochschrank';
 import {cabinetEdgeTypes,cabinetEdgeParts,cabinetDrawerEdgeParts,cabinetPlinthEdgeParts,cabinetDoorEdgeId,cabinetEdging,cabinetEdges,cabinetEdgeValue,cabinetStockParts} from './core/cabinet-edging.mjs?v=plattenkern';
@@ -246,7 +246,11 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   if(doorEnabled.checked){
    input.door={...Object.fromEntries(Object.entries(doorFields).map(([key,control])=>[key,control.value===''&&Object.hasOwn(doorBoreDefaults,key)?null:value(control)])),
     blumCheck:checkedKey};
-   if(input.door.count>1)input.door.hingeSides=stackHinges.slice(0,input.door.count);
+   if(input.door.count>1){
+    input.door.hingeSides=stackHinges.slice(0,input.door.count);
+    const leafMaterials=stackMaterials.slice(0,input.door.count);
+    if(leafMaterials.some(Boolean))input.door.leafMaterials=leafMaterials;
+   }
   }
   if(drawerEnabled.checked)input.drawer=Object.fromEntries(Object.entries(drawerFields).map(([key,control])=>[key,value(control)]));
   const activeGrips=Object.entries(gripFields).filter(([key,fields])=>fields.type.value&&
@@ -454,6 +458,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  const doorNote=el('p',{class:'hint',text:'Fugen beziehen sich auf die Korpuskanten oder auf die Mitte einer Mittelwand. Bei überfälzten Türen wird der Falzkern aus der lichten Öffnung und der Falzluft berechnet.'});
  const doorInput={...doorDefaults,...doorBoreDefaults,count:1,...current.door};
  const stackHinges=[...(doorInput.hingeSides??[])];
+ const stackMaterials=Array.isArray(doorInput.leafMaterials)?[...doorInput.leafMaterials]:[];
  let trialKey=null,checkedKey=doorInput.blumCheck??null;
  doorEnabled.checked=!!current.door;
  doorSettings.hidden=!doorEnabled.checked;
@@ -471,6 +476,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  doorField('hingeSide','Türanschlag von vorn',doorInput.hingeSide,sides);
  const count=doorField('count','Drehtüren übereinander',doorInput.count);
  count.min='1';count.max=String(doorStackLimit);count.step='1';
+ const doorMaterial=field(doorGrid,doorFields,'material','Werkstoff der Drehtür',doorInput.material??'',null,'text');
+ doorMaterial.placeholder='Korpuswerkstoff';
  const stack=el('div',{class:'kc-project-grid'}),stackHint=el('p',{class:'hint',
   text:'Die App teilt die Front gleichmäßig. Passen Zahl und Lage der festen Böden zur Türanzahl, liegen die Fugen auf diesen Böden.'});
  doorSettings.append(stack,stackHint);
@@ -478,6 +485,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const number=Number(count.value);
   const multiple=Number.isInteger(number)&&number>1&&number<=doorStackLimit;
   doorFields.hingeSide.parentElement.hidden=multiple;
+  doorMaterial.parentElement.firstChild.textContent=multiple?'Gemeinsamer Werkstoff der Drehtüren':'Werkstoff der Drehtür';
   stackHint.hidden=!multiple;
   if(!multiple){stack.replaceChildren();return;}
   if(stack.childElementCount===number)return;
@@ -486,7 +494,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const side=el('select',{'aria-label':label},sides.map(([value,text])=>el('option',{value,text})));
    side.value=stackHinges[i]??doorFields.hingeSide.value;
    side.onchange=()=>{stackHinges[i]=side.value;changed();};
-   return el('label',{class:'field'},[label,side]);
+   const materialLabel='Tür '+(i+1)+' · Werkstoff (von unten)';
+   const material=el('input',{type:'text','aria-label':materialLabel,placeholder:'Gemeinsamer Türwerkstoff',value:stackMaterials[i]??''});
+   material.oninput=()=>{stackMaterials[i]=material.value.trim();changed();};
+   return el('div',{},[el('label',{class:'field'},[label,side]),el('label',{class:'field'},[materialLabel,material])]);
   }));
  }
  doorField('thickness','Türdicke (mm)',doorInput.thickness);
@@ -557,7 +568,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const door=allDoors[0];
    hardware=door.hinge;warnings=door.warnings;bores=door.bores;
    const opening=door.opening;
-   doorInfo.textContent=allDoors.length>1?allDoors.map(door=>'Tür '+door.number+' · '+[door.width,door.height,door.thickness].map(deNumber).join(' × ')+' mm · '+door.hand).join('  /  '):'Lichte Öffnung '+[opening.x1-opening.x0,opening.z1-opening.z0].map(deNumber).join(' × ')+' mm · Türblatt '+[door.width,door.height,door.thickness].map(deNumber).join(' × ')+' mm (B × H × D)';
+   doorInfo.textContent=allDoors.length>1?allDoors.map(door=>'Tür '+door.number+' · '+[door.width,door.height,door.thickness].map(deNumber).join(' × ')+' mm · '+door.material+' · '+door.hand).join('  /  '):'Lichte Öffnung '+[opening.x1-opening.x0,opening.z1-opening.z0].map(deNumber).join(' × ')+' mm · Türblatt '+[door.width,door.height,door.thickness].map(deNumber).join(' × ')+' mm (B × H × D) · '+door.material;
   }catch(e){doorInfo.textContent=e.message;}
   doorFields.saliceCup.placeholder=bores?.calculated?deNumber(bores.cupCenter):'Automatisch';
   doorFields.salicePlateLine.placeholder=bores?.calculated?deNumber(bores.plateLine):'Automatisch';
@@ -578,6 +589,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  field(drawerGrid,drawerFields,'guide','Schubkastenführung',drawerInput.guide,Object.entries(drawerGuides)).setAttribute('aria-label','Schubkastenführung');
  field(drawerGrid,drawerFields,'zone','Frontbereich ab Korpusoberkante (mm)',drawerInput.zone);
  field(drawerGrid,drawerFields,'height','Höhe des Schubkastens (mm)',drawerInput.height);
+ field(drawerGrid,drawerFields,'frontMaterial','Werkstoff des Frontdoppels',drawerInput.frontMaterial??'',null,'text').placeholder='Korpuswerkstoff';
  field(drawerFront,drawerFields,'layout','Einbaulage des Frontdoppels',drawerInput.layout,Object.entries(doorLayouts));
  field(drawerFront,drawerFields,'opening','Schubkastenöffnung',drawerInput.opening,openingOptions(current));
  for(const [key,label] of [['thickness','Dicke des Frontdoppels'],['gap','Fugenbreite / Falzluft'],['rabbetReveal','Frontfuge bei Überfälzung'],['rabbetDepth','Falztiefe']])
@@ -622,7 +634,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    input.drawer.opening=drawerFields.opening.value;
    const drawer=cabinetDrawer(input,classicalCarcass(input).result);
    drawerInfo.textContent='Frontdoppel '+drawer.frontCut.dimensions.map(deNumber).join(' × ')+' mm (B × H × D) · '+doorLayouts[drawer.settings.layout]+
-    (input.door?' wie die Drehtür. ':' · ')+'Schubkasten '+[drawer.width,drawer.depth,drawer.height].map(deNumber).join(' × ')+' mm (B × T × H).';
+    (input.door?' wie die Drehtür':'')+' · '+drawer.frontCut.material+' · Schubkasten '+[drawer.width,drawer.depth,drawer.height].map(deNumber).join(' × ')+' mm (B × T × H).';
    drawerFields.height.parentElement.hidden=!!drawer.boards;
    drawerHardware.replaceChildren(guideDetails(drawer));
    if(drawer.guide.kind==='underfloor'){
