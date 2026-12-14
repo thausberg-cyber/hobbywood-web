@@ -138,10 +138,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  field(form,fields,'cabinetKind','Aufstellung',current.cabinetKind,[['standing','Stehmöbel'],['hanging','Hängemöbel']]);
  field(form,fields,'backMode','Rückwand',current.backMode,[['none','Ohne'],['applied','Aufgesetzt'],['rebate','Gefälzt'],['groove','Eingenutet']]);
  for(const [key,label] of [['backThickness','Rückwanddicke'],['backGrooveDepth','Nuttiefe'],['backGrooveWidth','Nutbreite'],['backRearLip','Rückwandrücksprung']])field(form,fields,key,label+' (mm)',current[key]);
- const cornerDetails=el('textarea',{rows:'3',placeholder:'Optionale Konstruktionsparameter als JSON (Entwicklermodus)'});
  const extraKeys=['dowelDiameter','dowelLength','dowelCount','dowelMargin','biscuitSpec','mitreSpec','cornerRebateDepth','fingerCount','fingerStart','dovetailCount','dovetailSlope','dovetailRound','dovetailTailRole','backMaterial','backFitClearance'];
- cornerDetails.value=JSON.stringify(Object.fromEntries(extraKeys.filter(k=>Object.hasOwn(current,k)).map(k=>[k,current[k]])));
- cornerDetails.oninput=changed;const advanced=el('details',{},[el('summary',{text:'Erweiterte Konstruktionsdaten (Entwickler)'}),cornerDetails]);form.append(advanced);
+ const constructionDetails=Object.fromEntries(extraKeys.filter(key=>Object.hasOwn(current,key)).map(key=>[key,current[key]]));
  const interiors=el('div',{class:'card'},[el('h3',{text:'Innenaufteilung'})]), partitionList=el('div'),shelfList=el('div');
  const edgingFields=el('div');
  const edgingDetails=el('details',{class:'card'},[el('summary',{text:'Kantenbelag'}),
@@ -228,10 +226,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   };r.node.append(del);(type==='partition'?partitionList:shelfList).append(r.node);
  }
  function read(){
-  const input={};const value=x=>x.type==='number'?(x.value.trim()===''?NaN:Number(x.value)):x.value;
+  const input={...constructionDetails};const value=x=>x.type==='number'?(x.value.trim()===''?NaN:Number(x.value)):x.value;
   for(const [k,x] of Object.entries(fields))if(k!=='title')input[k]=value(x);
-  const extra=JSON.parse(cornerDetails.value||'{}');if(!extra||typeof extra!=='object'||Array.isArray(extra)||Object.keys(extra).some(k=>!extraKeys.includes(k)))throw Error('Unbekannte Konstruktionsparameter');
-  Object.assign(input,extra);
   if(banding.size)input.edgeBanding=Object.fromEntries(banding);
   if(plinthEnabled.checked){
    input.plinth={...state?.input.plinth};
