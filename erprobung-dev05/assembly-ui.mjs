@@ -1,7 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=statusbild-20261214';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
-import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haengeschrank-oberkante';
+import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haengeschrank-position';
 import {render} from './core/renderer.mjs';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
@@ -25,6 +25,8 @@ export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
 export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back,savedImage}){
  const draft=structuredClone(project.assembly??assemblyDefaults);
  for(const unit of draft.units)unit.id??=crypto.randomUUID();
+ for(const unit of draft.units)if(unit.input.cabinetKind==='hanging'&&!unit.aboveUnitId)
+  unit.aboveUnitId=suggestedHangingAnchor(draft.units);
  const name=el('input',{type:'text'});
  const title=()=>name.value.trim()||'Neue Baugruppe';
  name.value=project.title||'';
@@ -48,8 +50,10 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  add.onclick=()=>{
   const p=sources.find(p=>p.id===source.value);
   if(!p)return;
-  draft.units.push({id:crypto.randomUUID(),title:p.customTitle||p.title||'Korpus',revision:p.classicalCabinet.revision,
-   input:structuredClone(p.classicalCabinet.input),gap:0});
+  const unit={id:crypto.randomUUID(),title:p.customTitle||p.title||'Korpus',revision:p.classicalCabinet.revision,
+   input:structuredClone(p.classicalCabinet.input),gap:0};
+  draft.units.push(unit);
+  if(unit.input.cabinetKind==='hanging')unit.aboveUnitId=suggestedHangingAnchor(draft.units);
   drawRows();preview();
  };
  function rowsButton(label,action){
@@ -72,6 +76,8 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    initial:'project',backLabel:'Zurück zur Baugruppe',back:close,active:()=>!editor.hidden&&panel.isConnected,
    save:async state=>{
     unit.input=state.input;unit.revision=state.revision;
+    if(unit.input.cabinetKind==='hanging')unit.aboveUnitId??=suggestedHangingAnchor(draft.units);
+    else delete unit.aboveUnitId;
     close();
     if(latest)status.textContent='Korpus '+(i+1)+' übernommen. Speichere die Baugruppe, um die Änderungen zu behalten.';
    }
@@ -88,17 +94,33 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    earlier.disabled=i===0;later.disabled=i===draft.units.length-1;
    const duplicate=el('button',{class:'secondary small',type:'button',text:'Korpus duplizieren'});
    duplicate.onclick=()=>{
-    draft.units.splice(i+1,0,{...structuredClone(unit),id:crypto.randomUUID(),gap:0});
+    const copy={...structuredClone(unit),id:crypto.randomUUID(),gap:0};
+    if(copy.input.cabinetKind==='hanging')delete copy.aboveUnitId;
+    draft.units.splice(i+1,0,copy);
+    if(copy.input.cabinetKind==='hanging')copy.aboveUnitId=suggestedHangingAnchor(draft.units);
     drawRows();preview();
     rows.children[i+1]?.querySelector('input[type="number"]')?.focus();
     if(latest)status.textContent=unit.title+' als Korpus '+(i+2)+' eingefügt. Speichere die Baugruppe, um die Kopie zu behalten.';
    };
    const edit=el('button',{class:'secondary small',type:'button',text:'Korpus bearbeiten','aria-label':'Korpus '+(i+1)+' bearbeiten'});
    edit.onclick=()=>editUnit(unit,i);
-   const controls=[edit,duplicate,earlier,later,rowsButton('Entfernen',()=>draft.units.splice(i,1))];
+   const controls=[edit,duplicate,...(unit.aboveUnitId?[]:[earlier,later]),rowsButton('Entfernen',()=>{
+    draft.units.splice(i,1);
+    for(const other of draft.units)if(other.aboveUnitId===unit.id)delete other.aboveUnitId;
+   })];
    const doorFields=[];
-   if(unit.input.cabinetKind==='hanging')doorFields.push(field('Montagehöhe · Oberkante Korpus ab fertigem Fußboden (mm)',
-    number(unit.input.mountingHeight??'','Montagehöhe Korpus '+(i+1),n=>{unit.input.mountingHeight=n;})));
+   if(unit.input.cabinetKind==='hanging'){
+    const anchor=el('select',{'aria-label':'Position Hängeschrank '+(i+1)},[
+     el('option',{value:'',text:'Eigene Spalte rechts'}),
+     ...draft.units.filter(other=>other.id!==unit.id&&other.input.cabinetKind!=='hanging').map(other=>
+      el('option',{value:other.id,text:'Über '+(draft.units.indexOf(other)+1)+'. '+other.title+' · links bündig'}))
+    ]);
+    anchor.value=unit.aboveUnitId??'';
+    anchor.onchange=()=>{unit.aboveUnitId=anchor.value||null;drawRows();preview();};
+    doorFields.push(field('Position des Hängeschranks',anchor),
+     field('Montagehöhe · Oberkante Korpus ab fertigem Fußboden (mm)',
+      number(unit.input.mountingHeight??'','Montagehöhe Korpus '+(i+1),n=>{unit.input.mountingHeight=n;})));
+   }
    if(unit.input.door&&(unit.input.door.count??1)===1){
     const hinge=el('select',{'aria-label':'Türanschlag Korpus '+(i+1)},[
      el('option',{value:'left',text:'DIN links'}),el('option',{value:'right',text:'DIN rechts'})
@@ -113,7 +135,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    return el('div',{class:'card'},[
     el('h3',{text:(i+1)+'. '+unit.title}),el('p',{class:'hint',text:'Projektstand '+unit.revision}),
     ...doorFields,
-    ...(i?[field('Abstand zum linken Korpus (mm)',number(unit.gap,'Abstand vor Korpus '+(i+1),n=>{unit.gap=n;}))]:[]),
+    ...(i&&!unit.aboveUnitId?[field('Abstand zum linken Korpus (mm)',number(unit.gap,'Abstand vor Korpus '+(i+1),n=>{unit.gap=n;}))]:[]),
     el('div',{class:'miniActions'},controls)
    ]);
   }));
@@ -165,7 +187,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    if(a<0||b<0)continue;
    for(let i=Math.min(a,b);i<=Math.max(a,b);i++)covered.add(i);
   }
-  return draft.units.find((unit,i)=>!covered.has(i));
+  return draft.units.find((unit,i)=>unit.input.cabinetKind!=='hanging'&&!covered.has(i));
  }
  function addPlate(){
   const first=firstUncovered();
@@ -194,7 +216,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    const grid=el('div',{class:'kc-project-grid'});
    for(const [key,label] of [['from','Erster Korpus'],['to','Letzter Korpus']]){
     const select=el('select',{'aria-label':'Arbeitsplatte '+(index+1)+' · '+label},[
-     el('option',{value:'',text:'Korpus wählen'}),...draft.units.map((unit,i)=>el('option',{value:unit.id,text:(i+1)+'. '+unit.title}))
+     el('option',{value:'',text:'Korpus wählen'}),...draft.units.filter(unit=>unit.input.cabinetKind!=='hanging').map(unit=>el('option',{value:unit.id,text:(draft.units.indexOf(unit)+1)+'. '+unit.title}))
     ]);
     select.value=draft.units.some(unit=>unit.id===plate[key])?plate[key]:'';
     select.onchange=()=>{
@@ -270,7 +292,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  projectPane.append(field('Name der Baugruppe',name),
   el('div',{class:'card'},[el('h2',{text:'Korpusse'}),field('Korpus aus „Meine Projekte“',source),add,
    ...(!sources.length?[el('p',{class:'hint',text:'Speichere zuerst einen klassischen Korpus unter „Meine Projekte“. Daten bereits gespeicherter Korpusse werden als Projektstand übernommen.'})]:
-    [el('p',{class:'hint',text:'Korpusse werden an der fertigen Vorderkante ausgerichtet. Mit „Korpus duplizieren“ setzt du eine Kopie direkt rechts neben das gewählte Element.'})]),rows]),
+    [el('p',{class:'hint',text:'Korpusse werden an der fertigen Vorderkante ausgerichtet. Hängeschränke kannst du über einem stehenden Korpus links bündig platzieren.'})]),rows]),
   attachmentBox);
  const workspace=assemblyWorkspace(root,{
   type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
