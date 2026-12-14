@@ -1,6 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
 import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=zuschnitt-baugruppen';
 import {render} from './core/renderer.mjs';
+import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -216,7 +217,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    paintAssembly(canvas,latest,800,400);
    const bounds=size([latest.extentWidth,latest.height,latest.extentDepth]);
    output.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
-    el('p',{text:'Gesamtmaß · '+bounds+' (B × H × T)'}),canvas]));
+    el('p',{text:'Gesamtmaß · '+bounds+' (B × H × T)'}),statusOrbitButton(canvas,latest,'cabinetFront')]));
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
    list.append(groupedCutList(latest.groupedCuts));
    const details=el('details',{},[el('summary',{text:'Zuordnung je Korpus und Anbauteil'})]);

@@ -2,7 +2,8 @@ import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
 import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiterregal-layoutpruefung';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
-import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=zuschnitt-baugruppen';
+import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=status-orbit';
+import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 import {groupCuts} from './core/cut-list.mjs';
 import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=layout-standard';
 
@@ -303,7 +304,7 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    canvas.style.cssText='max-width:100%;height:auto;';
    paintAssembly(canvas,result,800,400,'axonometric');
    output.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
-    el('p',{text:'Gesamtmaß · '+size(result.dimensions)+' (B × H × T)'}),canvas]));
+    el('p',{text:'Gesamtmaß · '+size(result.dimensions)+' (B × H × T)'}),statusOrbitButton(canvas,result,'axonometric')]));
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
    const cuts=[...frames.flatMap(frame=>frame.cuts),...result.cuts,...result.bracing.cuts];
    list.append(groupedCutList(groupCuts(cuts.map(cut=>({

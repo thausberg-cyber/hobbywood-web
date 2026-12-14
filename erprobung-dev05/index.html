@@ -67,6 +67,18 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 @media(max-width:420px){.entryMedia{gap:6px}.entryMediaButton{font-size:12px}}
 .tab:disabled{opacity:.42;cursor:default;background:var(--accent2);color:var(--muted)}.tab:disabled:hover{background:var(--accent2)}#projectDrawingAction:empty{display:none}
 .workshopArea[hidden],#recordStatusInsertion[hidden]{display:none}
+.statusOrbitTrigger{display:inline-grid;justify-items:start;gap:4px;width:auto;max-width:100%;margin:0;padding:0;border:0;border-radius:4px;background:transparent;color:var(--ink);text-align:left;touch-action:manipulation;cursor:pointer}
+.statusOrbitTrigger:disabled{opacity:1;cursor:default}
+.statusOrbitTrigger:disabled .statusOrbitLabel,.statusOrbitTrigger[hidden]{display:none}
+.statusOrbitLabel{font-size:.875rem;text-decoration:underline;text-underline-offset:3px}
+.statusOrbitDialog{box-sizing:border-box;width:min(94vw,760px);max-width:94vw;max-height:92dvh;padding:16px;border:1px solid var(--border,#d6dbd6);border-radius:16px;background:#fff;color:var(--ink)}
+.statusOrbitDialog::backdrop{background:rgba(17,30,23,.54)}
+.statusOrbitActions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.statusOrbitActions h2{margin:0;font-size:1.2rem}
+.statusOrbitDialog button{width:auto;margin:0;touch-action:manipulation}
+.statusOrbitCanvas{display:block;width:min(100%,88dvh);height:auto;aspect-ratio:7/5;margin:0 auto 12px;border-radius:8px;background:#faf9f5;touch-action:none;cursor:grab}
+.statusOrbitCanvas:active{cursor:grabbing}
+.statusOrbitCanvas:focus-visible,.statusOrbitTrigger:focus-visible{outline:2px solid #365443;outline-offset:3px}
 @media(min-width:760px){.workspace .workshopArea{flex:1 1 0;min-width:0}}
 </style>
 </head>
@@ -222,7 +234,10 @@ body:has(#develop.active) #speechFloatBtn{display:none}
   <div class="workspace">
     <aside class="side">
       <div class="eyebrow">Mein Projekt</div><h1 id="recordTitle">Projekt</h1><figure id="recordStatusFigure" hidden style="margin:0 0 12px">
-        <img id="recordStatusImage" alt="Räumliche Vorschau der Konstruktion" style="width:100%;max-width:360px;height:auto">
+        <button id="recordStatusOrbit" class="statusOrbitTrigger" type="button" aria-haspopup="dialog" hidden>
+          <img id="recordStatusImage" alt="Räumliche Vorschau der Konstruktion" style="width:100%;max-width:360px;height:auto">
+          <span class="statusOrbitLabel">Statusbild drehen</span>
+        </button>
         <figcaption id="recordStatusCaption" class="hint"></figcaption>
       </figure>
       <p id="recordStatusNote" class="hint" hidden></p>
@@ -541,6 +556,7 @@ async function updateSaved(){try{const n=(await dbGetProjects()).length;const s=
 async function saveCurrent(silent=false){current.updatedAt=new Date().toISOString();current.title=((isFrameProject(current)||isPlinthProject(current))&&(current.customTitle||current.title))||current.reconstruction?.title||current.analysis?.object||current.title||'Unbenanntes Projekt';try{await dbPutProject(current);await updateSaved();if(!silent)alert('Projekt gespeichert.');return true}catch(e){console.error(e);alert('Projekt konnte nicht gespeichert werden. Bitte prüfe den freien Gerätespeicher und versuche es erneut.');return false}}
 function renderRecordStatusImage(project){
  const figure=$('#recordStatusFigure'),image=$('#recordStatusImage'),note=$('#recordStatusNote'),insertion=$('#recordStatusInsertion');
+ const orbit=$('#recordStatusOrbit');
  const isBoard=cHas(project),isFrame=project===frameWorkshopProject,isPlinth=project===plinthWorkshopProject,hasConstruction=isBoard||isFrame||isPlinth||project===cabinetProject;
  const board=isBoard&&boardShellProject===project?boardShellParts:null;
  const showInsertion=!!(board?.showInsertion&&board.insertionImage);
@@ -549,11 +565,15 @@ function renderRecordStatusImage(project){
  insertion.textContent=showInsertion?'Eingeschobene Lage zeigen':'Einschub zeigen';
  const imageNote=isFrame?frameView?.imageNote:board?.imageNote;
  const setImageNote=src=>{note.textContent=[imageNote,src?'Planungsentwurf · keine Fertigungsfreigabe':''].filter(Boolean).join(' ');note.hidden=!note.textContent;};
+ const setImage=(src,rotatable)=>{
+  orbit.hidden=!src;orbit.disabled=!rotatable;
+  image.hidden=!src;
+  if(src){if(image.getAttribute('src')!==src)image.src=src;}else image.removeAttribute('src');
+ };
  if(isFrame||isPlinth){
   const src=isFrame?frameView?.image||'':plinthView?.image||'';
-  figure.hidden=false;image.hidden=!src;setImageNote(src);
+  figure.hidden=false;setImage(src,isFrame);setImageNote(src);
   image.alt=isFrame?'Räumliche Vorschau der Rahmenkonstruktion':'Räumliche Vorschau des Plattensockels';
-  if(src){if(image.getAttribute('src')!==src)image.src=src;}else image.removeAttribute('src');
   $('#recordStatusCaption').textContent=src?'Statusbild · '+(isFrame?frameView.status:plinthView.status):
    isFrame?'Die Vorschau erscheint, sobald die Rahmenmaße feststehen.':'Die Vorschau erscheint, sobald die Sockelangaben vollständig sind.';
   return;
@@ -564,9 +584,7 @@ function renderRecordStatusImage(project){
  const src=showInsertion?board.insertionImage:draft||confirmed;
  setImageNote(src);
  figure.hidden=!hasConstruction;
- image.hidden=!src;
- if(src){if(image.getAttribute('src')!==src)image.src=src;}
- else image.removeAttribute('src');
+ setImage(src,isBoard||project===cabinetProject);
  $('#recordStatusCaption').textContent=confirmed&&!draft
   ? 'Statusbild · bestätigte Revision '+project.statusImage.revision
   : draft&&project.construction.confirmedRevision===project.construction.revision
@@ -574,6 +592,31 @@ function renderRecordStatusImage(project){
    : draft?'Statusbild · Entwurf · Revision '+project.construction.revision
     : isBoard?'Die Vorschau erscheint, sobald die Brettmaße feststehen.':'Das Statusbild erscheint nach der ersten Bestätigung.';
 }
+$('#recordStatusOrbit').onclick=async()=>{
+ const project=current;
+ try{
+  const {openStatusOrbit}=await import('./status-orbit.mjs?v=status-orbit');
+  let parts,view;
+  if(cHas(project)){
+   const computed=constructionCompute(project.construction);
+   const drawOut=boardShellProject===project&&!!(boardShellParts?.showInsertion&&boardShellParts.insertionImage);
+   parts=boardPreviewParts(computed,drawOut);
+   view=boardPreviewViews(parts,project.construction.base.thickness,drawOut)[0].view;
+  }else if(project===frameWorkshopProject){
+   const {buildFrameConstruction,framePreviewSolids}=await frameModule();
+   parts=framePreviewSolids(buildFrameConstruction(frameParams(project)));
+   view='axonometric';
+  }else if(project===cabinetProject&&project.classicalCabinet){
+   const {confirmCabinet}=await cabinetModule();
+   ({parts}=confirmCabinet(project.classicalCabinet.input).result);
+   view='cabinetFront';
+  }
+  if(parts?.length&&current===project&&$('#record').classList.contains('active'))openStatusOrbit({parts},view);
+ }catch(error){
+  console.warn('Statusbild drehen:',error);
+  if(current===project)alert('Die räumliche Vorschau konnte nicht geladen werden.');
+ }
+};
 function validStatusImage(value){return typeof value==='string'&&value.length<=1500000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value);}
 function statusRevision(p){return p.assemblyRevision??p.classicalCabinet?.revision??p.construction?.confirmedRevision??p.frameRevision??p.plinthRevision??null;}
 function statusImageForProject(p){const v=p.statusImage,r=statusRevision(p);return v&&Number.isSafeInteger(v.revision)&&v.revision>=0&&(v.revision===r||p.construction&&r===null&&v.revision<p.construction.revision)&&validStatusImage(v.dataUrl)?v.dataUrl:'';}
@@ -5702,8 +5745,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=layout-standard'):Promise.all([
-   import('./assembly-ui.mjs?v=zuschnitt-baugruppen'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=status-orbit'):Promise.all([
+   import('./assembly-ui.mjs?v=status-orbit'),cabinetModule()
   ]),
   dbGetProjects()
  ]);

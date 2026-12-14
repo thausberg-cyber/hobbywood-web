@@ -1,4 +1,10 @@
 // dev04: common depth-tested raster preview. Not a manufacturing drawing.
+const directions={axonometric:[1,1,.8],cabinetFront:[.25,1,.2],front:[0,1,0],side:[1,0,0],top:[0,0,1],underside:[1,1,-.8],undersideFront:[1,-1,-.8],back:[0,-1,0],left:[-1,0,0],bottom:[0,0,-1]};
+export const orbitPitchLimit=Math.PI/2-.01;
+export function viewElevation(view){
+  const [x,y,z]=directions[view];
+  return Math.atan2(z,Math.hypot(x,y));
+}
 function createRenderer(){
   const axes=['X','Y','Z'];
   const check=(v,m)=>{if(!v)throw Error(m)};
@@ -7,6 +13,7 @@ function createRenderer(){
   const norm=a=>{const d=Math.hypot(...a);check(d>1e-12,'Kamerarichtung oder Normalenvektor ungültig');return mul(a,1/d)};
   const mean=vs=>vs[0].map((_,i)=>vs.reduce((s,v)=>s+v[i],0)/vs.length);
   const rgb=(p)=>p.previewColor??(p.shape==='envelope'?[171,186,193]:p.material==='oak'?[205,166,115]:[186,160,119]);
+  const orbitMeshes=new WeakMap();
   function mesh(result,{hidePurchased=false,hiddenIds=[]}={}){
     const faces=[]; const hidden=new Set(hiddenIds);
     for(const [index,b] of result.parts.entries()){
@@ -44,26 +51,49 @@ function createRenderer(){
     return faces;
   }
   function render(result,opts={}){
-    const {width=640,height=480,view='axonometric',mode='orthographic',hidePurchased=false,hiddenIds=[],background=[248,247,243]}=opts;
+    const {width=640,height=480,view='axonometric',mode='orthographic',hidePurchased=false,hiddenIds=[],background=[248,247,243],rotation=null}=opts;
     check(Number.isInteger(width)&&Number.isInteger(height)&&width>=64&&height>=64&&width<=1600&&height<=1600,'Ungültige Bildgröße');
     check(['orthographic','perspective'].includes(mode),'Unbekannte Projektionsart');
-    const directions={axonometric:[1,1,.8],cabinetFront:[.25,1,.2],front:[0,1,0],side:[1,0,0],top:[0,0,1],underside:[1,1,-.8],undersideFront:[1,-1,-.8],back:[0,-1,0],left:[-1,0,0],bottom:[0,0,-1]};
     const d=Object.hasOwn(directions,view)?directions[view]:null;check(d,'Unbekannte Ansicht');
-    const facing=norm(d),reference=Math.abs(facing[2])>.999?[0,1,0]:[0,0,1];
+    let facing=norm(d);
+    const rotated=rotation&&(rotation.yaw!==0||rotation.pitch!==0);
+    if(rotated){
+      const yaw=Math.atan2(d[1],d[0])+rotation.yaw;
+      const pitch=Math.max(-orbitPitchLimit,Math.min(orbitPitchLimit,viewElevation(view)+rotation.pitch));
+      facing=[Math.cos(yaw)*Math.cos(pitch),Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch)];
+    }
+    const reference=(!rotated&&Math.abs(facing[2])>.999)?[0,1,0]:[0,0,1];
     // Front image: X increases to the right, top image: Y increases downwards.
-    const right=view==='top'?[1,0,0]:norm(cross(facing,reference)),up=view==='top'?[0,-1,0]:norm(cross(right,facing));
-    const fs=mesh(result,{hidePurchased,hiddenIds}),pixels=new Uint8ClampedArray(width*height*4),depth=new Float64Array(width*height).fill(-Infinity),owners=new Int32Array(width*height),surface=new Float32Array(width*height*3),gradients=new Float64Array(width*height*2);
-    for(let i=0;i<width*height;i++){pixels.set([...background,255],i*4);}
+    const right=view==='top'&&!rotated?[1,0,0]:norm(cross(facing,reference)),up=view==='top'&&!rotated?[0,-1,0]:norm(cross(right,facing));
+    const orbit=rotation&&mode==='orthographic'&&!hidePurchased&&!hiddenIds.length;
+    let geometry=orbit?orbitMeshes.get(result):null;
+    if(!geometry){
+      const faces=mesh(result,{hidePurchased,hiddenIds});
+      const vertices=[...new Set(faces.flatMap(f=>f.vertices))];
+      const mins=[0,1,2].map(i=>vertices.reduce((m,v)=>Math.min(m,v[i]),Infinity));
+      const maxs=[0,1,2].map(i=>vertices.reduce((m,v)=>Math.max(m,v[i]),-Infinity));
+      geometry={faces,vertices,center:mul(add(mins,maxs),.5),radius:Math.max(1,Math.hypot(...sub(maxs,mins))/2)};
+      if(orbit)orbitMeshes.set(result,geometry);
+    }
+    const {faces:fs,vertices,center,radius}=geometry;
+    const pixels=new Uint8ClampedArray(width*height*4),depth=new Float64Array(width*height).fill(-Infinity),owners=new Int32Array(width*height),surface=new Float32Array(width*height*3),gradients=new Float64Array(width*height*2);
+    const backdrop=[...background,255];
+    for(let i=0;i<pixels.length;i+=4)pixels.set(backdrop,i);
     if(!fs.length)return {width,height,pixels,owners,depth,meta:{view,mode,faces:0,scale:null,hasApproximation:false,excludedDrills:[],envelopes:[],fabricationReleased:false}};
-    const vs=fs.flatMap(f=>f.vertices),mins=[0,1,2].map(i=>vs.reduce((m,v)=>Math.min(m,v[i]),Infinity)),maxs=[0,1,2].map(i=>vs.reduce((m,v)=>Math.max(m,v[i]),-Infinity)),center=mul(add(mins,maxs),.5),radius=Math.max(1,Math.hypot(...sub(maxs,mins))/2),distance=radius*3.8;
+    const distance=radius*3.8;
     const project=p=>{const q=sub(p,center),z=dot(q,facing),w=distance-z,s=mode==='perspective'?distance/w:1;return [dot(q,right)*s,-dot(q,up)*s,mode==='perspective'?1/w:z];};
-    const projected=vs.map(project),lo=[0,1].map(i=>projected.reduce((m,v)=>Math.min(m,v[i]),Infinity)),hi=[0,1].map(i=>projected.reduce((m,v)=>Math.max(m,v[i]),-Infinity));
-    const scale=Math.min((width-28)/Math.max(1,hi[0]-lo[0]),(height-28)/Math.max(1,hi[1]-lo[1])),mid=mul(add(lo,hi),.5);
-    const screen=p=>{const v=project(p);return [(v[0]-mid[0])*scale+width/2,(v[1]-mid[1])*scale+height/2,v[2]]};
+    let scale=Math.min(width,height)*.92/(2*radius),mid=[0,0];
+    if(!orbit){
+      const projected=vertices.map(project),lo=[0,1].map(i=>projected.reduce((m,v)=>Math.min(m,v[i]),Infinity)),hi=[0,1].map(i=>projected.reduce((m,v)=>Math.max(m,v[i]),-Infinity));
+      scale=Math.min((width-28)/Math.max(1,hi[0]-lo[0]),(height-28)/Math.max(1,hi[1]-lo[1]));
+      mid=mul(add(lo,hi),.5);
+    }
+    const screen=new Map(vertices.map(p=>{const v=project(p);return [p,[(v[0]-mid[0])*scale+width/2,(v[1]-mid[1])*scale+height/2,v[2]]];}));
     const edge=(a,b,x,y)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
     const light=norm(add(add(mul(facing,.7),mul(up,.8)),mul(right,-.35)));
     for(const f of fs){
-      const ps=f.vertices.map(screen),color=f.color.map(v=>Math.round(v*(.68+.32*Math.max(0,dot(f.normal,light)))));
+      const ps=f.vertices.map(vertex=>screen.get(vertex)),color=f.color.map(v=>Math.round(v*(.68+.32*Math.max(0,dot(f.normal,light)))));
+      const rgba=[...color,255];
       // Do not cull internal or back faces: depth testing yields the visible surface.
       for(let j=1;j<ps.length-1;j++){
         const a=ps[0],b=ps[j],c=ps[j+1],area=edge(a,b,c[0],c[1]);
@@ -75,7 +105,7 @@ function createRenderer(){
           if(u< -1e-9||v< -1e-9||w< -1e-9)continue;
           const i=y*width+x,z=u*a[2]+v*b[2]+w*c[2];
           if(z<=depth[i]+1e-11)continue;
-          depth[i]=z;owners[i]=f.part;surface.set(f.normal,i*3);gradients[i*2]=gx;gradients[i*2+1]=gy;pixels.set([...color,255],i*4);
+          depth[i]=z;owners[i]=f.part;surface.set(f.normal,i*3);gradients[i*2]=gx;gradients[i*2+1]=gy;pixels.set(rgba,i*4);
         }
       }
     }
@@ -85,8 +115,9 @@ function createRenderer(){
       const i=y*width+x;if(!owners[i])continue;
       for(const j of [i-1,i+1,i-width,i+width]){
         if(owners[i]!==owners[j]){ink[i]=1;break;}
-        const ni=surface.subarray(i*3,i*3+3),nj=surface.subarray(j*3,j*3+3);
-        if(dot(ni,nj)<.75 && depth[i]>=depth[j]-1e-8){ink[i]=1;break;}
+        const n=i*3,m=j*3;
+        const normalDot=surface[n]*surface[m]+surface[n+1]*surface[m+1]+surface[n+2]*surface[m+2];
+        if(normalDot<.75 && depth[i]>=depth[j]-1e-8){ink[i]=1;break;}
         const dx=j%width-x,dy=Math.floor(j/width)-y,predicted=depth[i]+gradients[i*2]*dx+gradients[i*2+1]*dy;
         const tolerance=mode==='perspective'?1e-10:1e-6;
         if(predicted-depth[j]>tolerance){ink[i]=1;break;}
