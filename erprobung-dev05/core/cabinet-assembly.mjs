@@ -18,16 +18,6 @@ const plinthCuts=p=>p?.model.parts.map(part=>({name:part.name,quantity:part.quan
  dimensions:[part.length,part.width,part.thickness],material:part.material}))??[];
 const worktopCut=(w,name='Arbeitsplatte')=>({name,dimensions:[w.width,w.depth,w.thickness],material:w.material});
 
-function cabinetCuts(result,input){
- const materials=new Map(result.parts.map(part=>[part.id,part.materialName]));
- const doors=result.doors??(result.door?[result.door]:[]);
- return [
-  ...result.cutlist.map(cut=>({name:cut.name,dimensions:cut.grainFirstDimensions,material:materials.get(cut.id)??input.material})),
-  ...doors.map(door=>({name:door.name+' · '+door.hand,dimensions:[door.height,door.width,door.thickness],material:door.material})),
-  ...(result.drawer?.cutlist??[])
- ];
-}
-
 function plateRanges(settings){
  const units=settings.units;
  if(settings.worktop)return [{first:0,last:units.length-1,settings:settings.worktop,name:'Arbeitsplatte'}];
@@ -69,7 +59,7 @@ export function cabinetAssembly(settings,confirmCabinet){
    first:i,last:i,name:'Arbeitsplatte · Korpus '+(i+1)});
   modules.push({title:unit.title,x,gap,width:input.width,base,top:base+input.height,front:input.depth-front,
    rear:-front,bearingRear:(input.backMode==='applied'?input.backThickness:0)-front,material:input.material,parts:result.parts,frontY:front,plinth:localPlinth,worktop:result.worktop,
-   edgeBanding:result.edgeBanding??[],cuts:[...cabinetCuts(result,input),...plinthCuts(localPlinth),...(result.worktop?[worktopCut(result.worktop)]:[])]});
+   edgeBanding:result.edgeBanding,cuts:result.stockCuts.map(cut=>cut.hand?{...cut,name:cut.name+' · '+cut.hand}:cut)});
  }
  const cuts=[];
  const deepest=Math.min(...modules.map(m=>m.rear));
@@ -111,5 +101,6 @@ export function cabinetAssembly(settings,confirmCabinet){
  const minY=Math.min(deepest,...plates.map(plate=>plate.part.origin[1]));
  const maxY=Math.max(0,...plates.map(plate=>plate.part.max[1]),...modules.flatMap(m=>
   m.parts.filter(p=>p.max&&p.id.startsWith('handle-')).map(p=>p.max[1]-m.frontY)));
- return {parts,modules,cuts,groupedCuts:groupCuts([...modules.flatMap(module=>module.cuts),...cuts]),width,height,extentWidth:maxX-minX,extentDepth:maxY-minY};
+ const readyCuts=[...modules.flatMap(module=>module.cuts.filter(cut=>cut.dimensions)),...cuts];
+ return {parts,modules,cuts,groupedCuts:groupCuts(readyCuts),width,height,extentWidth:maxX-minX,extentDepth:maxY-minY};
 }

@@ -1,12 +1,13 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=kantenbelag';
+import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=plattenkern';
 import {render} from './core/renderer.mjs';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 
-const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
+const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
 const size=values=>values.map(de).join(' × ')+' mm';
 
-const dimensionText=cut=>size(cut.dimensions)+(cut.material?' · '+cut.material:'');
+const dimensionText=cut=>cut.dimensions?size(cut.dimensions)+(cut.material?' · '+cut.material:''):
+ 'Plattenkernmaß offen · Belagstärke: '+cut.pendingEdges.join(', ');
 export function groupedCutList(cuts){
  return el('ul',{},cuts.map(cut=>el('li',{},[
     el('strong',{text:cut.quantity+' × '+dimensionText(cut)}),
@@ -218,8 +219,11 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    const bounds=size([latest.extentWidth,latest.height,latest.extentDepth]);
    output.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
     el('p',{text:'Gesamtmaß · '+bounds+' (B × H × T)'}),statusOrbitButton(canvas,latest,'cabinetFront')]));
-   const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
+   const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste · Plattenkernmaße'})]);
    list.append(groupedCutList(latest.groupedCuts));
+   const pending=latest.modules.flatMap(module=>module.cuts.filter(cut=>!cut.dimensions).map(cut=>
+    el('li',{text:module.title+' · '+cut.name+' · '+dimensionText(cut)})));
+   if(pending.length)list.append(el('h3',{text:'Zuschnittmaße noch offen'}),el('ul',{},pending));
    const details=el('details',{},[el('summary',{text:'Zuordnung je Korpus und Anbauteil'})]);
    const appendCuts=(title,cuts)=>details.append(el('h3',{text:title}),
     el('ul',{},cuts.map(cut=>el('li',{text:(cut.quantity??1)+' × '+cut.name+' · '+dimensionText(cut)}))));

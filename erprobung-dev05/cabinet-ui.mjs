@@ -13,7 +13,7 @@ import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=einbautiefe';
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=kompakt';
 import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=hochschrank';
-import {cabinetEdgeTypes,cabinetEdgeParts,cabinetEdging,cabinetEdges,usesCabinetEdging} from './core/cabinet-edging.mjs';
+import {cabinetEdgeTypes,cabinetEdgeParts,cabinetDrawerEdgeParts,cabinetPlinthEdgeParts,cabinetDoorEdgeId,cabinetEdging,cabinetEdges,cabinetEdgeValue,cabinetStockParts} from './core/cabinet-edging.mjs?v=plattenkern';
 export const CABINET_STATUS_VIEW='cabinet-front-v2';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
@@ -25,10 +25,6 @@ export function cabinetStatusImage(result){
 }
 export function confirmCabinet(input,previous=null){
  const {result}=classicalCarcass(input);
- const edging=cabinetEdging(input,result.parts);
- const {edgeBanding,...construction}=input;
- if(edging.schedule.length)construction.edgeBanding=edging.selection;
- result.edgeBanding=edging.schedule;
  const zone=drawerFrontZone(input);
  const drawer=cabinetDrawer(input,result,zone);
  const doors=cabinetDoors(input,result,zone),door=doors[0]??null;
@@ -43,6 +39,11 @@ export function confirmCabinet(input,previous=null){
  result.parts.push(...result.handles.flatMap(h=>h.parts));
  const plinth=cabinetPlinth(input);
  if(plinth)result.parts=[...result.parts,...cabinetPlinthParts(plinth)];
+ const edging=cabinetEdging(input,cabinetStockParts(result,plinth));
+ const {edgeBanding,...construction}=input;
+ if(edging.schedule.length)construction.edgeBanding=edging.selection;
+ result.edgeBanding=edging.schedule;
+ result.stockCuts=edging.stockCuts;
  return {state:{version:VERSION,revision:(previous?.revision??0)+1,input:JSON.parse(JSON.stringify(construction)),fabricationReleased:false},result};
 }
 export function allowedJoints(kind){return Object.entries(interiorJointTypes).filter(([id])=>interiorJointAllowed(id,kind,kind));}
@@ -90,7 +91,7 @@ export function groupWarnings(warnings=[]){
 const deNumber=v=>typeof v==='number'?v.toLocaleString('de-DE',{maximumFractionDigits:3}):String(v);
 export function cabinetEdgeList(schedule){
  return workshopElement('ul',{},schedule.map(item=>workshopElement('li',{text:
-  [item.part,item.edge,cabinetEdgeTypes[item.type],deNumber(item.length)+' mm Nennlänge',deNumber(item.plateThickness)+' mm Plattendicke'].join(' · ')})));
+  [item.part,item.edge,cabinetEdgeTypes[item.type],item.thickness==null?'Belagstärke offen':deNumber(item.thickness)+' mm Belagstärke',deNumber(item.length)+' mm Nennlänge',deNumber(item.plateThickness)+' mm Plattendicke'].join(' · ')})));
 }
 const partName=v=>String(v||'Bauteil').replace(/\s+[mb]\d+$/,'');
 const kindNames={full:'Mittelwand',top:'Stummelseite',fixed:'Konstruktionsboden',adjustable:'Verstellbarer Fachboden'};
@@ -118,7 +119,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   dirty=true;proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;
   refreshTabs();updateDoorPreview();
   const depthPreview=updateDrawerPreview();updateWorktopPreview();
-  updateHandleFields();updateEdgingVisibility();
+  updateHandleFields();renderEdgingFields();
   setStatus(event?.target===fields.depth&&depthPreview
    ?depthPreview+' · Bitte Konstruktion prüfen und übernehmen.'
    :'Änderungen noch nicht übernommen. Bitte Konstruktion prüfen.');
@@ -143,35 +144,57 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  cornerDetails.oninput=changed;const advanced=el('details',{},[el('summary',{text:'Erweiterte Konstruktionsdaten (Entwickler)'}),cornerDetails]);form.append(advanced);
  const interiors=el('div',{class:'card'},[el('h3',{text:'Innenaufteilung'})]), partitionList=el('div'),shelfList=el('div');
  const edgingFields=el('div');
- const edgingDetails=el('details',{class:'card',hidden:''},[el('summary',{text:'Kantenbelag'}),
-  el('p',{class:'hint',text:'Wähle für jede freie Plattenkante den gewünschten Belag. In der Materialliste stehen die Nennlängen. Belagstärke, Zugaben und Abzug am Plattenkern sind beim Zuschnitt zu berücksichtigen.'}),edgingFields]);
+ const edgingDetails=el('details',{class:'card'},[el('summary',{text:'Kantenbelag'}),
+  el('p',{class:'hint',text:'Belag und Stärke je Kante wählen. Die App zieht die Stärke für den Plattenkern ab. Fugen, Einbaumaße und Fertigmaße beziehen sich auf das fertige Bauteil.'}),edgingFields]);
  const banding=new Map(Object.entries(current.edgeBanding??{}));
  const edgingOpen=new Set();
- function updateEdgingVisibility(){
-  edgingDetails.hidden=!usesCabinetEdging({materialKind:fields.materialKind.value,material:fields.material.value});
- }
+ let edgingStructure='';
  function renderEdgingFields(){
   const inside=rows.map(({type,fields})=>({id:'interior-'+fields.id.value,
    name:kindNames[fields.kind.value]+' '+fields.id.value,thicknessAxis:type==='partition'?'X':'Z'}));
-  edgingFields.replaceChildren(...[...cabinetEdgeParts,...inside].map(part=>{
+  const doorCount=Number(doorFields.count.value);
+  const fronts=doorEnabled.checked&&Number.isInteger(doorCount)&&doorCount>=1&&doorCount<=doorStackLimit
+   ?Array.from({length:doorCount},(_,index)=>({id:cabinetDoorEdgeId(index+1),name:doorCount===1?'Drehtür':'Drehtür '+(index+1)+' (von unten)',thicknessAxis:'Y'})):[];
+  const parts=[...cabinetEdgeParts,...inside,...fronts];
+  if(fields.backMode.value!=='none')parts.push({id:'back',name:'Rückwand',thicknessAxis:'Y'});
+  if(drawerEnabled.checked)parts.push(...cabinetDrawerEdgeParts);
+  if(worktopEnabled.checked)parts.push({id:'cabinet-worktop',name:'Arbeitsplatte',thicknessAxis:'Z'});
+  if(plinthEnabled.checked)parts.push(...cabinetPlinthEdgeParts);
+  const structure=JSON.stringify(parts);
+  if(structure===edgingStructure)return;
+  edgingStructure=structure;
+  edgingFields.replaceChildren(...parts.map(part=>{
    const summary=el('summary',{text:part.name});
    const group=el('details',{class:'card'},[summary]);
    group.open=edgingOpen.has(part.id);
    group.ontoggle=()=>{if(group.isConnected){if(group.open)edgingOpen.add(part.id);else edgingOpen.delete(part.id);}};
-   const edges=cabinetEdges(part.thicknessAxis);
+   const edges=cabinetEdges(part.thicknessAxis??part.axes[2]);
    const updateSummary=()=>{
-    const count=edges.filter(edge=>Object.hasOwn(cabinetEdgeTypes,banding.get(part.id)?.[edge.id])).length;
+    const count=edges.filter(edge=>Object.hasOwn(cabinetEdgeTypes,cabinetEdgeValue(banding.get(part.id)?.[edge.id]).type)).length;
     summary.textContent=part.name+(count?' · '+count+(count===1?' belegte Kante':' belegte Kanten'):'');
    };
    const controls=edges.map(edge=>{
-    const select=el('select',{'aria-label':part.name+' · '+edge.name},[['','Ohne Belag'],...Object.entries(cabinetEdgeTypes)]
+    const label=part.name+' · '+edge.name;
+    const value=cabinetEdgeValue(banding.get(part.id)?.[edge.id]);
+    const select=el('select',{'aria-label':label},[['','Ohne Belag'],...Object.entries(cabinetEdgeTypes)]
      .map(([value,text])=>el('option',{value,text})));
-    select.value=banding.get(part.id)?.[edge.id]??'';
-    select.onchange=()=>{
-     banding.set(part.id,{...banding.get(part.id),[edge.id]:select.value});
+    select.value=value.type??'';
+    const thickness=el('input',{type:'number',step:'any',min:'.001','aria-label':label+' · Belagstärke (mm)'});
+    thickness.value=value.thickness??'';
+    thickness.disabled=!select.value;
+    const saveEdge=()=>{
+     banding.set(part.id,{...banding.get(part.id),[edge.id]:{type:select.value,
+      thickness:thickness.value===''?null:thickness.valueAsNumber}});
      updateSummary();changed();
     };
-    return el('label',{class:'field',text:edge.name},[select]);
+    select.onchange=()=>{
+     thickness.disabled=!select.value;
+     thickness.value='';
+     saveEdge();
+    };
+    thickness.onchange=saveEdge;
+    return el('div',{},[el('label',{class:'field',text:edge.name},[select]),
+     el('label',{class:'field',text:'Belagstärke (mm)'},[thickness])]);
    });
    group.append(el('div',{class:'kc-project-grid'},controls));
    updateSummary();return group;
@@ -209,7 +232,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   for(const [k,x] of Object.entries(fields))if(k!=='title')input[k]=value(x);
   const extra=JSON.parse(cornerDetails.value||'{}');if(!extra||typeof extra!=='object'||Array.isArray(extra)||Object.keys(extra).some(k=>!extraKeys.includes(k)))throw Error('Unbekannte Konstruktionsparameter');
   Object.assign(input,extra);
-  if(usesCabinetEdging(input))input.edgeBanding=Object.fromEntries(banding);
+  if(banding.size)input.edgeBanding=Object.fromEntries(banding);
   if(plinthEnabled.checked){
    input.plinth={...state?.input.plinth};
    for(const [key,control] of Object.entries(plinthFields))input.plinth[key]=value(control);
@@ -299,17 +322,17 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   preview.addEventListener('toggle',()=>{if(preview.open)draw();});
   card.append(preview);
   output.append(card);
-  const cut=el('div',{class:'card'},[el('h3',{text:'Zuschnitt · Nennmaße in mm'})]),list=el('ul');for(const p of result.cutlist)list.append(el('li',{text:partName(p.name)+' · '+p.grainFirstDimensions.map(deNumber).join(' × ')}));  if(plinth)for(const p of plinth.model.parts)list.append(el('li',{text:p.quantity+' × '+p.name+' · '+[p.length,p.width,p.thickness].map(deNumber).join(' × ')+' mm · '+p.material}));
-  for(const door of doors)list.append(el('li',{text:'1 × '+door.name+' · '+[door.height,door.width,door.thickness].map(deNumber).join(' × ')+' mm (H × B × D) · '+door.material}));
-  if(drawer)for(const part of drawer.cutlist)list.append(el('li',{text:'1 × '+part.name+' · '+part.dimensions.map(deNumber).join(' × ')+' mm ('+part.order+') · '+part.material}));
-  if(result.worktop){
-   const w=result.worktop;
-   list.append(el('li',{text:'1 × Arbeitsplatte · '+[w.width,w.depth,w.thickness].map(deNumber).join(' × ')+' mm (B × T × D) · '+w.material}));
+  const cut=el('div',{class:'card'},[el('h3',{text:'Zuschnitt · Plattenkernmaße'})]),list=el('ul');
+  for(const p of result.stockCuts){
+   const size=p.dimensions?p.dimensions.map(deNumber).join(' × ')+' mm ('+p.order+')':
+    'Plattenkernmaß offen · Belagstärke: '+p.pendingEdges.join(', ');
+   const finished=p.nominalDimensions?' · Fertigmaß '+p.nominalDimensions.map(deNumber).join(' × ')+' mm':'';
+   list.append(el('li',{text:(p.quantity??1)+' × '+p.name+' · '+size+' · '+p.material+finished}));
   }
   cut.append(list);materialPane.append(cut);
   if(result.edgeBanding.length)materialPane.append(el('div',{class:'card'},[
    el('h3',{text:'Kantenbelag je Bauteil'}),cabinetEdgeList(result.edgeBanding),
-   el('p',{class:'hint',text:'Nennlängen ohne Zugabe. Die Zuschnittliste enthält die Plattennennmaße ohne Abzug der Belagstärke.'})]));
+   el('p',{class:'hint',text:'Kantenlängen am fertigen Bauteil, ohne Zugabe.'})]));
   purchasePane.replaceChildren();
   if(plinth)purchasePane.append(el('h3',{text:'Zukaufteile für den Sockel'}),el('ul',{},plinth.model.purchased.map(p=>el('li',{text:p.quantity+' '+p.item+' · '+p.spec}))));
   for(const door of doors)purchasePane.append(el('h3',{text:doors.length>1?'Topfbänder · Tür '+door.number:'Topfbänder für die Drehtür'}),
@@ -659,6 +682,6 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,edgingDetails,attachments,update);
  const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,available:()=>({talk:!!talk,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:initial??(state?'talk':'project'),onSelect:key=>{if(key==='talk')paintHistory();}});
  function refreshTabs(){shell.refresh();}
- refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();renderEdgingFields();updateEdgingVisibility();
+ refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();renderEdgingFields();
  if(state)try{present(confirmCabinet(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}
 }
