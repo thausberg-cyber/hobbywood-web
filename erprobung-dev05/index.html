@@ -51,6 +51,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 .entryChoices .choice{display:flex;flex-direction:column;justify-content:flex-start;gap:8px;min-height:190px}
 .entryChoices .choice strong{margin:0}.entryChoices .choice p{font-weight:400;font-size:15px;line-height:1.45}
 .entryIcon{display:block;color:#365443}.entryIcon svg{width:34px;height:34px;display:block}
+@media(min-width:760px){#constructionStart #openAssembly{grid-column:3}}
 #develop{max-width:760px;margin:0 auto}
 .entryComposer{background:#fff;border:1px solid #c4c9bf;border-radius:14px;overflow:hidden}
 .entryComposer textarea{display:block;min-height:142px;border:0;border-radius:0;outline-offset:-3px}
@@ -102,11 +103,11 @@ body:has(#develop.active) #speechFloatBtn{display:none}
   <div class="eyebrow">Mit einer Grundkonstruktion beginnen</div><h1>Welche Grundkonstruktion passt zu deinem Projekt?</h1>
   <p class="lead">Wähle die Ausgangskonstruktion. Die weitere Gestaltung erfolgt im jeweiligen Konstruktionsbereich.</p>
   <div class="grid3 entryChoices">
-    <button class="choice" type="button" data-c-new><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 15-5 3 6-15 5zM3 9v5l3 5 15-5v-4M6 15v4"/></svg></span><strong>Brettkonstruktion</strong><p>Brettfläche, Anbauteile und Bearbeitungen.</p></button>
+    <button class="choice" type="button" data-c-new><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 15-5 3 6-15 5zM3 9v5l3 5 15-5v-4M6 15v4"/></svg></span><strong>Brettkonstruktion</strong><p>Brettflächen aus Massivholz verleimen und mit Anbauteilen ergänzen.</p></button>
     <button class="choice" type="button" id="openFrameConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18"/><rect x="7" y="7" width="10" height="10"/></svg></span><strong>Rahmenkonstruktion</strong><p>Längs- und Querfriese mit wählbarer Eckverbindung.</p></button>
-    <button class="choice" type="button" id="chooseCorpusConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5zM3 7v10l9 5 9-5V7M12 12v10M7.5 4.5l9 5"/></svg></span><strong>Korpuskonstruktion</strong><p>Klassischer Korpus oder offener, stumpf verschraubter Backrahmen.</p></button>
-    <button class="choice" type="button" id="openAssembly"><strong>Baugruppen zusammenstellen</strong><p>Aus gespeicherten Korpussen oder Rahmen eine Schrankzeile oder ein Leiterregal bauen.</p></button>
-    <button class="choice" type="button" id="openPlinthConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v7H3zM6 9V6h12v3M5 16v2m14-2v2"/></svg></span><strong>Sockel und Untergestelle</strong><p>Plattensockel zum losen Aufstecken.</p></button>
+    <button class="choice" type="button" id="chooseCorpusConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5zM3 7v10l9 5 9-5V7M12 12v10M7.5 4.5l9 5"/></svg></span><strong>Korpuskonstruktion</strong><p>Klassischer Korpusbau mit frei wählbaren Materialien.</p></button>
+    <button class="choice" type="button" id="openPlinthConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v7H3zM6 9V6h12v3M5 16v2m14-2v2"/></svg></span><strong>Sockel und Untergestelle</strong><p>Die Basis vom Tisch bis Schrank.</p></button>
+    <button class="choice" type="button" id="openAssembly"><strong>Baugruppen zusammenstellen</strong><p>Aus verschiedenen Objekten und Einzelteilen komplexe Möbel arrangieren.</p></button>
   </div>
 </section>
 
