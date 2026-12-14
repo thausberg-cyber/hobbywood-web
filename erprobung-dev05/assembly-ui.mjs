@@ -1,7 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=entwurf-speichern';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
-import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haengeschrank-position';
+import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haengeschrank-wandebene';
 import {render} from './core/renderer.mjs';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
@@ -305,7 +305,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  projectPane.append(field('Name der Baugruppe',name),quickEdit,
   el('div',{class:'card'},[el('h2',{text:'Korpusse'}),field('Korpus aus „Meine Projekte“',source),add,
    ...(!sources.length?[el('p',{class:'hint',text:'Speichere zuerst einen klassischen Korpus unter „Meine Projekte“. Daten bereits gespeicherter Korpusse werden als Projektstand übernommen.'})]:
-    [el('p',{class:'hint',text:'Korpusse werden an der fertigen Vorderkante ausgerichtet. Hängeschränke kannst du über einem stehenden Korpus links bündig platzieren.'})]),rows]),
+    [el('p',{class:'hint',text:'Stehende Korpusse werden an der fertigen Vorderkante ausgerichtet. Hängeschränke sitzen mit ihrer Rückseite an der Wandebene und lassen sich über einem stehenden Korpus links bündig platzieren.'})]),rows]),
   attachmentBox);
  const workspace=assemblyWorkspace(root,{
   type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
