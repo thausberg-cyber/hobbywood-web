@@ -2199,7 +2199,13 @@ function constructionComputeRect(input){
    for(const [key,label]of [['width','Nutbreite'],['depth','Nuttiefe']])if(!cKnown(op[key]))ask(op.id+'-'+key,label+' fehlt.');
    if(op.offset===null||op.offset===undefined)ask(op.id+'-offset','Höhenlage der Nut ab Gratschulter fehlt. Eine Höhenbeziehung zum Zubehör kann dieses Maß ableiten.');
    const a=c.parts.find(a=>a.id===op.target),g=geometries.get(op.target);
-   if(!a||a.type!=='sliding_batten'||op.face!=='inner'||op.run!=='through')ask(op.id+'-supported','Die Nut ist gespeichert. Für die zeichnerische Umsetzung werden derzeit durchgehende Nuten an Gratleisten-Innenseiten unterstützt.');
+   if(!a||a.type!=='sliding_batten'||op.face!=='inner'||op.run!=='through'){
+    const missing=[];
+    if(a?.type!=='sliding_batten')missing.push('Bauteil = zugehörige Gratleiste');
+    if(op.face!=='inner')missing.push('Fläche = Innenseite');
+    if(op.run!=='through')missing.push('Verlauf = Durchgehend');
+    ask(op.id+'-supported','Nut '+op.id+': Unter Projekt → Bearbeitungen und Zubehör prüfen: '+missing.join(', ')+'.');
+   }
    if(a&&op.depth>=a.cross)errors.push('Nut '+op.id+' durchstößt die Gratleiste.');
    const projection=a?.height-b.thickness/3;if(op.offset<0)errors.push('Das Zubehör passt in der gewählten Höhenbeziehung nicht unter das Brett.');if(a&&op.offset!==null&&op.offset+op.width>=projection)errors.push('Nut '+op.id+' lässt unter der Nut keinen Holzrest.');
    operations.push({...op,g,axis:a&&['left','right'].includes(a.edge)?'y':'x'});notes.push('Nut '+op.id+': '+cShort(op.width)+' × '+cShort(op.depth)+' mm; Lage '+cShort(op.offset)+' mm ab Gratschulter.');
@@ -2218,6 +2224,28 @@ function constructionComputeRect(input){
   const supports=(model?.battenConnections||[]).filter(g=>item.targetIds?.includes(g.child));let topBelow=item.topBelow??null;if(topBelow===null&&item.floorDatum==='support-bottom'&&supports.length&&cKnown(item.height)){const available=Math.min(...supports.map(g=>g.projection));topBelow=available-item.height;if(topBelow<0)errors.push(item.name+': Schalenhöhe ist größer als die freie Höhe unter dem Brett.');}
   const placed=item.centered===true||(item.centerX!==null&&item.centerX!==undefined&&item.centerY!==null&&item.centerY!==undefined);if(!placed)ask(item.id+'-placement',item.name+': Position unter dem Brett festlegen, beispielsweise ausdrücklich mittig.');if(topBelow===null)ask(item.id+'-topBelow',item.name+': Höhenlage ab Brettunterseite festlegen.');
   const x0=item.centered===true?(b.length-x)/2:item.centerX-x/2,y0=item.centered===true?(b.width-y)/2:item.centerY-y/2;
+  const guideParts=(item.targetIds||[]).map(id=>c.parts.find(a=>a.id===id));
+  if(guideParts.length===2&&guideParts.every(a=>a?.type==='sliding_batten')){
+   if(!cKnown(item.rimThickness))ask(item.id+'-rimThickness',item.name+': Randdicke für die Nutführung festlegen.');
+   if(item.clearance===null||item.clearance===undefined)ask(item.id+'-clearance',item.name+': Spiel zu jedem Nutgrund festlegen; 0 ist möglich.');
+   const guides=guideParts.map(a=>operations.find(op=>op.type==='groove'&&op.target===a.id&&op.g&&op.depth>0&&op.width>0&&op.offset!==null));
+   if(guides.some(g=>!g))ask(item.id+'-guide-grooves',item.name+': Nutmaße an beiden zugeordneten Gratleisten ergänzen.');
+   else if(guides[0].axis!==guides[1].axis)errors.push(item.name+': Die beiden Führungsnuten verlaufen nicht parallel.');
+   else{
+    const axis=guides[0].axis;
+    if(item.insertionAxis&&item.insertionAxis!==axis)errors.push(item.name+': Einschubrichtung muss entlang der beiden Führungsnuten liegen.');
+    if(placed&&item.longAxis&&cKnown(x)&&cKnown(y)){
+     const coord=axis==='y'?'x':'y',size=axis==='y'?'length':'width',pair=[...guides].sort((a,b)=>a.g[coord]-b.g[coord]);
+     const faceLow=pair[0].g[coord]+pair[0].g[size],faceHigh=pair[1].g[coord],rootLow=faceLow-pair[0].depth,rootHigh=faceHigh+pair[1].depth;
+     const lo=axis==='y'?x0:y0,hi=lo+(axis==='y'?x:y),play=item.clearance??0;
+     if(faceHigh<=faceLow)errors.push(item.name+': Zwischen den Gratleisten bleibt kein freier Führungsraum.');
+     else if(lo>=faceLow-1e-6||hi<=faceHigh+1e-6)errors.push(item.name+': Der Schalenrand greift nicht in beide Führungsnuten. Schalenbreite und Lage eingeben oder korrigieren.');
+     else if(lo<rootLow+play-1e-6||hi>rootHigh-play+1e-6)errors.push(item.name+': Schalenmaß und gewähltes Spiel passen nicht zwischen die Nutgründe.');
+     else notes.push(item.name+': Rand greift '+cShort(Number((faceLow-lo).toFixed(3)))+' / '+cShort(Number((hi-faceHigh).toFixed(3)))+' mm in die beiden Führungsnuten.');
+    }
+    if(topBelow!==null&&cKnown(item.rimThickness))for(const guide of guides)if(topBelow<guide.offset-1e-6||topBelow+item.rimThickness>guide.offset+guide.width+1e-6)errors.push(item.name+': Höhenlage und Randdicke passen nicht in beide Führungsnuten.');
+   }
+  }
   accessories.push({...item,x,y,x0,y0,placed,topBelow});notes.push(item.name+': '+[item.length,item.width,item.height].map(cShort).join(' × ')+' mm; lange Seite '+(item.longAxis||'noch nicht zugeordnet')+'.');
  }
  // Check the physical overlap of independently described machining operations.
@@ -4959,11 +4987,11 @@ function cOperationHtml(op,c){
 const options=Object.fromEntries([['base','Grundbrett'],...c.parts.map(p=>[p.id,p.name||C_PART_TYPES[p.type]])]);const f=(k,l,opts={})=>cInput(k,l,op[k],{operation:op.id,...opts});
  return '<section class="card"'+(op.type==='edge'?' data-board-edge-editor="operation-'+op.id+'"':'')+'><h4>'+({bore:'Sackloch / Bohrbild',groove:'Nut',edge:'Abweichende Kantenausführung',end:'Endbearbeitung'}[op.type]||'Bearbeitung')+'</h4><div class="wdFields">'+f('target','Bauteil',{options})+(op.type==='edge'?f('edgeRef','Kante',{edgeSelector:'operation-'+op.id,options:Object.fromEntries(boardOutline(c.base).edges.map(e=>[e.id,'Kante '+e.id]))}):'')+
  (op.type==='bore'?f('face','Fläche',{options:{top:'Oberseite',bottom:'Unterseite'}})+f('diameter','Durchmesser (mm)')+f('depth','Tiefe (mm)')+f('count','Anzahl'):
- op.type==='groove'?f('face','Fläche',{options:{inner:'Innenseite'}})+f('width','Nutbreite (mm)')+f('depth','Nuttiefe (mm)')+f('offset','Gratschulter bis Nutoberkante (mm)'):
+ op.type==='groove'?f('face','Fläche',{options:{inner:'Innenseite'}})+f('run','Verlauf',{options:{through:'Durchgehend'}})+f('width','Nutbreite (mm)')+f('depth','Nuttiefe (mm)')+f('offset','Gratschulter bis Nutoberkante (mm)'):
  f('treatment','Bearbeitung',{options:{chamfer:'Fasen',round:'Runden',break:'Kanten brechen',none:'Ohne'}})+f('value','Maß / Radius (mm)'))+'</div>'+
  (op.type==='bore'?'<label>Bohrungsmitten U / V in mm, je eine Position pro Zeile<textarea data-c-positions="'+op.id+'" placeholder="20 / 10\n190 / 10">'+esc((op.positions||[]).map(p=>(p.u??'')+' / '+(p.v??'')).join('\n'))+'</textarea></label><p class="hint">U entlang des Bauteils ab seinem Anfang, V quer dazu ab seiner Kante. Nur tatsächlich festgelegte Positionen eintragen.</p>':'')+'<button class="ghost" data-c-remove-operation="'+op.id+'">Bearbeitung entfernen</button></section>';
 }
-function cAccessoryHtml(a){const f=(k,l,opts={})=>cInput(k,l,a[k],{accessory:a.id,...opts});return '<section class="card"><h4>Zubehör · '+esc(a.name||'noch benennen')+'</h4><div class="wdFields">'+f('name','Bezeichnung')+f('length','Längere Abmessung (mm)')+f('width','Kürzere Abmessung (mm)')+f('height','Höhe (mm)')+f('longAxis','Längere Seite liegt entlang',{options:{x:'X · Brettlänge',y:'Y · Brettbreite'}})+f('insertionAxis','Bewegungsrichtung',{options:{x:'X · Brettlänge',y:'Y · Brettbreite'}})+f('leadingEdge','Vordere Kante beim Einschieben',{options:{short:'Kurze Kante vorn',long:'Lange Kante vorn'}})+f('fullyInside','Soll vollständig unter die Brettfläche passen?',{options:{true:'Ja',false:'Überstand ist vorgesehen'}})+f('centered','Position unter dem Brett',{options:{true:'Mittig',false:'Über Mittelpunktsmaße festlegen'}})+(a.centered===false?f('centerX','Mittelpunkt X (mm)')+f('centerY','Mittelpunkt Y (mm)'):'')+f('topBelow','Oberkante unter Brettunterseite (mm)')+'</div><p class="hint">Das Foto liefert bekannte Außenmaße. Richtung, Einbaulage und fehlende Maße werden ausdrücklich geklärt. Die Brettmaße ändern sich dadurch nicht automatisch.</p><button class="ghost" data-c-remove-accessory="'+a.id+'">Zubehör entfernen</button></section>';}
+function cAccessoryHtml(a){const f=(k,l,opts={})=>cInput(k,l,a[k],{accessory:a.id,...opts});return '<section class="card"><h4>Zubehör · '+esc(a.name||'noch benennen')+'</h4><div class="wdFields">'+f('name','Bezeichnung')+f('length','Längere Abmessung (mm)')+f('width','Kürzere Abmessung (mm)')+f('height','Höhe (mm)')+f('longAxis','Längere Seite liegt entlang',{options:{x:'X · Brettlänge',y:'Y · Brettbreite'}})+f('insertionAxis','Bewegungsrichtung',{options:{x:'X · Brettlänge',y:'Y · Brettbreite'}})+f('leadingEdge','Vordere Kante beim Einschieben',{options:{short:'Kurze Kante vorn',long:'Lange Kante vorn'}})+f('fullyInside','Soll vollständig unter die Brettfläche passen?',{options:{true:'Ja',false:'Überstand ist vorgesehen'}})+f('centered','Position unter dem Brett',{options:{true:'Mittig',false:'Über Mittelpunktsmaße festlegen'}})+(a.centered===false?f('centerX','Mittelpunkt X (mm)')+f('centerY','Mittelpunkt Y (mm)'):'')+f('topBelow','Oberkante unter Brettunterseite (mm)')+f('rimThickness','Randdicke in den Führungsnuten (mm)')+f('clearance','Spiel je Nutgrund (mm)')+'</div><p class="hint">Trage die bekannten Maße der Schale ein. Die Randdicke wird an der Stelle gemessen, die in der Nut läuft. Das Spiel ist der Abstand zwischen Schalenrand und Nutgrund auf jeder Seite.</p><button class="ghost" data-c-remove-accessory="'+a.id+'">Zubehör entfernen</button></section>';}
 async function cDownloadPdf(){const project=current,c=project.construction,revision=c.revision;if(!constructionCompute(c).ready||c.confirmedRevision!==revision)return;const pages=constructionPages(c);if(!pages.length)return;
  try{const model={ok:true,canonicalPages:pages};const blob=await drawingPdfBlob(model,{title:c.title||'Brettkonstruktion',status:'Stand '+revision});if(current!==project||project.construction.revision!==revision)throw Error('Stand wurde geändert. PDF bitte neu erzeugen.');const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=safeProjectFilename(c.title||'Brettkonstruktion')+'-Stand-'+revision+'-A4.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),300000);}catch(e){$('#cStatus').textContent='PDF konnte nicht erstellt werden: '+e.message;}}
 function cAfterRecord(){
