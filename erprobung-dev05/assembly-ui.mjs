@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
-import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=zuschnitt-baugruppen';
+import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=kantenbelag';
 import {render} from './core/renderer.mjs';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 
@@ -20,7 +20,7 @@ export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
  canvas.getContext('2d').putImageData(new ImageData(image.pixels,width,height),0,0);
 }
 
-export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,save}){
+export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save}){
  const draft=structuredClone(project.assembly??assemblyDefaults);
  for(const unit of draft.units)unit.id??=crypto.randomUUID();
  const name=el('input',{type:'text'});
@@ -227,6 +227,13 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    if(latest.cuts.length)appendCuts('Gemeinsame Anbauteile',latest.cuts);
    list.append(details);
    output.append(list);
+   if(latest.modules.some(module=>module.edgeBanding.length)){
+    const edges=el('details',{class:'card'},[el('summary',{text:'Kantenbelag je Korpus'})]);
+    latest.modules.forEach((module,i)=>{
+     if(module.edgeBanding.length)edges.append(el('h3',{text:(i+1)+'. '+module.title}),cabinetEdgeList(module.edgeBanding));
+    });
+    output.append(edges);
+   }
    status.textContent=draft.worktops?.length?'Die gemeinsame Platte ersetzt Einzelplatten nur im gewählten Bereich.':
     draft.worktop||draft.plinth?'Die gemeinsamen Anbauteile ersetzen die jeweiligen Einzelteile.':'';
    keep.disabled=busy;

@@ -69,7 +69,7 @@ export function cabinetAssembly(settings,confirmCabinet){
    first:i,last:i,name:'Arbeitsplatte · Korpus '+(i+1)});
   modules.push({title:unit.title,x,gap,width:input.width,base,top:base+input.height,front:input.depth-front,
    rear:-front,bearingRear:(input.backMode==='applied'?input.backThickness:0)-front,material:input.material,parts:result.parts,frontY:front,plinth:localPlinth,worktop:result.worktop,
-   cuts:[...cabinetCuts(result,input),...plinthCuts(localPlinth),...(result.worktop?[worktopCut(result.worktop)]:[])]});
+   edgeBanding:result.edgeBanding??[],cuts:[...cabinetCuts(result,input),...plinthCuts(localPlinth),...(result.worktop?[worktopCut(result.worktop)]:[])]});
  }
  const cuts=[];
  const deepest=Math.min(...modules.map(m=>m.rear));
