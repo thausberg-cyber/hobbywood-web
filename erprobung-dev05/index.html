@@ -4981,9 +4981,23 @@ function cAfterRecord(){
  const proposals=current.constructionProposals||[];
  if(proposals.length)$('#chatLog').insertAdjacentHTML('beforeend','<section class="notice"><h3>Vorschläge zur Auswahl</h3>'+proposals.map((p,i)=>'<p><strong>'+esc(p.label)+'</strong><br>'+esc(p.reason)+'</p><button class="secondary" data-c-choice="'+i+'">Diesen Vorschlag übernehmen</button>').join('')+'</section>');
 }
+function boardOpenPointsReply(text,c){
+ const key=questionKey(text).replace(/\bmirwelche\b/g,'mir welche');
+ const question=/^(?:bitte )?(?:(?:zeige|zeig|nenne|nenn|sage|sag) mir )?(?:welche (?:punkte|angaben|fragen) (?:sind (?:noch )?offen|sind (?:noch )?nicht geklärt|noch offen sind|noch nicht geklärt sind)|was (?:ist noch offen|fehlt noch|noch offen ist)|offene (?:punkte|angaben|fragen)(?: anzeigen)?)$/u;
+ if(!question.test(key))return null;
+ const {errors,questions}=constructionCompute(c);
+ const remaining=uniqueText([...errors,...questions.filter(q=>!(c.deferred||[]).includes(q.id)).map(q=>q.text)]);
+ return remaining.length?'Noch offen:\n'+remaining.map((item,i)=>(i+1)+'. '+item).join('\n'):'Aktuell sind keine offenen Punkte zu klären.';
+}
 async function cTalk({openAnswers=[],message=null,reopenQuestion=null}={}){
  if(busy||reconstructionBusy)return;const project=current,text=message===null?$('#chatInput').value.trim():String(message).trim(),pics=message===null?[...pendingTalkPhotos]:[];
  const answers=openAnswers.filter(a=>a.answer?.trim());if(!text&&!pics.length&&!answers.length)return;
+ const openReply=!answers.length&&!pics.length&&!reopenQuestion&&boardOpenPointsReply(text,project.construction);
+ if(openReply){
+  project.chat.push({role:'user',text},{role:'assistant',text:openReply});
+  if(message===null)$('#chatInput').value='';
+  autoGrowChatInput();renderRecord();switchTab('talkPane');await cPersist(project);return;
+ }
  const q=constructionCompute(project.construction).questions;
  if(answers.length&&!text&&answers.every(a=>isDeferralAnswer(a.answer))){const commands=answers.map(a=>q.find(item=>item.text===a.question)).filter(Boolean).map(a=>({action:'defer_question',id:a.id}));if(commands.length){await cCommit(commands,{project,source:'talk',text:'Später klären'});project.chat.push({role:'assistant',text:'Die Punkte sind vorgemerkt. Bekannte Maße bleiben erhalten; die betroffenen Arbeiten bleiben bis zur Klärung offen.'});renderRecord();await cPersist(project);return;}}
  if(reopenQuestion){const question=q.find(item=>item.text===reopenQuestion);if(question)await cCommit([{action:'reopen_question',id:question.id}],{project,source:'talk'});}
