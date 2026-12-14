@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=schrankzeile-zeichnung';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=statusbild-20261214';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=schrankzeile-gesamtmasse';
 import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=gesamtzeichnung';
 import {render} from './core/renderer.mjs';
@@ -22,7 +22,7 @@ export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
  canvas.getContext('2d').putImageData(new ImageData(image.pixels,width,height),0,0);
 }
 
-export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back}){
+export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back,savedImage}){
  const draft=structuredClone(project.assembly??assemblyDefaults);
  for(const unit of draft.units)unit.id??=crypto.randomUUID();
  const name=el('input',{type:'text'});
@@ -272,7 +272,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   attachmentBox);
  const workspace=assemblyWorkspace(root,{
   type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
-  drawingPages:cabinetAssemblyDrawingPages,download,editor
+  drawingPages:cabinetAssemblyDrawingPages,download,editor,savedImage
  });
  drawRows();preview();
 }

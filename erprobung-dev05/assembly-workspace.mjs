@@ -3,7 +3,7 @@ import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 
 export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,materialPane,
- drawingPages,download,editor=null}){
+ drawingPages,download,editor=null,savedImage=''}){
  const heading=el('h1'),view=el('figure',{class:'assemblyStatusImage',hidden:''});
  const caption=el('figcaption',{class:'hint',text:'Statusbild · Planungsentwurf'});
  const overview=el('div'),area=el('div',{class:'workshopArea assemblyWorkArea'},[overview]);
@@ -20,7 +20,7 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
  output.append(sheets,exportButton,drawingStatus);
  const exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});
  exit.onclick=back;
- let result=null,checked=null,downloading=false,selectedTab=null;
+ let result=null,checked=null,downloading=false,selectedTab=null,previewAvailable=false;
  function checkedPages(){
   const name=title();
   if(checked?.result!==result||checked.name!==name){
@@ -65,8 +65,25 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   refresh(next,canvas,angle){
    result=next;
    if(checked?.result!==next)checked=null;
-   view.hidden=!next;
-   view.replaceChildren(...(next?[statusOrbitButton(canvas,next,angle),caption]:[]));
+   view.hidden=false;
+   if(next){
+    previewAvailable=true;
+    caption.textContent='Statusbild · Planungsentwurf';
+    view.replaceChildren(statusOrbitButton(canvas,next,angle),caption);
+   }else if(previewAvailable){
+    caption.textContent='Letzter gültiger Entwurf · Eingaben prüfen';
+   }else if(savedImage){
+    view.replaceChildren(el('img',{
+     src:savedImage,alt:'Zuletzt gespeichertes Statusbild der Baugruppe',
+     style:'display:block;width:100%;height:auto'
+    }),caption);
+    caption.textContent='Zuletzt gespeicherter Projektstand · Eingaben prüfen';
+   }else{
+    caption.textContent=type==='Schrankzeile'
+     ?'Das Statusbild erscheint, sobald ein Korpus hinzugefügt und die Eingaben vollständig sind.'
+     :'Das Statusbild erscheint, sobald Rahmen hinzugefügt und die Eingaben vollständig sind.';
+    view.replaceChildren(caption);
+   }
    shell.refresh();
   },
   edit(open){

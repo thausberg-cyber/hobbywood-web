@@ -1,6 +1,6 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=schrankzeile-zeichnung';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=statusbild-20261214';
 import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiterregal-layoutpruefung';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=schrankzeile-gesamtmasse';
@@ -17,7 +17,7 @@ const button=(text,action,style='ghost small')=>{
 };
 const option=(value,text)=>el('option',{value,text});
 
-export function mountLadderAssembly(root,{project,sources,save,download,back}){
+export function mountLadderAssembly(root,{project,sources,save,download,back,savedImage}){
  const draft=structuredClone(project.assembly??{kind:'ladder',frames:[],shelves:[]});
  draft.braces??=[];
  for(const shelf of draft.shelves)shelf.id??=crypto.randomUUID();
@@ -304,7 +304,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,back}){
    el('p',{class:'hint',text:'Die Zeichnung gibt Achsmaße für die Planung an. Beschläge, Befestigung und Tragfähigkeit sind gesondert festzulegen.'})]),
   view);
  const workspace=assemblyWorkspace(root,{
-  type:'Leiterregal',title,summary,status,saveStatus,keep,back,projectPane,materialPane,drawingPages,download
+  type:'Leiterregal',title,summary,status,saveStatus,keep,back,projectPane,materialPane,drawingPages,download,savedImage
  });
  update();
 }
