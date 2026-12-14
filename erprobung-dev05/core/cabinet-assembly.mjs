@@ -102,5 +102,5 @@ export function cabinetAssembly(settings,confirmCabinet){
  const maxY=Math.max(0,...plates.map(plate=>plate.part.max[1]),...modules.flatMap(m=>
   m.parts.filter(p=>p.max&&p.id.startsWith('handle-')).map(p=>p.max[1]-m.frontY)));
  const readyCuts=[...modules.flatMap(module=>module.cuts.filter(cut=>cut.dimensions)),...cuts];
- return {parts,modules,cuts,groupedCuts:groupCuts(readyCuts),width,height,extentWidth:maxX-minX,extentDepth:maxY-minY};
+ return {parts,modules,cuts,groupedCuts:groupCuts(readyCuts),width,height,minX,maxY,extentWidth:maxX-minX,extentDepth:maxY-minY};
 }

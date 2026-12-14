@@ -1,0 +1,79 @@
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=schrankzeile-zeichnung';
+import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
+import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
+
+export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,materialPane,
+ drawingPages,download,editor=null}){
+ const heading=el('h1'),view=el('figure',{class:'assemblyStatusImage',hidden:''});
+ const caption=el('figcaption',{class:'hint',text:'Statusbild · Planungsentwurf'});
+ const overview=el('div'),area=el('div',{class:'workshopArea assemblyWorkArea'},[overview]);
+ if(editor)area.append(editor);
+ const sidebar=el('aside',{class:'side'},[
+  el('div',{class:'eyebrow',text:'Mein Projekt'}),heading,view,summary,
+  el('div',{class:'card'},[el('strong',{text:'Projektstatus'}),status,keep,saveStatus])
+ ]);
+ root.replaceChildren(el('div',{class:'workspace assemblyWorkspace'},[sidebar,area]));
+
+ const output=el('div',{class:'card'});
+ const sheets=el('div'),drawingStatus=el('p',{class:'hint',role:'status'});
+ const exportButton=el('button',{class:'secondary',type:'button',text:'Werkzeichnung als PDF laden'});
+ output.append(sheets,exportButton,drawingStatus);
+ const exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});
+ exit.onclick=back;
+ let result=null,checked=null,downloading=false,selectedTab=null;
+ function checkedPages(){
+  const name=title();
+  if(checked?.result!==result||checked.name!==name){
+   checked={result,name,pages:prepareDrawingPages(document,drawingPages(result,name))};
+  }
+  return checked.pages;
+ }
+ function renderDrawing(){
+  sheets.replaceChildren();
+  drawingStatus.textContent=downloading?'PDF wird erstellt …':'';
+  try{
+   for(const [index,page] of checkedPages().entries()){
+    sheets.append(el('div',{class:'wdSheet'},[el('img',{
+     class:'wdDrawingImage',src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(page),
+     alt:'Werkzeichnung · Blatt '+(index+1),loading:'lazy',width:'1123',height:'794'
+    })]));
+   }
+   exportButton.disabled=downloading;
+  }catch(error){drawingStatus.textContent=error.message;exportButton.disabled=true;}
+ }
+ exportButton.onclick=async()=>{
+  if(!result||downloading)return;
+  downloading=true;exportButton.disabled=true;
+  try{
+   drawingStatus.textContent='PDF wird erstellt …';
+   await download(checkedPages(),title());
+   drawingStatus.textContent='';
+  }catch(error){drawingStatus.textContent=error.message;}
+  finally{downloading=false;exportButton.disabled=!result;}
+ };
+ const shell=workshopShell(overview,{
+  version:'0.10.0-dev05 · '+type,projectPane,materialPane,output,exit,initial:'project',
+  available:()=>({project:true,drawing:!!result,material:!!result}),
+  onSelect:key=>{
+   if(key!==selectedTab)area.scrollTop=0;
+   selectedTab=key;
+   if(key==='drawing')renderDrawing();
+  }
+ });
+ return {
+  updateTitle(){heading.textContent=title();},
+  refresh(next,canvas,angle){
+   result=next;
+   if(checked?.result!==next)checked=null;
+   view.hidden=!next;
+   view.replaceChildren(...(next?[statusOrbitButton(canvas,next,angle),caption]:[]));
+   shell.refresh();
+  },
+  edit(open){
+   overview.hidden=open;
+   editor.hidden=!open;
+   keep.hidden=open;
+   area.scrollTop=0;
+  }
+ };
+}

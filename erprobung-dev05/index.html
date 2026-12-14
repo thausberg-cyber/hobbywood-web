@@ -81,6 +81,16 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 .statusOrbitCanvas:active{cursor:grabbing}
 .statusOrbitCanvas:focus-visible,.statusOrbitTrigger:focus-visible{outline:2px solid #365443;outline-offset:3px}
 @media(min-width:760px){.workspace .workshopArea{flex:1 1 0;min-width:0}}
+.assemblyWorkspace [hidden]{display:none!important}
+.assemblyStatusImage{margin:0 0 12px}
+.assemblyStatusImage canvas{display:block;width:100%;height:auto}
+.assemblyWorkspace .side h1{overflow-wrap:anywhere}
+.assemblyWorkspace .side .notice:empty,.assemblyWorkspace .side .hint:empty,.assemblyWorkspace .side .kc-summary:empty{display:none}
+@media(min-width:760px){
+ .assemblyWorkspace .assemblyWorkArea{max-height:calc(100dvh - 190px);overflow-y:auto;overscroll-behavior-y:contain}
+ .assemblyWorkspace .workshop-shell .kc-tabs{top:0}
+ .assemblyWorkspace .workshop-shell .kc-project-grid{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+}
 </style>
 </head>
 <body>
@@ -5754,8 +5764,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen'):Promise.all([
-   import('./assembly-ui.mjs?v=baugruppen'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=schrankzeile-zeichnung'):Promise.all([
+   import('./assembly-ui.mjs?v=schrankzeile-zeichnung'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -5769,19 +5779,21 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
    statusImage:{revision,dataUrl:thumbnail,view:'assembly-front'}};
   await dbPutProject(next);Object.assign(project,next);await updateSaved();
  };
+ const download=async(pages,title)=>{
+  const pdf=await drawingPagesPdfBlob(pages);
+  const url=URL.createObjectURL(pdf),a=document.createElement('a');
+  const label=kind==='ladder'?'Leiterregal':'Schrankzeile';
+  a.href=url;a.download=safeProjectFilename(title).replace(/\.ltnb$/,'')+'-'+label+'-A4.pdf';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
  if(kind==='ladder'){
   const sources=projects.filter(isFrameProject).map(p=>({
    id:p.id,title:p.customTitle||p.title||'Rahmen',input:frameParams(p)
   }));
-  editor.mountLadderAssembly(root,{project,sources,save,back:goStart,download:async(pages,title)=>{
-   const pdf=await drawingPagesPdfBlob(pages);
-   const url=URL.createObjectURL(pdf),a=document.createElement('a');
-   a.href=url;a.download=safeProjectFilename(title).replace(/\.ltnb$/,'')+'-Leiterregal-A4.pdf';
-   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  }});
+  editor.mountLadderAssembly(root,{project,sources,save,download,back:goStart});
  }else{
   const [{mountAssembly},{confirmCabinet,mountCabinet,cabinetEdgeList}]=editor;
-  mountAssembly(root,{project,sources:projects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,back:goStart});
+  mountAssembly(root,{project,sources:projects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back:goStart});
  }
  choice.hidden=true;
  show('assemblyScreen');

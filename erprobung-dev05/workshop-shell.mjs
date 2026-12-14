@@ -39,6 +39,6 @@ export function workshopShell(root,{version,summary,status,talkBox,projectPane,o
   talkBox.append(transcript,proposalBox,composer||el('div',{class:'kc-compose'},[question,send]));
   talkPane.append(talkBox);
  }
- root.replaceChildren(style,el('div',{class:'eyebrow',text:version}),summary,nav,status,...Object.values(panes).filter(Boolean),exit);
+ root.replaceChildren(style,el('div',{class:'eyebrow',text:version}),...[summary,nav,status,...Object.values(panes),exit].filter(Boolean));
  return {select,refresh:()=>select(selected),get selected(){return selected;}};
 }

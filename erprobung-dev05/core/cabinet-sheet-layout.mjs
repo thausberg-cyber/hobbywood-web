@@ -1,6 +1,6 @@
 const scales=[10,20,50,100];
 
-export function cabinetSheetLayout(width,height,depth){
+export function cabinetSheetLayout(width,height,depth,denominators=scales){
  const front=29,top=35;
  const fit=Math.max(width/121,height/96,(width+depth)/174,(height+depth)/127);
  if(fit>10){
@@ -12,7 +12,7 @@ export function cabinetSheetLayout(width,height,depth){
     notes:Math.max(138,side),row:true};
   }
  }
- const denominator=scales.find(n=>n>=fit)??Math.ceil(fit);
+ const denominator=denominators.find(n=>n>=fit)??Math.ceil(fit);
  const scale=1/denominator,bottom=top+height*scale;
  const side=front+width*scale+34,planTop=bottom+14;
  return {denominator,scale,front,top,bottom,side,planX:front,planTop,planBottom:planTop+depth*scale,
