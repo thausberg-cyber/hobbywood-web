@@ -118,9 +118,9 @@ body:has(#develop.active) #speechFloatBtn{display:none}
       <button class="choice" type="button" id="chooseCabinetAssembly"><strong>Schrankzeile</strong><p>Korpusse nebeneinander anordnen.</p></button>
       <button class="choice" type="button" id="chooseLadderAssembly"><strong>Leiterregal</strong><p>Rahmen aufstellen und mit Fachböden verbinden.</p></button>
     </div>
+    <button class="ghost" type="button" id="assemblyBack">Zurück zum Start</button>
   </div>
   <div id="assemblyEditor"></div>
-  <button class="ghost" type="button" id="assemblyBack">Zurück zum Start</button>
 </section>
 
 <section id="corpusConstructionStart" class="screen">
@@ -5754,8 +5754,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=status-orbit'):Promise.all([
-   import('./assembly-ui.mjs?v=plattenkern'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen'):Promise.all([
+   import('./assembly-ui.mjs?v=baugruppen'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -5773,7 +5773,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   const sources=projects.filter(isFrameProject).map(p=>({
    id:p.id,title:p.customTitle||p.title||'Rahmen',input:frameParams(p)
   }));
-  editor.mountLadderAssembly(root,{project,sources,save,download:async(pages,title)=>{
+  editor.mountLadderAssembly(root,{project,sources,save,back:goStart,download:async(pages,title)=>{
    const pdf=await drawingPagesPdfBlob(pages);
    const url=URL.createObjectURL(pdf),a=document.createElement('a');
    a.href=url;a.download=safeProjectFilename(title).replace(/\.ltnb$/,'')+'-Leiterregal-A4.pdf';
@@ -5781,7 +5781,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   }});
  }else{
   const [{mountAssembly},{confirmCabinet,mountCabinet,cabinetEdgeList}]=editor;
-  mountAssembly(root,{project,sources:projects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save});
+  mountAssembly(root,{project,sources:projects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,back:goStart});
  }
  choice.hidden=true;
  show('assemblyScreen');

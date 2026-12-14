@@ -1,8 +1,8 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
-import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=baugruppen';
 import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiterregal-layoutpruefung';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
-import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=status-orbit';
+import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=baugruppen';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 import {groupCuts} from './core/cut-list.mjs';
 import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=layout-standard';
@@ -17,7 +17,7 @@ const button=(text,action,style='ghost small')=>{
 };
 const option=(value,text)=>el('option',{value,text});
 
-export function mountLadderAssembly(root,{project,sources,save,download}){
+export function mountLadderAssembly(root,{project,sources,save,download,back}){
  const draft=structuredClone(project.assembly??{kind:'ladder',frames:[],shelves:[]});
  draft.braces??=[];
  for(const shelf of draft.shelves)shelf.id??=crypto.randomUUID();
@@ -44,8 +44,9 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
   ...frameSettings.map(({label,input})=>field(label,input)),applyClearance,
   el('p',{class:'hint',text:'Für einen bündigen oberen Fachboden den Rücksprung in Fachbodendicke einstellen.'})
  ]);
- const frameRows=el('div'),shelfRows=el('div'),output=el('div');
- const status=el('p',{class:'hint',role:'status'}),saveStatus=el('p',{class:'hint',role:'status'});
+ const frameRows=el('div'),shelfRows=el('div'),view=el('div');
+ const projectPane=el('div'),materialPane=el('div'),summary=el('p',{class:'kc-summary'});
+ const status=el('div',{class:'notice',role:'status'}),saveStatus=el('p',{class:'hint',role:'status'});
  let frames=[],latest=null,busy=false;
  const update=()=>{drawFrames();refreshFrames();};
  const add=button('Rahmen hinzufügen',()=>{
@@ -80,9 +81,13 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
   finally{busy=false;keep.disabled=!latest;}
  },'primary');
 
- const drawing=el('details',{class:'card'},[el('summary',{text:'Werkzeichnung'})]);
+ const drawing=el('div',{class:'card'});
  const drawingOutput=el('div'),drawingStatus=el('p',{class:'hint',role:'status'});
  const title=()=>name.value.trim()||'Neues Leiterregal';
+ function updateSummary(){
+  summary.textContent=title()+(latest?' · '+size(latest.dimensions)+' (B × H × T)':'');
+ }
+ name.oninput=updateSummary;
  let downloading=false,checkedDrawing=null;
  function checkedPages(){
   const name=title();
@@ -106,12 +111,9 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
   finally{downloading=false;downloadDrawing.disabled=!latest;}
  },'secondary');
  drawing.append(downloadDrawing,drawingStatus,drawingOutput);
- drawing.ontoggle=renderDrawing;
- name.addEventListener('change',renderDrawing);
  function renderDrawing(){
   drawingOutput.replaceChildren();
   downloadDrawing.disabled=downloading||!latest;
-  if(!drawing.open)return;
   if(!latest){
    drawingOutput.append(el('p',{class:'hint',text:'Füge eine Leiter hinzu und prüfe die Eingaben.'}));
    return;
@@ -126,10 +128,10 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    return;
   }
   for(const [index,page] of pages.entries()){
-   const image=el('img',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(page),
-    alt:'Werkzeichnung · Blatt '+(index+1),loading:'lazy',width:'1123',height:'794'});
-   image.style.cssText='display:block;width:100%;height:auto;margin-top:12px;border:1px solid #d6d6d0;';
-   drawingOutput.append(image);
+   drawingOutput.append(el('div',{class:'wdSheet'},[el('img',{
+    class:'wdDrawingImage',src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(page),
+    alt:'Werkzeichnung · Blatt '+(index+1),loading:'lazy',width:'1123',height:'794'
+   })]));
   }
  }
 
@@ -282,8 +284,9 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
  function refreshFrames(){
   try{frames=ladderFrames(draft.frames);}
   catch(error){
-   frames=[];latest=null;keep.disabled=true;addShelf.disabled=true;output.replaceChildren();
-   status.textContent=error.message;renderDrawing();
+   frames=[];latest=null;keep.disabled=true;addShelf.disabled=true;
+   view.replaceChildren();materialPane.replaceChildren();saveStatus.textContent='';
+   status.textContent=error.message;updateSummary();shell.refresh();
    return;
   }
   clearanceControls.hidden=!frames.length;
@@ -297,13 +300,13 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
   preview();
  }
  function preview(){
-  latest=null;keep.disabled=true;output.replaceChildren();status.textContent='';saveStatus.textContent='';
+  latest=null;keep.disabled=true;view.replaceChildren();materialPane.replaceChildren();status.textContent='';saveStatus.textContent='';
   try{
    const result=ladderAssembly(frames,draft.shelves,draft.braces);
    const canvas=el('canvas',{'aria-label':'Räumliche Gesamtansicht des Leiterregals'});
    canvas.style.cssText='max-width:100%;height:auto;';
    paintAssembly(canvas,result,800,400,'axonometric');
-   output.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
+   view.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
     el('p',{text:'Gesamtmaß · '+size(result.dimensions)+' (B × H × T)'}),statusOrbitButton(canvas,result,'axonometric')]));
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
    const cuts=[...frames.flatMap(frame=>frame.cuts),...result.cuts,...result.bracing.cuts];
@@ -325,15 +328,16 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    if(result.bracing.cuts.length)appendCuts('Riegel der Zugkreuze',result.bracing.cuts);
    list.append(details);
    for(const brace of result.bracing.details){
-    output.append(el('div',{class:'card'},[el('h3',{text:brace.name+' · Leiter '+brace.left+'–'+brace.right}),
+    view.append(el('div',{class:'card'},[el('h3',{text:brace.name+' · Leiter '+brace.left+'–'+brace.right}),
      el('p',{text:brace.diagonals.map(d=>d.from+'–'+d.to+' · '+de(d.length)+' mm').join(' / ')+' · Achsabstand der Anschlusspunkte'})]));
    }
-   output.append(list);
+   materialPane.append(list);
    latest=result;keep.disabled=busy;
   }catch(error){status.textContent=error.message;}
-  renderDrawing();
+  updateSummary();
+  shell.refresh();
  }
- root.replaceChildren(el('h1',{text:'Leiterregal zusammenstellen'}),field('Name der Baugruppe',name),
+ projectPane.append(field('Name der Baugruppe',name),
   el('div',{class:'card'},[el('h2',{text:'Rahmen'}),field('Rahmen aus „Meine Projekte“',source),add,
    el('p',{class:'hint',text:eligible.length?'Die Rahmen stehen mit ihrer Vorderkante bündig. Gemessen wird der lichte Abstand zwischen ihnen.':
     'Speichere zuerst einen vollständig bemaßten offenen Rahmen unter „Meine Projekte“.'}),clearanceControls,frameRows]),
@@ -341,6 +345,12 @@ export function mountLadderAssembly(root,{project,sources,save,download}){
    el('p',{class:'hint',text:'Fachböden springen vorne und hinten je 10 mm zurück. An den Endauflagen reicht der Boden bis zur halben Sprossendicke abzüglich 2 mm. Die App berechnet die Ausklinkungen an den Pfosten.'}),shelfRows]),
   el('div',{class:'card'},[el('h2',{text:'Rückseitiges Zugkreuz'}),addBrace,braceRows,
    el('p',{class:'hint',text:'Die Zeichnung gibt Achsmaße für die Planung an. Beschläge, Befestigung und Tragfähigkeit sind gesondert festzulegen.'})]),
-  status,keep,saveStatus,drawing,output);
+  keep,saveStatus,view);
+ const shell=workshopShell(root,{
+  version:'0.10.0-dev05 · Leiterregal',summary,status,projectPane,output:drawing,materialPane,
+  exit:button('Zurück zur App',back,'ghost'),initial:'project',
+  available:()=>({project:true,drawing:!!latest,material:!!latest}),
+  onSelect:key=>{if(key==='drawing')renderDrawing();}
+ });
  update();
 }

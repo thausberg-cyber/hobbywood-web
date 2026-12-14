@@ -26,17 +26,19 @@ export function workshopShell(root,{version,summary,status,talkBox,projectPane,o
  .workshop-shell .kc-project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
  @media(max-width:700px){.workshop-shell .kc-tabs{top:60px}}
  `;
- const talkPane=el('div',{class:'kc-talk'}),nav=el('div',{class:'kc-tabs',role:'tablist'}),tabButtons={};
- const panes={talk:talkPane,project:projectPane,drawing:output,material:materialPane,...(purchasePane?{purchase:purchasePane}:{}),...(guidePane?{guide:guidePane}:{})};
+ const talkPane=talkBox?el('div',{class:'kc-talk'}):null,nav=el('div',{class:'kc-tabs',role:'tablist'}),tabButtons={};
+ const panes={talk:talkPane,project:projectPane,drawing:output,material:materialPane,purchase:purchasePane,guide:guidePane};
  let selected=initial;
- function select(key){const flags=available();const state=workshopTabState(Object.fromEntries(Object.keys(panes).map(k=>[k,flags[k]===true])),key);selected=state.selected;
+ function select(key){const flags=available();const state=workshopTabState(Object.fromEntries(Object.keys(panes).map(k=>[k,!!panes[k]&&flags[k]===true])),key);selected=state.selected;
  for(const [k,button] of Object.entries(tabButtons)){button.disabled=!state.enabled.includes(k);button.setAttribute('aria-selected',String(k===selected));}
- for(const [k,p] of Object.entries(panes))p.hidden=k!==selected;
+ for(const [k,p] of Object.entries(panes))if(p)p.hidden=k!==selected;
  onSelect(selected);return selected;}
  for(const [key,label] of WORKSHOP_TABS){const button=el('button',{class:'ghost',type:'button',role:'tab',text:label});tabButtons[key]=button;button.onclick=()=>select(key);nav.append(button);}
- transcript.className='kc-transcript';proposalBox.className='kc-proposal';question.setAttribute('aria-label','Nachricht an den Werkstatt-Talk');
- talkBox.append(transcript,proposalBox,composer||el('div',{class:'kc-compose'},[question,send]));
- talkPane.append(talkBox);
- root.replaceChildren(style,el('div',{class:'eyebrow',text:version}),summary,nav,status,talkPane,projectPane,output,materialPane,...[purchasePane,guidePane].filter(Boolean),exit);
+ if(talkPane){
+  transcript.className='kc-transcript';proposalBox.className='kc-proposal';question.setAttribute('aria-label','Nachricht an den Werkstatt-Talk');
+  talkBox.append(transcript,proposalBox,composer||el('div',{class:'kc-compose'},[question,send]));
+  talkPane.append(talkBox);
+ }
+ root.replaceChildren(style,el('div',{class:'eyebrow',text:version}),summary,nav,status,...Object.values(panes).filter(Boolean),exit);
  return {select,refresh:()=>select(selected),get selected(){return selected;}};
 }

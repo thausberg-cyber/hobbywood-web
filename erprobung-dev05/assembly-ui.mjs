@@ -1,4 +1,4 @@
-import {workshopElement as el} from './workshop-shell.mjs?v=full-talk';
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=baugruppen';
 import {cabinetAssembly,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=plattenkern';
 import {render} from './core/renderer.mjs';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
@@ -21,17 +21,20 @@ export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
  canvas.getContext('2d').putImageData(new ImageData(image.pixels,width,height),0,0);
 }
 
-export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save}){
+export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save,back}){
  const draft=structuredClone(project.assembly??assemblyDefaults);
  for(const unit of draft.units)unit.id??=crypto.randomUUID();
  const name=el('input',{type:'text'});
- name.value=project.title||'Neue Baugruppe';
+ const title=()=>name.value.trim()||'Neue Baugruppe';
+ name.value=project.title||'';
  const source=el('select',{'aria-label':'Gespeicherter Korpus'});
  for(const p of sources)source.append(el('option',{value:p.id,text:(p.customTitle||p.title)+' · '+size([p.classicalCabinet.input.width,p.classicalCabinet.input.height,p.classicalCabinet.input.depth])}));
  const add=el('button',{class:'secondary',type:'button',text:'Korpus hinzufügen'});
- const rows=el('div'),attachmentBox=el('div',{class:'card'}),output=el('div');
+ const rows=el('div'),attachmentBox=el('div',{class:'card'},[el('h2',{text:'Gemeinsame Anbauteile'})]);
+ const projectPane=el('div'),view=el('div'),materialPane=el('div');
+ const summary=el('p',{class:'kc-summary'});
  const overview=el('div'),editor=el('div',{hidden:''});
- const status=el('p',{class:'hint',role:'status'}),keep=el('button',{class:'primary',type:'button',text:'Baugruppe speichern'});
+ const status=el('div',{class:'notice',role:'status'}),keep=el('button',{class:'primary',type:'button',text:'Baugruppe speichern'});
  const field=(label,control)=>el('label',{class:'field',text:label},[control]);
  const number=(value,label,onInput)=>{
   const input=el('input',{type:'number',step:'any',min:'0','aria-label':label});
@@ -209,58 +212,70 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  }
  attachmentBox.append(field('Arbeitsplatten',worktopMode),full,sections);
 
+ function updateSummary(){
+  summary.textContent=title()+(latest?' · '+size([latest.extentWidth,latest.height,latest.extentDepth])+' (B × H × T)':'');
+ }
+ name.oninput=updateSummary;
  function preview(){
-  latest=null;output.replaceChildren();keep.disabled=true;
+  latest=null;view.replaceChildren();materialPane.replaceChildren();keep.disabled=true;
   try{
-   latest=cabinetAssembly(draft,confirmCabinet);
+   const result=cabinetAssembly(draft,confirmCabinet);
    const canvas=el('canvas',{'aria-label':'Räumliche Gesamtansicht'});
    canvas.style.cssText='max-width:100%;height:auto;';
-   paintAssembly(canvas,latest,800,400);
-   const bounds=size([latest.extentWidth,latest.height,latest.extentDepth]);
-   output.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
-    el('p',{text:'Gesamtmaß · '+bounds+' (B × H × T)'}),statusOrbitButton(canvas,latest,'cabinetFront')]));
+   paintAssembly(canvas,result,800,400);
+   const bounds=size([result.extentWidth,result.height,result.extentDepth]);
+   view.append(el('div',{class:'card'},[el('h2',{text:'Gesamtansicht'}),
+    el('p',{text:'Gesamtmaß · '+bounds+' (B × H × T)'}),statusOrbitButton(canvas,result,'cabinetFront')]));
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste · Plattenkernmaße'})]);
-   list.append(groupedCutList(latest.groupedCuts));
-   const pending=latest.modules.flatMap(module=>module.cuts.filter(cut=>!cut.dimensions).map(cut=>
+   list.append(groupedCutList(result.groupedCuts));
+   const pending=result.modules.flatMap(module=>module.cuts.filter(cut=>!cut.dimensions).map(cut=>
     el('li',{text:module.title+' · '+cut.name+' · '+dimensionText(cut)})));
    if(pending.length)list.append(el('h3',{text:'Zuschnittmaße noch offen'}),el('ul',{},pending));
    const details=el('details',{},[el('summary',{text:'Zuordnung je Korpus und Anbauteil'})]);
    const appendCuts=(title,cuts)=>details.append(el('h3',{text:title}),
     el('ul',{},cuts.map(cut=>el('li',{text:(cut.quantity??1)+' × '+cut.name+' · '+dimensionText(cut)}))));
-   latest.modules.forEach((module,i)=>appendCuts((i+1)+'. '+module.title,module.cuts));
-   if(latest.cuts.length)appendCuts('Gemeinsame Anbauteile',latest.cuts);
+   result.modules.forEach((module,i)=>appendCuts((i+1)+'. '+module.title,module.cuts));
+   if(result.cuts.length)appendCuts('Gemeinsame Anbauteile',result.cuts);
    list.append(details);
-   output.append(list);
-   if(latest.modules.some(module=>module.edgeBanding.length)){
+   materialPane.append(list);
+   if(result.modules.some(module=>module.edgeBanding.length)){
     const edges=el('details',{class:'card'},[el('summary',{text:'Kantenbelag je Korpus'})]);
-    latest.modules.forEach((module,i)=>{
+    result.modules.forEach((module,i)=>{
      if(module.edgeBanding.length)edges.append(el('h3',{text:(i+1)+'. '+module.title}),cabinetEdgeList(module.edgeBanding));
     });
-    output.append(edges);
+    materialPane.append(edges);
    }
    status.textContent=draft.worktops?.length?'Die gemeinsame Platte ersetzt Einzelplatten nur im gewählten Bereich.':
     draft.worktop||draft.plinth?'Die gemeinsamen Anbauteile ersetzen die jeweiligen Einzelteile.':'';
-   keep.disabled=busy;
+   latest=result;keep.disabled=busy;
   }catch(error){status.textContent=error.message;}
+  updateSummary();
+  shell.refresh();
  }
  keep.onclick=async()=>{
   if(!latest||busy)return;
-  const title=name.value.trim()||'Neue Baugruppe',snapshot=structuredClone(draft),result=latest;
+  const savedTitle=title(),snapshot=structuredClone(draft),result=latest;
   busy=true;keep.disabled=true;
   try{
    const thumb=document.createElement('canvas');
    paintAssembly(thumb,result,360,260);
-   await save({title,assembly:snapshot,thumbnail:thumb.toDataURL('image/png'),
+   await save({title:savedTitle,assembly:snapshot,thumbnail:thumb.toDataURL('image/png'),
     summary:result.modules.length+' Korpusse · '+size([result.extentWidth,result.height,result.extentDepth])+' (B × H × T)'});
    status.textContent='Baugruppe gespeichert.';
   }catch(error){status.textContent='Speichern: '+error.message;}
   finally{busy=false;keep.disabled=!latest;}
  };
- overview.replaceChildren(el('h1',{text:'Baugruppen zusammenstellen'}),field('Name der Baugruppe',name),
-  el('div',{class:'card'},[field('Korpus aus „Meine Projekte“',source),add,
+ projectPane.append(field('Name der Baugruppe',name),
+  el('div',{class:'card'},[el('h2',{text:'Korpusse'}),field('Korpus aus „Meine Projekte“',source),add,
    ...(!sources.length?[el('p',{class:'hint',text:'Speichere zuerst einen klassischen Korpus unter „Meine Projekte“. Daten bereits gespeicherter Korpusse werden als Projektstand übernommen.'})]:
     [el('p',{class:'hint',text:'Korpusse werden an der fertigen Vorderkante ausgerichtet. Mit „Korpus duplizieren“ setzt du eine Kopie direkt rechts neben das gewählte Element.'})]),rows]),
-  attachmentBox,status,keep,output);
+  attachmentBox,keep,view);
+ const exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});
+ exit.onclick=back;
  root.replaceChildren(overview,editor);
+ const shell=workshopShell(overview,{
+  version:'0.10.0-dev05 · Schrankzeile',summary,status,projectPane,materialPane,exit,initial:'project',
+  available:()=>({project:true,material:!!latest})
+ });
  drawRows();preview();
 }
