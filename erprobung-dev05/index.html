@@ -83,7 +83,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 </style>
 </head>
 <body>
-<section id="secureGate" aria-label="Entwickler-Anmeldung"><div class="cardGate"><div class="eyebrow">Persönlicher Entwicklerbereich · 0.10.0-dev05</div><h1>look,<br>talk ’n<br>build</h1><p>Bitte deinen persönlichen Entwickler-Code eingeben. Er bleibt nur während dieser Sitzung im Arbeitsspeicher.</p><form id="secureLogin" autocomplete="off"><label for="secureCode">Entwickler-Zugangscode</label><input id="secureCode" type="password" minlength="24" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Code eingeben oder einfügen"><button type="submit" class="primary" id="secureSubmit">Anmelden</button></form><p id="secureStatus" class="gateStatus" role="status" aria-live="polite"></p></div></section>
+<section id="secureGate" aria-label="Anmeldung"><div class="cardGate"><div class="eyebrow">Erprobung · 0.10.0-dev05</div><h1>look,<br>talk ’n<br>build</h1><form id="secureLogin" autocomplete="off"><label for="secureCode">Passwort oder Entwicklercode</label><input id="secureCode" type="password" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" class="primary" id="secureSubmit">Anmelden</button></form><p id="secureStatus" class="gateStatus" role="status" aria-live="polite"></p></div></section>
 
 <header><div class="headerRow"><div><div class="brand">look, talk ’n build</div><div class="claim">Sehen. Fachsimpeln. Bauen.</div><div class="claim by">Konzeption und Umsetzung:<br><strong>Thomas Hausberg, Meister im Tischlerhandwerk</strong></div></div><nav class="topNav" aria-label="Hauptnavigation"><button id="navStart" class="navBtn on" type="button">Start</button><button id="navProjects" class="navBtn" type="button">Meine Projekte</button><button id="navProfile" class="navBtn" type="button">Meine Werkstatt</button><button id="navTalk" class="navBtn" type="button" disabled>Werkstatt-Talk</button></nav></div></header>
 <main>
@@ -274,9 +274,17 @@ document.getElementById('secureLogin').addEventListener('submit',async e=>{
   secureStatus.textContent='Prüfung läuft. Ein kostenloser Server kann bis zu einer Minute zum Starten benötigen.';
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),95000);
   try{
-    const r=await fetch(API+'/__auth_probe',{method:'POST',headers:{Authorization:'Bearer '+proposed,'Content-Type':'application/json'},body:'{}',cache:'no-store',signal:controller.signal});
-    if(r.status===200){secureCode=proposed;secureGate.classList.add('hidden');secureStatus.textContent='';}
-    else if(r.status===401){secureStatus.classList.add('gateError');secureStatus.textContent='Code nicht erkannt. Bitte erneut eingeben.';}
+    const trial=/^Tester0[1-3] : /u.test(proposed);
+    const headers={'Content-Type':'application/json'};
+    if(!trial)headers.Authorization='Bearer '+proposed;
+    const r=await fetch(API+(trial?'/__tester_login':'/__auth_probe'),{method:'POST',headers,body:trial?JSON.stringify({password:proposed}):'{}',cache:'no-store',signal:controller.signal});
+    if(r.status===200){
+      const code=trial?(await r.json()).token:proposed;
+      if(trial&&!/^[A-Za-z0-9_-]{43}$/.test(code??''))throw Error('Ungültige Testsession');
+      secureCode=code;secureGate.classList.add('hidden');secureStatus.textContent='';
+    }
+    else if(r.status===401){secureStatus.classList.add('gateError');secureStatus.textContent='Passwort oder Code nicht erkannt. Bitte erneut eingeben.';}
+    else if(r.status===429){secureStatus.classList.add('gateError');secureStatus.textContent='Zu viele Anmeldeversuche. Bitte warte kurz und versuche es erneut.';}
     else{secureStatus.classList.add('gateError');secureStatus.textContent='Serverantwort: HTTP '+r.status+'. Bitte später erneut versuchen.';}
   }catch{secureStatus.classList.add('gateError');secureStatus.textContent='Server nicht erreichbar. Bitte später erneut versuchen.';}
   finally{clearTimeout(timer);btn.disabled=false;}
