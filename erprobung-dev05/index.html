@@ -5765,7 +5765,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  }
  const [editor,projects]=await Promise.all([
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=statusbild-20261214'):Promise.all([
-   import('./assembly-ui.mjs?v=haengeschrank-position'),cabinetModule()
+   import('./assembly-ui.mjs?v=entwurf-speichern'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -5776,7 +5776,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   const revision=(project.assemblyRevision??0)+1;
   const next={...project,title,customTitle:title,mode:'Baugruppe',assembly,assemblySummary:summary,
    assemblyRevision:revision,updatedAt:new Date().toISOString(),
-   statusImage:{revision,dataUrl:thumbnail,view:'assembly-front'}};
+   statusImage:thumbnail?{revision,dataUrl:thumbnail,view:'assembly-front'}:
+    project.statusImage?{...project.statusImage,revision}:null};
   await dbPutProject(next);Object.assign(project,next);await updateSaved();
  };
  const download=async(pages,title)=>{

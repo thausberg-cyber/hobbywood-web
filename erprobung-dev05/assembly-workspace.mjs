@@ -9,8 +9,9 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
  const overview=el('div'),area=el('div',{class:'workshopArea assemblyWorkArea'},[overview]);
  if(editor)area.append(editor);
  const sidebar=el('aside',{class:'side'},[
-  el('div',{class:'eyebrow',text:'Mein Projekt'}),heading,view,summary,
-  el('div',{class:'card'},[el('strong',{text:'Projektstatus'}),status,keep,saveStatus])
+  el('div',{class:'eyebrow',text:'Mein Projekt'}),heading,
+  el('div',{class:'card'},[el('strong',{text:'Projektstatus'}),status,keep,saveStatus]),
+  view,summary
  ]);
  root.replaceChildren(el('div',{class:'workspace assemblyWorkspace'},[sidebar,area]));
 
