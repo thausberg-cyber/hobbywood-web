@@ -44,6 +44,7 @@ function openCabinetSheet(input,result,title,plinth){
  ${text(notes,148,'Korpus B × H × T: '+[width,height,depth].map(de).join(' × ')+' mm')}
  ${plinth?text(notes,156,(worktop?'Gesamthöhe mit Sockel und Arbeitsplatte ':'Gesamthöhe mit Sockel ')+de(totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):''}
  ${drawer?text(notes,164,'Schubkasten: '+[drawer.width,drawer.depth,drawer.height].map(de).join(' × ')+' mm (B × T × H)'):''}
+ ${doors.length===2?text(notes,172,'T1 unten · Türblatthöhe '+de(doors[0].height)+' mm')+text(notes,180,'T2 oben · Türblatthöhe '+de(doors[1].height)+' mm · Fuge '+de(doors[1].outer[2]-doors[0].outer[3])+' mm'):''}
  ${text(12,196,'Planungsentwurf · Maßstab 1:'+denominator+' · Maße in mm')}
  <line class="hidden-edge" x1="165" y1="196" x2="175" y2="196"/>${text(178,197,'Verdeckte Kanten und Umrisse')}
  </svg>`;

@@ -143,9 +143,15 @@ export function cabinetDoors(input,result,drawerZone=null){
  const outerBottom=settings.layout==='inset'?bottom+settings.gap:frontGap;
  const outerTop=drawerZone?top-(settings.layout==='inset'?settings.gap/2:drawerZone.gap):
   settings.layout==='inset'?top-settings.gap:input.height-frontGap;
+ const lowerHeight=count===2?settings.lowerDoorHeight:null;
+ if(lowerHeight!=null&&(!Number.isFinite(lowerHeight)||lowerHeight<=0||
+  lowerHeight>=outerTop-outerBottom-frontGap))
+  throw Error('Höhe der unteren Tür: Ein Maß größer als 0 mm eingeben, das noch Platz für die obere Tür und die Fuge lässt.');
  const divisions=Array.from({length:count-1},(_,i)=>{
-  const board=boards.length===count-1?boards[i]:null;
-  const center=board?(board.origin[2]+board.max[2])/2:outerBottom+(outerTop-outerBottom+frontGap)*(i+1)/count-frontGap/2;
+  const chosenCenter=lowerHeight!=null?outerBottom+lowerHeight+frontGap/2:null;
+  const candidate=boards.length===count-1?boards[i]:null;
+  const board=candidate&&(chosenCenter==null||Math.abs((candidate.origin[2]+candidate.max[2])/2-chosenCenter)<.001)?candidate:null;
+  const center=chosenCenter??(board?(board.origin[2]+board.max[2])/2:outerBottom+(outerTop-outerBottom+frontGap)*(i+1)/count-frontGap/2);
   return {center,board};
  });
  const make=(trialKeys=[])=>Array.from({length:count},(_,i)=>{

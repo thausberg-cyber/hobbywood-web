@@ -6,8 +6,8 @@ import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mj
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=linienregeln';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=layout-standard';
-import {cabinetDoor,cabinetDoors,doorStackLimit,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=frontwerkstoff';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=untere-tuerhoehe';
+import {cabinetDoor,cabinetDoors,doorStackLimit,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=untere-tuerhoehe';
 import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=griffposition-bohrblatt';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=frontwerkstoff';
@@ -248,8 +248,9 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }input.interior[r.type==='partition'?'partitions':'shelves'].push(o);}
   if(worktopEnabled.checked)input.worktop=Object.fromEntries(Object.entries(worktopFields).map(([key,control])=>[key,value(control)]));
   if(doorEnabled.checked){
-   input.door={...Object.fromEntries(Object.entries(doorFields).map(([key,control])=>[key,control.value===''&&Object.hasOwn(doorBoreDefaults,key)?null:value(control)])),
+   input.door={...Object.fromEntries(Object.entries(doorFields).map(([key,control])=>[key,control.value===''&&(Object.hasOwn(doorBoreDefaults,key)||key==='lowerDoorHeight')?null:value(control)])),
     blumCheck:checkedKey};
+   if(input.door.count!==2)input.door.lowerDoorHeight=null;
    if(input.door.count>1){
     input.door.hingeSides=stackHinges.slice(0,input.door.count);
     const leafMaterials=stackMaterials.slice(0,input.door.count);
@@ -487,15 +488,18 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  doorField('hingeSide','Türanschlag von vorn',doorInput.hingeSide,sides);
  const count=doorField('count','Drehtüren übereinander',doorInput.count);
  count.min='1';count.max=String(doorStackLimit);count.step='1';
+ const lowerDoorHeight=doorField('lowerDoorHeight','Höhe der unteren Tür (mm)',doorInput.lowerDoorHeight);
+ lowerDoorHeight.placeholder='Automatisch geteilt';
  const doorMaterial=field(doorGrid,doorFields,'material','Werkstoff der Drehtür',doorInput.material??'',null,'text');
  doorMaterial.placeholder='Korpuswerkstoff';
  const stack=el('div',{class:'kc-project-grid'}),stackHint=el('p',{class:'hint',
-  text:'Die App teilt die Front gleichmäßig. Passen Zahl und Lage der festen Böden zur Türanzahl, liegen die Fugen auf diesen Böden.'});
+  text:'Ohne eigenes Höhenmaß teilt die App die Front gleichmäßig. Passen Zahl und Lage der festen Böden zur Türanzahl, liegen die Fugen auf diesen Böden. Mit Höhenmaß wird die obere Tür aus dem verbleibenden Platz abgeleitet.'});
  doorSettings.append(stack,stackHint);
  function refreshStack(){
   const number=Number(count.value);
   const multiple=Number.isInteger(number)&&number>1&&number<=doorStackLimit;
   doorFields.hingeSide.parentElement.hidden=multiple;
+  lowerDoorHeight.parentElement.hidden=number!==2;
   doorMaterial.parentElement.firstChild.textContent=multiple?'Gemeinsamer Werkstoff der Drehtüren':'Werkstoff der Drehtür';
   stackHint.hidden=!multiple;
   if(!multiple){stack.replaceChildren();return;}
