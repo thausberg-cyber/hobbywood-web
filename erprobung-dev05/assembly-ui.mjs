@@ -1,8 +1,8 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=grundriss-tab';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
-import {cabinetAssemblyPlanSvg} from './core/cabinet-assembly-plan.mjs?v=grundriss-v1';
-import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=bauhaus-dekore';
+import {cabinetAssemblyPlanSvg} from './core/cabinet-assembly-plan.mjs?v=haenger-wand-v2';
+import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haenger-wand-v2';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {bauhausDecorOptions} from './core/preview-decor.mjs?v=bauhaus-dekore';

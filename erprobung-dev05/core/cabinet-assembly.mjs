@@ -68,10 +68,7 @@ export function cabinetAssembly(settings,confirmCabinet){
   const x=width+gap;
   positions.set(unit,x);width=x+unit.input.width;
  }
- for(const [i,unit] of settings.units.entries()){
-  const target=unit.aboveUnitId&&settings.units.find(other=>other.id===unit.aboveUnitId);
-  if(unit.aboveUnitId&&(!target||target.input.cabinetKind==='hanging'))
-   throw Error('Korpus '+(i+1)+' · Für die Position einen stehenden Korpus wählen.');
+ const prepared=settings.units.map((unit,i)=>{
   const gap=unit.aboveUnitId?0:i?unit.gap:0;
   const input={...unit.input};
   if(settings.plinth)delete input.plinth;
@@ -84,12 +81,21 @@ export function cabinetAssembly(settings,confirmCabinet){
   const localPlinth=cabinetPlinth(input);
   const base=input.cabinetKind==='hanging'?input.mountingHeight-input.height:settings.plinth?.height??localPlinth?.model.p.height??0;
   const front=Math.max(input.depth,result.door?.yFront??0,result.drawer?.yFront??0);
+  return {unit,input,result,localPlinth,base,front,gap};
+ });
+ const standing=prepared.filter(item=>item.input.cabinetKind!=='hanging');
+ const wallY=Math.min(...(standing.length?standing:prepared).map(item=>-item.front));
+ for(const [i,{unit,input,result,localPlinth,base,front,gap}] of prepared.entries()){
+  const target=unit.aboveUnitId&&settings.units.find(other=>other.id===unit.aboveUnitId);
+  if(unit.aboveUnitId&&(!target||target.input.cabinetKind==='hanging'))
+   throw Error('Korpus '+(i+1)+' · Für die Position einen stehenden Korpus wählen.');
+  const rear=input.cabinetKind==='hanging'?wallY:-front;
   const x=positions.get(target||unit);
-  parts.push(...result.parts.map(p=>place(p,[x,-front,base],(i+1)+'-')));
-  if(result.worktop)plates.push({part:place(result.worktop.part,[x,-front,base],(i+1)+'-'),
+  parts.push(...result.parts.map(p=>place(p,[x,rear,base],(i+1)+'-')));
+  if(result.worktop)plates.push({part:place(result.worktop.part,[x,rear,base],(i+1)+'-'),
    first:i,last:i,name:'Arbeitsplatte · Korpus '+(i+1)});
-  modules.push({title:unit.title,x,gap,width:input.width,base,top:base+input.height,mountingHeight:input.cabinetKind==='hanging'?input.mountingHeight:null,front:input.depth-front,
-   rear:-front,bearingRear:(input.backMode==='applied'?input.backThickness:0)-front,material:input.material,parts:result.parts,frontY:front,plinth:localPlinth,worktop:result.worktop,
+  modules.push({title:unit.title,x,gap,width:input.width,base,top:base+input.height,mountingHeight:input.cabinetKind==='hanging'?input.mountingHeight:null,front:input.depth+rear,finishedFront:front+rear,
+   rear,bearingRear:rear+(input.backMode==='applied'?input.backThickness:0),material:input.material,parts:result.parts,frontY:front,plinth:localPlinth,worktop:result.worktop,
    edgeBanding:result.edgeBanding,cuts:result.stockCuts.map(cut=>cut.hand?{...cut,name:cut.name+' · '+cut.hand}:cut)});
  }
  const cuts=[];
@@ -119,7 +125,7 @@ export function cabinetAssembly(settings,confirmCabinet){
  for(const [index,plate] of plates.entries()){
   for(const [i,module] of modules.entries()){
    if(i>=plate.first&&i<=plate.last&&module.mountingHeight==null)continue;
-   const body={origin:[module.x,module.rear,module.base],max:[module.x+module.width,0,module.top]};
+   const body={origin:[module.x,module.rear,module.base],max:[module.x+module.width,module.finishedFront,module.top]};
    const handles=module.parts.filter(part=>part.max&&part.id.startsWith('handle-'))
     .map(part=>place(part,[module.x,module.rear,module.base],''));
    if(overlaps(plate.part,body)||handles.some(part=>overlaps(plate.part,part))){
@@ -139,8 +145,8 @@ export function cabinetAssembly(settings,confirmCabinet){
  const minX=Math.min(0,...plates.map(plate=>plate.part.origin[0]));
  const maxX=Math.max(width,...modules.map(m=>m.x+m.width),...plates.map(plate=>plate.part.max[0]));
  const minY=Math.min(deepest,...plates.map(plate=>plate.part.origin[1]));
- const maxY=Math.max(0,...plates.map(plate=>plate.part.max[1]),...modules.flatMap(m=>
-  m.parts.filter(p=>p.max&&p.id.startsWith('handle-')).map(p=>p.max[1]-m.frontY)));
+ const maxY=Math.max(...modules.map(m=>m.finishedFront),...plates.map(plate=>plate.part.max[1]),...modules.flatMap(m=>
+  m.parts.filter(p=>p.max&&p.id.startsWith('handle-')).map(p=>p.max[1]+m.rear)));
  const readyCuts=[...modules.flatMap(module=>module.cuts.filter(cut=>cut.dimensions)),...cuts];
- return {parts,modules,cuts,groupedCuts:groupCuts(readyCuts),width,height,minX,maxY,extentWidth:maxX-minX,extentDepth:maxY-minY};
+ return {parts,modules,cuts,groupedCuts:groupCuts(readyCuts),width,height,minX,maxY,wallY,extentWidth:maxX-minX,extentDepth:maxY-minY};
 }

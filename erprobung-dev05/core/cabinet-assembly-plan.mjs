@@ -11,8 +11,8 @@ export function cabinetAssemblyPlanSvg(settings,result){
  const hanging=modules.map((module,i)=>({module,unit:settings.units[i],index:i+1})).filter(item=>item.module.mountingHeight!=null);
  const plates=result.parts.filter(part=>part.id.endsWith('cabinet-worktop')&&part.max);
  const left=Math.min(0,...plates.map(part=>part.origin[0])),right=Math.max(result.width,...plates.map(part=>part.max[0]));
- const minY=Math.min(...modules.map(module=>module.rear),...plates.map(part=>part.origin[1]));
- const maxY=Math.max(0,...modules.map(module=>module.front),...plates.map(part=>part.max[1]));
+ const minY=Math.min(result.wallY,...modules.map(module=>module.rear),...plates.map(part=>part.origin[1]));
+ const maxY=Math.max(...modules.map(module=>module.finishedFront),...plates.map(part=>part.max[1]));
  const scale=Math.min(.8,Math.max(.22,960/Math.max(1,right-left)));
  const margin=64,width=Math.max(760,2*margin+(right-left)*scale+75);
  const x0=margin+(width-(2*margin+(right-left)*scale+75))/2;
@@ -28,7 +28,7 @@ export function cabinetAssemblyPlanSvg(settings,result){
  function row(items,top,heading,includePlates){
   body.push(label(x0,top-44,heading,'start',16));
   const y=value=>top+(value-minY)*scale;
-  body.push(line(x(0),y(0)+7,x(result.width),y(0)+7,'#8e9992',1.5),label(x(result.width),y(0)+22,'fertige Vorderkante','end',11));
+  const frontEdge=items.length?Math.max(...items.map(({module})=>module.finishedFront)):maxY;
   if(includePlates)for(const part of plates){
    const px=x(part.origin[0]),py=y(part.origin[1]);
    body.push(`<rect x="${px}" y="${py}" width="${(part.max[0]-part.origin[0])*scale}" height="${(part.max[1]-part.origin[1])*scale}" fill="#e2e8e4" stroke="#5d6963" stroke-width="1.5" stroke-dasharray="5 3"/>`);
@@ -43,6 +43,10 @@ export function cabinetAssemblyPlanSvg(settings,result){
    if(module.mountingHeight!=null&&bw>75&&bh>65)body.push(label(bx+bw/2,by+bh-9,'OK '+fmt(module.mountingHeight),'middle',10));
    body.push(dimension(bx,bx+bw,top+depth+39,fmt(module.width)));
   }
+  body.push(`<line x1="${x(0)}" y1="${y(result.wallY)}" x2="${x(result.width)}" y2="${y(result.wallY)}" stroke="#28493a" stroke-width="2" stroke-dasharray="6 3"/>`,
+   label(x0,y(result.wallY)-7,'Wand','start',11));
+  body.push(line(x(0),y(frontEdge)+7,x(result.width),y(frontEdge)+7,'#8e9992',1.5),
+   label(x(result.width),y(frontEdge)+22,'fertige Vorderkante','end',11));
   body.push(dimension(x(0),x(result.width),top-18,'Gesamtbreite '+fmt(result.width)+' mm'));
   if(items.length){
    const dx=x(right)+17;
