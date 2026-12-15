@@ -1,7 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=grundriss-tab';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
-import {cabinetAssemblyPlanSvg} from './core/cabinet-assembly-plan.mjs?v=haenger-wand-v2';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haenger-wand-v2';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
@@ -37,9 +36,6 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  for(const p of sources)source.append(el('option',{value:p.id,text:(p.customTitle||p.title)+' · '+size([p.classicalCabinet.input.width,p.classicalCabinet.input.height,p.classicalCabinet.input.depth])}));
  const add=el('button',{class:'secondary',type:'button',text:'Korpus hinzufügen'});
  const rows=el('div'),quickEdit=el('div',{class:'card'}),attachmentBox=el('div',{class:'card'},[el('h2',{text:'Gemeinsame Anbauteile'})]);
- const planImage=el('div',{style:'overflow-x:auto'});
- const planBox=el('section',{class:'card'},[el('h2',{text:'Grundriss · bemaßte Draufsicht'}),
-  el('p',{class:'hint',text:'Stehende Korpusse und Hängeschränke erscheinen getrennt auf derselben Breitenachse. Maße in mm. Die Raumplanung folgt in einem späteren Schritt.'}),planImage]);
  const projectPane=el('div'),materialPane=el('div');
  const summary=el('p',{class:'kc-summary'});
  const editor=el('div',{hidden:''}),saveStatus=el('p',{class:'hint',role:'status'});
@@ -324,14 +320,10 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  }
  name.oninput=updateSummary;
  function preview(){
-  latest=null;materialPane.replaceChildren();planImage.replaceChildren();keep.disabled=busy;saveStatus.textContent='';
+  latest=null;materialPane.replaceChildren();keep.disabled=busy;saveStatus.textContent='';
   let canvas;
   try{
    const result=cabinetAssembly(draft,confirmCabinet);
-   const plan=cabinetAssemblyPlanSvg(draft,result);
-   planImage.append(el('img',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(plan),
-    alt:'Bemaßte Draufsicht der Schrankzeile mit Korpusbreiten, Tiefen und Arbeitsplatte',
-    style:'display:block;width:100%;min-width:760px;height:auto'}));
    canvas=el('canvas',{'aria-label':'Räumliche Gesamtansicht der Schrankzeile'});
    canvas.style.cssText='max-width:100%;height:auto;';
    paintAssembly(canvas,result,800,400);
@@ -357,7 +349,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    status.textContent=draft.worktops?.length?'Die gemeinsame Platte ersetzt Einzelplatten nur im gewählten Bereich.':
     draft.worktop||draft.plinth?'Die gemeinsamen Anbauteile ersetzen die jeweiligen Einzelteile.':'';
    latest=result;keep.disabled=busy;
-  }catch(error){status.textContent=error.message;planImage.textContent='Draufsicht erscheint, sobald die Baugruppe gültig ist.';}
+  }catch(error){status.textContent=error.message;}
   updateSummary();
   workspace.refresh(latest,canvas,'cabinetFront');
  }
@@ -384,10 +376,10 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  projectPane.append(field('Name der Baugruppe',name),quickEdit,
   el('div',{class:'card'},[el('h2',{text:'Korpusse'}),field('Korpus aus „Meine Projekte“',source),add,
    ...(!sources.length?[el('p',{class:'hint',text:'Speichere zuerst einen klassischen Korpus unter „Meine Projekte“. Daten bereits gespeicherter Korpusse werden als Projektstand übernommen.'})]:
-    [el('p',{class:'hint',text:'Korpusse werden an der fertigen Vorderkante ausgerichtet. Hängeschränke kannst du über einem stehenden Korpus links bündig platzieren.'})]),rows]),
+    [el('p',{class:'hint',text:'Stehende Korpusse werden an der fertigen Vorderkante ausgerichtet. Hängeschränke hängen mit ihrer Rückseite an der Wand und können über einem stehenden Korpus links bündig platziert werden.'})]),rows]),
   attachmentBox,bulkBox);
  const workspace=assemblyWorkspace(root,{
-  type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,planPane:planBox,materialPane,
+  type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
   drawingPages:cabinetAssemblyDrawingPages,download,editor,savedImage
  });
  drawRows();preview();
