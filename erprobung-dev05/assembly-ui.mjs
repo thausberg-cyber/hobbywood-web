@@ -1,7 +1,8 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=entwurf-speichern';
-import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=blattaufteilung-kompakt';
-import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haengeschrank-wandebene';
+import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
+import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haengeschrank-position';
+import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=baugruppe-gemeinsam-bearbeiten';
 import {render} from './core/renderer.mjs';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
@@ -165,8 +166,9 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   material.oninput=()=>{values.material=material.value;if(draft[key])draft[key].material=material.value;preview();};
   controls.append(field('Werkstoff · '+label,material));
   attachmentBox.append(el('label',{class:'field'},[checkbox,' '+label]),controls);
+  return {material,values};
  }
- attachment('plinth','Durchgehender Sockel',cabinetPlinthDefaults,[['height','Sockelhöhe (mm)'],['inset','Umlaufender Rücksprung (mm)']]);
+ const plinthControls=attachment('plinth','Durchgehender Sockel',cabinetPlinthDefaults,[['height','Sockelhöhe (mm)'],['inset','Umlaufender Rücksprung (mm)']]);
  const worktopMode=el('select',{'aria-label':'Arbeitsplatten'},[
   el('option',{value:'none',text:'Keine gemeinsame Arbeitsplatte'}),
   el('option',{value:'all',text:'Durchgehende Arbeitsplatte'}),
@@ -185,8 +187,9 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   material.value=values.material;
   material.oninput=()=>{values.material=material.value;preview();};
   node.append(field('Werkstoff der Arbeitsplatte',material));
+  return material;
  }
- fillPlateFields(full,fullValues);
+ const fullMaterial=fillPlateFields(full,fullValues);
  function firstUncovered(){
   if(sectionValues.some(plate=>!plate.from||!plate.to))return null;
   const covered=new Set();
@@ -242,6 +245,47 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   }));
  }
  attachmentBox.append(field('Arbeitsplatten',worktopMode),full,sections);
+
+ const bulkBox=el('details',{class:'card'},[el('summary',{text:'Baugruppe gemeinsam bearbeiten'}),
+  el('p',{class:'hint',text:'Gilt nur für die übernommenen Korpusse dieser Baugruppe. Die ursprünglichen Projekte bleiben unverändert. Leere Felder bleiben unverändert.'})]);
+ const bulkGrid=el('div',{class:'kc-project-grid'});
+ const bulkMaterial=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Gemeinsamer Werkstoff für Korpusse und Fronten'});
+ const bulkKind=el('select',{'aria-label':'Werkstoffgruppe für die gemeinsame Änderung'},[
+  el('option',{value:'',text:'Werkstoffgruppe beibehalten'}),
+  el('option',{value:'wood',text:'Massivholz'}),
+  el('option',{value:'technicalWood',text:'Technisches Massivholz · Multiplex / Dreischichtplatte'}),
+  el('option',{value:'panel',text:'Plattenwerkstoff · Dekor / MDF / Spanplatte'})
+ ]);
+ const bulkHandles=el('select',{'aria-label':'Gemeinsame Griffart'},[
+  el('option',{value:'keep',text:'Griffe unverändert'}),
+  el('option',{value:'knob',text:'Knopfgriffe'}),
+  el('option',{value:'pull',text:'Bügelgriffe'}),
+  el('option',{value:'none',text:'Ohne Griffe'})
+ ]);
+ const bulkWorktop=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Gemeinsamer Werkstoff der vorhandenen Arbeitsplatten'});
+ const bulkApply=el('button',{class:'secondary',type:'button',text:'Änderungen in Baugruppe übernehmen'});
+ const bulkStatus=el('p',{class:'hint',role:'status'});
+ bulkGrid.append(field('Werkstoff für Korpus, Türen und Frontdoppel',bulkMaterial),
+  field('Werkstoffgruppe (bei Dekorplatten: Plattenwerkstoff)',bulkKind),
+  field('Griffart der vorhandenen Fronten',bulkHandles),
+  field('Werkstoff der vorhandenen Arbeitsplatten',bulkWorktop));
+ bulkBox.append(bulkGrid,bulkApply,bulkStatus);
+ bulkApply.onclick=()=>{
+  try{
+   const {assembly:changed,affected}=applyAssemblyBulkEdit(draft,{
+    material:bulkMaterial.value,materialKind:bulkKind.value,
+    handleType:bulkHandles.value,worktopMaterial:bulkWorktop.value
+   });
+   cabinetAssembly(changed,confirmCabinet);
+   draft.units.forEach((unit,i)=>{unit.input=changed.units[i].input;});
+   if(draft.plinth&&changed.plinth){draft.plinth.material=changed.plinth.material;plinthControls.values.material=changed.plinth.material;plinthControls.material.value=changed.plinth.material;}
+   if(draft.worktop&&changed.worktop){draft.worktop.material=changed.worktop.material;fullValues.material=changed.worktop.material;fullMaterial.value=changed.worktop.material;}
+   for(const [i,plate] of (draft.worktops??[]).entries())plate.material=changed.worktops[i].material;
+   drawRows();preview();
+   bulkStatus.textContent=affected.units+' Korpusse in der Baugruppe geändert'+(affected.plates?' · '+affected.plates+' Arbeitsplatte'+(affected.plates===1?'':'n'):'')+'. Bitte die Baugruppe speichern.';
+   bulkMaterial.value='';bulkKind.value='';bulkHandles.value='keep';bulkWorktop.value='';
+  }catch(error){bulkStatus.textContent=error.message;}
+ };
 
  function updateSummary(){
   summary.textContent=latest?size([latest.extentWidth,latest.height,latest.extentDepth])+' (B × H × T)':'';
@@ -305,8 +349,8 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  projectPane.append(field('Name der Baugruppe',name),quickEdit,
   el('div',{class:'card'},[el('h2',{text:'Korpusse'}),field('Korpus aus „Meine Projekte“',source),add,
    ...(!sources.length?[el('p',{class:'hint',text:'Speichere zuerst einen klassischen Korpus unter „Meine Projekte“. Daten bereits gespeicherter Korpusse werden als Projektstand übernommen.'})]:
-    [el('p',{class:'hint',text:'Stehende Korpusse werden an der fertigen Vorderkante ausgerichtet. Hängeschränke sitzen mit ihrer Rückseite an der Wandebene und lassen sich über einem stehenden Korpus links bündig platzieren.'})]),rows]),
-  attachmentBox);
+    [el('p',{class:'hint',text:'Korpusse werden an der fertigen Vorderkante ausgerichtet. Hängeschränke kannst du über einem stehenden Korpus links bündig platzieren.'})]),rows]),
+  attachmentBox,bulkBox);
  const workspace=assemblyWorkspace(root,{
   type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
   drawingPages:cabinetAssemblyDrawingPages,download,editor,savedImage
