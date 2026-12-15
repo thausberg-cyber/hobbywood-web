@@ -8,11 +8,11 @@ import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=linienregeln';
 import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=layout-standard';
 import {cabinetDoor,cabinetDoors,doorStackLimit,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=frontwerkstoff';
-import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=layout-standard';
+import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=griffposition-bohrblatt';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=frontwerkstoff';
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=kompakt';
-import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=hochschrank';
+import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=griffposition-je-tuer';
 import {cabinetEdgeTypes,cabinetEdgeParts,cabinetDrawerEdgeParts,cabinetPlinthEdgeParts,cabinetDoorEdgeId,cabinetEdging,cabinetEdges,cabinetEdgeValue,cabinetStockParts} from './core/cabinet-edging.mjs?v=plattenkern';
 export const CABINET_STATUS_VIEW='cabinet-front-v2';
 export const VERSION='0.10.0-dev05 · Korpus';
@@ -143,7 +143,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  field(form,fields,'cabinetKind','Aufstellung',current.cabinetKind,[['standing','Stehmöbel'],['hanging','Hängemöbel']]);
  const mountingHeight=field(form,fields,'mountingHeight','Montagehöhe · Oberkante Korpus ab fertigem Fußboden (mm)',current.mountingHeight);
  mountingHeight.parentElement.hidden=current.cabinetKind!=='hanging';
- fields.cabinetKind.onchange=()=>{mountingHeight.parentElement.hidden=fields.cabinetKind.value!=='hanging';};
+ fields.cabinetKind.onchange=()=>{mountingHeight.parentElement.hidden=fields.cabinetKind.value!=='hanging';updateHandleFields();};
  field(form,fields,'backMode','Rückwand',current.backMode,[['none','Ohne'],['applied','Aufgesetzt'],['rebate','Gefälzt'],['groove','Eingenutet']]);
  for(const [key,label] of [['backThickness','Rückwanddicke'],['backGrooveDepth','Nuttiefe'],['backGrooveWidth','Nutbreite'],['backRearLip','Rückwandrücksprung']])field(form,fields,key,label+' (mm)',current[key]);
  const extraKeys=['dowelDiameter','dowelLength','dowelCount','dowelMargin','biscuitSpec','mitreSpec','cornerRebateDepth','fingerCount','fingerStart','dovetailCount','dovetailSlope','dovetailRound','dovetailTailRole','backMaterial','backFitClearance'];
@@ -264,6 +264,13 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
     control.value===''&&['fromEdge','fromTop'].includes(name)?null:value(control)])),
    reference:'first'
   }]));
+  if(input.handles?.door&&input.door?.count>1){
+   input.handles.doorLeaves=Object.fromEntries(leafGripFields.slice(0,input.door.count).map((fields,i)=>[i+1,{
+    edge:fields.edge.value,
+    fromEdge:fields.fromEdge.value===''?null:value(fields.fromEdge),
+    fromTop:fields.fromTop.value===''?null:value(fields.fromTop)
+   }]));
+  }
   return input;
  }
  function present(result){
@@ -656,7 +663,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   try{legacyDoor=cabinetDoor(current,classicalCarcass(current).result,drawerFrontZone(current));}catch{/* The existing construction check displays invalid saved data. */}
  }
  const gripFields={},gripSections={};
- const gripBox=el('details',{},[el('summary',{text:'Griffe'})]);
+ const leafGripValues=new Map(Object.entries(current.handles?.doorLeaves??{}).map(([key,values])=>[Number(key),values]));
+ let leafGripFields=[];
+ const gripBox=el('details',{},[el('summary',{text:'Griffe'}),
+  el('p',{class:'hint',text:'Ohne eigenes Höhenmaß: Griff bei stehenden Schränken oben, bei Hängeschränken und der oberen Hochschranktür unten; immer gegenüber dem Türanschlag.'})]);
  attachments.append(gripBox);
  for(const [key,name] of [['door','Drehtür'],['drawer','Frontdoppel']]){
   const values=handleSettings(current.handles,key,key==='door'?legacyDoor:null),fields={};
@@ -678,6 +688,34 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   control('spacing','Lochabstand (mm)');
   control('diameter','Bohrdurchmesser (mm)');
  }
+ const leafGripGrid=el('div',{class:'kc-project-grid'});
+ gripSections.door.append(leafGripGrid);
+ function refreshLeafGrips(){
+  const count=Number(doorFields.count.value);
+  const multiple=doorEnabled.checked&&!!gripFields.door.type.value&&Number.isInteger(count)&&count>1&&count<=doorStackLimit;
+  leafGripGrid.hidden=!multiple;
+  if(!multiple||leafGripFields.length===count)return;
+  leafGripFields.forEach((fields,i)=>leafGripValues.set(i+1,{
+   edge:fields.edge.value,fromEdge:fields.fromEdge.value,fromTop:fields.fromTop.value
+  }));
+  leafGripGrid.replaceChildren();
+  leafGripFields=Array.from({length:count},(_,i)=>{
+   const number=i+1,values=leafGripValues.get(number)??{},fields={};
+   const label='Tür '+number+(number===count?' (oben)':' (von unten)');
+   const group=el('div',{class:'card'},[el('strong',{text:label+' · Griffposition'})]);
+   const choice=field(group,fields,'edge','Bezugskante',values.edge??gripFields.door.edge.value,
+    [['auto','Gegenüber dem Türanschlag'],['left','Linke Außenkante'],['right','Rechte Außenkante']]);
+   choice.setAttribute('aria-label','Tür '+number+' · Bezugskante des Griffs');
+   const fromEdge=field(group,fields,'fromEdge','Erste Bohrmitte ab Außenkante (mm)',
+    values.fromEdge??gripFields.door.fromEdge.value);
+   fromEdge.setAttribute('aria-label','Tür '+number+' · Griffabstand ab Außenkante (mm)');
+   const fromTop=field(group,fields,'fromTop','Erste Bohrmitte ab Oberkante (mm)',
+    Object.hasOwn(values,'fromTop')?values.fromTop:gripFields.door.fromTop.value);
+   fromTop.setAttribute('aria-label','Tür '+number+' · Griffabstand ab Oberkante (mm)');
+   group.append(el('p',{class:'hint',text:'Leeres Höhenmaß: automatische Griffposition gegenüber dem Türanschlag.'}));
+   leafGripGrid.append(group);return fields;
+  });
+ }
  function updateHandleFields(){
   gripBox.hidden=!doorEnabled.checked&&!drawerEnabled.checked;
   gripSections.door.hidden=!doorEnabled.checked;
@@ -693,6 +731,16 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    }
    for(const name of ['edge','fromEdge','fromTop','diameter'])fields[name].parentElement.hidden=!type.value;
    for(const name of ['orientation','spacing'])fields[name].parentElement.hidden=type.value!=='pull';
+  }
+  const multiple=doorEnabled.checked&&Number(doorFields.count.value)>1;
+  gripFields.door.fromTop.parentElement.hidden=multiple||!gripFields.door.type.value;
+  gripFields.door.fromTop.placeholder=fields.cabinetKind.value==='hanging'?'Automatisch unten':'Automatisch oben';
+  refreshLeafGrips();
+  for(const [i,leafFields] of leafGripFields.entries()){
+   const label=(gripFields.door.type.value==='pull'?'Erste Bohrmitte':'Griffmitte')+' ab Oberkante (mm)';
+   leafFields.fromTop.parentElement.firstChild.textContent=label;
+   leafFields.fromTop.setAttribute('aria-label','Tür '+(i+1)+' · '+label);
+   leafFields.fromTop.placeholder=fields.cabinetKind.value==='hanging'||i===leafGripFields.length-1?'Automatisch unten':'Automatisch oben';
   }
  }
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,edgingDetails,attachments,update);

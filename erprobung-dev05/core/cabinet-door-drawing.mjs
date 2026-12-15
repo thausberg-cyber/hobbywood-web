@@ -201,7 +201,7 @@ export function cabinetDoorDrillSheets(input,door,title){
    +(shortened?breakH(left,rightEdge,trim):'')
    +circle(cupX,y,17.5)+cross(cupX,y)+point(screwX,y-22.5,b.doorPilot)+point(screwX,y+22.5,b.doorPilot)
    +datumDimension(datum,y,left-12,left,distance,shortened?trim:null)
-   +text(left+2,datum+(top?-1:4),top?'Türkante oben':'Türkante unten')
+   +(top?text(130,42,'Türkante oben'):text(left+2,datum+4,'Türkante unten'))
    +text(130,y+1,top?'B1 (oben)':'B'+b.zAxes.length+' (unten)');
  };
  let view=text(135,32,'Türinnenseite · Maß bis Topfmitte ab fertiger Bandkante '+(right?'links':'rechts'))
@@ -247,7 +247,7 @@ export function cabinetDoorDrillSheets(input,door,title){
  const side=interruptedContour([[sideStart,Y(0)],[sideEnd,Y(0)],[sideEnd,Y(sideLimit)],[sideStart,Y(sideLimit)]],[2],'section-wood');
  const leaf=interruptedContour(coords.map(([x,y])=>[X(x),Y(y)]),[1],'section-door');
  const ax=X(b.cupCenter);
- let section=text(16,35,'Horizontalschnitt A–A · Band B1')
+ let section=text(16,29,'Horizontalschnitt A–A · Band B1')
   +side+leaf+mountedHardwareSection(X,Y,{center:b.cupCenter,back,depth,face,plateLine:b.plateLine,plateDistance:b.plateDistance})
   +line(ax,Y(front)-4,ax,Y(back)+5,'axis')
   +dimH(X(from),X(to),Y(front)-7,Y(back-depth),Y(back-depth),'Ø 35')

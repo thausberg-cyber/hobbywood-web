@@ -5754,7 +5754,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=haengeschrank-oberkante');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=griffposition-je-tuer');}
 async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'){
  const before=current,screen=$('.screen.active')?.id;
  if(!await cpFlushDraft(before))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
@@ -5765,7 +5765,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  }
  const [editor,projects]=await Promise.all([
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=statusbild-20261214'):Promise.all([
-   import('./assembly-ui.mjs?v=blattaufteilung-kompakt'),cabinetModule()
+   import('./assembly-ui.mjs?v=entwurf-speichern'),cabinetModule()
   ]),
   dbGetProjects()
  ]);

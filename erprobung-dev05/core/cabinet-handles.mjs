@@ -18,7 +18,8 @@ export function handleSettings(handles,key,front=null){
   const field=settings.orientation==='vertical'?'fromTop':'fromEdge';
   if(Number.isFinite(settings[field]))settings[field]-=settings.spacing/2;
  }
- return {...settings,reference:'first'};
+ const leaf=isDoor&&front?.number?handles?.doorLeaves?.[front.number]:null;
+ return {...settings,...leaf,reference:'first'};
 }
 
 function gripPrism(id,axis,center,start,end,radius){
@@ -59,7 +60,11 @@ export function cabinetHandles(input,door,drawer){
   const fromRight=edge==='right'||edge==='auto'&&front.settings.hingeSide==='left';
   const [left,right,bottom,top]=front.outer;
   const edgeDistance=fromEdge??(right-left-(vertical?0:spacing))/2;
-  const topDistance=fromTop??(top-bottom-(vertical?spacing:0))/2;
+  const span=vertical?spacing:0,available=top-bottom-span;
+  const lowerGrip=key==='door'&&(input.cabinetKind==='hanging'||doors.length>1&&front.number===doors.length);
+  const inset=available>=70?35:available/2;
+  const automaticTop=key==='door'?(lowerGrip?available-inset:inset):available/2;
+  const topDistance=fromTop??automaticTop;
   const x=fromRight?right-edgeDistance:left+edgeDistance,z=top-topDistance;
   const holes=[[x,z]];
   if(type==='pull')holes.push(vertical?[x,z-spacing]:[x+(fromRight?-spacing:spacing),z]);
