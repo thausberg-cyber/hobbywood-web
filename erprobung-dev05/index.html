@@ -189,6 +189,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 <section id="projects" class="screen">
   <div class="eyebrow">Projektablage</div><h1>Meine Projekte</h1>
   <div class="filterRow" aria-label="Projektfilter"><button class="filterBtn on" data-project-filter="all">Alle</button><button class="filterBtn" data-project-filter="own">Eigene</button><button class="filterBtn" data-project-filter="imported">Importierte</button></div>
+  <div class="composerActions"><button type="button" class="secondary small" id="createCollection">Sammlung anlegen</button></div>
   <div id="projectList"></div>
   <h2>Tester-Projekte</h2><p class="hint">Originale ansehen und auswerten. Zum Weiterarbeiten eine eigene Kopie übernehmen.</p><label class="button secondary small" for="testerProjectInput">Tester-Projekt übertragen</label><input class="hidden" id="testerProjectInput" type="file" accept=".ltnb,application/json,application/octet-stream"><div id="testerProjectList"></div>
   <div class="card">
@@ -310,6 +311,7 @@ async function secureFetch(url,options={}){
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const APP_VERSION='0.10.0-dev05';
 let projectFilter='all';
+const openCollections=new Set();
 const LEGACY_STORAGE='ltnb_developer_legacy_dev05', PROFILE='ltnb_developer_profile_dev05', TESTER_ID='ltnb_developer_id_dev05';
 const DB_NAME='ltnb_developer_db_dev05', DB_VERSION=3, PROJECT_STORE='projects', SETTINGS_STORE='settings', TESTER_STORE='testerProjects';
 let current={id:null,title:'',mode:'copy',photos:[],sketches:[],purchasedParts:[],knowledge:'',analysis:null,reconstruction:null,chat:[],round:0,createdAt:null,updatedAt:null};
@@ -553,6 +555,18 @@ async function dbGetProjects(){const db=await openDb();return new Promise((resol
 async function dbDeleteProject(id){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction(PROJECT_STORE,'readwrite');tx.objectStore(PROJECT_STORE).delete(id);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{const e=tx.error;db.close();reject(e)}})}
 async function dbPutSetting(key,value){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction(SETTINGS_STORE,'readwrite');tx.objectStore(SETTINGS_STORE).put({key,value,updatedAt:new Date().toISOString()});tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{const e=tx.error;db.close();reject(e)}})}
 async function dbGetSetting(key){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction(SETTINGS_STORE,'readonly'),req=tx.objectStore(SETTINGS_STORE).get(key);req.onsuccess=()=>{db.close();resolve(req.result?.value??null)};req.onerror=()=>{const e=req.error;db.close();reject(e)}})}
+const COLLECTIONS_KEY='projectCollections';
+async function dbGetCollections(){const saved=await dbGetSetting(COLLECTIONS_KEY);return Array.isArray(saved)?saved.filter(c=>c&&typeof c.id==='string'&&typeof c.name==='string'):[]}
+async function dbSaveCollections(collections){await dbPutSetting(COLLECTIONS_KEY,collections)}
+async function dbRemoveCollection(id){
+ const db=await openDb();return new Promise((resolve,reject)=>{
+  const tx=db.transaction([PROJECT_STORE,SETTINGS_STORE],'readwrite'),projects=tx.objectStore(PROJECT_STORE),settings=tx.objectStore(SETTINGS_STORE);
+  const collections=settings.get(COLLECTIONS_KEY);
+  collections.onsuccess=()=>settings.put({key:COLLECTIONS_KEY,value:(collections.result?.value||[]).filter(c=>c.id!==id),updatedAt:new Date().toISOString()});
+  const request=projects.getAll();request.onsuccess=()=>{for(const project of request.result||[])if(project.collectionId===id){delete project.collectionId;projects.put(project)}};
+  tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{const error=tx.error;db.close();reject(error)};tx.onabort=()=>{const error=tx.error;db.close();reject(error)};
+ });
+}
 
 async function migrateLegacyProjects(){let legacy=[];try{legacy=JSON.parse(localStorage.getItem(LEGACY_STORAGE)||'[]')}catch{}if(!legacy.length)return;for(const p of legacy){try{await dbPutProject(p)}catch(e){console.warn('Legacy-Projekt konnte nicht migriert werden',e)}}try{localStorage.removeItem(LEGACY_STORAGE)}catch{}}
 async function copyPreviousProjects(){
@@ -826,9 +840,10 @@ async function renderStartProjects(){
 async function renderProjects(){
   try{
     let arr=await dbGetProjects();
+    const collections=await dbGetCollections(),known=new Set(collections.map(c=>c.id));
     if(projectFilter==='own')arr=arr.filter(p=>!p.transferMeta?.imported);
     if(projectFilter==='imported')arr=arr.filter(p=>p.transferMeta?.imported);
-    const rows=await Promise.all(arr.map(async p=>{
+    const cards=await Promise.all(arr.map(async p=>{
       const preview=await projectPreview(p);
       const displayTitle=p.customTitle||p.title||p.analysis?.object||'Unbenanntes Projekt';
       const title=esc(displayTitle);
@@ -840,9 +855,17 @@ async function renderProjects(){
       const summary=esc(projectSummary(p));
       const thumb=preview?`<img class="projectThumb" src="${preview}" alt="Projektvorschau">`:`<div class="projectThumb placeholder">Noch kein Foto</div>`;
       const badges=transfer.imported?`<div class="projectBadges"><span class="projectBadge imported">Importiert</span>${transfer.testerId?`<span class="projectBadge">${esc(transfer.testerId)}</span>`:''}${transfer.sourceAppVersion?`<span class="projectBadge">App ${esc(transfer.sourceAppVersion)}</span>`:''}</div>`:'';
-      return `<div class="card projectCard" data-id="${p.id}"><div class="projectCardMain">${thumb}<div class="projectText"><strong>${title}</strong>${badges}<div class="projectMeta">${meta}</div><p>${summary}</p><button class="secondary small openP" data-id="${p.id}">Öffnen & weiterarbeiten</button><button class="ghost small exportP" data-id="${p.id}">Exportieren</button><button class="ghost small delP" data-id="${p.id}">Löschen</button></div></div></div>`;
+      const location=known.has(p.collectionId)?p.collectionId:'';
+      const destinations=[['','Übersicht'],...collections.map(c=>[c.id,c.name])];
+      const move=`<label class="field">Ablage<select class="moveP" data-id="${p.id}" aria-label="Ablage für ${title}">${destinations.map(([id,name])=>`<option value="${esc(id)}" ${location===id?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+      return {location,html:`<div class="card projectCard" data-id="${p.id}"><div class="projectCardMain">${thumb}<div class="projectText"><strong>${title}</strong>${badges}<div class="projectMeta">${meta}</div><p>${summary}</p><button class="secondary small openP" data-id="${p.id}">Öffnen & weiterarbeiten</button><button class="ghost small exportP" data-id="${p.id}">Exportieren</button><button class="ghost small delP" data-id="${p.id}">Löschen</button>${move}</div></div></div>`};
     }));
-    $('#projectList').innerHTML=rows.length?rows.join(''):'<div class="card"><p>In diesem Filter sind keine Projekte vorhanden.</p></div>';
+    const folders=collections.map(c=>{
+      const contained=cards.filter(card=>card.location===c.id);
+      return `<details class="card collectionCard" data-collection-id="${esc(c.id)}" ${openCollections.has(c.id)?'open':''}><summary><strong>${esc(c.name)}</strong> · ${contained.length} Projekt${contained.length===1?'':'e'}</summary><div class="composerActions"><button type="button" class="secondary small newCollectionAssembly" data-collection-id="${esc(c.id)}">Schrankzeile aus Sammlung anlegen</button><button type="button" class="ghost small renameCollection" data-collection-id="${esc(c.id)}">Umbenennen</button><button type="button" class="ghost small deleteCollection" data-collection-id="${esc(c.id)}">Sammlung auflösen</button></div>${contained.length?contained.map(card=>card.html).join(''):'<p class="hint">Noch keine Projekte in dieser Sammlung.</p>'}</details>`;
+    });
+    const loose=cards.filter(card=>!card.location).map(card=>card.html);
+    $('#projectList').innerHTML=folders.join('')+(loose.length?`<h2>Projekte in der Übersicht</h2>${loose.join('')}`:folders.length?'':'<div class="card"><p>In diesem Filter sind keine Projekte vorhanden.</p></div>');
   }catch(e){
     $('#projectList').innerHTML='<div class="danger notice">Projektablage konnte nicht geöffnet werden.</div>';
   }
@@ -913,6 +936,7 @@ async function importPendingProject(){
   if(!pendingImport)return;
   if(pendingImport.tester)return importTesterProject();
   const {payload,file}=pendingImport,p=JSON.parse(JSON.stringify(payload.project)),now=new Date().toISOString();
+  delete p.collectionId;
   p.id=newId();p.createdAt=p.createdAt||now;p.updatedAt=now;p.round=Number(p.round)||0;p.photos=p.photos||[];p.sketches=p.sketches||[];p.purchasedParts=p.purchasedParts||[];p.chat=p.chat||[];
   p.profileChoice='source';p.transferMeta={...(p.transferMeta||{}),imported:true,testerId:payload.testerId||p.transferMeta?.testerId||'',sourceAppVersion:payload.appVersion||p.transferMeta?.sourceAppVersion||'',exportedAt:payload.exportedAt||'',importedAt:now,sourceProjectId:payload.project.id||'',sourceFile:file?.name||'',sourceProfile:payload.workshopProfile||p.transferMeta?.sourceProfile||{},previousTransferMeta:p.transferMeta||null};
   try{
@@ -966,7 +990,7 @@ document.addEventListener('click',async e=>{
     switch(button.dataset.testerAction){
       case 'view':openPrintableHtml(testerSheetHtml(payload));break;
       case 'export':{const url=URL.createObjectURL(new Blob([entry.originalText],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=entry.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);break}
-      case 'copy':{const p=JSON.parse(JSON.stringify(payload.project)),now=new Date().toISOString();p.id=newId();p.createdAt=now;p.updatedAt=now;p.profileChoice='source';p.transferMeta={imported:true,testerId:payload.testerId||p.transferMeta?.testerId||'',sourceProfile:payload.workshopProfile||p.transferMeta?.sourceProfile||{},sourceAppVersion:payload.appVersion||'',sourceTesterArchiveId:entry.id,importedAt:now};await dbPutProject(p);await updateSaved();await renderProjects();alert('Eigene bearbeitbare Kopie angelegt. Das Tester-Original bleibt erhalten.');break}
+      case 'copy':{const p=JSON.parse(JSON.stringify(payload.project)),now=new Date().toISOString();delete p.collectionId;p.id=newId();p.createdAt=now;p.updatedAt=now;p.profileChoice='source';p.transferMeta={imported:true,testerId:payload.testerId||p.transferMeta?.testerId||'',sourceProfile:payload.workshopProfile||p.transferMeta?.sourceProfile||{},sourceAppVersion:payload.appVersion||'',sourceTesterArchiveId:entry.id,importedAt:now};await dbPutProject(p);await updateSaved();await renderProjects();alert('Eigene bearbeitbare Kopie angelegt. Das Tester-Original bleibt erhalten.');break}
       case 'delete':if(confirm('Dieses Tester-Original aus der Ablage löschen?')){await testerRequest('readwrite',store=>store.delete(entry.id));await renderTesterProjects()}break;
     }
   }catch(error){alert('Tester-Projekt konnte nicht verarbeitet werden: '+error.message)}finally{button.disabled=false}
@@ -1006,6 +1030,47 @@ $('#navTalk').onclick=goTalk;
 if($('#showAllProjects'))$('#showAllProjects').onclick=goProjects;
 if($('#testerId'))$('#testerId').addEventListener('input',e=>rememberTesterId(e.target.value));
 document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-project-filter]');if(!b)return;projectFilter=b.dataset.projectFilter;$$('.filterBtn').forEach(x=>x.classList.toggle('on',x===b));await renderProjects()});
+$('#createCollection').onclick=async()=>{
+ const name=prompt('Name der neuen Sammlung:', 'Küchenzeile');if(name===null)return;
+ const title=name.trim().slice(0,80);if(!title)return alert('Bitte einen Namen für die Sammlung eingeben.');
+ try{const collections=await dbGetCollections();if(collections.some(c=>c.name.toLocaleLowerCase('de-DE')===title.toLocaleLowerCase('de-DE')))return alert('Diese Sammlung gibt es bereits.');const id=newId();await dbSaveCollections([...collections,{id,name:title}]);openCollections.add(id);await renderProjects()}catch(e){alert('Sammlung konnte nicht gespeichert werden: '+e.message)}
+};
+$('#projectList').addEventListener('toggle',e=>{const folder=e.target.closest?.('.collectionCard');if(!folder)return;if(folder.open)openCollections.add(folder.dataset.collectionId);else openCollections.delete(folder.dataset.collectionId)},true);
+$('#projectList').addEventListener('change',async e=>{
+ const select=e.target.closest?.('.moveP');if(!select)return;
+ select.disabled=true;
+ try{
+  await projectWriteQueue.catch(()=>{});
+  const project=await dbGetProject(select.dataset.id),collections=await dbGetCollections();
+  if(!project)throw Error('Projekt wurde nicht gefunden.');
+  if(select.value&&!collections.some(c=>c.id===select.value))throw Error('Die Sammlung wurde nicht gefunden.');
+  if(select.value)project.collectionId=select.value;else delete project.collectionId;
+  await dbPutProject(project);
+  if(current.id===project.id){if(project.collectionId)current.collectionId=project.collectionId;else delete current.collectionId}
+  if(select.value)openCollections.add(select.value);
+  await renderProjects();
+ }catch(error){alert('Projekt konnte nicht verschoben werden: '+error.message);await renderProjects()}
+});
+$('#projectList').addEventListener('click',async e=>{
+ const button=e.target.closest?.('.renameCollection,.deleteCollection,.newCollectionAssembly');if(!button)return;
+ const id=button.dataset.collectionId;
+ try{
+  const collections=await dbGetCollections(),collection=collections.find(c=>c.id===id);
+  if(!collection)throw Error('Die Sammlung wurde nicht gefunden.');
+  if(button.classList.contains('newCollectionAssembly')){await openAssembly(null,'cabinet',id);return}
+  if(button.classList.contains('renameCollection')){
+   const value=prompt('Sammlung umbenennen:',collection.name);if(value===null)return;
+   const name=value.trim().slice(0,80);if(!name)return alert('Bitte einen Namen eingeben.');
+   if(collections.some(c=>c.id!==id&&c.name.toLocaleLowerCase('de-DE')===name.toLocaleLowerCase('de-DE')))return alert('Diese Sammlung gibt es bereits.');
+   await dbSaveCollections(collections.map(c=>c.id===id?{...c,name}:c));
+  }else if(button.classList.contains('deleteCollection')){
+   if(!confirm('Sammlung „'+collection.name+'“ auflösen? Ihre Projekte bleiben erhalten und erscheinen wieder in der Übersicht.'))return;
+   await projectWriteQueue.catch(()=>{});await dbRemoveCollection(id);openCollections.delete(id);
+   if(current.collectionId===id)delete current.collectionId;
+  }
+  await renderProjects();
+ }catch(error){alert('Sammlung konnte nicht geändert werden: '+error.message)}
+});
 if($('#importProjectInput'))$('#importProjectInput').onchange=async e=>{
   const file=e.target.files?.[0];if(!file)return;
   if(file.size>120*1024*1024&&!confirm('Die Projektdatei ist größer als 120 MB. Trotzdem versuchen?')){e.target.value='';return}
@@ -5755,7 +5820,7 @@ async function openBoardShell(project,initial='talk'){
 }
 
 function cabinetModule(){return import('./cabinet-ui.mjs?v=untere-tuerhoehe');}
-async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'){
+async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet',collectionId=null){
  const before=current,screen=$('.screen.active')?.id;
  if(!await cpFlushDraft(before))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
  if(current!==before||$('.screen.active')?.id!==screen)return;
@@ -5770,8 +5835,9 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   dbGetProjects()
  ]);
  if(current!==before||$('.screen.active')?.id!==screen)return;
- if(!project){resetProject('Baugruppe');project=current;}
+ if(!project){resetProject('Baugruppe');project=current;if(collectionId)project.collectionId=collectionId;}
  current=project;
+ const sourceProjects=collectionId?projects.filter(p=>p.collectionId===collectionId):projects;
  const save=async({title,assembly,thumbnail,summary})=>{
   const revision=(project.assemblyRevision??0)+1;
   const next={...project,title,customTitle:title,mode:'Baugruppe',assembly,assemblySummary:summary,
@@ -5788,13 +5854,13 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
  if(kind==='ladder'){
-  const sources=projects.filter(isFrameProject).map(p=>({
+  const sources=sourceProjects.filter(isFrameProject).map(p=>({
    id:p.id,title:p.customTitle||p.title||'Rahmen',input:frameParams(p)
   }));
   editor.mountLadderAssembly(root,{project,sources,save,download,back:goStart,savedImage:statusImageForProject(project)});
  }else{
   const [{mountAssembly},{confirmCabinet,mountCabinet,cabinetEdgeList}]=editor;
-  mountAssembly(root,{project,sources:projects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back:goStart,savedImage:statusImageForProject(project)});
+  mountAssembly(root,{project,sources:sourceProjects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back:goStart,savedImage:statusImageForProject(project)});
  }
  choice.hidden=true;
  show('assemblyScreen');
