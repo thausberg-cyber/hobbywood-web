@@ -5828,7 +5828,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  }
  const [editor,projects]=await Promise.all([
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=duplizieren-nur-uebersicht'):Promise.all([
-   import('./assembly-ui.mjs?v=grundriss-tab'),cabinetModule()
+   import('./assembly-ui.mjs?v=ohne-draufsicht-20261215'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
