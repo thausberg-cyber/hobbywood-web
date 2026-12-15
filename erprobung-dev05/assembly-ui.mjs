@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=entwurf-speichern';
-import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
+import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=blattaufteilung-kompakt';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haengeschrank-wandebene';
 import {render} from './core/renderer.mjs';
 

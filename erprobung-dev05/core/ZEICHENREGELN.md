@@ -13,6 +13,9 @@
 
 ## Blattanordnung
 
+- Der Generator ordnet Ansichten, Bemaßungen und projektbezogene Angaben automatisch auf der kleinsten sinnvollen Anzahl A4-Blätter an. Er prüft mehrere zulässige Maßstäbe und Anordnungen (Ansichten nebeneinander oder mit der Draufsicht darunter). Eine lesbare gemeinsame Seite hat Vorrang vor einem zusätzlichen Blatt für kurze Hinweise oder Montagehöhen; unter den passenden Lösungen wird der größtmögliche Maßstab verwendet.
+- Freie Bereiche neben oder unter den Ansichten für zugehörige Angaben nutzen. Ein eigenes Hinweisblatt entsteht erst, wenn diese Bereiche bei lesbarer Schrift und freien Maßlinien ausgeschöpft sind. Reine Angaben, die auf dem Ansichtenblatt Platz haben, dürfen keine zusätzliche Papierseite auslösen.
+- Die Auswahl erfolgt aus den tatsächlichen Abmessungen, Beschriftungen und Maßlinien des jeweiligen Projekts bei jedem Export neu. Es gibt dafür keine vom Anwender einzustellende Blattaufteilung. Auch gespeicherte Baugruppen werden bei erneutem Öffnen nach denselben Regeln gesetzt.
 - Zusammengehörige Ansichten, Schnitte und Details auf A4 gruppieren, wenn sie bei lesbarer Beschriftung gemeinsam Platz finden. Die Ansichten an den tatsächlich benötigten Zeichnungsraum anpassen. Maßzahlen, Schnittmarken und Beschriftungen brauchen einen freien Rand.
 - Ein zusätzliches Blatt ist für Zeichnungen vorgesehen, deren Ansichten, Bemaßungen und Erläuterungen im gemeinsamen Layout zu eng werden. Die Blattzählung folgt der fertigen Anordnung. Vor der Freigabe den vollständigen PDF-Satz prüfen.
 - Maßlinien so nahe wie lesbar an die zugehörige Geometrie legen und die Ansichten im verfügbaren Raum möglichst groß darstellen. Angaben aus dem Schriftfeld und aus direkt bemaßten Ansichten nicht in zusätzlichen Textfeldern wiederholen.

@@ -1,5 +1,4 @@
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=schrankzeile-zeichnung';
 import {technicalLineStyles} from './drawing-lines.mjs';
 
 const n=value=>Number(value.toFixed(5));
@@ -7,6 +6,37 @@ const mm=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const line=(x,y,X,Y,cls='dim')=>`<path class="${cls}" d="M${n(x)},${n(y)} L${n(X)},${n(Y)}"/>`;
 const text=(x,y,label,cls='',anchor='start')=>`<text class="${cls}" x="${n(x)}" y="${n(y)}" text-anchor="${anchor}">${escape(label)}</text>`;
+
+// Pack the three views and the mounting notes on one A4 sheet whenever they
+// remain legible. A second sheet is only needed after every free note area is full.
+function compactLayout(width,height,depth,noteCount,noteLength){
+ const front=29,top=35,noteWidth=noteLength*1.65+3;
+ const noteArea=(x,y)=>x+noteWidth<=285&&y<=180
+  ?{x,y,capacity:Math.floor((180-y)/5)+1}:null;
+ const candidates=[];
+ for(const denominator of [5,10,12.5,16,20,25,50,100,200,500,1000]){
+  const scale=1/denominator,w=width*scale,h=height*scale,d=depth*scale,bottom=top+h;
+  const side=front+w+24;
+  if(side+d<=285&&bottom+8<=190){
+   const planTop=bottom+18,planBottom=planTop+d;
+   if(planBottom<=181){
+    const notes=[noteArea(front+w+14,planTop+3),noteArea(12,planBottom+9)]
+     .filter(Boolean).sort((a,b)=>b.capacity-a.capacity)[0]??{x:12,y:0,capacity:0};
+    candidates.push({denominator,scale,front,top,bottom,side,planX:front,planTop,planBottom,notes,row:false});
+   }
+   const planX=side+d+24;
+   if(planX+w<=285&&bottom<=177){
+    const notes=[noteArea(planX+w+14,top+9),noteArea(12,bottom+12)]
+     .filter(Boolean).sort((a,b)=>b.capacity-a.capacity)[0]??{x:12,y:0,capacity:0};
+    candidates.push({denominator,scale,front,top,bottom,side,planX,planTop:top,planBottom:top+d,notes,row:true});
+   }
+  }
+ }
+ const complete=candidates.filter(candidate=>candidate.notes.capacity>=noteCount);
+ const available=complete.length?complete:candidates;
+ if(!available.length)throw Error('Die Gesamtansichten passen auch im kleinsten Maßstab nicht auf A4.');
+ return available.sort((a,b)=>a.denominator-b.denominator||Number(a.row)-Number(b.row)||b.notes.capacity-a.notes.capacity)[0];
+}
 
 function horizontal(x,end,y,edge,label){
  const tick=at=>line(at-.9,y+.9,at+.9,y-.9);
@@ -26,15 +56,16 @@ function vertical(y,end,x,edge,label){
 
 export function cabinetAssemblyDrawingPages(result,title){
  const {extentWidth:width,height,extentDepth:depth,minX,maxY,parts}=result;
- const {denominator,scale:s,front,side,top,bottom,planX,planTop:planStart,planBottom,row}=cabinetSheetLayout(width,height,depth,[5,10,12.5,16,20,25,50,100]);
- const planTop=planStart+(row?0:4);
  const hanging=result.modules.map((module,i)=>({module,i:i+1})).filter(({module})=>module.mountingHeight!=null);
- const inlineNotes=hanging.length<=3&&planBottom+(row?0:4)<=163;
- const note=(module,i,y)=>text(12,y,'Korpus '+i+' · OK Korpus ab FFB: '+mm(module.mountingHeight)+' mm');
+ const noteLabel=(module,i)=>'Korpus '+i+' · OK Korpus ab FFB: '+mm(module.mountingHeight)+' mm';
+ const maxNoteLength=Math.max(0,...hanging.map(({module,i})=>noteLabel(module,i).length));
+ const {denominator,scale:s,front,side,top,bottom,planX,planTop,notes}=compactLayout(width,height,depth,hanging.length,maxNoteLength);
+ const firstNotes=hanging.slice(0,notes.capacity),extraNotes=hanging.slice(notes.capacity);
+ const note=(module,i,x,y)=>text(x,y,noteLabel(module,i));
  const project=cabinetProjection(parts);
  const shortTitle=Array.from(title);
  const printedTitle=shortTitle.length>66?shortTitle.slice(0,65).join('')+'…':title;
- const noteSheets=hanging.length&&!inlineNotes?Math.ceil(hanging.length/26):0;
+ const noteSheets=Math.ceil(extraNotes.length/26);
  const pageCount=1+noteSheets;
  const first=`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Gesamtzeichnung der Schrankzeile">
  <style>
@@ -55,7 +86,7 @@ export function cabinetAssemblyDrawingPages(result,title){
  ${horizontal(front,front+width*s,bottom+6,bottom,mm(width))}
  ${vertical(top,bottom,front-8,front,mm(height))}
  ${horizontal(side,side+depth*s,bottom+6,bottom,mm(depth))}
- ${inlineNotes?hanging.map(({module,i},index)=>note(module,i,170+index*5)).join(''):''}
+ ${firstNotes.map(({module,i},index)=>note(module,i,notes.x,notes.y+index*5)).join('')}
  ${line(12,186,22,186,'hidden-edge')}${text(25,187,'Verdeckte Kanten und Umrisse')}
  </g>
  <g data-label-area="8 196 289 204">
@@ -68,7 +99,7 @@ export function cabinetAssemblyDrawingPages(result,title){
  <rect width="297" height="210" fill="white"/><rect x="7" y="6" width="283" height="198" class="border"/>
  ${line(7,26,290,26,'border')}${line(7,195,290,195,'border')}
  <g data-label-area="8 7 289 194">${text(12,15,printedTitle,'title')}${text(12,22,'Montagehöhen · Oberkante Korpus ab fertigem Fußboden','heading')}
- ${hanging.slice(sheet*26,(sheet+1)*26).map(({module,i},index)=>note(module,i,36+index*6)).join('')}</g>
+ ${extraNotes.slice(sheet*26,(sheet+1)*26).map(({module,i},index)=>note(module,i,12,36+index*6)).join('')}</g>
  <g data-label-area="8 196 289 204">${text(12,201,'Planungsentwurf · Maße in mm')}${text(285,201,'A4 · Blatt '+(sheet+2)+'/'+pageCount,'','end')}</g></svg>`);
  return [first,...sheets];
 }
