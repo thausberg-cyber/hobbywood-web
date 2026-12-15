@@ -3,9 +3,10 @@ import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=baugruppen-varianten';
 import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiterregal-layoutpruefung';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
-import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=baugruppen-varianten';
+import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=baugruppen-varianten-fix';
 import {groupCuts} from './core/cut-list.mjs';
 import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=layout-standard';
+import {duplicateAssemblyFromOpenPage} from './core/assembly-duplicate.mjs?v=baugruppen-varianten-fix';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -52,7 +53,8 @@ export function mountLadderAssembly(root,{project,sources,save,duplicate,downloa
   busy=true;duplicateButton.disabled=true;
   try{
    const thumb=el('canvas');paintAssembly(thumb,latest,360,260,'axonometric');
-   await duplicate({title:name.value.trim()||'Neues Leiterregal',assembly:structuredClone(draft),thumbnail:thumb.toDataURL('image/png'),
+   const run=typeof duplicate==='function'?duplicate:changes=>duplicateAssemblyFromOpenPage(project,changes);
+   await run({title:name.value.trim()||'Neues Leiterregal',assembly:structuredClone(draft),thumbnail:thumb.toDataURL('image/png'),
     summary:'Leiterregal · '+draft.frames.length+' Rahmen · '+size(latest.dimensions)+' (B × H × T)'});
   }catch(error){saveStatus.textContent='Duplizieren: '+error.message;}
   finally{busy=false;duplicateButton.disabled=!latest||!project.assembly;}

@@ -13,3 +13,18 @@ export function assemblyVariant(source,{projects=[],assembly=source?.assembly,th
  else if(copy.statusImage)copy.statusImage={...copy.statusImage,revision:1};
  return copy;
 }
+
+// An already open app tab can still have the previous HTML while loading a newer editor module.
+export async function duplicateAssemblyFromOpenPage(source,changes){
+ const host=globalThis;
+ for(const name of ['dbGetProjects','dbPutProject','updateSaved','renderProjects','openAssembly'])
+  if(typeof host[name]!=='function')throw Error('Bitte die Baugruppe speichern und die App-Seite neu laden.');
+ const projects=await host.dbGetProjects();
+ const id=host.crypto?.randomUUID?.()??'p-'+Date.now()+'-'+Math.random().toString(16).slice(2);
+ const copy=assemblyVariant(source,{projects,id,now:new Date().toISOString(),...changes});
+ await host.dbPutProject(copy);
+ await host.updateSaved();
+ await host.renderProjects();
+ await host.openAssembly(copy,copy.assembly.kind??'cabinet',copy.collectionId??null);
+ return copy;
+}

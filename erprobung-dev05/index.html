@@ -5809,7 +5809,7 @@ async function openBoardShell(project,initial='talk'){
 
 function cabinetModule(){return import('./cabinet-ui.mjs?v=bauhaus-dekore');}
 async function duplicateSavedAssembly(source,changes={}){
- const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=baugruppen-varianten');
+ const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=baugruppen-varianten-fix');
  const projects=await dbGetProjects();
  const copy=assemblyVariant(source,{projects,id:newId(),now:new Date().toISOString(),...changes});
  await dbPutProject(copy);
@@ -5827,8 +5827,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen-varianten'):Promise.all([
-   import('./assembly-ui.mjs?v=baugruppen-varianten'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen-varianten-fix'):Promise.all([
+   import('./assembly-ui.mjs?v=baugruppen-varianten-fix'),cabinetModule()
   ]),
   dbGetProjects()
  ]);

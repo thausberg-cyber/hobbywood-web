@@ -4,6 +4,7 @@ import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=bauhaus-dekore';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
+import {duplicateAssemblyFromOpenPage} from './core/assembly-duplicate.mjs?v=baugruppen-varianten-fix';
 import {bauhausDecorOptions} from './core/preview-decor.mjs?v=bauhaus-dekore';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
@@ -382,7 +383,8 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   try{
    let thumbnail=null;
    if(latest){const thumb=document.createElement('canvas');paintAssembly(thumb,latest,360,260);thumbnail=thumb.toDataURL('image/png');}
-   await duplicate({title:title(),assembly:structuredClone(draft),thumbnail,
+   const run=typeof duplicate==='function'?duplicate:changes=>duplicateAssemblyFromOpenPage(project,changes);
+   await run({title:title(),assembly:structuredClone(draft),thumbnail,
     summary:latest?latest.modules.length+' Korpusse · '+size([latest.extentWidth,latest.height,latest.extentDepth])+' (B × H × T)':
      draft.units.length+' Korpusse · Entwurf mit offenen Eingaben'});
   }catch(error){saveStatus.textContent='Duplizieren: '+error.message;}
