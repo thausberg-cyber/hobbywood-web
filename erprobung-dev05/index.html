@@ -5809,7 +5809,7 @@ async function openBoardShell(project,initial='talk'){
 
 function cabinetModule(){return import('./cabinet-ui.mjs?v=bauhaus-dekore');}
 async function duplicateSavedAssembly(source,changes={}){
- const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=baugruppen-varianten-fix');
+ const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=duplizieren-nur-uebersicht');
  const projects=await dbGetProjects();
  const copy=assemblyVariant(source,{projects,id:newId(),now:new Date().toISOString(),...changes});
  await dbPutProject(copy);
@@ -5827,8 +5827,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen-varianten-fix'):Promise.all([
-   import('./assembly-ui.mjs?v=baugruppen-varianten-fix'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=duplizieren-nur-uebersicht'):Promise.all([
+   import('./assembly-ui.mjs?v=duplizieren-nur-uebersicht'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -5844,10 +5844,6 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
     project.statusImage?{...project.statusImage,revision}:null};
   await dbPutProject(next);Object.assign(project,next);await updateSaved();
  };
- const duplicate=async changes=>{
-  const copy=await duplicateSavedAssembly(project,changes);
-  await openAssembly(copy,kind,copy.collectionId??null);
- };
  const download=async(pages,title)=>{
   const pdf=await drawingPagesPdfBlob(pages);
   const url=URL.createObjectURL(pdf),a=document.createElement('a');
@@ -5859,10 +5855,10 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   const sources=sourceProjects.filter(isFrameProject).map(p=>({
    id:p.id,title:p.customTitle||p.title||'Rahmen',input:frameParams(p)
   }));
-  editor.mountLadderAssembly(root,{project,sources,save,duplicate,download,back:goStart,savedImage:statusImageForProject(project)});
+  editor.mountLadderAssembly(root,{project,sources,save,download,back:goStart,savedImage:statusImageForProject(project)});
  }else{
   const [{mountAssembly},{confirmCabinet,mountCabinet,cabinetEdgeList}]=editor;
-  mountAssembly(root,{project,sources:sourceProjects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,duplicate,download,back:goStart,savedImage:statusImageForProject(project)});
+  mountAssembly(root,{project,sources:sourceProjects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back:goStart,savedImage:statusImageForProject(project)});
  }
  choice.hidden=true;
  show('assemblyScreen');

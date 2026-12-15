@@ -1,10 +1,9 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=baugruppen-varianten';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=duplizieren-nur-uebersicht';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=bauhaus-dekore';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
-import {duplicateAssemblyFromOpenPage} from './core/assembly-duplicate.mjs?v=baugruppen-varianten-fix';
 import {bauhausDecorOptions} from './core/preview-decor.mjs?v=bauhaus-dekore';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
@@ -25,7 +24,7 @@ export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
  canvas.getContext('2d').putImageData(new ImageData(image.pixels,width,height),0,0);
 }
 
-export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save,duplicate,download,back,savedImage}){
+export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back,savedImage}){
  const draft=structuredClone(project.assembly??assemblyDefaults);
  for(const unit of draft.units)unit.id??=crypto.randomUUID();
  for(const unit of draft.units)if(unit.input.cabinetKind==='hanging'&&!unit.aboveUnitId)
@@ -41,8 +40,6 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  const summary=el('p',{class:'kc-summary'});
  const editor=el('div',{hidden:''}),saveStatus=el('p',{class:'hint',role:'status'});
  const status=el('div',{class:'notice',role:'status'}),keep=el('button',{class:'primary',type:'button',text:'Baugruppe speichern'});
- const duplicateButton=el('button',{class:'secondary',type:'button',text:'Baugruppe als Variante duplizieren'});
- duplicateButton.disabled=!project.assembly;
  const field=(label,control)=>el('label',{class:'field',text:label},[control]);
  const number=(value,label,onInput)=>{
   const input=el('input',{type:'number',step:'any',min:'0','aria-label':label});
@@ -372,23 +369,9 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    await save({title:savedTitle,assembly:snapshot,thumbnail,
     summary:result?result.modules.length+' Korpusse · '+size([result.extentWidth,result.height,result.extentDepth])+' (B × H × T)':
      snapshot.units.length+' Korpusse · Entwurf mit offenen Eingaben'});
-   duplicateButton.disabled=false;
    saveStatus.textContent=result?'Baugruppe gespeichert.':'Baugruppe als Entwurf gespeichert. Offene Eingaben bleiben erhalten.';
   }catch(error){saveStatus.textContent='Speichern: '+error.message;}
   finally{busy=false;keep.disabled=false;}
- };
- duplicateButton.onclick=async()=>{
-  if(busy||duplicateButton.disabled)return;
-  busy=true;duplicateButton.disabled=true;
-  try{
-   let thumbnail=null;
-   if(latest){const thumb=document.createElement('canvas');paintAssembly(thumb,latest,360,260);thumbnail=thumb.toDataURL('image/png');}
-   const run=typeof duplicate==='function'?duplicate:changes=>duplicateAssemblyFromOpenPage(project,changes);
-   await run({title:title(),assembly:structuredClone(draft),thumbnail,
-    summary:latest?latest.modules.length+' Korpusse · '+size([latest.extentWidth,latest.height,latest.extentDepth])+' (B × H × T)':
-     draft.units.length+' Korpusse · Entwurf mit offenen Eingaben'});
-  }catch(error){saveStatus.textContent='Duplizieren: '+error.message;}
-  finally{busy=false;duplicateButton.disabled=false;}
  };
  projectPane.append(field('Name der Baugruppe',name),quickEdit,
   el('div',{class:'card'},[el('h2',{text:'Korpusse'}),field('Korpus aus „Meine Projekte“',source),add,
@@ -397,7 +380,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   attachmentBox,bulkBox);
  const workspace=assemblyWorkspace(root,{
   type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
-  drawingPages:cabinetAssemblyDrawingPages,download,editor,savedImage,duplicateButton
+  drawingPages:cabinetAssemblyDrawingPages,download,editor,savedImage
  });
  drawRows();preview();
 }
