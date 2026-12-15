@@ -1,4 +1,5 @@
-import {groupCuts} from './cut-list.mjs';
+import {groupCuts} from './cut-list.mjs?v=traeger-beschichtung';
+import {decorNames} from './preview-decor.mjs?v=traeger-beschichtung';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthDefaults} from './cabinet-plinth.mjs?v=oberflaechen-getrennt';
 import {cabinetWorktop,worktopDefaults} from './cabinet-worktop.mjs';
 
@@ -101,7 +102,7 @@ export function cabinetAssembly(settings,confirmCabinet){
   const plinth=cabinetPlinth({cabinetKind:'standing',width:right-left,depth:front-rear,height:Math.max(...standing.map(m=>m.top))-settings.plinth.height,
    material:settings.plinth.material||standing[0].material,plinth:settings.plinth});
   parts.push(...cabinetPlinthParts(plinth).map(p=>place({...p,previewMaterial:settings.plinth.material||standing[0].material,previewDecor:settings.plinth.previewDecor},[left,rear,settings.plinth.height],'group-')));
-  cuts.push(...plinthCuts(plinth));
+  cuts.push(...plinthCuts(plinth).map(cut=>({...cut,decor:decorNames[settings.plinth.previewDecor]??''})));
  }
  for(const range of ranges){
   const support=modules.slice(range.first,range.last+1).filter(module=>module.mountingHeight==null);
@@ -112,7 +113,7 @@ export function cabinetAssembly(settings,confirmCabinet){
   const plate=cabinetWorktop({width:right.x+right.width-left.x,depth:-rear,height,material:left.material,worktop:range.settings});
   const part=place(plate.part,[left.x,rear,0],'group-'+range.first+'-');
   parts.push(part);
-  cuts.push(worktopCut(plate,range.name));
+  cuts.push({...worktopCut(plate,range.name),decor:decorNames[range.settings.previewDecor]??''});
   plates.push({part,first:range.first,last:range.last,name:range.name});
  }
  for(const [index,plate] of plates.entries()){

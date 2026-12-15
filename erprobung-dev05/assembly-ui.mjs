@@ -1,14 +1,14 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=entwurf-speichern';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
-import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=oberflaechen-getrennt';
-import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=oberflaechen-getrennt-roh';
+import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=traeger-beschichtung';
+import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=traeger-beschichtung';
 import {render} from './core/renderer.mjs?v=oberflaechen-getrennt-roh';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
 const size=values=>values.map(de).join(' × ')+' mm';
 
-const dimensionText=cut=>cut.dimensions?size(cut.dimensions)+(cut.material?' · '+cut.material:''):
+const dimensionText=cut=>cut.dimensions?size(cut.dimensions)+(cut.material?' · Träger: '+cut.material:'')+(cut.decor?' · Oberfläche: '+cut.decor:''):
  'Plattenkernmaß offen · Belagstärke: '+cut.pendingEdges.join(', ');
 export function groupedCutList(cuts){
  return el('ul',{},cuts.map(cut=>el('li',{},[
@@ -247,17 +247,17 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  attachmentBox.append(field('Arbeitsplatten',worktopMode),full,sections);
 
  const bulkBox=el('details',{class:'card'},[el('summary',{text:'Baugruppe gemeinsam bearbeiten'}),
-  el('p',{class:'hint',text:'Gilt nur für die übernommenen Korpusse dieser Baugruppe. Die ursprünglichen Projekte bleiben unverändert. Leere Felder bleiben unverändert.'})]);
- const bulkGrid=el('div',{class:'kc-project-grid'});
- const bulkMaterial=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Gemeinsamer Werkstoff für Korpusse'});
- const bulkDoor=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Werkstoff der Drehtüren'});
- const bulkDrawer=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Werkstoff der Schubkastenfrontdoppel'});
- const bulkPlinth=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Werkstoff der Sockel'});
+  el('p',{class:'hint',text:'Trägermaterial bezeichnet den Kern, Dekor/Beschichtung die sichtbare Oberfläche. Die Änderungen gelten nur für diese Baugruppe; die ursprünglichen Projekte bleiben unverändert. Leere Felder bleiben unverändert.'})]);
+ const substrateInput=label=>el('input',{type:'text',placeholder:'Trägermaterial beibehalten, z. B. Spanplatte', 'aria-label':'Trägermaterial '+label});
+ const bulkMaterial=substrateInput('Korpus');
+ const bulkDoor=substrateInput('Drehtüren');
+ const bulkDrawer=substrateInput('Schubkastenfrontdoppel');
+ const bulkPlinth=substrateInput('Sockel');
  const bulkKind=el('select',{'aria-label':'Werkstoffgruppe für die gemeinsame Änderung'},[
   el('option',{value:'',text:'Werkstoffgruppe beibehalten'}),
   el('option',{value:'wood',text:'Massivholz'}),
   el('option',{value:'technicalWood',text:'Technisches Massivholz · Multiplex / Dreischichtplatte'}),
-  el('option',{value:'panel',text:'Plattenwerkstoff · Dekor / MDF / Spanplatte'})
+  el('option',{value:'panel',text:'Plattenwerkstoff · Spanplatte / MDF'})
  ]);
  const bulkHandles=el('select',{'aria-label':'Gemeinsame Griffart'},[
   el('option',{value:'keep',text:'Griffe unverändert'}),
@@ -265,9 +265,9 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   el('option',{value:'pull',text:'Bügelgriffe'}),
   el('option',{value:'none',text:'Ohne Griffe'})
  ]);
- const bulkWorktop=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Gemeinsamer Werkstoff der vorhandenen Arbeitsplatten'});
+ const bulkWorktop=substrateInput('Arbeitsplatten');
  const decorChoices=[
-  ['','Darstellung beibehalten'],['auto','Aus Werkstoffname ableiten'],['raw','Roh / unbehandelt'],['uLight','Helles U-Dekor'],['oak','Eiche'],['dark','Dunkles Dekor'],['sage','Salbeigrün']
+  ['','Beschichtung beibehalten'],['raw','Roh / unbehandelt'],['uLight','Weißes U-Dekor'],['oak','Eiche'],['dark','Dunkles Dekor'],['sage','Salbeigrün']
  ];
  const decorSelect=label=>el('select',{'aria-label':label},decorChoices.map(([value,text])=>el('option',{value,text})));
  const bulkDecor=decorSelect('Schematisches Korpusdekor');
@@ -275,20 +275,20 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  const bulkDrawerDecor=decorSelect('Schematisches Schubkastenfrontdekor');
  const bulkPlinthDecor=decorSelect('Schematisches Sockeldekor');
  const bulkPlateDecor=el('select',{'aria-label':'Schematisches Arbeitsplattendekor'},[
-  ['','Darstellung beibehalten'],['auto','Aus Werkstoffname ableiten'],['raw','Roh / unbehandelt'],['stone','Steindekor'],['concrete','Beton'],['terrazzo','Terrazzo'],['slate','Schiefer']
+  ['','Beschichtung beibehalten'],['raw','Roh / unbehandelt'],['stone','Steindekor'],['concrete','Beton'],['terrazzo','Terrazzo'],['slate','Schiefer']
  ].map(([value,label])=>el('option',{value,text:label})));
  const bulkApply=el('button',{class:'secondary',type:'button',text:'Änderungen in Baugruppe übernehmen'});
  const bulkStatus=el('p',{class:'hint',role:'status'});
- bulkGrid.append(field('Werkstoff · Korpus',bulkMaterial),
-  field('Werkstoffgruppe (bei Dekorplatten: Plattenwerkstoff)',bulkKind),
-  field('Dekor · Korpus',bulkDecor),
-  field('Werkstoff · Drehtüren',bulkDoor),field('Dekor · Drehtüren',bulkDoorDecor),
-  field('Werkstoff · Schubkastenfrontdoppel',bulkDrawer),field('Dekor · Schubkastenfrontdoppel',bulkDrawerDecor),
-  field('Werkstoff · Sockel',bulkPlinth),field('Dekor · Sockel',bulkPlinthDecor),
-  field('Griffart der vorhandenen Fronten',bulkHandles),
-  field('Werkstoff der vorhandenen Arbeitsplatten',bulkWorktop),
-  field('Dekor · Arbeitsplatte',bulkPlateDecor));
- bulkBox.append(bulkGrid,bulkApply,bulkStatus);
+ const partFields=(name,...controls)=>el('section',{style:'border-top:1px solid #dfe3dd;padding-top:1rem;margin-top:1rem'},[
+  el('h3',{text:name}),el('div',{class:'kc-project-grid'},controls.map(([label,control])=>field(label,control)))
+ ]);
+ bulkBox.append(
+  partFields('Korpus',['Trägermaterial',bulkMaterial],['Werkstoffgruppe',bulkKind],['Dekor / Beschichtung',bulkDecor]),
+  partFields('Drehtüren',['Trägermaterial',bulkDoor],['Dekor / Beschichtung',bulkDoorDecor]),
+  partFields('Schubkastenfrontdoppel',['Trägermaterial',bulkDrawer],['Dekor / Beschichtung',bulkDrawerDecor]),
+  partFields('Sockel',['Trägermaterial',bulkPlinth],['Dekor / Beschichtung',bulkPlinthDecor]),
+  partFields('Arbeitsplatte',['Trägermaterial',bulkWorktop],['Dekor / Beschichtung',bulkPlateDecor]),
+  partFields('Griffe',['Griffart der vorhandenen Fronten',bulkHandles]),bulkApply,bulkStatus);
  bulkApply.onclick=()=>{
   try{
    const {assembly:changed,affected}=applyAssemblyBulkEdit(draft,{

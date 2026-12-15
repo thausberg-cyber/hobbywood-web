@@ -1,5 +1,6 @@
 // Schematic previews only. Material names remain the source of truth for cut lists.
 export const decorColors={raw:[202,184,153],uLight:[233,233,228],stone:[174,181,180],oak:[199,155,99],concrete:[153,159,159],dark:[57,68,66],terrazzo:[217,210,197],sage:[159,175,158],slate:[76,86,90]};
+export const decorNames={raw:'roh / unbehandelt',uLight:'weißes U-Dekor',stone:'Steindekor',oak:'Eiche',concrete:'Beton',dark:'dunkles Dekor',terrazzo:'Terrazzo',sage:'Salbeigrün',slate:'Schiefer'};
 export function inferDecor(material=''){
  const name=String(material).toLocaleLowerCase('de-DE');
  if(/\broh\b|unbehandelt/.test(name))return 'raw';

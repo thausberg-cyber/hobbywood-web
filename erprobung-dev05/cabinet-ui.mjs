@@ -1,4 +1,5 @@
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
+import {decorNames} from './core/preview-decor.mjs?v=traeger-beschichtung';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=full-talk';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=linienregeln';
 import {render} from './core/renderer.mjs?v=oberflaechen-getrennt-roh';
@@ -56,6 +57,8 @@ export function confirmCabinet(input,previous=null){
  if(edging.schedule.length)construction.edgeBanding=edging.selection;
  result.edgeBanding=edging.schedule;
  result.stockCuts=edging.stockCuts;
+ const stockParts=new Map(result.parts.map(part=>[part.id,part]));
+ result.stockCuts=result.stockCuts.map(cut=>({...cut,decor:decorNames[stockParts.get(cut.id)?.previewDecor]??''}));
  return {state:{version:VERSION,revision:(previous?.revision??0)+1,input:JSON.parse(JSON.stringify(construction)),fabricationReleased:false},result};
 }
 export function allowedJoints(kind){return Object.entries(interiorJointTypes).filter(([id])=>interiorJointAllowed(id,kind,kind));}
