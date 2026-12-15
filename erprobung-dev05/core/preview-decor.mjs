@@ -1,7 +1,8 @@
 // Schematic previews only. Material names remain the source of truth for cut lists.
-export const decorColors={uLight:[233,233,228],stone:[174,181,180],oak:[199,155,99],concrete:[153,159,159],dark:[57,68,66],terrazzo:[217,210,197],sage:[159,175,158],slate:[76,86,90]};
+export const decorColors={raw:[202,184,153],uLight:[233,233,228],stone:[174,181,180],oak:[199,155,99],concrete:[153,159,159],dark:[57,68,66],terrazzo:[217,210,197],sage:[159,175,158],slate:[76,86,90]};
 export function inferDecor(material=''){
  const name=String(material).toLocaleLowerCase('de-DE');
+ if(/\broh\b|unbehandelt/.test(name))return 'raw';
  if(/terrazzo/.test(name))return 'terrazzo';
  if(/schiefer|slate/.test(name))return 'slate';
  if(/beton|concrete/.test(name))return 'concrete';
@@ -21,6 +22,7 @@ export function decorPixel(kind,x,y,z,normal){
  const n=noise(Math.floor(u/9),Math.floor(v/9));
  let delta=0;
  switch(kind){
+  case 'raw': delta=4*Math.sin(u*.045+Math.sin(v*.016))+3*(n-.5);break;
   case 'oak': delta=7*Math.sin(u*.035+3*Math.sin(v*.007))+4*Math.sin(u*.11+v*.003);break;
   case 'stone': delta=4*(n-.5)+(Math.abs(Math.sin(u*.028+v*.017+2*Math.sin(v*.014)))>.987?25:0);break;
   case 'concrete': delta=11*(n-.5);break;

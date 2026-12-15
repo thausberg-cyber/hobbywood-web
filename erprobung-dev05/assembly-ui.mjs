@@ -1,9 +1,9 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=entwurf-speichern';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
-import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haengeschrank-position';
-import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=schematische-dekore';
-import {render} from './core/renderer.mjs?v=schematische-dekore';
+import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=oberflaechen-getrennt';
+import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=oberflaechen-getrennt-roh';
+import {render} from './core/renderer.mjs?v=oberflaechen-getrennt-roh';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -249,7 +249,10 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  const bulkBox=el('details',{class:'card'},[el('summary',{text:'Baugruppe gemeinsam bearbeiten'}),
   el('p',{class:'hint',text:'Gilt nur für die übernommenen Korpusse dieser Baugruppe. Die ursprünglichen Projekte bleiben unverändert. Leere Felder bleiben unverändert.'})]);
  const bulkGrid=el('div',{class:'kc-project-grid'});
- const bulkMaterial=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Gemeinsamer Werkstoff für Korpusse und Fronten'});
+ const bulkMaterial=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Gemeinsamer Werkstoff für Korpusse'});
+ const bulkDoor=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Werkstoff der Drehtüren'});
+ const bulkDrawer=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Werkstoff der Schubkastenfrontdoppel'});
+ const bulkPlinth=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Werkstoff der Sockel'});
  const bulkKind=el('select',{'aria-label':'Werkstoffgruppe für die gemeinsame Änderung'},[
   el('option',{value:'',text:'Werkstoffgruppe beibehalten'}),
   el('option',{value:'wood',text:'Massivholz'}),
@@ -263,35 +266,46 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   el('option',{value:'none',text:'Ohne Griffe'})
  ]);
  const bulkWorktop=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Gemeinsamer Werkstoff der vorhandenen Arbeitsplatten'});
- const bulkDecor=el('select',{'aria-label':'Schematisches Dekor für Korpus und Fronten'},[
-  ['','Darstellung beibehalten'],['auto','Aus Werkstoffname ableiten'],['uLight','Helles U-Dekor'],['oak','Eiche'],['dark','Dunkles Dekor'],['sage','Salbeigrün']
- ].map(([value,label])=>el('option',{value,text:label})));
+ const decorChoices=[
+  ['','Darstellung beibehalten'],['auto','Aus Werkstoffname ableiten'],['raw','Roh / unbehandelt'],['uLight','Helles U-Dekor'],['oak','Eiche'],['dark','Dunkles Dekor'],['sage','Salbeigrün']
+ ];
+ const decorSelect=label=>el('select',{'aria-label':label},decorChoices.map(([value,text])=>el('option',{value,text})));
+ const bulkDecor=decorSelect('Schematisches Korpusdekor');
+ const bulkDoorDecor=decorSelect('Schematisches Türdekor');
+ const bulkDrawerDecor=decorSelect('Schematisches Schubkastenfrontdekor');
+ const bulkPlinthDecor=decorSelect('Schematisches Sockeldekor');
  const bulkPlateDecor=el('select',{'aria-label':'Schematisches Arbeitsplattendekor'},[
-  ['','Darstellung beibehalten'],['auto','Aus Werkstoffname ableiten'],['stone','Steindekor'],['concrete','Beton'],['terrazzo','Terrazzo'],['slate','Schiefer']
+  ['','Darstellung beibehalten'],['auto','Aus Werkstoffname ableiten'],['raw','Roh / unbehandelt'],['stone','Steindekor'],['concrete','Beton'],['terrazzo','Terrazzo'],['slate','Schiefer']
  ].map(([value,label])=>el('option',{value,text:label})));
  const bulkApply=el('button',{class:'secondary',type:'button',text:'Änderungen in Baugruppe übernehmen'});
  const bulkStatus=el('p',{class:'hint',role:'status'});
- bulkGrid.append(field('Werkstoff für Korpus, Türen und Frontdoppel',bulkMaterial),
+ bulkGrid.append(field('Werkstoff · Korpus',bulkMaterial),
   field('Werkstoffgruppe (bei Dekorplatten: Plattenwerkstoff)',bulkKind),
+  field('Dekor · Korpus',bulkDecor),
+  field('Werkstoff · Drehtüren',bulkDoor),field('Dekor · Drehtüren',bulkDoorDecor),
+  field('Werkstoff · Schubkastenfrontdoppel',bulkDrawer),field('Dekor · Schubkastenfrontdoppel',bulkDrawerDecor),
+  field('Werkstoff · Sockel',bulkPlinth),field('Dekor · Sockel',bulkPlinthDecor),
   field('Griffart der vorhandenen Fronten',bulkHandles),
   field('Werkstoff der vorhandenen Arbeitsplatten',bulkWorktop),
-  field('Schematisches Dekor · Korpus und Fronten',bulkDecor),
-  field('Schematisches Dekor · Arbeitsplatte',bulkPlateDecor));
+  field('Dekor · Arbeitsplatte',bulkPlateDecor));
  bulkBox.append(bulkGrid,bulkApply,bulkStatus);
  bulkApply.onclick=()=>{
   try{
    const {assembly:changed,affected}=applyAssemblyBulkEdit(draft,{
     material:bulkMaterial.value,materialKind:bulkKind.value,
-    handleType:bulkHandles.value,worktopMaterial:bulkWorktop.value,decor:bulkDecor.value,worktopDecor:bulkPlateDecor.value
+    handleType:bulkHandles.value,worktopMaterial:bulkWorktop.value,decor:bulkDecor.value,worktopDecor:bulkPlateDecor.value,
+    doorMaterial:bulkDoor.value,doorDecor:bulkDoorDecor.value,drawerMaterial:bulkDrawer.value,drawerDecor:bulkDrawerDecor.value,
+    plinthMaterial:bulkPlinth.value,plinthDecor:bulkPlinthDecor.value
    });
    cabinetAssembly(changed,confirmCabinet);
    draft.units.forEach((unit,i)=>{unit.input=changed.units[i].input;});
-   if(draft.plinth&&changed.plinth){draft.plinth.material=changed.plinth.material;plinthControls.values.material=changed.plinth.material;plinthControls.material.value=changed.plinth.material;}
+   if(draft.plinth&&changed.plinth){draft.plinth.material=changed.plinth.material;draft.plinth.previewDecor=changed.plinth.previewDecor;plinthControls.values.material=changed.plinth.material;plinthControls.values.previewDecor=changed.plinth.previewDecor;plinthControls.material.value=changed.plinth.material??'';}
    if(draft.worktop&&changed.worktop){draft.worktop.material=changed.worktop.material;draft.worktop.previewDecor=changed.worktop.previewDecor;fullValues.material=changed.worktop.material;fullValues.previewDecor=changed.worktop.previewDecor;fullMaterial.value=changed.worktop.material;}
    for(const [i,plate] of (draft.worktops??[]).entries()){plate.material=changed.worktops[i].material;plate.previewDecor=changed.worktops[i].previewDecor;}
    drawRows();preview();
    bulkStatus.textContent=affected.units+' Korpusse in der Baugruppe geändert'+(affected.plates?' · '+affected.plates+' Arbeitsplatte'+(affected.plates===1?'':'n'):'')+'. Bitte die Baugruppe speichern.';
-   bulkMaterial.value='';bulkKind.value='';bulkHandles.value='keep';bulkWorktop.value='';bulkDecor.value='';bulkPlateDecor.value='';
+   for(const input of [bulkMaterial,bulkKind,bulkDoor,bulkDrawer,bulkPlinth,bulkWorktop,bulkDecor,bulkDoorDecor,bulkDrawerDecor,bulkPlinthDecor,bulkPlateDecor])input.value='';
+   bulkHandles.value='keep';
   }catch(error){bulkStatus.textContent=error.message;}
  };
 

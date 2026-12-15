@@ -1,26 +1,36 @@
 import {handleSettings} from './cabinet-handles.mjs?v=griffposition-je-tuer';
 
-export function applyAssemblyBulkEdit(assembly,{material='',materialKind='',handleType='keep',worktopMaterial='',decor='',worktopDecor=''}={}){
+export function applyAssemblyBulkEdit(assembly,{material='',materialKind='',handleType='keep',worktopMaterial='',decor='',worktopDecor='',doorMaterial='',doorDecor='',drawerMaterial='',drawerDecor='',plinthMaterial='',plinthDecor=''}={}){
  const next=structuredClone(assembly);
- const wood=material.trim(),plate=worktopMaterial.trim();
+ const wood=material.trim(),plate=worktopMaterial.trim(),doorWood=doorMaterial.trim(),drawerWood=drawerMaterial.trim(),plinthWood=plinthMaterial.trim();
  if(!next.units?.length)throw Error('Füge zuerst Korpusse zur Baugruppe hinzu.');
- if(!wood&&!plate&&handleType==='keep'&&!decor&&!worktopDecor)throw Error('Wähle mindestens eine gemeinsame Änderung.');
+ if(!wood&&!plate&&!doorWood&&!drawerWood&&!plinthWood&&handleType==='keep'&&!decor&&!worktopDecor&&!doorDecor&&!drawerDecor&&!plinthDecor)throw Error('Wähle mindestens eine gemeinsame Änderung.');
  if(materialKind&&!wood)throw Error('Die Werkstoffgruppe zusammen mit einem Werkstoff festlegen.');
  if(materialKind&&!['wood','technicalWood','panel'].includes(materialKind))throw Error('Werkstoffgruppe prüfen.');
  if(!['keep','knob','pull','none'].includes(handleType))throw Error('Griffart prüfen.');
- if(decor&&!['auto','uLight','oak','dark','sage'].includes(decor))throw Error('Korpusdekor prüfen.');
- if(worktopDecor&&!['auto','stone','concrete','terrazzo','slate'].includes(worktopDecor))throw Error('Arbeitsplattendekor prüfen.');
- let fronts=0,plates=0;
+ for(const [name,value] of [['Korpus',decor],['Tür',doorDecor],['Schubkastenfront',drawerDecor],['Sockel',plinthDecor]])
+  if(value&&!['auto','raw','uLight','oak','dark','sage'].includes(value))throw Error(name+'dekor prüfen.');
+ if(worktopDecor&&!['auto','raw','stone','concrete','terrazzo','slate'].includes(worktopDecor))throw Error('Arbeitsplattendekor prüfen.');
+ let fronts=0,plates=0,doors=0,drawers=0,plinths=0;
  for(const unit of next.units){
   const input=unit.input;
   if(wood){
    input.material=wood;
    if(materialKind)input.materialKind=materialKind;
-   if(input.door){input.door.material=wood;delete input.door.leafMaterials;}
-   if(input.drawer)input.drawer.frontMaterial=wood;
-   if(input.plinth)input.plinth.material=wood;
   }
   if(wood||decor)input.previewDecor=decor&&decor!=='auto'?decor:null;
+  if((doorWood||doorDecor)&&input.door){
+   if(doorWood){input.door.material=doorWood;delete input.door.leafMaterials;}
+   input.door.previewDecor=doorDecor&&doorDecor!=='auto'?doorDecor:null;doors++;
+  }
+  if((drawerWood||drawerDecor)&&input.drawer){
+   if(drawerWood)input.drawer.frontMaterial=drawerWood;
+   input.drawer.previewDecor=drawerDecor&&drawerDecor!=='auto'?drawerDecor:null;drawers++;
+  }
+  if((plinthWood||plinthDecor)&&input.plinth){
+   if(plinthWood)input.plinth.material=plinthWood;
+   input.plinth.previewDecor=plinthDecor&&plinthDecor!=='auto'?plinthDecor:null;plinths++;
+  }
   if(handleType!=='keep'){
    input.handles={...input.handles};
    for(const key of ['door','drawer']){
@@ -37,7 +47,13 @@ export function applyAssemblyBulkEdit(assembly,{material='',materialKind='',hand
   }
   if((plate||worktopDecor)&&input.worktop){if(plate)input.worktop.material=plate;input.worktop.previewDecor=worktopDecor&&worktopDecor!=='auto'?worktopDecor:null;plates++;}
  }
- if(wood&&next.plinth)next.plinth.material=wood;
+ if((plinthWood||plinthDecor)&&next.plinth){
+  if(plinthWood)next.plinth.material=plinthWood;
+  next.plinth.previewDecor=plinthDecor&&plinthDecor!=='auto'?plinthDecor:null;plinths++;
+ }
+ if((doorWood||doorDecor)&&!doors)throw Error('In der Baugruppe ist keine Drehtür vorhanden.');
+ if((drawerWood||drawerDecor)&&!drawers)throw Error('In der Baugruppe ist kein Schubkastenfrontdoppel vorhanden.');
+ if((plinthWood||plinthDecor)&&!plinths)throw Error('In der Baugruppe ist kein Sockel vorhanden.');
  if(plate){
   if(next.worktop){next.worktop.material=plate;if(!worktopDecor)next.worktop.previewDecor=null;plates++;}
   for(const section of next.worktops??[]){section.material=plate;if(!worktopDecor)section.previewDecor=null;plates++;}
@@ -49,5 +65,5 @@ export function applyAssemblyBulkEdit(assembly,{material='',materialKind='',hand
  }
  if(worktopDecor&&!plates)throw Error('In der Baugruppe ist noch keine Arbeitsplatte vorhanden.');
  if(handleType!=='keep'&&!fronts)throw Error('In der Baugruppe gibt es keine Drehtür oder Schubkastenfront für Griffe.');
- return {assembly:next,affected:{units:next.units.length,fronts,plates}};
+ return {assembly:next,affected:{units:next.units.length,fronts,plates,doors,drawers,plinths}};
 }

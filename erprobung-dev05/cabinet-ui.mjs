@@ -1,11 +1,11 @@
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=full-talk';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=linienregeln';
- import {render} from './core/renderer.mjs?v=schematische-dekore';
+import {render} from './core/renderer.mjs?v=oberflaechen-getrennt-roh';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
-import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=linienregeln';
+import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=oberflaechen-getrennt';
 import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=untere-tuerhoehe';
 import {cabinetDoor,cabinetDoors,doorStackLimit,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=untere-tuerhoehe';
 import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=griffposition-bohrblatt';
@@ -45,10 +45,11 @@ export function confirmCabinet(input,previous=null){
  const plinth=cabinetPlinth(input);
  if(plinth)result.parts=[...result.parts,...cabinetPlinthParts(plinth)];
  for(const part of result.parts){
-  if(part.material==='caseMaterial'||part.id.startsWith('plinth-')){part.previewMaterial=input.material;part.previewDecor=input.previewDecor;}
+  if(part.material==='caseMaterial'){part.previewMaterial=input.material;part.previewDecor=input.previewDecor;}
+  else if(part.id.startsWith('plinth-')){part.previewMaterial=input.plinth?.material||input.material;part.previewDecor=input.plinth?.previewDecor;}
   else if(part.material==='backMaterial')part.previewMaterial=input.backMaterial;
-  else if(part.id.startsWith('cabinet-door')){part.previewMaterial=part.material;part.previewDecor=input.previewDecor;}
-  else if(part.id==='drawer-face'){part.previewMaterial=part.material;part.previewDecor=input.previewDecor;}
+  else if(part.id.startsWith('cabinet-door')){part.previewMaterial=part.material;part.previewDecor=input.door?.previewDecor;}
+  else if(part.id==='drawer-face'){part.previewMaterial=part.material;part.previewDecor=input.drawer?.previewDecor;}
  }
  const edging=cabinetEdging(input,cabinetStockParts(result,plinth));
  const {edgeBanding,...construction}=input;
@@ -254,7 +255,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }input.interior[r.type==='partition'?'partitions':'shelves'].push(o);}
   if(worktopEnabled.checked)input.worktop={...Object.fromEntries(Object.entries(worktopFields).map(([key,control])=>[key,value(control)])),previewDecor:state?.input.worktop?.previewDecor};
   if(doorEnabled.checked){
-   input.door={...Object.fromEntries(Object.entries(doorFields).map(([key,control])=>[key,control.value===''&&(Object.hasOwn(doorBoreDefaults,key)||key==='lowerDoorHeight')?null:value(control)])),
+   input.door={...state?.input.door,...Object.fromEntries(Object.entries(doorFields).map(([key,control])=>[key,control.value===''&&(Object.hasOwn(doorBoreDefaults,key)||key==='lowerDoorHeight')?null:value(control)])),
     blumCheck:checkedKey};
    if(input.door.count!==2)input.door.lowerDoorHeight=null;
    if(input.door.count>1){
@@ -263,7 +264,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
     if(leafMaterials.some(Boolean))input.door.leafMaterials=leafMaterials;
    }
   }
-  if(drawerEnabled.checked)input.drawer=Object.fromEntries(Object.entries(drawerFields).map(([key,control])=>[key,value(control)]));
+  if(drawerEnabled.checked)input.drawer={...state?.input.drawer,...Object.fromEntries(Object.entries(drawerFields).map(([key,control])=>[key,value(control)]))};
   const activeGrips=Object.entries(gripFields).filter(([key,fields])=>fields.type.value&&
    (key==='door'?doorEnabled.checked:drawerEnabled.checked));
   if(activeGrips.length)input.handles=Object.fromEntries(activeGrips.map(([key,fields])=>[key,{

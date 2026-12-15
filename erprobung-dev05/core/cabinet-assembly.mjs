@@ -1,5 +1,5 @@
 import {groupCuts} from './cut-list.mjs';
-import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthDefaults} from './cabinet-plinth.mjs?v=linienregeln';
+import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthDefaults} from './cabinet-plinth.mjs?v=oberflaechen-getrennt';
 import {cabinetWorktop,worktopDefaults} from './cabinet-worktop.mjs';
 
 export const assemblyDefaults={units:[],plinth:null,worktop:null};

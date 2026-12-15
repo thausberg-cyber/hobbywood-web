@@ -1,5 +1,5 @@
 // dev04: common depth-tested raster preview. Not a manufacturing drawing.
-import {decorFor,decorColors,decorPixel} from './preview-decor.mjs';
+import {decorFor,decorColors,decorPixel} from './preview-decor.mjs?v=roh';
 const directions={axonometric:[1,1,.8],cabinetFront:[.25,1,.2],front:[0,1,0],side:[1,0,0],top:[0,0,1],underside:[1,1,-.8],undersideFront:[1,-1,-.8],back:[0,-1,0],left:[-1,0,0],bottom:[0,0,-1]};
 export const orbitPitchLimit=Math.PI/2-.01;
 export function viewElevation(view){

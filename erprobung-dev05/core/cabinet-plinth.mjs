@@ -15,7 +15,7 @@ export function cabinetPlinth(input){
  const {inset}=settings;
  if(!Number.isFinite(inset)||inset<0)throw Error('Für den umlaufenden Sockelrücksprung ein Maß ab 0 mm eingeben.');
  const rear=input.backMode==='applied'?input.backThickness:0;
- const model=sockelModel({...settings,width:input.width-2*inset,depth:input.depth-rear-2*inset,material:input.material});
+ const model=sockelModel({...settings,width:input.width-2*inset,depth:input.depth-rear-2*inset,material:settings.material?.trim()||input.material});
  if(!model.ok)throw Error(model.errors.join(' '));
  return {model,inset,origin:[inset,rear+inset,-model.p.height],totalHeight:input.height+model.p.height};
 }
