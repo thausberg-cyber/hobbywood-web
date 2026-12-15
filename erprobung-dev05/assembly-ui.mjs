@@ -1,9 +1,10 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=entwurf-speichern';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
-import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=traeger-beschichtung';
-import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=traeger-beschichtung';
-import {render} from './core/renderer.mjs?v=oberflaechen-getrennt-roh';
+import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=bauhaus-dekore';
+import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
+import {render} from './core/renderer.mjs?v=bauhaus-dekore';
+import {bauhausDecorOptions} from './core/preview-decor.mjs?v=bauhaus-dekore';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -269,14 +270,18 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  const decorChoices=[
   ['','Beschichtung beibehalten'],['raw','Roh / unbehandelt'],['uLight','Weißes U-Dekor'],['oak','Eiche'],['dark','Dunkles Dekor'],['sage','Salbeigrün']
  ];
- const decorSelect=label=>el('select',{'aria-label':label},decorChoices.map(([value,text])=>el('option',{value,text})));
+ const groupOptions=(group,label)=>el('optgroup',{label},bauhausDecorOptions.filter(option=>option[3]===group)
+  .map(([value,text])=>el('option',{value,text})));
+ const decorSelect=(label,plate=false)=>el('select',{'aria-label':label},[
+  ...(plate?[['','Beschichtung beibehalten'],['raw','Roh / unbehandelt'],['stone','Steindekor'],['concrete','Beton'],['terrazzo','Terrazzo'],['slate','Schiefer']]:decorChoices)
+   .map(([value,text])=>el('option',{value,text})),
+  groupOptions('uni','Uni-Dekore · BAUHAUS-Beispiele'),groupOptions('wood','Holzdekore · BAUHAUS-Beispiele')
+ ]);
  const bulkDecor=decorSelect('Schematisches Korpusdekor');
  const bulkDoorDecor=decorSelect('Schematisches Türdekor');
  const bulkDrawerDecor=decorSelect('Schematisches Schubkastenfrontdekor');
  const bulkPlinthDecor=decorSelect('Schematisches Sockeldekor');
- const bulkPlateDecor=el('select',{'aria-label':'Schematisches Arbeitsplattendekor'},[
-  ['','Beschichtung beibehalten'],['raw','Roh / unbehandelt'],['stone','Steindekor'],['concrete','Beton'],['terrazzo','Terrazzo'],['slate','Schiefer']
- ].map(([value,label])=>el('option',{value,text:label})));
+ const bulkPlateDecor=decorSelect('Schematisches Arbeitsplattendekor',true);
  const bulkApply=el('button',{class:'secondary',type:'button',text:'Änderungen in Baugruppe übernehmen'});
  const bulkStatus=el('p',{class:'hint',role:'status'});
  const partFields=(name,...controls)=>el('section',{style:'border-top:1px solid #dfe3dd;padding-top:1rem;margin-top:1rem'},[

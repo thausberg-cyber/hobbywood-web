@@ -1,5 +1,5 @@
 import {groupCuts} from './cut-list.mjs?v=traeger-beschichtung';
-import {decorNames} from './preview-decor.mjs?v=traeger-beschichtung';
+import {decorNames} from './preview-decor.mjs?v=bauhaus-dekore';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthDefaults} from './cabinet-plinth.mjs?v=oberflaechen-getrennt';
 import {cabinetWorktop,worktopDefaults} from './cabinet-worktop.mjs';
 

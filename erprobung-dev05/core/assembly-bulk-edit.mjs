@@ -1,4 +1,5 @@
 import {handleSettings} from './cabinet-handles.mjs?v=griffposition-je-tuer';
+import {decorColors} from './preview-decor.mjs?v=bauhaus-dekore';
 
 export function applyAssemblyBulkEdit(assembly,{material='',materialKind='',handleType='keep',worktopMaterial='',decor='',worktopDecor='',doorMaterial='',doorDecor='',drawerMaterial='',drawerDecor='',plinthMaterial='',plinthDecor=''}={}){
  const next=structuredClone(assembly);
@@ -8,8 +9,8 @@ export function applyAssemblyBulkEdit(assembly,{material='',materialKind='',hand
  if(materialKind&&!['wood','technicalWood','panel'].includes(materialKind))throw Error('Werkstoffgruppe prüfen.');
  if(!['keep','knob','pull','none'].includes(handleType))throw Error('Griffart prüfen.');
  for(const [name,value] of [['Korpus',decor],['Tür',doorDecor],['Schubkastenfront',drawerDecor],['Sockel',plinthDecor]])
-  if(value&&!['auto','raw','uLight','oak','dark','sage'].includes(value))throw Error(name+'dekor prüfen.');
- if(worktopDecor&&!['auto','raw','stone','concrete','terrazzo','slate'].includes(worktopDecor))throw Error('Arbeitsplattendekor prüfen.');
+  if(value&&value!=='auto'&&!Object.hasOwn(decorColors,value))throw Error(name+'dekor prüfen.');
+ if(worktopDecor&&worktopDecor!=='auto'&&!Object.hasOwn(decorColors,worktopDecor))throw Error('Arbeitsplattendekor prüfen.');
  let fronts=0,plates=0,doors=0,drawers=0,plinths=0;
  for(const unit of next.units){
   const input=unit.input;

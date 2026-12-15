@@ -5798,7 +5798,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=traeger-beschichtung');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=bauhaus-dekore');}
 async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet',collectionId=null){
  const before=current,screen=$('.screen.active')?.id;
  if(!await cpFlushDraft(before))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
@@ -5809,7 +5809,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  }
  const [editor,projects]=await Promise.all([
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=statusbild-20261214'):Promise.all([
-   import('./assembly-ui.mjs?v=traeger-beschichtung'),cabinetModule()
+   import('./assembly-ui.mjs?v=bauhaus-dekore'),cabinetModule()
   ]),
   dbGetProjects()
  ]);

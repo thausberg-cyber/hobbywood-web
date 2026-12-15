@@ -1,8 +1,8 @@
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
-import {decorNames} from './core/preview-decor.mjs?v=traeger-beschichtung';
+import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=full-talk';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=linienregeln';
-import {render} from './core/renderer.mjs?v=oberflaechen-getrennt-roh';
+import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
@@ -15,7 +15,7 @@ import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=kompakt';
 import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=griffposition-je-tuer';
 import {cabinetEdgeTypes,cabinetEdgeParts,cabinetDrawerEdgeParts,cabinetPlinthEdgeParts,cabinetDoorEdgeId,cabinetEdging,cabinetEdges,cabinetEdgeValue,cabinetStockParts} from './core/cabinet-edging.mjs?v=plattenkern';
-export const CABINET_STATUS_VIEW='cabinet-front-v2';
+export const CABINET_STATUS_VIEW='cabinet-front-v3';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
 export function cabinetStatusImage(result){
