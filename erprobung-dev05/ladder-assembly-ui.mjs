@@ -1,9 +1,9 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=statusbild-20261214';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=baugruppen-varianten';
 import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiterregal-layoutpruefung';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
-import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=schrankzeile-gesamtmasse';
+import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=baugruppen-varianten';
 import {groupCuts} from './core/cut-list.mjs';
 import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=layout-standard';
 
@@ -17,7 +17,7 @@ const button=(text,action,style='ghost small')=>{
 };
 const option=(value,text)=>el('option',{value,text});
 
-export function mountLadderAssembly(root,{project,sources,save,download,back,savedImage}){
+export function mountLadderAssembly(root,{project,sources,save,duplicate,download,back,savedImage}){
  const draft=structuredClone(project.assembly??{kind:'ladder',frames:[],shelves:[]});
  draft.braces??=[];
  for(const shelf of draft.shelves)shelf.id??=crypto.randomUUID();
@@ -47,6 +47,17 @@ export function mountLadderAssembly(root,{project,sources,save,download,back,sav
  const frameRows=el('div'),shelfRows=el('div'),view=el('div');
  const projectPane=el('div'),materialPane=el('div'),summary=el('p',{class:'kc-summary'});
  const status=el('div',{class:'notice',role:'status'}),saveStatus=el('p',{class:'hint',role:'status'});
+ const duplicateButton=button('Baugruppe als Variante duplizieren',async()=>{
+  if(busy||!latest||!project.assembly)return;
+  busy=true;duplicateButton.disabled=true;
+  try{
+   const thumb=el('canvas');paintAssembly(thumb,latest,360,260,'axonometric');
+   await duplicate({title:name.value.trim()||'Neues Leiterregal',assembly:structuredClone(draft),thumbnail:thumb.toDataURL('image/png'),
+    summary:'Leiterregal · '+draft.frames.length+' Rahmen · '+size(latest.dimensions)+' (B × H × T)'});
+  }catch(error){saveStatus.textContent='Duplizieren: '+error.message;}
+  finally{busy=false;duplicateButton.disabled=!latest||!project.assembly;}
+ },'secondary');
+ duplicateButton.disabled=!project.assembly;
  let frames=[],latest=null,busy=false;
  const update=()=>{drawFrames();refreshFrames();};
  const add=button('Rahmen hinzufügen',()=>{
@@ -76,6 +87,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,back,sav
    await save({title,assembly,thumbnail:thumb.toDataURL('image/png'),
     summary:'Leiterregal · '+count+' Rahmen · '+shelfCount+
      (shelfCount===1?' Fachboden · ':' Fachböden · ')+size(result.dimensions)+' (B × H × T)'});
+   duplicateButton.disabled=false;
    saveStatus.textContent='Baugruppe gespeichert.';
   }catch(error){saveStatus.textContent='Speichern: '+error.message;}
   finally{busy=false;keep.disabled=!latest;}
@@ -258,7 +270,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,back,sav
   preview();
  }
  function preview(){
-  latest=null;keep.disabled=true;view.replaceChildren();materialPane.replaceChildren();status.textContent='';saveStatus.textContent='';
+  latest=null;keep.disabled=true;duplicateButton.disabled=true;view.replaceChildren();materialPane.replaceChildren();status.textContent='';saveStatus.textContent='';
   let canvas;
   try{
    const result=ladderAssembly(frames,draft.shelves,draft.braces);
@@ -289,7 +301,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,back,sav
      el('p',{text:brace.diagonals.map(d=>d.from+'–'+d.to+' · '+de(d.length)+' mm').join(' / ')+' · Achsabstand der Anschlusspunkte'})]));
    }
    materialPane.append(list);
-   latest=result;keep.disabled=busy;
+   latest=result;keep.disabled=busy;duplicateButton.disabled=busy||!project.assembly;
   }catch(error){status.textContent=error.message;}
   updateSummary();
   workspace.refresh(latest,canvas,'axonometric');
@@ -304,7 +316,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,back,sav
    el('p',{class:'hint',text:'Die Zeichnung gibt Achsmaße für die Planung an. Beschläge, Befestigung und Tragfähigkeit sind gesondert festzulegen.'})]),
   view);
  const workspace=assemblyWorkspace(root,{
-  type:'Leiterregal',title,summary,status,saveStatus,keep,back,projectPane,materialPane,drawingPages,download,savedImage
+  type:'Leiterregal',title,summary,status,saveStatus,keep,back,projectPane,materialPane,drawingPages,download,savedImage,duplicateButton
  });
  update();
 }

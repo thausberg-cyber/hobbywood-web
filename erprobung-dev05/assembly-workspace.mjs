@@ -3,14 +3,14 @@ import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 
 export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,materialPane,
- drawingPages,download,editor=null,savedImage=''}){
+ drawingPages,download,editor=null,savedImage='',duplicateButton=null}){
  const heading=el('h1'),view=el('figure',{class:'assemblyStatusImage',hidden:''});
  const caption=el('figcaption',{class:'hint',text:'Statusbild · Planungsentwurf'});
  const overview=el('div'),area=el('div',{class:'workshopArea assemblyWorkArea'},[overview]);
  if(editor)area.append(editor);
  const sidebar=el('aside',{class:'side'},[
   el('div',{class:'eyebrow',text:'Mein Projekt'}),heading,
-  el('div',{class:'card'},[el('strong',{text:'Projektstatus'}),status,keep,saveStatus]),
+  el('div',{class:'card'},[el('strong',{text:'Projektstatus'}),status,keep,...(duplicateButton?[duplicateButton]:[]),saveStatus]),
   view,summary
  ]);
  root.replaceChildren(el('div',{class:'workspace assemblyWorkspace'},[sidebar,area]));
@@ -91,6 +91,7 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
    overview.hidden=open;
    editor.hidden=!open;
    keep.hidden=open;
+   if(duplicateButton)duplicateButton.hidden=open;
    area.scrollTop=0;
   }
  };

@@ -839,7 +839,7 @@ async function renderProjects(){
       const location=known.has(p.collectionId)?p.collectionId:'';
       const destinations=[['','Übersicht'],...collections.map(c=>[c.id,c.name])];
       const move=`<label class="field">Ablage<select class="moveP" data-id="${p.id}" aria-label="Ablage für ${title}">${destinations.map(([id,name])=>`<option value="${esc(id)}" ${location===id?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
-      return {location,html:`<div class="card projectCard" data-id="${p.id}"><div class="projectCardMain">${thumb}<div class="projectText"><strong>${title}</strong>${badges}<div class="projectMeta">${meta}</div><p>${summary}</p><button class="secondary small openP" data-id="${p.id}">Öffnen & weiterarbeiten</button><button class="ghost small exportP" data-id="${p.id}">Exportieren</button><button class="ghost small delP" data-id="${p.id}">Löschen</button>${move}</div></div></div>`};
+      return {location,html:`<div class="card projectCard" data-id="${p.id}"><div class="projectCardMain">${thumb}<div class="projectText"><strong>${title}</strong>${badges}<div class="projectMeta">${meta}</div><p>${summary}</p><button class="secondary small openP" data-id="${p.id}">Öffnen & weiterarbeiten</button>${p.assembly?`<button class="secondary small duplicateAssemblyP" data-id="${p.id}">Baugruppe duplizieren</button>`:''}<button class="ghost small exportP" data-id="${p.id}">Exportieren</button><button class="ghost small delP" data-id="${p.id}">Löschen</button>${move}</div></div></div>`};
     }));
     const folders=collections.map(c=>{
       const contained=cards.filter(card=>card.location===c.id);
@@ -5710,6 +5710,15 @@ $('#saveProject').onclick=async()=>{
 };$('#exportCurrentProject').onclick=async()=>{if(await saveCurrent(true))await exportProject(current)};$('#newProject').onclick=()=>show('start');
 document.addEventListener('click',async e=>{
   if(e.target?.classList.contains('openP'))await loadProject(e.target.dataset.id);
+  if(e.target?.classList.contains('duplicateAssemblyP')){
+    const button=e.target;button.disabled=true;
+    try{
+      const source=await dbGetProject(button.dataset.id);
+      if(!source?.assembly)throw Error('Die Baugruppe wurde nicht gefunden.');
+      const copy=await duplicateSavedAssembly(source);
+      await openAssembly(copy,copy.assembly.kind??'cabinet',copy.collectionId??null);
+    }catch(error){alert('Baugruppe konnte nicht dupliziert werden: '+error.message);button.disabled=false;}
+  }
   if(e.target?.classList.contains('exportP')){const p=await dbGetProject(e.target.dataset.id);if(p)await exportProject(p)}
   if(e.target?.id==='confirmImportProject')await importPendingProject();
   if(e.target?.id==='cancelImportProject'){pendingImport=null;$('#importPreview').classList.add('hidden');$('#importProjectInput').value='';$('#testerProjectInput').value=''}
@@ -5799,6 +5808,16 @@ async function openBoardShell(project,initial='talk'){
 }
 
 function cabinetModule(){return import('./cabinet-ui.mjs?v=bauhaus-dekore');}
+async function duplicateSavedAssembly(source,changes={}){
+ const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=baugruppen-varianten');
+ const projects=await dbGetProjects();
+ const copy=assemblyVariant(source,{projects,id:newId(),now:new Date().toISOString(),...changes});
+ await dbPutProject(copy);
+ await updateSaved();
+ if(copy.collectionId)openCollections.add(copy.collectionId);
+ await renderProjects();
+ return copy;
+}
 async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet',collectionId=null){
  const before=current,screen=$('.screen.active')?.id;
  if(!await cpFlushDraft(before))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
@@ -5808,8 +5827,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=statusbild-20261214'):Promise.all([
-   import('./assembly-ui.mjs?v=bauhaus-dekore'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen-varianten'):Promise.all([
+   import('./assembly-ui.mjs?v=baugruppen-varianten'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -5825,6 +5844,10 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
     project.statusImage?{...project.statusImage,revision}:null};
   await dbPutProject(next);Object.assign(project,next);await updateSaved();
  };
+ const duplicate=async changes=>{
+  const copy=await duplicateSavedAssembly(project,changes);
+  await openAssembly(copy,kind,copy.collectionId??null);
+ };
  const download=async(pages,title)=>{
   const pdf=await drawingPagesPdfBlob(pages);
   const url=URL.createObjectURL(pdf),a=document.createElement('a');
@@ -5836,10 +5859,10 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   const sources=sourceProjects.filter(isFrameProject).map(p=>({
    id:p.id,title:p.customTitle||p.title||'Rahmen',input:frameParams(p)
   }));
-  editor.mountLadderAssembly(root,{project,sources,save,download,back:goStart,savedImage:statusImageForProject(project)});
+  editor.mountLadderAssembly(root,{project,sources,save,duplicate,download,back:goStart,savedImage:statusImageForProject(project)});
  }else{
   const [{mountAssembly},{confirmCabinet,mountCabinet,cabinetEdgeList}]=editor;
-  mountAssembly(root,{project,sources:sourceProjects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back:goStart,savedImage:statusImageForProject(project)});
+  mountAssembly(root,{project,sources:sourceProjects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,duplicate,download,back:goStart,savedImage:statusImageForProject(project)});
  }
  choice.hidden=true;
  show('assemblyScreen');
