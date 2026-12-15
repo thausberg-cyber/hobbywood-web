@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=duplizieren-nur-uebersicht';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=grundriss-tab';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
 import {cabinetAssemblyPlanSvg} from './core/cabinet-assembly-plan.mjs?v=grundriss-v1';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=bauhaus-dekore';
@@ -38,7 +38,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  const add=el('button',{class:'secondary',type:'button',text:'Korpus hinzufügen'});
  const rows=el('div'),quickEdit=el('div',{class:'card'}),attachmentBox=el('div',{class:'card'},[el('h2',{text:'Gemeinsame Anbauteile'})]);
  const planImage=el('div',{style:'overflow-x:auto'});
- const planBox=el('details',{class:'card',open:''},[el('summary',{text:'Grundriss · bemaßte Draufsicht'}),
+ const planBox=el('section',{class:'card'},[el('h2',{text:'Grundriss · bemaßte Draufsicht'}),
   el('p',{class:'hint',text:'Stehende Korpusse und Hängeschränke erscheinen getrennt auf derselben Breitenachse. Maße in mm. Die Raumplanung folgt in einem späteren Schritt.'}),planImage]);
  const projectPane=el('div'),materialPane=el('div');
  const summary=el('p',{class:'kc-summary'});
@@ -381,13 +381,13 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   }catch(error){saveStatus.textContent='Speichern: '+error.message;}
   finally{busy=false;keep.disabled=false;}
  };
- projectPane.append(field('Name der Baugruppe',name),planBox,quickEdit,
+ projectPane.append(field('Name der Baugruppe',name),quickEdit,
   el('div',{class:'card'},[el('h2',{text:'Korpusse'}),field('Korpus aus „Meine Projekte“',source),add,
    ...(!sources.length?[el('p',{class:'hint',text:'Speichere zuerst einen klassischen Korpus unter „Meine Projekte“. Daten bereits gespeicherter Korpusse werden als Projektstand übernommen.'})]:
     [el('p',{class:'hint',text:'Korpusse werden an der fertigen Vorderkante ausgerichtet. Hängeschränke kannst du über einem stehenden Korpus links bündig platzieren.'})]),rows]),
   attachmentBox,bulkBox);
  const workspace=assemblyWorkspace(root,{
-  type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
+  type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,planPane:planBox,materialPane,
   drawingPages:cabinetAssemblyDrawingPages,download,editor,savedImage
  });
  drawRows();preview();

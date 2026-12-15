@@ -1,8 +1,8 @@
-import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=schrankzeile-zeichnung';
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=grundriss-tab';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 
-export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,materialPane,
+export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,planPane=null,materialPane,
  drawingPages,download,editor=null,savedImage=''}){
  const heading=el('h1'),view=el('figure',{class:'assemblyStatusImage',hidden:''});
  const caption=el('figcaption',{class:'hint',text:'Statusbild · Planungsentwurf'});
@@ -53,8 +53,8 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   finally{downloading=false;exportButton.disabled=!result;}
  };
  const shell=workshopShell(overview,{
-  version:'0.10.0-dev05 · '+type,projectPane,materialPane,output,exit,initial:'project',
-  available:()=>({project:true,drawing:!!result,material:!!result}),
+  version:'0.10.0-dev05 · '+type,projectPane,planPane,materialPane,output,exit,initial:'project',
+  available:()=>({project:true,plan:!!result&&!!planPane,drawing:!!result,material:!!result}),
   onSelect:key=>{
    if(key!==selectedTab)area.scrollTop=0;
    selectedTab=key;

@@ -1,11 +1,11 @@
 // Shared presentation only. Construction models and persistence belong to adapters.
 export const WORKSHOP_TABS=Object.freeze([['talk','Werkstatt-Talk'],['project','Projekt'],['drawing','Werkzeichnung'],['material','Material'],['purchase','Zukaufteile'],['guide','Bauanleitung']].map(Object.freeze));
-export function workshopTabState(available,requested){
- const keys=WORKSHOP_TABS.map(([k])=>k).filter(k=>available[k]===true);
+export function workshopTabState(available,requested,tabs=WORKSHOP_TABS){
+ const keys=tabs.map(([k])=>k).filter(k=>available[k]===true);
  return {selected:keys.includes(requested)?requested:keys[0]??null,enabled:keys};
 }
 export function workshopElement(tag,attrs={},children=[]){const x=document.createElement(tag);for(const [k,v] of Object.entries(attrs))if(k==='text')x.textContent=v;else if(k==='class')x.className=v;else x.setAttribute(k,v);for(const c of children)x.append(c);return x;}
-export function workshopShell(root,{version,summary,status,talkBox,projectPane,output,materialPane,exit,transcript,proposalBox,question,send,available,initial='talk',onSelect=()=>{},composer=null,purchasePane=null,guidePane=null}){
+export function workshopShell(root,{version,summary,status,talkBox,projectPane,planPane=null,output,materialPane,exit,transcript,proposalBox,question,send,available,initial='talk',onSelect=()=>{},composer=null,purchasePane=null,guidePane=null}){
  const el=workshopElement;root.classList.add('workshop-shell');
  const style=el('style');style.textContent=`
  .workshop-shell .kc-tabs{display:flex;gap:6px;overflow-x:auto;position:sticky;top:76px;background:#f5f4ef;z-index:5;padding:6px 0}
@@ -27,13 +27,14 @@ export function workshopShell(root,{version,summary,status,talkBox,projectPane,o
  @media(max-width:700px){.workshop-shell .kc-tabs{top:60px}}
  `;
  const talkPane=talkBox?el('div',{class:'kc-talk'}):null,nav=el('div',{class:'kc-tabs',role:'tablist'}),tabButtons={};
- const panes={talk:talkPane,project:projectPane,drawing:output,material:materialPane,purchase:purchasePane,guide:guidePane};
+ const tabs=planPane?[...WORKSHOP_TABS.slice(0,2),['plan','Grundriss'],...WORKSHOP_TABS.slice(2)]:WORKSHOP_TABS;
+ const panes={talk:talkPane,project:projectPane,plan:planPane,drawing:output,material:materialPane,purchase:purchasePane,guide:guidePane};
  let selected=initial;
- function select(key){const flags=available();const state=workshopTabState(Object.fromEntries(Object.keys(panes).map(k=>[k,!!panes[k]&&flags[k]===true])),key);selected=state.selected;
+ function select(key){const flags=available();const state=workshopTabState(Object.fromEntries(Object.keys(panes).map(k=>[k,!!panes[k]&&flags[k]===true])),key,tabs);selected=state.selected;
  for(const [k,button] of Object.entries(tabButtons)){button.disabled=!state.enabled.includes(k);button.setAttribute('aria-selected',String(k===selected));}
  for(const [k,p] of Object.entries(panes))if(p)p.hidden=k!==selected;
  onSelect(selected);return selected;}
- for(const [key,label] of WORKSHOP_TABS){const button=el('button',{class:'ghost',type:'button',role:'tab',text:label});tabButtons[key]=button;button.onclick=()=>select(key);nav.append(button);}
+ for(const [key,label] of tabs){const button=el('button',{class:'ghost',type:'button',role:'tab',text:label});tabButtons[key]=button;button.onclick=()=>select(key);nav.append(button);}
  if(talkPane){
   transcript.className='kc-transcript';proposalBox.className='kc-proposal';question.setAttribute('aria-label','Nachricht an den Werkstatt-Talk');
   talkBox.append(transcript,proposalBox,composer||el('div',{class:'kc-compose'},[question,send]));
