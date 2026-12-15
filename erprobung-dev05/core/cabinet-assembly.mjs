@@ -88,21 +88,8 @@ export function cabinetAssembly(settings,confirmCabinet){
   if(result.worktop)plates.push({part:place(result.worktop.part,[x,-front,base],(i+1)+'-'),
    first:i,last:i,name:'Arbeitsplatte · Korpus '+(i+1)});
   modules.push({title:unit.title,x,gap,width:input.width,base,top:base+input.height,mountingHeight:input.cabinetKind==='hanging'?input.mountingHeight:null,front:input.depth-front,
-   rear:-front,bearingRear:(input.backMode==='applied'?input.backThickness:0)-front,frontFace:0,yShift:-front,material:input.material,parts:result.parts,plinth:localPlinth,worktop:result.worktop,
+   rear:-front,bearingRear:(input.backMode==='applied'?input.backThickness:0)-front,material:input.material,parts:result.parts,frontY:front,plinth:localPlinth,worktop:result.worktop,
    edgeBanding:result.edgeBanding,cuts:result.stockCuts.map(cut=>cut.hand?{...cut,name:cut.name+' · '+cut.hand}:cut)});
- }
- const standingModules=modules.filter(module=>module.mountingHeight==null);
- const wallY=Math.min(...(standingModules.length?standingModules:modules).map(module=>module.bearingRear));
- for(const [i,module] of modules.entries()){
-  if(module.mountingHeight==null)continue;
-  const delta=wallY-module.bearingRear;
-  if(Math.abs(delta)<.001)continue;
-  for(let j=0;j<parts.length;j++)if(parts[j].id.startsWith((i+1)+'-'))
-   parts[j]=place(parts[j],[0,delta,0],'');
-  for(const plate of plates)if(plate.first===i&&plate.last===i)
-   plate.part=place(plate.part,[0,delta,0],'');
-  module.rear+=delta;module.bearingRear+=delta;module.front+=delta;
-  module.frontFace+=delta;module.yShift+=delta;
  }
  const cuts=[];
  const deepest=Math.min(...modules.map(m=>m.rear));
@@ -113,7 +100,7 @@ export function cabinetAssembly(settings,confirmCabinet){
   const front=Math.min(...standing.map(m=>m.front)),rear=Math.max(...standing.map(m=>m.bearingRear));
   const plinth=cabinetPlinth({cabinetKind:'standing',width:right-left,depth:front-rear,height:Math.max(...standing.map(m=>m.top))-settings.plinth.height,
    material:settings.plinth.material||standing[0].material,plinth:settings.plinth});
-  parts.push(...cabinetPlinthParts(plinth).map(p=>place(p,[left,rear,settings.plinth.height],'group-')));
+  parts.push(...cabinetPlinthParts(plinth).map(p=>place({...p,previewMaterial:settings.plinth.material||standing[0].material,previewDecor:settings.plinth.previewDecor},[left,rear,settings.plinth.height],'group-')));
   cuts.push(...plinthCuts(plinth));
  }
  for(const range of ranges){
@@ -131,9 +118,9 @@ export function cabinetAssembly(settings,confirmCabinet){
  for(const [index,plate] of plates.entries()){
   for(const [i,module] of modules.entries()){
    if(i>=plate.first&&i<=plate.last&&module.mountingHeight==null)continue;
-   const body={origin:[module.x,module.rear,module.base],max:[module.x+module.width,module.frontFace,module.top]};
+   const body={origin:[module.x,module.rear,module.base],max:[module.x+module.width,0,module.top]};
    const handles=module.parts.filter(part=>part.max&&part.id.startsWith('handle-'))
-    .map(part=>place(part,[module.x,module.yShift,module.base],''));
+    .map(part=>place(part,[module.x,module.rear,module.base],''));
    if(overlaps(plate.part,body)||handles.some(part=>overlaps(plate.part,part))){
     throw Error(plate.name+' überschneidet Korpus '+(i+1)+'. Seitlichen Überstand oder Abstand prüfen.');
    }
@@ -152,7 +139,7 @@ export function cabinetAssembly(settings,confirmCabinet){
  const maxX=Math.max(width,...modules.map(m=>m.x+m.width),...plates.map(plate=>plate.part.max[0]));
  const minY=Math.min(deepest,...plates.map(plate=>plate.part.origin[1]));
  const maxY=Math.max(0,...plates.map(plate=>plate.part.max[1]),...modules.flatMap(m=>
-  m.parts.filter(p=>p.max&&p.id.startsWith('handle-')).map(p=>p.max[1]+m.yShift)));
+  m.parts.filter(p=>p.max&&p.id.startsWith('handle-')).map(p=>p.max[1]-m.frontY)));
  const readyCuts=[...modules.flatMap(module=>module.cuts.filter(cut=>cut.dimensions)),...cuts];
- return {parts,modules,cuts,groupedCuts:groupCuts(readyCuts),width,height,minX,maxY,wallY,extentWidth:maxX-minX,extentDepth:maxY-minY};
+ return {parts,modules,cuts,groupedCuts:groupCuts(readyCuts),width,height,minX,maxY,extentWidth:maxX-minX,extentDepth:maxY-minY};
 }

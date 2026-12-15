@@ -1,7 +1,7 @@
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=full-talk';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=linienregeln';
-import {render} from './core/renderer.mjs?v=cabinet-front';
+ import {render} from './core/renderer.mjs?v=schematische-dekore';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
@@ -44,6 +44,12 @@ export function confirmCabinet(input,previous=null){
  result.parts.push(...result.handles.flatMap(h=>h.parts));
  const plinth=cabinetPlinth(input);
  if(plinth)result.parts=[...result.parts,...cabinetPlinthParts(plinth)];
+ for(const part of result.parts){
+  if(part.material==='caseMaterial'||part.id.startsWith('plinth-')){part.previewMaterial=input.material;part.previewDecor=input.previewDecor;}
+  else if(part.material==='backMaterial')part.previewMaterial=input.backMaterial;
+  else if(part.id.startsWith('cabinet-door')){part.previewMaterial=part.material;part.previewDecor=input.previewDecor;}
+  else if(part.id==='drawer-face'){part.previewMaterial=part.material;part.previewDecor=input.previewDecor;}
+ }
  const edging=cabinetEdging(input,cabinetStockParts(result,plinth));
  const {edgeBanding,...construction}=input;
  if(edging.schedule.length)construction.edgeBanding=edging.selection;
@@ -234,7 +240,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   };r.node.append(del);(type==='partition'?partitionList:shelfList).append(r.node);
  }
  function read(){
-  const input={...constructionDetails};const value=x=>x.type==='number'?(x.value.trim()===''?NaN:Number(x.value)):x.value;
+  const input={...constructionDetails,previewDecor:state?.input.previewDecor};const value=x=>x.type==='number'?(x.value.trim()===''?NaN:Number(x.value)):x.value;
   for(const [k,x] of Object.entries(fields))if(k!=='title'&&(k!=='mountingHeight'||fields.cabinetKind.value==='hanging'))input[k]=value(x);
   if(banding.size)input.edgeBanding=Object.fromEntries(banding);
   if(plinthEnabled.checked){
@@ -246,7 +252,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    if(k.endsWith('Joint')){if(!x.value||r.type==='partition'&&k==='bottomJoint'&&r.fields.kind.value==='top'||r.type==='shelf'&&r.fields.kind.value==='adjustable')continue;const spec=JSON.parse(r.specs[k].value||'{}');if(!spec||typeof spec!=='object'||Array.isArray(spec))throw Error('Zusatzangaben müssen ein JSON-Objekt sein');o[k]={...spec,type:x.value};}
    else if(!(r.type==='partition'&&k==='height'&&r.fields.kind.value==='full'))o[k]=value(x);
   }input.interior[r.type==='partition'?'partitions':'shelves'].push(o);}
-  if(worktopEnabled.checked)input.worktop=Object.fromEntries(Object.entries(worktopFields).map(([key,control])=>[key,value(control)]));
+  if(worktopEnabled.checked)input.worktop={...Object.fromEntries(Object.entries(worktopFields).map(([key,control])=>[key,value(control)])),previewDecor:state?.input.worktop?.previewDecor};
   if(doorEnabled.checked){
    input.door={...Object.fromEntries(Object.entries(doorFields).map(([key,control])=>[key,control.value===''&&(Object.hasOwn(doorBoreDefaults,key)||key==='lowerDoorHeight')?null:value(control)])),
     blumCheck:checkedKey};

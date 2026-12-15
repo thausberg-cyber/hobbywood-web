@@ -9,7 +9,8 @@ export function cabinetWorktop(input,door,drawer){
  const width=input.width+left+right,depth=frontY+rear;
  const part={id:'cabinet-worktop',name:'Arbeitsplatte',origin:[-left,-rear,input.height],
   max:[input.width+right,frontY,input.height+thickness],size:[width,depth,thickness],
-  previewColor:[171,132,88],solid:{axis:'Z',uvAxes:['X','Y'],
+  previewColor:[171,132,88],previewMaterial:material.trim()||input.material,previewDecor:input.worktop.previewDecor,
+  solid:{axis:'Z',uvAxes:['X','Y'],
    layers:[{low:0,high:thickness,cells:[[[0,0],[width,0],[width,depth],[0,depth]]]}]}};
  return {part,width,depth,thickness,material:material.trim()||input.material};
 }

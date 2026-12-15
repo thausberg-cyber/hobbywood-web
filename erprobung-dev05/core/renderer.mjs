@@ -1,4 +1,5 @@
 // dev04: common depth-tested raster preview. Not a manufacturing drawing.
+import {decorFor,decorColors,decorPixel} from './preview-decor.mjs';
 const directions={axonometric:[1,1,.8],cabinetFront:[.25,1,.2],front:[0,1,0],side:[1,0,0],top:[0,0,1],underside:[1,1,-.8],undersideFront:[1,-1,-.8],back:[0,-1,0],left:[-1,0,0],bottom:[0,0,-1]};
 export const orbitPitchLimit=Math.PI/2-.01;
 export function viewElevation(view){
@@ -12,13 +13,13 @@ function createRenderer(){
   const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0), cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
   const norm=a=>{const d=Math.hypot(...a);check(d>1e-12,'Kamerarichtung oder Normalenvektor ungültig');return mul(a,1/d)};
   const mean=vs=>vs[0].map((_,i)=>vs.reduce((s,v)=>s+v[i],0)/vs.length);
-  const rgb=(p)=>p.previewColor??(p.shape==='envelope'?[171,186,193]:p.material==='oak'?[205,166,115]:[186,160,119]);
+  const rgb=(p)=>decorColors[decorFor(p)]??p.previewColor??(p.shape==='envelope'?[171,186,193]:p.material==='oak'?[205,166,115]:[186,160,119]);
   const orbitMeshes=new WeakMap();
   function mesh(result,{hidePurchased=false,hiddenIds=[]}={}){
     const faces=[]; const hidden=new Set(hiddenIds);
     for(const [index,b] of result.parts.entries()){
       if(hidden.has(b.id)||hidePurchased&&b.shape==='envelope')continue;
-      const shade=rgb(b),part=index+1;
+      const shade=rgb(b),part=index+1,decor=decorFor(b);
       function prism(poly,lo,hi,axis,uv){
         if(poly.length<3||hi<=lo)return;
         const to3=(p,z)=>{const a=[0,0,0];a[axis]=z;a[uv[0]]=p[0];a[uv[1]]=p[1];return add(a,b.origin)};
@@ -28,7 +29,7 @@ function createRenderer(){
           for(let i=1;i<vs.length-1;i++){const c=cross(sub(vs[i],vs[0]),sub(vs[i+1],vs[0]));if(Math.hypot(...c)>1e-10){normal=norm(c);break;}}
           if(!normal)return;
           if(dot(normal,sub(mean(vs),center))<0)normal=mul(normal,-1);
-          faces.push({vertices:vs,normal,part,id:b.id,color:shade,envelope:b.shape==='envelope'});
+          faces.push({vertices:vs,normal,part,id:b.id,color:shade,decor,envelope:b.shape==='envelope'});
           check(faces.length<=150000,'Darstellungsgeometrie zu komplex');
         }
         face(low);face(high);
@@ -92,7 +93,7 @@ function createRenderer(){
     const edge=(a,b,x,y)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
     const light=norm(add(add(mul(facing,.7),mul(up,.8)),mul(right,-.35)));
     for(const f of fs){
-      const ps=f.vertices.map(vertex=>screen.get(vertex)),color=f.color.map(v=>Math.round(v*(.68+.32*Math.max(0,dot(f.normal,light)))));
+      const ps=f.vertices.map(vertex=>screen.get(vertex)),lighting=.68+.32*Math.max(0,dot(f.normal,light)),color=f.color.map(v=>Math.round(v*lighting));
       const rgba=[...color,255];
       // Do not cull internal or back faces: depth testing yields the visible surface.
       for(let j=1;j<ps.length-1;j++){
@@ -105,7 +106,9 @@ function createRenderer(){
           if(u< -1e-9||v< -1e-9||w< -1e-9)continue;
           const i=y*width+x,z=u*a[2]+v*b[2]+w*c[2];
           if(z<=depth[i]+1e-11)continue;
-          depth[i]=z;owners[i]=f.part;surface.set(f.normal,i*3);gradients[i*2]=gx;gradients[i*2+1]=gy;pixels.set(rgba,i*4);
+          depth[i]=z;owners[i]=f.part;surface.set(f.normal,i*3);gradients[i*2]=gx;gradients[i*2+1]=gy;
+          if(f.decor){const p=f.vertices[0].map((_,axis)=>u*f.vertices[0][axis]+v*f.vertices[j][axis]+w*f.vertices[j+1][axis]);pixels.set([...decorPixel(f.decor,...p,f.normal).map(c=>Math.round(c*lighting)),255],i*4);}
+          else pixels.set(rgba,i*4);
         }
       }
     }

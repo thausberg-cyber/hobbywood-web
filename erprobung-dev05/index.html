@@ -772,7 +772,7 @@ function paintBoardPreview(canvas,render,parts,thickness,drawOut=false){
 async function boardStatusImage(c,computed=constructionCompute(c),drawOut=false){
  const parts=boardPreviewParts(computed,drawOut);
  if(!parts.length)return '';
- const {render}=await import('./core/renderer.mjs?v=board-preview-v4');
+ const {render}=await import('./core/renderer.mjs?v=schematische-dekore');
  const canvas=document.createElement('canvas');
  paintBoardPreview(canvas,render,parts,c.base.thickness,drawOut);
  return canvas.toDataURL('image/png');
@@ -5798,7 +5798,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=untere-tuerhoehe');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=schematische-dekore');}
 async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet',collectionId=null){
  const before=current,screen=$('.screen.active')?.id;
  if(!await cpFlushDraft(before))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
@@ -5809,7 +5809,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  }
  const [editor,projects]=await Promise.all([
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=statusbild-20261214'):Promise.all([
-   import('./assembly-ui.mjs?v=baugruppe-gemeinsam-bearbeiten'),cabinetModule()
+   import('./assembly-ui.mjs?v=schematische-dekore'),cabinetModule()
   ]),
   dbGetProjects()
  ]);

@@ -2,8 +2,8 @@ import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=entwurf-speichern';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haengeschrank-position';
-import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=baugruppe-gemeinsam-bearbeiten';
-import {render} from './core/renderer.mjs';
+import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=schematische-dekore';
+import {render} from './core/renderer.mjs?v=schematische-dekore';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -263,27 +263,35 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   el('option',{value:'none',text:'Ohne Griffe'})
  ]);
  const bulkWorktop=el('input',{type:'text',placeholder:'Unverändert','aria-label':'Gemeinsamer Werkstoff der vorhandenen Arbeitsplatten'});
+ const bulkDecor=el('select',{'aria-label':'Schematisches Dekor für Korpus und Fronten'},[
+  ['','Darstellung beibehalten'],['auto','Aus Werkstoffname ableiten'],['uLight','Helles U-Dekor'],['oak','Eiche'],['dark','Dunkles Dekor'],['sage','Salbeigrün']
+ ].map(([value,label])=>el('option',{value,text:label})));
+ const bulkPlateDecor=el('select',{'aria-label':'Schematisches Arbeitsplattendekor'},[
+  ['','Darstellung beibehalten'],['auto','Aus Werkstoffname ableiten'],['stone','Steindekor'],['concrete','Beton'],['terrazzo','Terrazzo'],['slate','Schiefer']
+ ].map(([value,label])=>el('option',{value,text:label})));
  const bulkApply=el('button',{class:'secondary',type:'button',text:'Änderungen in Baugruppe übernehmen'});
  const bulkStatus=el('p',{class:'hint',role:'status'});
  bulkGrid.append(field('Werkstoff für Korpus, Türen und Frontdoppel',bulkMaterial),
   field('Werkstoffgruppe (bei Dekorplatten: Plattenwerkstoff)',bulkKind),
   field('Griffart der vorhandenen Fronten',bulkHandles),
-  field('Werkstoff der vorhandenen Arbeitsplatten',bulkWorktop));
+  field('Werkstoff der vorhandenen Arbeitsplatten',bulkWorktop),
+  field('Schematisches Dekor · Korpus und Fronten',bulkDecor),
+  field('Schematisches Dekor · Arbeitsplatte',bulkPlateDecor));
  bulkBox.append(bulkGrid,bulkApply,bulkStatus);
  bulkApply.onclick=()=>{
   try{
    const {assembly:changed,affected}=applyAssemblyBulkEdit(draft,{
     material:bulkMaterial.value,materialKind:bulkKind.value,
-    handleType:bulkHandles.value,worktopMaterial:bulkWorktop.value
+    handleType:bulkHandles.value,worktopMaterial:bulkWorktop.value,decor:bulkDecor.value,worktopDecor:bulkPlateDecor.value
    });
    cabinetAssembly(changed,confirmCabinet);
    draft.units.forEach((unit,i)=>{unit.input=changed.units[i].input;});
    if(draft.plinth&&changed.plinth){draft.plinth.material=changed.plinth.material;plinthControls.values.material=changed.plinth.material;plinthControls.material.value=changed.plinth.material;}
-   if(draft.worktop&&changed.worktop){draft.worktop.material=changed.worktop.material;fullValues.material=changed.worktop.material;fullMaterial.value=changed.worktop.material;}
-   for(const [i,plate] of (draft.worktops??[]).entries())plate.material=changed.worktops[i].material;
+   if(draft.worktop&&changed.worktop){draft.worktop.material=changed.worktop.material;draft.worktop.previewDecor=changed.worktop.previewDecor;fullValues.material=changed.worktop.material;fullValues.previewDecor=changed.worktop.previewDecor;fullMaterial.value=changed.worktop.material;}
+   for(const [i,plate] of (draft.worktops??[]).entries()){plate.material=changed.worktops[i].material;plate.previewDecor=changed.worktops[i].previewDecor;}
    drawRows();preview();
    bulkStatus.textContent=affected.units+' Korpusse in der Baugruppe geändert'+(affected.plates?' · '+affected.plates+' Arbeitsplatte'+(affected.plates===1?'':'n'):'')+'. Bitte die Baugruppe speichern.';
-   bulkMaterial.value='';bulkKind.value='';bulkHandles.value='keep';bulkWorktop.value='';
+   bulkMaterial.value='';bulkKind.value='';bulkHandles.value='keep';bulkWorktop.value='';bulkDecor.value='';bulkPlateDecor.value='';
   }catch(error){bulkStatus.textContent=error.message;}
  };
 
