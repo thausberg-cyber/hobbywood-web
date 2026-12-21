@@ -444,7 +444,9 @@ function buildFrameConstruction(input){
  if(def?.mitre&&Math.abs(V-B)>1e-7)pending.push('Gehrungsverbindungen mit unterschiedlichen Rahmenholzbreiten sind in diesem ersten Stand noch nicht geometrisch freigegeben.');
  const throughVertical=p.through==='vertical',receiving=throughVertical?V:B,joining=throughVertical?B:V;
  const d={division:def?.division||null,layer:def?.division?D/def.division:null,openingWidth:W-2*V,openingHeight:H-2*B-clearance,receivingWidth:receiving,joiningWidth:joining};
+ const profileErrorStart=errors.length;
  if(def?.groove){num('grooveWidth');num('grooveDepth');num('grooveOffset',{zero:true});if(p.grooveOffset+p.grooveWidth>=D||p.grooveOffset<=0)errors.push('Die Nut muss zwischen zwei verbleibenden Rahmenflächen liegen.');if(p.grooveDepth>=Math.min(V,B))errors.push('Die Nuttiefe lässt keine äußere Rahmenkante übrig.');d.profile={type:'groove',width:p.grooveWidth,depth:p.grooveDepth,offset:p.grooveOffset};}
+ if(def?.groove)d.profileErrors=errors.slice(profileErrorStart);
  if(def?.rebate)d.profile={type:'rebate',width:D*def.rebate,depth:D*2/3,offset:0};
  if(p.filling){
   const filling=frameFillingModel(p);d.filling=filling;
@@ -455,6 +457,7 @@ function buildFrameConstruction(input){
  if(d.profile&&d.profile.depth>=Math.min(V,B))errors.push('Falztiefe muss kleiner als beide Rahmenholzbreiten sein.');
  if(def?.loose){num('looseDepth');d.looseSide=p.looseDepth*Math.SQRT2;if(d.looseSide>=Math.min(V,B))errors.push('Dreieckiger falscher Zapfen: Einstecktiefe ist für diese Rahmenbreite zu groß.');parts.push({id:'loose',name:'Falscher Zapfen · dreieckig',quantity:4,length:d.looseSide,width:d.looseSide,thickness:D/3,material:p.material,note:'Rechtwinklig-gleichschenkliges Dreieck; Rohquadrat. Hypotenuse auf Gehrung, Fasern quer zur Fuge. Einstecktiefe '+ff(p.looseDepth)+' mm je Teil.'});}
  if(['dowel','angle'].includes(def?.connector)){
+  const connectorErrorStart=errors.length;
   if(p.connectorPlacement==='centered')p.connectorFaceMargin=(D-(fn(p.connectorRows)-1)*(fn(p.connectorRows)>1?fn(p.connectorRowSpacing):0))/2;
   if(def.connector==='dowel'){p.glueAir=FRAME_ROUND_GLUE_AIR;p.connectorSizeMode=frameRoundSizeChoice(input)==='custom'?'custom':'';}
   for(const k of ['connectorDiameter',...(def.connector==='angle'?['glueAir']:['connectorLength']),'connectorFirst'])num(k,{zero:k==='glueAir'});
@@ -476,6 +479,7 @@ function buildFrameConstruction(input){
    d.faceAxes=d.axes.map(a=>a+(Math.SQRT2-1)*p.angleRadius);d.boreDepth=null;d.insertion=null;
   }else if(def.mitre){const L=Math.hypot(V,B);for(const a of d.axes){const x=a/Math.SQRT2,y=x;if(a-radius<=0||a+radius>=L||x-depth/Math.SQRT2-radius/Math.SQRT2<=0||x+depth/Math.SQRT2+radius/Math.SQRT2>=V||y-depth/Math.SQRT2-radius/Math.SQRT2<=0||y+depth/Math.SQRT2+radius/Math.SQRT2>=B)errors.push('Dübelachse / Bohrtiefe passt nicht verdeckt in die Gehrung.');}}
   else {if(depth>=receiving)errors.push('Bohrtiefe würde durch das aufnehmende Rahmenholz austreten.');if(d.axes.some(a=>a-radius<=0||a+radius>=joining))errors.push('Dübelachsen liegen zu nah an Außen- oder Innenkante.');if(def.groove&&d.axes.some(a=>a+radius>joining-p.grooveDepth)&&d.rows.some(z=>{const offset=p.profileFace==='front'?p.grooveOffset:D-p.grooveOffset-p.grooveWidth;return z+radius>offset&&z-radius<offset+p.grooveWidth;}))errors.push('Dübelbohrung überschneidet die Innennut.');}
+  if(def.connector==='dowel')d.connectorErrors=errors.slice(connectorErrorStart);
   purchased.push({item:def.connector==='angle'?'Winkeldübel 90°':'Rundholzdübel',quantity:4*p.connectorCount*p.connectorRows,spec:def.connector==='angle'?'Ø '+ff(p.connectorDiameter)+' · Schenkel '+ff(p.angleLegHorizontal)+' / '+ff(p.angleLegVertical)+' · Achsradius '+ff(p.angleRadius)+' mm':'Ø '+ff(p.connectorDiameter)+' × '+ff(p.connectorLength)+' mm; Bohrung Ø '+ff(p.connectorDiameter)+' × '+ff(d.boreDepth)+' mm je Teil'});
  }
  if(def?.connector==='biscuit'){

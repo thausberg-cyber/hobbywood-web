@@ -6,7 +6,8 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=layout-standard';
+} from './core/frame-construction.mjs?v=duebel-massvorschau';
+import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
 import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
 import {frameFieldSolids} from './core/frame-fields.mjs';
 
@@ -38,6 +39,11 @@ const jointMeasuresCss = `
 .frame-measure-view:has(.measure-b:focus-within) svg .measure-b,
 .frame-measure-view:has(.measure-c:focus-within) svg .measure-c,
 .frame-measure-view:has(.measure-d:focus-within) svg .measure-d{stroke-width:3}
+.frame-measure-view .frame-drill{fill:#fff;fill-opacity:.6;stroke:#59645b;stroke-dasharray:3 2}
+.frame-measure-view .frame-dowel{fill:#ae7646;stroke:#4e3725}
+.frame-measure-view .frame-drill-invalid{fill:#ffded6;stroke:#9b2717}
+.frame-measure-view .frame-dowel-invalid{fill:#ca6d5f;stroke:#9b2717}
+.frame-joint-measures .frame-fit-invalid{color:#8f2417;font-weight:650}
 .frame-joint-measures [hidden]{display:none!important}
 `;
 
@@ -59,64 +65,54 @@ function jointMeasureArrow(from, to, y, letter, angle) {
  </g>`;
 }
 
-function jointMeasureCorner({mitre, across, biscuit}) {
- // The start of every coordinate system is the outside end of the joint.
- const angle = mitre?45:across?0:90;
- const position = mitre?'translate(52 43) rotate(45)':across?'translate(52 136)':'translate(145 43) rotate(90)';
- const length = mitre?132:93, first = mitre?48:32, next = mitre?98:67;
- const drawJoint = mitre
-  ? '<path fill="#ebdbc3" d="M52 43H302V136H145Z"/><path fill="#f3e7d5" d="M52 43 145 136V235H52Z"/>'
-  : across
-   ? '<path fill="#ebdbc3" d="M52 43H302V136H52Z"/><path fill="#f3e7d5" d="M52 136H145V235H52Z"/>'
-   : '<path fill="#ebdbc3" d="M145 43H302V136H145Z"/><path fill="#f3e7d5" d="M52 43H145V235H52Z"/>';
- const axis = x=>`<path d="M${x} -15v30" stroke="#526159" stroke-dasharray="4 2"/>
-  <circle cx="${x}" cy="0" r="3" fill="#fff" stroke="#273930"/>`;
- return jointMeasureSvg('0 0 332 257',
-  biscuit?'A vom äußeren Fugenende bis zur Fräsmitte.':'A vom äußeren Fugenende zur ersten Achse. B entlang der Fuge von Achse zu Achse.',`
-  <g stroke="#273930" stroke-width="1.4" stroke-linejoin="round">${drawJoint}</g>
-  <g transform="${position}">
-   <path d="M0 0h${length}" stroke="#273930" stroke-width="1.8"/>
-   <circle r="3.3" fill="#273930"/>
-   ${axis(first)}
-   ${biscuit?'':`<g data-spacing>${axis(next)}${jointMeasureArrow(first,next,25,'B',angle)}</g>`}
-   ${jointMeasureArrow(0,first,25,'A',angle)}
+function biscuitMeasureCorner() {
+ return jointMeasureSvg('0 0 332 257','A vom äußeren Fugenende bis zur Fräsmitte.',`
+  <g stroke="#273930" stroke-width="1.4" stroke-linejoin="round">
+   <path fill="#ebdbc3" d="M52 43H302V136H145Z"/>
+   <path fill="#f3e7d5" d="M52 43 145 136V235H52Z"/>
   </g>
-  <text x="16" y="${across?164:22}">Außenkante</text>
-  <path d="${across?'M52 140v9':'M'+(mitre?52:145)+' 39V27H91'}" stroke="#526159" fill="none"/>
+  <g transform="translate(52 43) rotate(45)">
+   <circle r="3.3" fill="#273930"/>
+   <path d="M48 -15v30" stroke="#526159" stroke-dasharray="4 2"/>
+   <circle cx="48" r="3" fill="#fff" stroke="#273930"/>
+   ${jointMeasureArrow(0,48,25,'A',45)}
+  </g>
+  <text x="16" y="22">Außenkante</text>
+  <path d="M52 39V27H91" stroke="#526159" fill="none"/>
   <text x="183" y="92">Querfries</text>
   <text x="59" y="213">Aufrechter Fries</text>`);
 }
 
-function jointMeasureFace(biscuit) {
- const connector = (x,y)=>biscuit
-  ? `<rect x="${x-19}" y="${y-3}" width="38" height="6" rx="3" fill="#fff" stroke="#273930"/>`
-  : `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="#273930"/>`;
+function biscuitMeasureFace() {
+ const slot=y=>`<path d="M76 ${y}H302" stroke="#526159" stroke-dasharray="5 3 1 3"/>
+  <rect x="132" y="${y-3}" width="38" height="6" rx="3" fill="#fff" stroke="#273930"/>`;
  return jointMeasureSvg('0 0 332 257',
   'C von der Vorderfläche bis zur ersten Reihe. D über die Rahmendicke von Reihe zu Reihe.',`
   <rect x="76" y="65" width="226" height="133" fill="#ebdbc3" stroke="#273930" stroke-width="1.4"/>
   <text x="76" y="51">Vorderfläche</text>
   <text x="76" y="220">Rückfläche</text>
   <g data-single-row>
-   <path d="M76 132H302" stroke="#526159" stroke-dasharray="5 3 1 3"/>
-   ${connector(151,132)}${biscuit?'':`<g data-spacing>${connector(226,132)}</g>`}
+   ${slot(132)}
    <g transform="translate(76 65) rotate(90)">${jointMeasureArrow(0,67,24,'C',90)}</g>
   </g>
   <g data-row-spacing>
-   <path d="M76 110H302" stroke="#526159" stroke-dasharray="5 3 1 3"/>
-   ${connector(151,110)}${biscuit?'':`<g data-spacing>${connector(226,110)}</g>`}
-   <g transform="translate(76 65) rotate(90)">${jointMeasureArrow(0,45,24,'C',90)}</g>
-   <path d="M76 155H302" stroke="#526159" stroke-dasharray="5 3 1 3"/>
-   ${connector(151,155)}${biscuit?'':`<g data-spacing>${connector(226,155)}</g>`}
-   <g transform="translate(76 65) rotate(90)">${jointMeasureArrow(45,90,24,'D',90)}</g>
+   ${slot(110)}${slot(155)}
+   <g transform="translate(76 65) rotate(90)">${jointMeasureArrow(0,45,24,'C',90)}${jointMeasureArrow(45,90,24,'D',90)}</g>
   </g>`);
 }
 
-function frameJointMeasures({params, def, numeric, field, placement, editPlacement}) {
+function frameJointMeasures({params, def, numeric, field, placement, editPlacement, readDraft, roundSize}) {
  const biscuit = def.connector==='biscuit';
  const positionKey = biscuit?'biscuitPlacement':'connectorPlacement';
  const rowsKey = biscuit?'biscuitRows':'connectorRows';
- const corner = jointMeasureCorner({mitre:def.mitre,across:params.through==='horizontal',biscuit});
- const face = jointMeasureFace(biscuit);
+ const corner = biscuit?biscuitMeasureCorner()
+  :jointMeasureSvg('0 0 360 260','Dübel und Bohrungen in der Rahmenecke','');
+ const face = biscuit?biscuitMeasureFace()
+  :jointMeasureSvg('0 0 360 260','Dübelbohrungen über die Dicke der Fügefläche','');
+ const sizes = el('p',{class:'hint'});
+ const fit = el('p',{class:'hint',role:'status'});
+ const diameter = biscuit?null:numeric('connectorDiameter','Dübeldurchmesser');
+ const length = biscuit?null:numeric('connectorLength','Dübellänge gesamt');
  const marked = (letter,key,label)=>{
   const measure = numeric(key,letter+' · '+label);
   measure.classList.add('measure-'+letter.toLowerCase());
@@ -136,13 +132,15 @@ function frameJointMeasures({params, def, numeric, field, placement, editPlaceme
   change:value=>{editPlacement(positionKey,value);update();}
  });
  const centered = el('p',{class:'hint'});
- const connectorLayout = el('div',{class:'measure-inputs'},biscuit?[first]:[count,first,spacing]);
+ const connectorLayout = el('div',{class:'measure-inputs'},biscuit?[first]:[roundSize,diameter,length,count,first,spacing]);
  const depthLayout = el('div',{class:'measure-inputs'},[mode,rows,faceOffset,centered,rowSpacing]);
  const view = (title,sketch,layout)=>el('div',{class:'frame-measure-view'},[el('h5',{text:title}),sketch,layout]);
  const section = el('section',{class:'frame-joint-measures','aria-label':'Maße der Eckverbindung'},[
   el('style',{text:jointMeasuresCss}),
   el('h4',{text:'Maße der Eckverbindung'}),
-  el('p',{class:'hint',text:'Schematisch · Maße von der gezeigten Kante bis zur Achse messen.'}),
+  el('p',{class:'hint',text:biscuit?'Schematisch · Maße von der gezeigten Kante bis zur Achse messen.'
+   :'Die Vorschau verwendet die eingegebenen Maße. Die braune Fläche zeigt den Dübel, die gestrichelte Kontur die Bohrung.'}),
+  ...(!biscuit?[sizes,fit]:[]),
   el('div',{class:'frame-measure-views'},[
    view('Blick auf die Rahmenecke',corner,connectorLayout),
    view(def.mitre?'Blick auf die Gehrungsfläche':'Blick auf die Stoßfläche',face,depthLayout)
@@ -152,22 +150,29 @@ function frameJointMeasures({params, def, numeric, field, placement, editPlaceme
   const multiple = label=>input(label).value.trim()!==''&&Number(input(label).value)>1;
   const setSvgVisibility = (selector,show)=>section.querySelectorAll(selector)
    .forEach(element=>element.style.display=show?'':'none');
-  if (spacing) {
-   spacing.hidden=!multiple(count);
-   setSvgVisibility('[data-spacing]',!spacing.hidden);
-  }
+  if (spacing) spacing.hidden=!multiple(count);
   rowSpacing.hidden=!multiple(rows);
-  setSvgVisibility('[data-row-spacing]',!rowSpacing.hidden);
-  setSvgVisibility('[data-single-row]',rowSpacing.hidden);
+  if (biscuit) {
+   setSvgVisibility('[data-row-spacing]',!rowSpacing.hidden);
+   setSvgVisibility('[data-single-row]',rowSpacing.hidden);
+  } else {
+   const draftParams={...readDraft(),[positionKey]:mode.querySelector('select').value};
+   const preview=frameDowelPreview(buildFrameConstruction(draftParams));
+   roundSize.querySelector('select').value=frameRoundSizeChoice(draftParams);
+   corner.innerHTML=preview.corner;
+   face.innerHTML=preview.face;
+   sizes.textContent=preview.sizes;
+   sizes.hidden=!preview.sizes;
+   fit.textContent=preview.message;
+   fit.className='hint'+(preview.invalid?' frame-fit-invalid':'');
+   corner.hidden=face.hidden=!preview.corner;
+  }
   const automatic = mode.querySelector('select').value==='centered';
   faceOffset.hidden=automatic;
   centered.hidden=!automatic;
   centered.textContent=rowSpacing.hidden?'C entspricht der halben Rahmendicke.':'C wird aus Rahmendicke und Reihenabstand berechnet.';
  }
- if (count) input(count).addEventListener('input',update);
- input(rows).addEventListener('input',update);
- update();
- return section;
+ return {section,update};
 }
 
 export function frameSummary(params) {
@@ -228,7 +233,9 @@ export function frameStatusImage(model) {
 export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,title,onStatus,initial='project'}) {
  const summary = el('p',{class:'kc-summary'}), status = el('div',{class:'notice',role:'status'});
  const transcript = el('div');
+ let updateJointMeasures=null;
  const form = el('div',{class:'card'}), output = el('div'), material = el('div',{class:'card'});
+ form.addEventListener('input',event=>{if(event.target.dataset.frameJointMeasure)updateJointMeasures?.();});
  const purchase = el('div',{class:'card'}), guide = el('div',{class:'card'});
  const proposalBox = el('div'), question = el('textarea',{placeholder:'Was möchtest du ändern oder besprechen?'});
  const working = el('p',{class:'hint',role:'status'});
@@ -359,21 +366,24 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
  }
  function renderForm() {
   const p = load().params, def = FRAME_JOINTS[p.joint];
-  const field = (key,label,{choices,values=p,change,decimal=false}={}) => {
+  const measureInputs = new Map();
+  const field = (key,label,{choices,values=p,change,decimal=false,measure=false}={}) => {
    const control = choices ? el('select',{},Object.entries(choices).map(([value,text])=>el('option',{value,text})))
     : el('input',decimal?{inputmode:'decimal'}:{});
    control.value = String(values[key]??'');
+   if(measure){control.dataset.frameJointMeasure=key;measureInputs.set(key,control);}
    control.onchange = () => change ? change(control.value) : draft({...p,[key]:control.value},!!choices);
    return el('label',{class:'wdField'},[el('span',{text:label}),control]);
   };
   // Each edit starts from the latest draft. The form only rebuilds for structural choices.
-  const currentField = (key,label,options={}) => field(key,label,{...options,
+  const currentField = (key,label,options={}) => field(key,label,{...options,measure:true,
    change:value=>draft({...load().params,[key]:value},!!options.choices)});
   const numeric = (key,label=FCON_FIELDS.find(([k])=>k===key)[1]) => currentField(key,label+
    (['connectorCount','connectorRows','biscuitRows'].includes(key)?' (Stück)':' (mm)'),{decimal:true});
   const select = (key,label,choices) => currentField(key,label,{choices});
   const guided = ['dowel','biscuit'].includes(def?.connector);
   const details = [];
+  let roundSize=null;
   if (frameNeedsThrough(p.joint)&&p.joint!=='lap')
    details.push(select('through','Durchgehende / geschlitzte Rahmenhölzer',{vertical:'Aufrechte Rahmenhölzer',horizontal:'Waagerechte Rahmenhölzer'}));
   if (p.joint==='lap_mitre') details.push(select('mitreFace','Gehrungsseite',settings));
@@ -384,12 +394,11 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    if (def.connector==='angle') details.push(...['connectorDiameter','angleLegHorizontal','angleLegVertical','angleRadius','glueAir'].map(key=>numeric(key)));
    else {
     const sizes = {'':'Bitte wählen',...Object.fromEntries(FRAME_ROUND_SIZES.map(([a,b])=>[a+'x'+b,'Ø '+a+' × '+b+' mm'])),custom:'Andere Dübelmaße'};
-    details.push(field('size','Runddübelgröße',{choices:sizes,values:{size:frameRoundSizeChoice(p)},change:value=>{
+    roundSize=field('size','Runddübelgröße',{choices:sizes,values:{size:frameRoundSizeChoice(p)},change:value=>{
      const [a,b]=value.split('x');
      draft({...load().params,connectorSizeMode:value==='custom'?'custom':'',
       ...(value==='custom'?{}:{connectorDiameter:a,connectorLength:b||''})},true);
-    }}));
-    if (frameRoundSizeChoice(p)==='custom') details.push(numeric('connectorDiameter'),numeric('connectorLength'));
+    }});
    }
    if (!guided) details.push(field('connectorPlacement','Lage über die Rahmendicke',{choices:placement,values:{connectorPlacement:framePlacementMode(p)},
     change:value=>draft({...load().params,connectorPlacement:value},true)}),
@@ -413,10 +422,12 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    draft({...before,...defaults},true);
   });
   const measureSketch = guided?frameJointMeasures({
-   params:p,def,numeric,field,placement,editPlacement:(key,value)=>draft({...load().params,[key]:value},false)
+   params:p,def,numeric,field,placement,roundSize,
+   readDraft:()=>({...load().params,...Object.fromEntries([...measureInputs].map(([key,control])=>[key,control.value]))}),
+   editPlacement:(key,value)=>draft({...load().params,[key]:value},false)
   }):null;
   const children = [el('h3',{text:'Rahmenkonstruktion'}),
-   ...(measureSketch?[grid([joint]),measureSketch,grid(fields)]:[grid([joint,...fields])]),advanced,glossary];
+   ...(measureSketch?[grid([joint]),measureSketch.section,grid(fields)]:[grid([joint,...fields])]),advanced,glossary];
   const memberInputs=Array.isArray(p.members)?p.members:[];
   const extensions=el('details',{class:'frame-extensions'},[el('summary',{text:'Erweiterungen'+(memberInputs.length?' ('+memberInputs.length+')':'')})]);
   extensions.open=!!form.querySelector('.frame-extensions[open]');
@@ -541,9 +552,11 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    }));
    children.push(box);
   }
+  updateJointMeasures=measureSketch?.update??null;
   form.replaceChildren(...children,example,errors,el('label',{class:'wdConfirm'},[
    approved,document.createTextNode(' Maße und Verbindungsregeln fachlich geprüft')
   ]),apply,working);
+  updateJointMeasures?.();
  }
  renderForm();
  refresh();
