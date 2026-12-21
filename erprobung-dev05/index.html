@@ -5930,7 +5930,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=wandbefestigung').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=ablage-talk').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -5979,7 +5979,20 @@ async function openFrameWorkshop(project=null,initial='project'){
    $('#projectStatus').textContent=status;$('#recordSummary').textContent=frameProjectSummary(project);
    renderRecordStatusImage(project);
   },
-  saveDraft:params=>write({woodDrawingDraft:params,statusImage:null}).then(()=>true).catch(()=>{throw Error('Eingaben konnten nicht gespeichert werden. Bitte „Projekt speichern“ erneut wählen.');}),
+  saveDraft:async params=>{
+   const previous={woodDrawingDraft:project.woodDrawingDraft,statusImage:project.statusImage,updatedAt:project.updatedAt};
+   const pending=write({woodDrawingDraft:params,statusImage:null});
+   const updatedAt=project.updatedAt;
+   try{await pending;return true;}
+   catch(error){
+    if(project.woodDrawingDraft===params){
+     project.woodDrawingDraft=previous.woodDrawingDraft;
+     if(project.statusImage===null)project.statusImage=previous.statusImage;
+     if(project.updatedAt===updatedAt)project.updatedAt=previous.updatedAt;
+    }
+    throw Error('Eingaben konnten nicht gespeichert werden. Bitte erneut versuchen.');
+   }
+  },
   confirm:async (image,confirmed)=>{
    const params=frameParams(project),next=revision()+1;
    const patch={

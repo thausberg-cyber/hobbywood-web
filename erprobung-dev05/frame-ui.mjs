@@ -232,6 +232,33 @@ export function frameStatusImage(model) {
  return canvas.toDataURL('image/png');
 }
 
+const shelfNotchNote = 'Seitliche Rahmenfriese und Ablagebrett halbseitig ausgeklinkt.';
+const shelfNotchDetail = 'Für die Werkzeichnung sind die Lage und die Tiefe der Ausklinkung an beiden Teilen noch festzulegen. „Halbseitig“ allein legt diese Maße nicht fest.';
+
+function frameShelfTalk(text, shelf, pendingFixing) {
+ const mentionsShelf = /\b(?:ablage\w*|bordbrett|regalbrett)\b/i.test(text);
+ const mounting = /befestig|verbind|verbund|anschluss|montier|häng|haeng|ausklink|ausgeklink|einschieb/i.test(text);
+ const wallMounting = /wandbefestig|aufhäng|aufhaeng|an der wand|an die wand/i.test(text);
+ const isQuestion = text.includes('?') || /^(?:wie|welch\w*|kann|soll|geht)\s/i.test(text);
+ if (wallMounting && !mentionsShelf && mounting) {
+  const saved = String(shelf?.wallFixing ?? '').trim();
+  return {answer:saved?'Wandbefestigung laut Entwurf: '+saved:'Wie möchtest du den Rahmen an der Wand befestigen? Im Entwurf ist dafür noch keine Methode hinterlegt.'};
+ }
+ if (!mentionsShelf || !mounting) return null;
+ if (!shelf) return {answer:'Im Entwurf ist noch kein Ablagebrett hinterlegt. Füge es unter „Projekt → Anbauteile · Ablagebrett“ hinzu, dann können wir den Anschluss festlegen.'};
+ if (/halbseitig/i.test(text) && /ausklink|ausgeklink/i.test(text)) {
+  return {
+   fixing:isQuestion?null:shelfNotchNote,
+   answer:'Du meinst eine Verbindung, bei der beide seitlichen Rahmenfriese und das Ablagebrett an den Kontaktstellen ausgeklinkt werden und ineinandergreifen. '+shelfNotchDetail+
+    (isQuestion?'':' Du kannst die Anschlussart vorerst als Vermerk übernehmen.')
+  };
+ }
+ const fixing = String(shelf.fixing ?? '').trim();
+ if (pendingFixing) return {answer:'Dein Vorschlag für die Verbindung von Ablagebrett und Rahmen lautet: '+pendingFixing+' '+shelfNotchDetail+' Die Übernahme steht noch aus.'};
+ if (fixing) return {answer:'Im Entwurf steht als Anschluss des Ablagebretts am Rahmen: '+fixing+(fixing===shelfNotchNote?' '+shelfNotchDetail:'')};
+ return {answer:'Die Verbindung zwischen Ablagebrett und Rahmen ist noch offen. Soll das Brett in die seitlichen Rahmenfriese eingreifen, etwa mit Ausklinkungen an beiden Teilen, oder möchtest du eine andere Verbindung festlegen?'};
+}
+
 export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,title,onStatus,initial='project'}) {
  const summary = el('p',{class:'kc-summary'}), status = el('div',{class:'notice',role:'status'});
  const transcript = el('div');
@@ -282,11 +309,49 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   ])));
   transcript.scrollTop = transcript.scrollHeight;
  };
+ let pendingFixing = null;
+ function showFixingProposal(fixing, previousFixing) {
+  pendingFixing = fixing;
+  const accept = button('Anschlussvermerk übernehmen',async()=>{
+   const params = load().params;
+   if (!params.shelf || String(params.shelf.fixing ?? '').trim() !== previousFixing) {
+    pendingFixing = null;
+    proposalBox.replaceChildren();
+    talkStatus.textContent = 'Der Anschluss wurde inzwischen geändert. Bitte den Vorschlag erneut besprechen.';
+    return;
+   }
+   accept.disabled = dismiss.disabled = send.disabled = true;
+   try {
+    await saveDraft({...params,shelf:{...params.shelf,fixing}});
+    approved.checked = false;
+    renderForm();
+    refresh();
+    pendingFixing = null;
+    proposalBox.replaceChildren();
+    talkStatus.textContent = 'Anschlussvermerk im Entwurf gespeichert. Die Ausklinkung ist in der Zeichnung noch nicht ausgearbeitet.';
+   } catch (error) {
+    talkStatus.textContent = error.message;
+   } finally {
+    accept.disabled = dismiss.disabled = send.disabled = false;
+   }
+  },'primary');
+  const dismiss = button('Verwerfen',()=>{
+   pendingFixing = null;
+   proposalBox.replaceChildren();
+   talkStatus.textContent = 'Vorschlag verworfen.';
+  });
+  proposalBox.replaceChildren(el('div',{class:'card'},[
+   el('strong',{text:'Vorgeschlagener Anschlussvermerk'}),
+   el('p',{text:previousFixing?'Bisher: '+previousFixing+' – Vorschlag: '+fixing:fixing}),
+   accept,dismiss
+  ]));
+ }
  const send = button('Fachsimpeln',async()=>{
   const text = question.value.trim();
   if (!text) return;
   const {params,history} = load();
-  const answer = frameTalkKnownAnswer(text,params)
+  const shelfReply = frameShelfTalk(text,params.shelf,pendingFixing);
+  const answer = shelfReply?.answer || frameTalkKnownAnswer(text,params)
    || (/überplattung/i.test(text)&&params.joint==='lap'&&model.ok
     ? 'Die Überplattung ist bei '+f(model.p.thickness)+' mm Rahmendicke '+f(model.d.layer)+' mm tief, jeweils an der Gegenseite.'
     : 'Im Reiter „Projekt“ kannst du die Rahmendaten ändern. Im Werkstatt-Talk kannst du Maße, Eckverbindungen und Fachbegriffe zum aktuellen Stand abfragen.');
@@ -296,6 +361,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    if (question.value.trim()===text) question.value='';
    renderMessages();
    talkStatus.textContent='';
+   if (shelfReply?.fixing) showFixingProposal(shelfReply.fixing,String(params.shelf.fixing ?? '').trim());
   } catch(error) { talkStatus.textContent=error.message; }
   finally { send.disabled = false; }
  },'primary');
@@ -613,4 +679,3 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
  });
  return {select:shell.select,refresh};
 }
-
