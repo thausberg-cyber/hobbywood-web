@@ -165,7 +165,7 @@ function frameJointMeasures({params, def, numeric, field, placement, editPlaceme
    sizes.hidden=!preview.sizes;
    fit.textContent=preview.message;
    fit.className='hint'+(preview.invalid?' frame-fit-invalid':'');
-   corner.hidden=face.hidden=!preview.corner;
+   corner.style.display=face.style.display=preview.corner?'':'none';
   }
   const automatic = mode.querySelector('select').value==='centered';
   faceOffset.hidden=automatic;
