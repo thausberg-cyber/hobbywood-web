@@ -6,7 +6,8 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=gehrung-bohrtiefe';
+} from './core/frame-construction.mjs?v=rahmen-ablagebrett';
+import {frameShelfSolid} from './core/frame-shelf.mjs';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
 import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
 import {frameFieldSolids} from './core/frame-fields.mjs';
@@ -191,7 +192,8 @@ export function framePreviewSolids(model) {
   solid:{axis:'Z', uvAxes:['X','Y'], layers:[]}
  }));
  const finish=()=>parts.concat(frameMemberSolids(model.d.members||[],D),
-  model.d.fillingFields?.length?frameFieldSolids(model.d.fillingFields,model.d.filling,D):[]);
+  model.d.fillingFields?.length?frameFieldSolids(model.d.fillingFields,model.d.filling,D):[],
+  model.d.shelf&&!model.d.shelf.errors.length?[frameShelfSolid(model.d.shelf,D)]:[]);
  const mitres = [[[0,0],[V,B],[V,H-B],[0,H]],[[W,0],[W,H],[W-V,H-B],[W-V,B]],
   [[0,0],[W,0],[W-V,B],[V,B]],[[0,H],[V,H-B],[W-V,H-B],[W,H]]];
  const layeredMitre = p.joint==='lap_mitre'||p.joint==='tenon_mitre';
@@ -249,6 +251,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   el('dl',{},FRAME_MEMBER_TERMS.flatMap(term=>[el('dt',{},[el('strong',{text:term.name})]),el('dd',{text:term.description})]))
  ]);
  const errors = el('ul');
+ let shelfSummary=null;
  const approved = el('input',{type:'checkbox'});
  const apply = button('Konstruktion übernehmen',async()=>{
   confirming = true;
@@ -313,6 +316,12 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
  function refresh() {
   state = load();
   model = buildFrameConstruction(state.params);
+  if(shelfSummary&&model.d.shelf){
+   const {width,depth,thickness}=model.d.shelf;
+   shelfSummary.textContent=[width,depth,thickness].every(n=>Number.isFinite(n)&&n>0)
+    ?'Ablagebrett (B × T × D): '+[width,depth,thickness].map(f).join(' × ')+' mm.'
+    :Number.isFinite(width)&&width>0?'Abgeleitete Brettbreite: '+f(width)+' mm.':'';
+  }
   const axes=frameMemberAxes(state.params);
   for(const control of form.querySelectorAll('[data-member-axis]')){
    const axis=axes[Number(control.dataset.memberAxis)];
@@ -428,6 +437,35 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   }):null;
   const children = [el('h3',{text:'Rahmenkonstruktion'}),
    ...(measureSketch?[grid([joint]),measureSketch.section,grid(fields)]:[grid([joint,...fields])]),advanced,glossary];
+  const attachments=el('details',{class:'frame-attachments'},[el('summary',{text:p.shelf?'Anbauteile · Ablagebrett':'Anbauteile'})]);
+  attachments.open=p.shelf?form.querySelector('.frame-attachments')?.open??true:false;
+  shelfSummary=null;
+  if(p.shelf){
+   const shelfField=(key,label,decimal=true)=>field(key,label,{values:p.shelf,decimal,change:value=>{
+    const params=load().params;
+    draft({...params,shelf:{...params.shelf,[key]:value}},false);
+   }});
+   shelfSummary=el('p',{class:'hint','aria-live':'polite'});
+   attachments.append(
+    el('h4',{text:'Ablagebrett'}),
+    grid([
+     shelfField('top','Oberkante ab Rahmenunterkante (mm)'),
+     shelfField('overhang','Seitlicher Überstand je Seite (mm)'),
+     shelfField('depth','Tiefe ab Rahmenvorderfläche (mm)'),
+     shelfField('thickness','Brettdicke (mm) · leer = Rahmendicke'),
+     shelfField('material','Werkstoff · leer = Rahmenwerkstoff',false)
+    ]),
+    shelfSummary,
+    el('p',{class:'hint',text:'Die Brettbreite ergibt sich aus der Rahmenbreite und den beiden seitlichen Überständen. Die Hinterkante liegt an der Rahmenvorderfläche.'}),
+    button('Ablagebrett entfernen',()=>{
+     const params={...load().params};delete params.shelf;
+     draft(params,true);
+    })
+   );
+  }else attachments.append(button('Ablagebrett hinzufügen',()=>{
+   draft({...load().params,shelf:{top:'',overhang:'0',depth:'',thickness:'',material:''}},true);
+  }));
+  children.push(attachments);
   const memberInputs=Array.isArray(p.members)?p.members:[];
   const extensions=el('details',{class:'frame-extensions'},[el('summary',{text:'Erweiterungen'+(memberInputs.length?' ('+memberInputs.length+')':'')})]);
   extensions.open=!!form.querySelector('.frame-extensions[open]');

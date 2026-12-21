@@ -1,4 +1,5 @@
 import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=leiter-oberboden';
+import {frameShelfModel, frameShelfPart, frameShelfSheet} from './frame-shelf.mjs';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
@@ -364,7 +365,7 @@ function frameRoundSizeChoice(p){
 
 function frameDerivedParams(input){const p=frameBiscuitParams(input);for(const key of ['bottomClearance','topRecess'])if(String(p[key]??'').trim()==='')p[key]=0;if(FRAME_JOINTS[p.joint]?.connector==='dowel')p.glueAir=FRAME_ROUND_GLUE_AIR;return p;}
 
-function frameSignature(input){const p=frameDerivedParams(input||{});return JSON.stringify([FRAME_KIND,...FRAME_TEXT_FIELDS.map(k=>p[k]??''),...FCON_FIELDS.map(([k])=>Number.isFinite(fn(p[k]))?fn(p[k]):String(p[k]??'')),frameFillingSignature(p.filling),p.hardwareMachining||null,p.members||[],p.memberCrossing||null]);}
+function frameSignature(input){const p=frameDerivedParams(input||{});return JSON.stringify([FRAME_KIND,...FRAME_TEXT_FIELDS.map(k=>p[k]??''),...FCON_FIELDS.map(([k])=>Number.isFinite(fn(p[k]))?fn(p[k]):String(p[k]??'')),frameFillingSignature(p.filling),p.hardwareMachining||null,p.members||[],p.memberCrossing||null,...(p.shelf==null?[]:[p.shelf])]);}
 
 function frameSheetRows(p,def,d){
  const f=ff,W=p.width,H=p.height,V=p.verticalWidth,B=p.horizontalWidth,D=p.thickness;
@@ -420,6 +421,7 @@ function buildFrameConstruction(input){
  if(input?.filling)p.filling=JSON.parse(JSON.stringify(input.filling));
  if(input?.members!==undefined)p.members=input.members;
  if(input?.memberCrossing)p.memberCrossing=input.memberCrossing;
+ if(input?.shelf!=null)p.shelf=input.shelf;
  p.connectorPlacement=framePlacementMode(input);p.biscuitPlacement=framePlacementMode(input,'biscuit');
  for(const k of ['connectorPlacement','biscuitPlacement'])if(!['centered','manual'].includes(p[k]))errors.push('Unbekannte Lage der Verbinder.');
  const def=FRAME_JOINTS[p.joint];
@@ -542,6 +544,14 @@ function buildFrameConstruction(input){
  const layout=frameDrawingLayout(p,def,d),scale=layout?.scale;
  if(!layout)errors.push('Gesamtansicht passt mit diesem Maßstab und den Schnittdetails nicht auf A4.');
  const notes=frameRuleNotes(p,def,d);
+ d.shelf=frameShelfModel(p.shelf,p);
+ if(d.shelf){
+  errors.push(...d.shelf.errors);
+  if(!d.shelf.errors.length){
+   parts.push(frameShelfPart(d.shelf));
+   notes.push('Ablagebrett: Oberkante '+ff(d.shelf.top)+' mm ab Rahmenunterkante, Überstand je Seite '+ff(d.shelf.overhang)+' mm. Hinterkante an der Rahmenvorderfläche. Tragenden Anschluss und Wandbefestigung festlegen.');
+  }
+ }
  if(d.filling?.ok&&d.filling.enabled&&!d.splitFilling){
   const f=d.filling,a=frameFillingAssembly(f),beadLabel=f.fillingType==='panel'?'Halteleiste':'Glasleiste',note='Beide Enden 45° auf Gehrung; Länge an der langen Außenkante. '+(f.beadType==='plain'?'Einfacher Rechteckquerschnitt '+ff(f.p.beadWidth)+' × '+ff(f.p.beadInnerThickness)+' mm.':'Überfälzt: innere Dicke '+ff(f.p.beadInnerThickness)+' mm, äußere Auflage '+ff(f.p.beadOuterWidth)+' mm breit × '+ff(f.rearProjection)+' mm dick.')+' Entwurfsmaß.';
   parts.push({id:'bead-horizontal',name:beadLabel+' waagerecht · auf Gehrung',quantity:2,length:a.outerWidth,width:f.p.beadWidth,thickness:f.p.beadInnerThickness,material:p.material,note},{id:'bead-vertical',name:beadLabel+' aufrecht · auf Gehrung',quantity:2,length:a.outerHeight,width:f.p.beadWidth,thickness:f.p.beadInnerThickness,material:p.material,note},{id:'mirror',name:(f.fillingType==='mirror'?'Spiegelglas':f.fillingLabel)+' · Entwurfsmaß',quantity:1,length:f.mirrorHeight,width:f.mirrorWidth,thickness:f.p.mirrorThickness,material:f.fillingType==='panel'?(f.p.panelMaterial.trim()||'Material offen'):f.fillingType==='glass'?'Glas':'Spiegelglas',note:'Mit eingegebenem Randspiel; vor Zuschnitt oder Bestellung am fertigen Rahmen prüfen.'});
@@ -854,13 +864,14 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
 
  const main=`<svg xmlns="http://www.w3.org/2000/svg" width="${L.width}mm" height="${L.height}mm" viewBox="0 0 ${L.width} ${L.height}" role="img" data-frame-schema="${frameGeometryVersion(p)}" data-frame-layout="${L.id}" aria-label="Rahmenzeichnung mit Schnitten im freien Rahmenholz"><defs><pattern id="frame-hatch" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M-1,1 L1,-1 M0,2 L2,0 M1,3 L3,1" class="hatchline"/></pattern><pattern id="frame-bead-hatch" width="1.8" height="1.8" patternUnits="userSpaceOnUse"><path d="M-1,.8 L.8,2.6 M0,0 L1.8,1.8 M1,-.8 L2.6,.8" class="hatchline"/></pattern>${detailDefs}</defs><style>text{font-family:Arial,sans-serif;fill:#25372e}text.small{font-size:2.65px}.tiny{font-size:2.3px}.bold{font-size:3.15px;font-weight:bold}.title{font-size:4px;font-weight:bold}path,rect,circle,ellipse{stroke:#25372e;stroke-width:.22;fill:none}.wood{fill:#f3eee3}.white{fill:white}.hatched{fill:url(#frame-hatch)}.hatchline{stroke:#5e6b63;stroke-width:.12}.dim{stroke:#5e6b63;stroke-width:.13}.connector-note{font-size:2.25px;paint-order:stroke;stroke:white;stroke-width:.7px}.measure{font-size:2.5px;paint-order:stroke;stroke:white;stroke-width:.5px}.plan-edges .hidden{stroke-width:${n(.12/s)};stroke-dasharray:${n(1.3/s)} ${n(1/s)}}.plan-edges .axis{stroke-width:${n(.1/s)};stroke-dasharray:${n(3/s)} ${n(1/s)}}.axis{stroke-dasharray:4 1 .5 1;stroke-width:.12}.visible-edge{stroke-width:.22}.hidden{stroke-dasharray:1.3 1;stroke-width:.12}.section-axis{stroke-dasharray:3 1 .5 1}.cutmark{stroke-width:.35}.arrow{fill:#25372e;stroke:none}.break{stroke-width:.2}.connector{fill:#eef0e9;stroke-width:.18}.mirror-face{fill:#f9fcfd}.filling-glass{fill:#e1edf0;stroke-width:.25}.filling-panel{fill:#eadcc0;stroke-width:.25}.filling-padding{fill:#c5ccc7;stroke-width:.13}.filling-bead-mask{fill:white;stroke:none}.filling-bead{fill:url(#frame-bead-hatch);stroke-width:.3}.bead-projection{fill:#f3eee3;stroke-width:.22}</style><rect width="${L.width}" height="${L.height}" style="fill:white;stroke:none"/>${rect(7,6,L.width-14,L.height-12)}${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,'Nr. '+def.number+' · '+def.name)}${line(7,26,L.width-7,26)}${a}${d.profile?text(L.id==='tall'?110:12,L.footer-2,'Nut/Falz: Brüstungen fachlich prüfen','tiny'):''}${line(7,L.footer,L.width-7,L.footer)}${text(12,L.footer+6,'mm · Druck 100 % · Gesamt 1:'+f(1/s)+' · Schnitte 1:'+f(1/q),'tiny')}${text(L.width-9,L.footer+6,status+' · 1/1','tiny','end')}</svg>`;
  const machining=p.hardwareMachining?.operations?.length;
- const basePages=1+Number(!!machining)+Number(!!fields.length);
+ const basePages=1+Number(!!machining)+Number(!!fields.length)+Number(!!d.shelf);
  const memberPages=frameMemberSheets(members,{title,status,page:2+Number(!!machining),total:basePages+1,crossing:d.memberCrossing});
  const total=basePages+memberPages.length;
  const pages=[total===1?main:main.replace(' · 1/1',' · 1/'+total)];
  if(machining)pages.push(hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,status,pageLabel:'2/'+total}));
  pages.push(...memberPages);
  if(fields.length)pages.push(frameFieldsSheet(fields,d.filling,{title,status,page:pages.length+1,total}));
+ if(d.shelf)pages.push(frameShelfSheet(p,d.shelf,{title,status,page:pages.length+1,total}));
  return pages;
 }
 
