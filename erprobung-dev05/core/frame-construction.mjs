@@ -477,7 +477,24 @@ function buildFrameConstruction(input){
    if(p.connectorCount>1&&p.connectorSpacing/Math.SQRT2<=p.connectorDiameter)errors.push('Winkeldübelachsen liegen zu eng beieinander.');
    for(const a of d.axes){const q=a/Math.SQRT2;if(q-radius<=0||q+p.angleRadius+radius>=Math.min(V,B)||q+p.angleLegHorizontal+p.glueAir>=W/2||q+p.angleLegVertical+p.glueAir>=H/2)errors.push('Winkeldübel passt mit diesen Schenkeln und Achslagen nicht verdeckt in die Ecke.');}
    d.faceAxes=d.axes.map(a=>a+(Math.SQRT2-1)*p.angleRadius);d.boreDepth=null;d.insertion=null;
-  }else if(def.mitre){const L=Math.hypot(V,B);for(const a of d.axes){const x=a/Math.SQRT2,y=x;if(a-radius<=0||a+radius>=L||x-depth/Math.SQRT2-radius/Math.SQRT2<=0||x+depth/Math.SQRT2+radius/Math.SQRT2>=V||y-depth/Math.SQRT2-radius/Math.SQRT2<=0||y+depth/Math.SQRT2+radius/Math.SQRT2>=B)errors.push('Dübelachse / Bohrtiefe passt nicht verdeckt in die Gehrung.');}}
+  }else if(def.mitre){
+   if(Math.abs(V-B)<=1e-7){
+    const seamLength=V*Math.SQRT2;
+    // In a 45° corner, a bore can extend into the length of a rail.
+    // The opening starts at the end of the seam, not at either rail-width coordinate alone.
+    if(d.axes.some(axis=>axis<=depth+radius))
+     errors.push('Die Bohrtiefe reicht an eine Außenkante. Dübel kürzen oder Achse nach innen versetzen.');
+    if(d.axes.some(axis=>axis+radius>=seamLength))
+     errors.push('Eine Dübelbohrung erreicht das innere Gehrungsende beziehungsweise die lichte Rahmenöffnung.');
+    if(d.axes.some(axis=>(axis+depth+radius)/Math.SQRT2>=Math.min(W,H)/2))
+     errors.push('Die Dübelbohrungen gegenüberliegender Rahmenecken berühren oder überschneiden sich längs eines Frieses.');
+   }else{
+    // Ungleiche Friesbreiten sind für die maßabhängige Gehrung noch nicht freigegeben.
+    const span=(depth+radius)/Math.SQRT2,L=Math.hypot(V,B);
+    if(d.axes.some(axis=>axis-radius<=0||axis+radius>=L||axis/Math.SQRT2-span<=0||
+     axis/Math.SQRT2+span>=Math.min(V,B)))errors.push('Dübelachse / Bohrtiefe passt nicht verdeckt in die Gehrung.');
+   }
+  }
   else {if(depth>=receiving)errors.push('Bohrtiefe würde durch das aufnehmende Rahmenholz austreten.');if(d.axes.some(a=>a-radius<=0||a+radius>=joining))errors.push('Dübelachsen liegen zu nah an Außen- oder Innenkante.');if(def.groove&&d.axes.some(a=>a+radius>joining-p.grooveDepth)&&d.rows.some(z=>{const offset=p.profileFace==='front'?p.grooveOffset:D-p.grooveOffset-p.grooveWidth;return z+radius>offset&&z-radius<offset+p.grooveWidth;}))errors.push('Dübelbohrung überschneidet die Innennut.');}
   if(def.connector==='dowel')d.connectorErrors=errors.slice(connectorErrorStart);
   purchased.push({item:def.connector==='angle'?'Winkeldübel 90°':'Rundholzdübel',quantity:4*p.connectorCount*p.connectorRows,spec:def.connector==='angle'?'Ø '+ff(p.connectorDiameter)+' · Schenkel '+ff(p.angleLegHorizontal)+' / '+ff(p.angleLegVertical)+' · Achsradius '+ff(p.angleRadius)+' mm':'Ø '+ff(p.connectorDiameter)+' × '+ff(p.connectorLength)+' mm; Bohrung Ø '+ff(p.connectorDiameter)+' × '+ff(d.boreDepth)+' mm je Teil'});
