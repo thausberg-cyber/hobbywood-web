@@ -13,6 +13,17 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../0.9.21-preview/icon-180.png" />
 <title>look, talk 'n build</title>
 <style>
+.reference-controls{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+.reference-controls>*{min-height:44px;width:auto;margin:0}
+.reference-picker{display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);max-width:100%}
+.reference-picker input{width:100%;margin:0;min-height:44px;font-size:16px}
+.reference-media{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;padding:0;list-style:none}
+.reference-media li{display:grid;gap:4px;justify-items:start}
+.reference-media img{width:100%;height:100px;object-fit:contain;background:var(--warm)}
+.reference-proposal{display:flex;align-items:center;gap:10px;min-height:48px;padding:7px 0}
+.reference-proposal input{width:21px;height:21px;margin:0;flex:none}
+.reference-proposal small{display:block;color:var(--muted)}
+#constructionReference [hidden]{display:none!important}
 :root{--bg:#f7f6f1;--card:#fff;--ink:#182019;--muted:#6e746f;--accent:#183327;--accent2:#e9eeea;--line:#dcdedb;--warm:#f2eee4;--warn:#fff4d8;--danger:#f9e7e2;--ok:#e7f2ea;--shadow:0 8px 30px rgba(24,32,25,.055)}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;position:relative}body::before{content:"";position:fixed;z-index:-1;pointer-events:none;right:-18vw;top:16vh;width:min(78vw,980px);height:min(78vw,980px);background:url("../tree-ring-bg.jpg") center/contain no-repeat;opacity:.075;filter:grayscale(1) contrast(.82);transform:rotate(-2deg)}
 header{position:sticky;top:0;z-index:50;background:rgba(247,246,241,.97);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 18px 9px}.headerRow{max-width:1180px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:22px}.topNav{display:flex;align-items:center;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}.topNav::-webkit-scrollbar{display:none}.navBtn{width:auto;margin:0;padding:9px 11px;border-radius:9px;background:transparent;color:var(--muted);border:0;font-size:14px;font-weight:760;white-space:nowrap}.navBtn:hover:not(:disabled){background:var(--accent2);color:var(--ink)}.navBtn.on{background:var(--accent);color:#fff}.navBtn:disabled{opacity:.38;cursor:default}.navBtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media(max-width:720px){header{padding-left:12px;padding-right:12px}.headerRow{display:block}.topNav{margin-top:9px;padding-bottom:1px}.navBtn{padding:8px 10px;font-size:13px}}
@@ -112,13 +123,15 @@ body:has(#develop.active) #speechFloatBtn{display:none}
   <div class="eyebrow">Mit einer Grundkonstruktion beginnen</div><h1>Welche Grundkonstruktion passt zu deinem Projekt?</h1>
   <p class="lead">Wähle die Ausgangskonstruktion. Die weitere Gestaltung erfolgt im jeweiligen Konstruktionsbereich.</p>
   <div class="grid3 entryChoices">
-    <button class="choice" type="button" data-c-new><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 15-5 3 6-15 5zM3 9v5l3 5 15-5v-4M6 15v4"/></svg></span><strong>Brettkonstruktion</strong><p>Brettflächen aus Massivholz verleimen und mit Anbauteilen ergänzen.</p></button>
+    <button class="choice" type="button" id="openBoardConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 15-5 3 6-15 5zM3 9v5l3 5 15-5v-4M6 15v4"/></svg></span><strong>Brettkonstruktion</strong><p>Brettflächen aus Massivholz verleimen und mit Anbauteilen ergänzen.</p></button>
     <button class="choice" type="button" id="openFrameConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18"/><rect x="7" y="7" width="10" height="10"/></svg></span><strong>Rahmenkonstruktion</strong><p>Längs- und Querfriese mit wählbarer Eckverbindung.</p></button>
     <button class="choice" type="button" id="chooseCorpusConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5zM3 7v10l9 5 9-5V7M12 12v10M7.5 4.5l9 5"/></svg></span><strong>Korpuskonstruktion</strong><p>Klassischer Korpusbau mit frei wählbaren Materialien.</p></button>
     <button class="choice" type="button" id="openPlinthConstruction"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18v7H3zM6 9V6h12v3M5 16v2m14-2v2"/></svg></span><strong>Sockel und Untergestelle</strong><p>Die Basis vom Tisch bis Schrank.</p></button>
     <button class="choice" type="button" id="openAssembly"><strong>Baugruppen zusammenstellen</strong><p>Aus verschiedenen Objekten und Einzelteilen komplexe Möbel arrangieren.</p></button>
   </div>
 </section>
+
+<section id="constructionReference" class="screen"></section>
 
 <section id="assemblyScreen" class="screen">
   <div id="assemblyChoice" hidden>
@@ -320,7 +333,7 @@ let pendingSketch=null, sketchReturnScreen='record', sketchBusy=false, sketchPro
 let pendingImport=null;
 let profile={skill:'Fortgeschritten',tools:{}};
 let viewHistory=[];
-const transientScreens=new Set(['analyzing','reconstructing','sketchWorking']);
+const transientScreens=new Set(['analyzing','reconstructing','sketchWorking','constructionReference']);
 const baseTools=['Handkreissäge','Tischkreissäge','Kappsäge','Stichsäge','Bandsäge','Oberfräse','Domino-Fräse','Flachdübelfräse','Standbohrmaschine','Drechselbank','Abricht-/Dickenhobel','Exzenterschleifer'];
 const newId=()=>crypto.randomUUID?crypto.randomUUID():'p-'+Date.now()+'-'+Math.random().toString(16).slice(2);
 function screenHasSpeechTarget(screen){if(!screen)return false;return [...screen.querySelectorAll('textarea,input')].some(el=>{const type=(el.getAttribute('type')||'text').toLowerCase();return !el.disabled&&!el.classList.contains('hidden')&&!['file','button','submit','checkbox','radio','range','color','date','time'].includes(type)})}
@@ -333,6 +346,7 @@ function updateMainNav(id){
 function updateBackFloatVisibility(){const btn=$('#backFloatBtn'),active=$('.screen.active')?.id;if(!btn)return;btn.classList.toggle('hiddenBack',active==='start'||viewHistory.length===0)}
 function show(id,{fromBack=false}={}){
   const currentId=$('.screen.active')?.id;
+  if(currentId==='constructionReference'&&currentId!==id){cancelConstructionReference?.();cancelConstructionReference=null;}
   if(!fromBack&&currentId&&currentId!==id&&!transientScreens.has(currentId)){
     if(viewHistory[viewHistory.length-1]!==currentId)viewHistory.push(currentId);
     if(viewHistory.length>30)viewHistory.shift();
@@ -506,7 +520,8 @@ function closingMessage(snapshot){
 
 
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
-function resetProject(mode='copy'){if(boardShell)restoreBoardShell();current={id:newId(),title:'',mode,photos:[],sketches:[],purchasedParts:[],knowledge:'',analysis:null,reconstruction:null,chat:[],round:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};pendingTalkPhotos=[];pendingSketch=null;updateMainNav(document.querySelector('.screen.active')?.id||'start')}
+function newProject(mode){return {id:newId(),title:'',mode,photos:[],sketches:[],purchasedParts:[],knowledge:'',analysis:null,reconstruction:null,chat:[],round:0,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};}
+function resetProject(mode='copy'){if(boardShell)restoreBoardShell();current=newProject(mode);pendingTalkPhotos=[];pendingSketch=null;updateMainNav(document.querySelector('.screen.active')?.id||'start')}
 async function fileToDataUrl(file){const u=URL.createObjectURL(file);try{const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(Error('Bild konnte nicht gelesen werden: '+file.name));img.src=u});const max=1800,s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*s));c.height=Math.max(1,Math.round(img.naturalHeight*s));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.88)}finally{URL.revokeObjectURL(u)}}
 async function addFiles(files,target=current.photos){for(const f of [...files])target.push({id:newId(),name:f.name,dataUrl:await fileToDataUrl(f),addedAt:new Date().toISOString()})}
 function gallery(el,arr){if(!el)return;el.innerHTML=arr.map((p,i)=>`<img src="${p.dataUrl}" data-i="${i}" alt="Projektfoto ${i+1}">`).join('');el.querySelectorAll('img').forEach(img=>img.onclick=()=>openPhoto(arr[+img.dataset.i].dataUrl))}
@@ -1002,7 +1017,7 @@ async function goStart(){
 }
 async function goProfile(){await loadProfile();show('profile')}
 async function goProjects(){if(isPlinthProject(current))await projectWriteQueue.catch(plinthError);if(current?.id&&cSaveQueues.has(current.id))try{await cSaveQueues.get(current.id);}catch(e){return alert('Projekt konnte nicht gespeichert werden: '+e.message);}const ti=$('#testerId');if(ti)ti.value=localStorage.getItem(TESTER_ID)||'';await renderProjects();await renderTesterProjects();show('projects')}
-function goTalk(){if(!current?.id)return;if(isPlinthProject(current)){openPlinthWorkshop(current,'talk').catch(plinthError);return;}if(isFrameProject(current)){openFrameWorkshop(current,'talk').catch(frameError);return;}if(cHas(current)){openBoardShell(current,'talk').catch(e=>alert(e.message));return;}if(current===cabinetProject||current.classicalCabinet){openClassicalCabinet(current).catch(e=>alert(e.message));return;}renderRecord();show('record');switchTab('talkPane')}
+function goTalk(){if(!current?.id)return;if(isPlinthProject(current)){openPlinthWorkshop(current,'talk').catch(plinthError);return;}if(isFrameProject(current)){openFrameWorkshop(current,'talk').catch(frameError);return;}if(cHas(current)){openBoardShell(current,'talk').catch(e=>alert(e.message));return;}if(current===cabinetProject||current.classicalCabinet||current.cabinetReferenceDraft){openClassicalCabinet(current).catch(e=>alert(e.message));return;}renderRecord();show('record');switchTab('talkPane')}
 $('#navStart').onclick=()=>{viewHistory=[];goStart()};
 $('#navProjects').onclick=goProjects;
 $('#navProfile').onclick=goProfile;
@@ -4901,7 +4916,6 @@ function cBeginBoard(){
  if(current.woodDrawing&&!cHas())return cOfferMigration(true);
  if(!current.id)resetProject('develop');cArchive(current);current.construction=constructionNew();current.construction.title=current.customTitle||'Meine Brettkonstruktion';cSync();renderRecord();show('record');cPersist();openBoardShell(current,'project').catch(e=>alert(e.message));
 }
-function cNewBoard(){resetProject('develop');current.construction=constructionNew();current.construction.title='Meine Brettkonstruktion';cSync();renderRecord();show('record');cPersist();openBoardShell(current,'project').catch(e=>alert(e.message));}
 function cMigrate(){try{const c=constructionMigrate(current);cArchive(current);current.construction=c;cSync();renderRecord();cPersist();openBoardShell(current,'project').catch(e=>alert(e.message));}catch(e){alert(e.message);}}
 function cOfferMigration(inDrawing=false){
  if(cHas()||!isBoardAssembly(current.woodDrawingDraft||current.woodDrawing?.params))return;
@@ -5154,8 +5168,8 @@ document.addEventListener('change',e=>{const el=e.target;if(!cHas()||!el.dataset
  const positions=[];for(const row of rows){const m=/^\s*(\d+(?:[.,]\d+)?)\s*[/|]\s*(\d+(?:[.,]\d+)?)\s*$/.exec(row);if(!m){$('#cStatus').textContent='Bohrpositionen als U / V eingeben, beispielsweise 20 / 10.';return;}positions.push({u:Number(m[1].replace(',','.')),v:Number(m[2].replace(',','.'))});}
  cCommit([{action:'update_operation',id:el.dataset.cPositions,values:{positions,count:current.construction.operations.find(op=>op.id===el.dataset.cPositions)?.count??(positions.length||null)}}],{afterInput:true});});
 document.addEventListener('click',async e=>{
- const button=e.target.closest?.('[data-c-migrate],[data-c-new],[data-c-add-part],[data-c-copy-end],[data-c-remove-part],[data-c-add-operation],[data-c-remove-operation],[data-c-add-accessory],[data-c-remove-accessory],[data-c-discuss],[data-c-go-talk],[data-c-go-drawing],[data-c-choice],[data-c-resolve],[data-c-edge-finish]');if(!button)return;
- if(button.hasAttribute('data-c-new'))return cNewBoard();if(button.hasAttribute('data-c-migrate'))return cMigrate();if(!cHas())return;
+ const button=e.target.closest?.('[data-c-migrate],[data-c-add-part],[data-c-copy-end],[data-c-remove-part],[data-c-add-operation],[data-c-remove-operation],[data-c-add-accessory],[data-c-remove-accessory],[data-c-discuss],[data-c-go-talk],[data-c-go-drawing],[data-c-choice],[data-c-resolve],[data-c-edge-finish]');if(!button)return;
+ if(button.hasAttribute('data-c-migrate'))return cMigrate();if(!cHas())return;
  if(button.dataset.cEdgeFinish){const id='edge-'+button.dataset.cEdgeFinish;if(current.construction.operations.some(op=>op.id===id))return;const edge=constructionEdge(current.construction,'base');return cCommit([{action:'add_operation',id,values:{type:'edge',target:'base',edgeRef:button.dataset.cEdgeFinish,treatment:edge.treatment,value:edge.value}}]);}
  if(button.dataset.cResolve)return cCommit([{action:'resolve_question',id:button.dataset.cResolve}]);
  if(button.dataset.cCopyEnd){
@@ -5177,12 +5191,7 @@ document.addEventListener('click',async e=>{
 
 $('#chooseCorpusConstruction').onclick=()=>show('corpusConstructionStart');
 $('#backToConstructionStart').onclick=()=>show('constructionStart');
-$('#openBreadFrame').onclick=()=>{
- resetProject('develop');
- current.drawingEntry='construction';
- wdBeginFromProject('bread-frame-v1');
- renderRecord();show('record');switchTab('woodDrawingPane');
-};
+$('#openBreadFrame').onclick=()=>startConstructionReference('bread');
 document.addEventListener('click',e=>{if(!cHas()||e.target?.id!=='applyProjectMeta')return;e.preventDefault();e.stopImmediatePropagation();current.customDescription=$('#projectDescriptionEdit').value;cCommit([{action:'set_title',value:$('#projectTitleEdit').value}]);},true);
 
 document.addEventListener('click',e=>{if(!cHas())return;const b=e.target.closest?.('.deletePurchasedPart');if(b&&current.purchasedParts?.[Number(b.dataset.i)]?.source==='construction'){e.stopImmediatePropagation();switchTab('woodDrawingPane');}},true);
@@ -5807,7 +5816,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=bauhaus-dekore');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=grundvorlagen');}
 async function duplicateSavedAssembly(source,changes={}){
  const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=duplizieren-nur-uebersicht');
  const projects=await dbGetProjects();
@@ -5884,6 +5893,7 @@ async function openClassicalCabinet(project=null){
  renderRecord();show('record');
  mountCabinet($('#classicalCabinet'),{
   load:()=>project.classicalCabinet||null,
+  initialInput:project.cabinetReferenceDraft,
   download:async pages=>{
    const pdf=await drawingPagesPdfBlob(pages);
    const url=URL.createObjectURL(pdf),a=document.createElement('a');
@@ -5895,7 +5905,7 @@ async function openClassicalCabinet(project=null){
   save:async (state,result)=>{
    const now=new Date().toISOString();
    if(current!==project)throw Error('Projekt wurde gewechselt.');
-   const draft={...project,classicalCabinet:state,title:state.title,customTitle:state.title,mode:'Korpus',updatedAt:now};
+   const draft={...project,classicalCabinet:state,cabinetReferenceDraft:undefined,title:state.title,customTitle:state.title,mode:'Korpus',updatedAt:now};
    try{const dataUrl=cabinetStatusImage(result);if(validStatusImage(dataUrl))draft.statusImage={revision:state.revision,dataUrl,view:CABINET_STATUS_VIEW};}catch(e){console.warn('Korpus-Statusbild:',e);}
    await dbPutProject(draft);Object.assign(project,draft);if(current===project)renderRecord();await updateSaved();
   },
@@ -5913,7 +5923,7 @@ async function openClassicalCabinet(project=null){
   back:goStart
  });
 }
-$('#openClassicalCabinet').onclick=()=>openClassicalCabinet().catch(e=>alert('Korpusmodul: '+e.message));
+$('#openClassicalCabinet').onclick=()=>startConstructionReference('cabinet');
 
 var frameWorkshop=null,frameWorkshopProject=null,frameView=null,frameModulePromise=null;
 const FRAME_DRAWING_KIND='frame-construction-v1';
@@ -5996,7 +6006,7 @@ async function openFrameWorkshop(project=null,initial='project'){
   }
  });
 }
-$('#openFrameConstruction').onclick=()=>openFrameWorkshop().catch(frameError);
+$('#openFrameConstruction').onclick=()=>startConstructionReference('frame');
 
 
 var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null,plinthModulePromise=null;
@@ -6071,7 +6081,102 @@ async function openPlinthWorkshop(project=null,initial='project'){
   }
  });
 }
-$('#openPlinthConstruction').onclick=()=>openPlinthWorkshop().catch(plinthError);
+var cancelConstructionReference=null;
+let constructionReferenceSession=null;
+
+async function startConstructionReference(kind){
+ const screen=$('.screen.active')?.id,previous=current;
+ try{
+  const {mountConstructionReference,referenceKnowledge}=await import('./construction-reference.mjs?v=grundvorlagen');
+  if($('.screen.active')?.id!==screen||current!==previous)return;
+  const session=Symbol(),projectId=newId();
+  const active=()=>constructionReferenceSession===session&&$('.screen.active')?.id==='constructionReference'&&current===previous;
+  show('constructionReference');
+  constructionReferenceSession=session;
+  cancelConstructionReference=mountConstructionReference($('#constructionReference'),{
+   kind,active,back:goBackView,
+   readFiles:async(files,isSketch)=>{
+    const entries=[];
+    await addFiles(files,entries);
+    return entries.map(entry=>isSketch?{...entry,name:'Skizze: '+entry.name}:entry);
+   },
+   analyze:async(kind,media,signal)=>{
+    const r=await secureFetch(API+'/analyze',{
+     method:'POST',signal,headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({images:media.map(item=>item.dataUrl),knowledge:referenceKnowledge(kind,media),
+      previousState:null,chat:[],round:0,profile:profilePayload(),sketches:[]})
+    });
+    if(!r.ok)throw Error('Analysedienst meldet HTTP '+r.status+'.');
+    return r.json();
+   },
+   openDraft:async(proposals,media)=>{
+    if(!await cpFlushDraft(previous))throw Error('Der vorherige Entwurf konnte nicht gespeichert werden.');
+    if(!active())return;
+    const project=await newConstructionReferenceDraft(kind,proposals,media,projectId);
+    if(!active())return;
+    if(media.length||proposals.length)await dbPutProject(project);
+    if(!active())return;
+    await openConstructionReferenceDraft(kind,project);
+   }
+  });
+ }catch(error){alert('Grundkonstruktion: '+error.message);}
+}
+
+async function newConstructionReferenceDraft(kind,proposals,media,projectId){
+ const modes={board:'develop',frame:'Rahmen',cabinet:'Korpus',bread:'develop',plinth:'Plattensockel'};
+ const project=newProject(modes[kind]);
+ project.id=projectId;
+ project.photos=media.map(({sketch,...entry})=>entry);
+ const values=Object.fromEntries(proposals.map(({key,value})=>[key,value]));
+ if(kind==='board'){
+  const construction=constructionNew();
+  construction.title='Meine Brettkonstruktion';
+  project.construction=proposals.length
+   ?constructionApply(construction,[{action:'set_base',values}],{source:'reference',text:'Ausgewählte Vorlagenangaben übernommen.'}).construction
+   :construction;
+ }else if(kind==='frame'){
+  const {frameNew}=await frameModule();
+  const {shelf,shelfTop,shelfOverhang,shelfDepth,shelfThickness,...dimensions}=values;
+  project.woodDrawingDraft={...frameNew(),...dimensions};
+  if(shelf||[shelfTop,shelfOverhang,shelfDepth,shelfThickness].some(value=>value!==undefined))
+   project.woodDrawingDraft.shelf={top:shelfTop??'',overhang:shelfOverhang??0,depth:shelfDepth??'',thickness:shelfThickness??'',material:''};
+ }else if(kind==='cabinet'){
+  if(proposals.length){
+   const materialKind=['MDF','Spanplatte','Sperrholz'].includes(values.material)?'panel':
+    ['Multiplex','Dreischichtplatte'].includes(values.material)?'technicalWood':null;
+   project.cabinetReferenceDraft={...values,...(values.corner==='Gehrung'?{layout:'KO-04'}:{}),
+    ...(materialKind?{materialKind}:{})};
+  }
+ }else if(kind==='bread'){
+  project.drawingEntry='construction';
+  project.woodDrawingDraft={...Object.fromEntries(FRAME_FIELDS.map(([key])=>[key,''])),kind:'bread-frame-v1',...values};
+ }else{
+  const {sockelNew}=await plinthModule();
+  project.woodDrawingDraft={...sockelNew(),...values};
+ }
+ project.title=({board:'Meine Brettkonstruktion',frame:'Neuer Rahmen',cabinet:'Neuer Korpus',bread:'Neuer Backrahmen',plinth:'Neuer Plattensockel'})[kind];
+ return project;
+}
+
+async function openConstructionReferenceDraft(kind,project){
+ if(kind==='frame')return openFrameWorkshop(project);
+ if(kind==='cabinet')return openClassicalCabinet(project);
+ if(kind==='plinth')return openPlinthWorkshop(project);
+ restoreBoardShell();
+ current=project;
+ pendingTalkPhotos=[];
+ pendingSketch=null;
+ if(kind==='board')cSync();
+ renderRecord();
+ show('record');
+ if(kind==='board'){
+  await cPersist(project);
+  await openBoardShell(project,'project');
+ }else switchTab('woodDrawingPane');
+}
+
+$('#openPlinthConstruction').onclick=()=>startConstructionReference('plinth');
+$('#openBoardConstruction').onclick=()=>startConstructionReference('board');
 </script>
 </body>
 </html>

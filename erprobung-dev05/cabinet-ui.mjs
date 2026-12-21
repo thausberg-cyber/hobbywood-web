@@ -124,7 +124,7 @@ function valueText(v){
 export function proposalSummary(p){
  return (p.affected||[]).map(c=>({name:partName(c.name),before:valueText(c.before),after:valueText(c.after)}));
 }
-export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,download,initial,backLabel='Zurück zur App',title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
+export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,download,initial,initialInput,backLabel='Zurück zur App',title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
  const el=workshopElement;
  let state=load()||null,dirty=false,proposal=null,busy=false,history=historyLoad().slice(-20);const session=Symbol();root.__cabinetSession=session;const isActive=()=>active()&&root.__cabinetSession===session;
  const form=el('div',{class:'card'}), status=el('div',{class:'notice',role:'status'}),output=el('div'),fields={},rows=[];
@@ -144,7 +144,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   if(choices)for(const [v,n] of choices)x.append(el('option',{value:v,text:n}));
   x.value=initial??'';x.oninput=changed;group[key]=x;parent.append(el('label',{class:'field',text:label},[x]));return x;
  }
- const current={...defaults,...state?.input};
+ const current={...defaults,...(state?.input??initialInput)};
  for(const [key,label] of [['width','Korpusbreite'],['height','Korpushöhe'],['depth','Korpustiefe'],['thickness','Materialdicke']])field(form,fields,key,label+' (mm)',current[key]);
  field(form,fields,'material','Werkstoffbezeichnung',current.material,null,'text');
  field(form,fields,'materialKind','Werkstoffgruppe',current.materialKind,[['wood','Massivholz'],['technicalWood','Technisches Massivholz · Multiplex / Dreischichtplatte'],['panel','Plattenwerkstoff · Tischlerplatte / Spanplatte / MDF']]);

@@ -1,0 +1,219 @@
+const material=['Buche','Eiche','Esche','Ahorn','Birke','Kiefer','Fichte','Tanne','Lärche','Nussbaum','MDF','Spanplatte','Multiplex','Sperrholz','Dreischichtplatte'];
+const dim=(label,min=0.001)=>({label,min});
+const choice=(label,choices)=>({label,choices});
+const timber=choice('Werkstoff',Object.fromEntries(material.map(value=>[value,value])));
+const boxDimensions={
+ width:dim('Außenbreite'),height:dim('Außenhöhe'),depth:dim('Außentiefe'),thickness:dim('Materialdicke')
+};
+export const referenceConstructions={
+ board:{title:'Brettkonstruktion',fields:{
+  length:dim('Brettlänge'),width:dim('Brettbreite'),thickness:dim('Brettdicke'),material:timber
+ }},
+ frame:{title:'Rahmenkonstruktion',fields:{
+  width:dim('Rahmenaußenbreite'),height:dim('Rahmenaußenhöhe'),thickness:dim('Rahmendicke'),
+  verticalWidth:dim('Breite der aufrechten Friese'),horizontalWidth:dim('Breite der waagerechten Friese'),
+  joint:choice('Eckverbindung',{
+   lap:'Halbseitige Überplattung',lap_mitre:'Einseitig auf Gehrung überplattet',tenon:'Schlitz und Zapfen',
+   dowel_mitre:'Gehrung mit geraden Rundholzdübeln',dowel_butt:'Stumpf mit Rundholzdübeln',biscuit:'Gehrung mit Flachdübeln'
+  }),
+  shelf:choice('Anbauteil',{present:'Ablagebrett'}),
+  shelfTop:dim('Ablagebrett · Oberkante ab Rahmenunterkante'),
+  shelfOverhang:dim('Ablagebrett · Überstand je Seite',0),
+  shelfDepth:dim('Ablagebrett · Tiefe ab Rahmenvorderfläche'),
+  shelfThickness:dim('Ablagebrett · Dicke'),
+  material:timber
+ }},
+ cabinet:{title:'Klassischer Korpus',fields:{
+  ...boxDimensions,material:timber,
+  cabinetKind:choice('Aufstellung',{standing:'Stehmöbel',hanging:'Hängemöbel'}),
+  corner:choice('Eckverbindung',Object.fromEntries(['stumpf','Runddübel','Flachdübel','Gehrung','Falz','Fingerzinken','Schwalbenschwanzzinken'].map(value=>[value,value])))
+ }},
+ bread:{title:'Backrahmen',fields:boxDimensions},
+ plinth:{title:'Plattensockel',fields:{...boxDimensions,material:timber}}
+};
+const designation = (entry,index)=> (entry.sketch?'Skizze':'Foto')+' '+(index+1);
+const recordLine=/^ANGABE\s+([A-Za-z]+)\s*=\s*([^|]+)\|\s*((?:Foto|Skizze)\s+(\d+))\s*:\s*(.+)$/u;
+const numberFormat=new Intl.NumberFormat('de-DE',{maximumFractionDigits:3});
+
+export function referenceKnowledge(kind, media) {
+ const {title,fields}=referenceConstructions[kind];
+ return [
+  'Vorlagen zum neuen Entwurf der gewählten Grundkonstruktion '+title+'.',
+  media.map(designation).join(', ')+'. Die Bilder sind in dieser Reihenfolge übermittelt.',
+  'Beschreibe in recognized klar erkennbare Teile und in unknown die fehlenden Angaben. Gib zusätzlich übernehmbare Angaben in recognized je als eigene Zeile im folgenden Format aus.',
+  'ANGABE feld = wert | Skizze 1: konkret abgelesene Beschriftung. Für Fotobeobachtungen verwende entsprechend Foto und die passende Bildnummer.',
+  'Maße nur bei ausdrücklich bemaßter Skizze, in mm umrechnen und als Zahl mit Einheit mm ausgeben. Maße niemals aus Bildproportionen schätzen. Ein Maß nur der zugehörigen Kante, Fläche oder Bezugslinie zuordnen. Widersprüchliche Angaben als offen melden.',
+  'Eine Eckverbindung oder den Werkstoff nur bei sichtbarem Nachweis oder Beschriftung vorschlagen. Unsichtbare Dübel, Schrauben und Befestigungen bleiben offen. Bei sichtbarem Ablagebrett darf in der Rahmenkonstruktion shelf = present vorgeschlagen werden.',
+  'Erlaubte Felder und Werte: '+Object.entries(fields).map(([field,spec])=>field+' ('+spec.label+')'+
+   (spec.choices?': '+Object.entries(spec.choices).map(([key,label])=>key+' für '+label).join(', '):': Zahl in mm')).join('; ')+'.'
+ ].join('\n');
+}
+
+function observations(value) {
+ return Array.isArray(value)?value.filter(line=>typeof line==='string').slice(0,40).map(line=>line.slice(0,1000)):[];
+}
+
+export function referenceResult(kind, analysis, media) {
+ const fields=referenceConstructions[kind].fields;
+ const recognized=observations(analysis?.recognized);
+ const proposals=new Map(),conflicts=new Set();
+ for(const line of recognized.flatMap(line=>line.split(/\r?\n/u))){
+  const match=recordLine.exec(line.trim().replace(/^[-•]\s+/u,''));
+  if(!match)continue;
+  const [,key,raw,source,index,evidence]=match;
+  const item=media[Number(index)-1];
+  if(!Object.hasOwn(fields,key)||!item||designation(item,Number(index)-1)!==source)continue;
+  const {label,min,choices}=fields[key];
+  let value,display;
+  if(choices){
+   value=raw.trim();
+   if(!Object.hasOwn(choices,value))continue;
+   display=choices[value];
+  }else{
+   if(!item.sketch)continue;
+   const mm=/^(\d+(?:[.,]\d{1,3})?)\s*mm$/iu.exec(raw.trim());
+   if(!mm)continue;
+   value=Number(mm[1].replace(',','.'));
+   if(!Number.isFinite(value)||value<min||value>10000)continue;
+   display=numberFormat.format(value)+' mm';
+  }
+  if(proposals.has(key)&&proposals.get(key).value!==value)conflicts.add(key);
+  else if(!proposals.has(key))proposals.set(key,{key,label,value,display,source,evidence:evidence.slice(0,240)});
+ }
+ for(const key of conflicts)proposals.delete(key);
+ return {
+  recognized:recognized.flatMap(line=>line.split(/\r?\n/u)).filter(line=>!/^\s*(?:[-•]\s*)?ANGABE\b/u.test(line)),
+  summary:typeof analysis?.summary==='string'?analysis.summary.slice(0,1500):'',
+  unknown:[...observations(analysis?.unknown),...[...conflicts].map(key=>fields[key].label+': widersprüchliche Angaben in den Vorlagen.')],
+  proposals:[...proposals.values()]
+ };
+}
+
+const node=(tag,text,attrs={})=>{
+ const element=document.createElement(tag);
+ if(text)element.textContent=text;
+ for(const [key,value] of Object.entries(attrs))element.setAttribute(key,value);
+ return element;
+};
+
+export function mountConstructionReference(root,{kind,readFiles,analyze,openDraft,back,active}) {
+ const media=[];
+ let result=null,working=false,controller;
+ const title=node('h1',referenceConstructions[kind].title);
+ const intro=node('p','Füge eine Fotovorlage oder eine bemaßte Skizze hinzu. Du kannst auch direkt mit einem leeren Entwurf beginnen.',{class:'lead'});
+ const controls=node('div','',{class:'reference-controls'});
+ const status=node('p','',{class:'hint',role:'status'});
+ const previews=node('ul','',{class:'reference-media','aria-label':'Hinzugefügte Vorlagen'});
+ const review=node('section','',{class:'card',hidden:''});
+ const analyzeButton=node('button','Vorlage analysieren',{type:'button',class:'primary'});
+ const skip=node('button','Ohne Vorlage zum Entwurf',{type:'button',class:'secondary'});
+ const previous=node('button','Zurück zur Auswahl',{type:'button',class:'ghost'});
+ const footer=node('div','',{class:'reference-controls'});
+ const photo=picker('Foto hinzufügen',false),sketch=picker('Skizze hinzufügen',true);
+ controls.append(photo.label,sketch.label,analyzeButton);
+ footer.append(skip,previous);
+ root.replaceChildren(title,intro,controls,
+  node('p','Beim Tippen auf „Vorlage analysieren“ sendet die App die ausgewählten Bilder an den Analysedienst.',{class:'hint'}),
+  previews,status,review,footer);
+ refresh();
+
+ function picker(label,isSketch) {
+  const input=node('input','',{type:'file',accept:'image/*',multiple:''});
+  const container=node('label',label,{class:'reference-picker'});
+  container.append(input);
+  input.onchange=async()=>{
+   const files=[...input.files];
+   input.value='';
+   if(working||!files.length)return;
+   setWorking(true,'Vorlagen werden eingelesen …');
+   try{
+    const entries=await readFiles(files,isSketch);
+    if(!active())return;
+    media.push(...entries.map(entry=>({...entry,sketch:isSketch})));
+    clearReview();
+    drawMedia();
+    status.textContent=media.length+' Vorlage(n) hinzugefügt.';
+   }catch(error){if(active())status.textContent=error.message;}
+   finally{working=false;refresh();}
+  };
+  return {input,label:container};
+ }
+
+ function drawMedia(){
+  previews.replaceChildren(...media.map((entry,index)=>{
+   const item=node('li');
+   const label=designation(entry,index);
+   const img=node('img','',{src:entry.dataUrl,alt:label,loading:'lazy'});
+   const remove=node('button','Entfernen',{type:'button',class:'ghost','aria-label':label+' entfernen'});
+   remove.onclick=()=>{if(working)return;media.splice(index,1);clearReview();drawMedia();status.textContent='';refresh();};
+   item.append(img,node('span',label),remove);
+   return item;
+  }));
+ }
+
+ function clearReview(){result=null;review.hidden=true;review.replaceChildren();}
+ function refresh(){
+  photo.input.disabled=sketch.input.disabled=skip.disabled=working;
+  analyzeButton.disabled=working||!media.length;
+  skip.textContent=media.length?'Ohne Übernahme zum Entwurf':'Ohne Vorlage zum Entwurf';
+  for(const control of review.querySelectorAll('input,button'))control.disabled=working;
+  const accept=review.querySelector('button');
+  if(accept&&!working)accept.disabled=!review.querySelector('input:checked');
+ }
+ function setWorking(value,message){working=value;status.textContent=message;refresh();}
+ function drawReview(){
+  review.replaceChildren(node('h2','Analyse der Vorlage'));
+  if(result.summary)review.append(node('p',result.summary));
+  for (const [heading,lines] of [['Erkannt',result.recognized],['Offen',result.unknown]]) {
+   if(!lines.length)continue;
+   const list=node('ul');
+   list.append(...lines.map(line=>node('li',line)));
+   review.append(node('h3',heading),list);
+  }
+  if(result.proposals.length){
+   review.append(node('h3','Angaben zur Übernahme'),node('p','Wähle die Angaben aus, die in deinen Entwurf sollen.'));
+   for(const proposal of result.proposals){
+    const row=node('label','',{class:'reference-proposal'});
+    const input=node('input','',{type:'checkbox',value:proposal.key});
+    const content=node('span');
+    content.append(node('strong',proposal.label+' · '+proposal.display),node('small',proposal.source+' · '+proposal.evidence));
+    row.append(input,content);
+    input.onchange=refresh;
+    review.append(row);
+   }
+   const accept=node('button','Auswahl in den Entwurf übernehmen',{type:'button',class:'primary'});
+   accept.onclick=()=>{
+    const checked=new Set([...review.querySelectorAll('input:checked')].map(input=>input.value));
+    if(checked.size)continueWith(result.proposals.filter(proposal=>checked.has(proposal.key)));
+   };
+   review.append(accept);
+  }else review.append(node('p','Die Analyse hat keine Angaben gefunden, die sich eindeutig einem Eingabefeld zuordnen lassen.'));
+  review.hidden=false;
+ }
+
+ analyzeButton.onclick=async()=>{
+  if(working||!media.length)return;
+  clearReview();
+  controller=new AbortController();
+  setWorking(true,'Vorlage wird analysiert …');
+  try{
+   const analysis=await analyze(kind,media,controller.signal);
+   if(!active()||controller.signal.aborted)return;
+   result=referenceResult(kind,analysis,media);
+   drawReview();
+   status.textContent='Analyse fertig. Prüfe die Vorschläge.';
+  }catch(error){if(active()&&!controller.signal.aborted)status.textContent='Analyse fehlgeschlagen: '+error.message;}
+  finally{working=false;refresh();}
+ };
+
+ async function continueWith(proposals){
+  if(working||!active())return;
+  setWorking(true,'Entwurf wird geöffnet …');
+  try{await openDraft(proposals,media);}
+  catch(error){if(active())status.textContent=error.message;}
+  finally{working=false;refresh();}
+ }
+ skip.onclick=()=>continueWith([]);
+ previous.onclick=()=>{controller?.abort();back();};
+ return ()=>controller?.abort();
+}
