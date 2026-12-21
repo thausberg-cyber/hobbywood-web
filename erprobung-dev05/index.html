@@ -5930,7 +5930,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=rahmen-ablagebrett').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=wandbefestigung').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -6087,7 +6087,7 @@ let constructionReferenceSession=null;
 async function startConstructionReference(kind){
  const screen=$('.screen.active')?.id,previous=current;
  try{
-  const {mountConstructionReference,referenceKnowledge}=await import('./construction-reference.mjs?v=grundvorlagen');
+  const {mountConstructionReference,referenceKnowledge}=await import('./construction-reference.mjs?v=wandbefestigung');
   if($('.screen.active')?.id!==screen||current!==previous)return;
   const session=Symbol(),projectId=newId();
   const active=()=>constructionReferenceSession===session&&$('.screen.active')?.id==='constructionReference'&&current===previous;

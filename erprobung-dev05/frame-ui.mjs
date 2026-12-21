@@ -6,8 +6,8 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=rahmen-ablagebrett';
-import {frameShelfSolid} from './core/frame-shelf.mjs';
+} from './core/frame-construction.mjs?v=wandbefestigung';
+import {frameShelfSolid, FRAME_SHELF_FIXING_QUESTIONS} from './core/frame-shelf.mjs?v=wandbefestigung';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
 import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
 import {frameFieldSolids} from './core/frame-fields.mjs';
@@ -456,6 +456,11 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
      shelfField('material','Werkstoff · leer = Rahmenwerkstoff',false)
     ]),
     shelfSummary,
+    grid(Object.entries(FRAME_SHELF_FIXING_QUESTIONS).map(([key,label])=>{
+     const answer=shelfField(key,label,false);
+     answer.querySelector('input').maxLength=240;
+     return answer;
+    })),
     el('p',{class:'hint',text:'Die Brettbreite ergibt sich aus der Rahmenbreite und den beiden seitlichen Überständen. Die Hinterkante liegt an der Rahmenvorderfläche.'}),
     button('Ablagebrett entfernen',()=>{
      const params={...load().params};delete params.shelf;

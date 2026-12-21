@@ -3,13 +3,19 @@ const format = value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
 const escape = value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const validDimension = (value,min)=>Number.isFinite(value)&&value>=min&&value<=10000;
 
+export const FRAME_SHELF_FIXING_QUESTIONS={
+ fixing:'Wie möchtest du das Ablagebrett befestigen?',
+ wallFixing:'Wie möchtest du den Rahmen an der Wand befestigen?'
+};
+
 export function frameShelfModel(raw, frame) {
  if (raw==null) return null;
  const suppliedThickness=String(raw.thickness??'').trim();
  const shelf={
   top:number(raw.top),overhang:number(raw.overhang),depth:number(raw.depth),
   thickness:suppliedThickness?number(suppliedThickness):frame.thickness,
-  material:String(raw.material??'').trim()||String(frame.material??'').trim()
+  material:String(raw.material??'').trim()||String(frame.material??'').trim(),
+  fixing:String(raw.fixing??'').trim(),wallFixing:String(raw.wallFixing??'').trim()
  };
  const errors=[];
  for (const [key,label,min] of [
@@ -23,6 +29,7 @@ export function frameShelfModel(raw, frame) {
  if (validTop&&(shelf.top>frame.height||validThickness&&shelf.top<shelf.thickness))
   errors.push('Ablagebrett muss mit seiner gesamten Dicke zwischen Rahmenunterkante und Rahmenoberkante liegen.');
  if (shelf.material.length>300) errors.push('Ablagebrett · Werkstoffbezeichnung zu lang.');
+ if(shelf.fixing.length>240||shelf.wallFixing.length>240)errors.push('Ablagebrett · Befestigung mit höchstens 240 Zeichen je Angabe beschreiben.');
  return {...shelf,width:frame.width+2*shelf.overhang,errors};
 }
 
@@ -51,6 +58,7 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  const upper=y+(frame.topRecess||0)*s,lower=bottom-(frame.bottomClearance||0)*s;
  const side=183,front=side+frame.thickness*s,thickness=shelf.thickness*s;
  const material=shelf.material.length>72?shelf.material.slice(0,69)+'…':shelf.material;
+ const note=value=>value.length>125?value.slice(0,122)+'…':value||'offen';
  const n=v=>Number(v.toFixed(5));
  const rect=(x,y,w,h,cls='')=>`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" class="${cls}"/>`;
  const line=(x,y,X,Y,cls='')=>`<path d="M${n(x)} ${n(y)}L${n(X)} ${n(Y)}" class="${cls}"/>`;
@@ -82,7 +90,8 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  ${dh(front,front+shelf.depth*s,bottom+12,bottom,'Tiefe '+format(shelf.depth))}
  ${text(12,169,'Ablagebrett · '+format(shelf.width)+' × '+format(shelf.depth)+' × '+format(shelf.thickness)+' mm · '+material)}
  ${text(12,176,'Oberkante ab Rahmenunterkante '+format(shelf.top)+' mm · Überstand links und rechts je '+format(shelf.overhang)+' mm.')}
- ${text(12,183,'Hinterkante an der Rahmenvorderfläche. Tragenden Anschluss und Wandbefestigung festlegen.')}
+ ${text(12,182,'Anschluss Ablagebrett: '+note(shelf.fixing),'small')}
+ ${text(12,188,'Wandbefestigung Rahmen: '+note(shelf.wallFixing),'small')}
  ${line(7,192,290,192)}${text(12,198,'Maße in mm · M 1:'+format(scale)+' · Druck 100 %','small')}
  ${text(284,198,status+' · '+page+'/'+total,'small','end')}</svg>`;
 }

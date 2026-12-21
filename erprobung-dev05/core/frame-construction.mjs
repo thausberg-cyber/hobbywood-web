@@ -1,5 +1,5 @@
 import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=leiter-oberboden';
-import {frameShelfModel, frameShelfPart, frameShelfSheet} from './frame-shelf.mjs';
+import {frameShelfModel, frameShelfPart, frameShelfSheet} from './frame-shelf.mjs?v=wandbefestigung';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
@@ -549,7 +549,8 @@ function buildFrameConstruction(input){
   errors.push(...d.shelf.errors);
   if(!d.shelf.errors.length){
    parts.push(frameShelfPart(d.shelf));
-   notes.push('Ablagebrett: Oberkante '+ff(d.shelf.top)+' mm ab Rahmenunterkante, Überstand je Seite '+ff(d.shelf.overhang)+' mm. Hinterkante an der Rahmenvorderfläche. Tragenden Anschluss und Wandbefestigung festlegen.');
+   notes.push('Ablagebrett: Oberkante '+ff(d.shelf.top)+' mm ab Rahmenunterkante, Überstand je Seite '+ff(d.shelf.overhang)+' mm. Hinterkante an der Rahmenvorderfläche.');
+   notes.push('Anschluss Ablagebrett: '+(d.shelf.fixing||'offen')+'. Wandbefestigung Rahmen: '+(d.shelf.wallFixing||'offen')+'.');
   }
  }
  if(d.filling?.ok&&d.filling.enabled&&!d.splitFilling){

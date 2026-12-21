@@ -1,3 +1,5 @@
+import {FRAME_SHELF_FIXING_QUESTIONS} from './core/frame-shelf.mjs?v=wandbefestigung';
+
 const material=['Buche','Eiche','Esche','Ahorn','Birke','Kiefer','Fichte','Tanne','Lärche','Nussbaum','MDF','Spanplatte','Multiplex','Sperrholz','Dreischichtplatte'];
 const dim=(label,min=0.001)=>({label,min});
 const choice=(label,choices)=>({label,choices});
@@ -43,7 +45,8 @@ export function referenceKnowledge(kind, media) {
   'Beschreibe in recognized klar erkennbare Teile und in unknown die fehlenden Angaben. Gib zusätzlich übernehmbare Angaben in recognized je als eigene Zeile im folgenden Format aus.',
   'ANGABE feld = wert | Skizze 1: konkret abgelesene Beschriftung. Für Fotobeobachtungen verwende entsprechend Foto und die passende Bildnummer.',
   'Maße nur bei ausdrücklich bemaßter Skizze, in mm umrechnen und als Zahl mit Einheit mm ausgeben. Maße niemals aus Bildproportionen schätzen. Ein Maß nur der zugehörigen Kante, Fläche oder Bezugslinie zuordnen. Widersprüchliche Angaben als offen melden.',
-  'Eine Eckverbindung oder den Werkstoff nur bei sichtbarem Nachweis oder Beschriftung vorschlagen. Unsichtbare Dübel, Schrauben und Befestigungen bleiben offen. Bei sichtbarem Ablagebrett darf in der Rahmenkonstruktion shelf = present vorgeschlagen werden.',
+  'Eine Eckverbindung oder den Werkstoff nur bei sichtbarem Nachweis oder Beschriftung vorschlagen. Unsichtbare Dübel, Schrauben und Befestigungen bleiben offen.',
+  ...(kind==='frame'?['Wenn ein Ablagebrett sichtbar ist, melde shelf = present. Bei mehreren ähnlichen Rahmen im Foto bezieht sich der Vorschlag auf einen Rahmen. Frage getrennt nach der Befestigung des Ablagebretts und der Befestigung des Rahmens.']:[]),
   'Erlaubte Felder und Werte: '+Object.entries(fields).map(([field,spec])=>field+' ('+spec.label+')'+
    (spec.choices?': '+Object.entries(spec.choices).map(([key,label])=>key+' für '+label).join(', '):': Zahl in mm')).join('; ')+'.'
  ].join('\n');
@@ -51,6 +54,12 @@ export function referenceKnowledge(kind, media) {
 
 function observations(value) {
  return Array.isArray(value)?value.filter(line=>typeof line==='string').slice(0,40).map(line=>line.slice(0,1000)):[];
+}
+
+function visibleShelfObservation(lines) {
+ return lines.flatMap(line=>line.split(/[.!?;\n]/u)).find(line=>
+  /\b(?:Ablagebrett(?:er)?|Ablageboden|Ablageböden|Regalbrett(?:er)?|Fachboden|Fachböden)\b|\bBrett\s+als\s+Ablage\b/iu.test(line)&&
+  !/\b(?:kein\w*|ohne|nicht|fehlt|unklar|möglich\w*|vielleicht|vermut\w*|optional|könnt\w*|ergänzen|vorschlagen)\b/iu.test(line));
 }
 
 export function referenceResult(kind, analysis, media) {
@@ -81,12 +90,18 @@ export function referenceResult(kind, analysis, media) {
   else if(!proposals.has(key))proposals.set(key,{key,label,value,display,source,evidence:evidence.slice(0,240)});
  }
  for(const key of conflicts)proposals.delete(key);
- return {
-  recognized:recognized.flatMap(line=>line.split(/\r?\n/u)).filter(line=>!/^\s*(?:[-•]\s*)?ANGABE\b/u.test(line)),
-  summary:typeof analysis?.summary==='string'?analysis.summary.slice(0,1500):'',
-  unknown:[...observations(analysis?.unknown),...[...conflicts].map(key=>fields[key].label+': widersprüchliche Angaben in den Vorlagen.')],
-  proposals:[...proposals.values()]
- };
+ const visible=recognized.flatMap(line=>line.split(/\r?\n/u)).filter(line=>!/^\s*(?:[-•]\s*)?ANGABE\b/u.test(line));
+ const summary=typeof analysis?.summary==='string'?analysis.summary.slice(0,1500):'';
+ if(kind==='frame'&&media.length===1&&!proposals.has('shelf')){
+  const observation=visibleShelfObservation([...visible,summary]);
+  if(observation)proposals.set('shelf',{
+   key:'shelf',label:fields.shelf.label,value:'present',display:fields.shelf.choices.present,
+   source:designation(media[0],0),evidence:observation.trim().slice(0,240)
+  });
+ }
+ const questions=kind==='frame'&&proposals.has('shelf')?Object.values(FRAME_SHELF_FIXING_QUESTIONS):[];
+ const unknown=[...new Set([...observations(analysis?.unknown),...[...conflicts].map(key=>fields[key].label+': widersprüchliche Angaben in den Vorlagen.'),...questions])];
+ return {recognized:visible,summary,unknown,proposals:[...proposals.values()]};
 }
 
 const node=(tag,text,attrs={})=>{
@@ -184,7 +199,7 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
    const accept=node('button','Auswahl in den Entwurf übernehmen',{type:'button',class:'primary'});
    accept.onclick=()=>{
     const checked=new Set([...review.querySelectorAll('input:checked')].map(input=>input.value));
-    if(checked.size)continueWith(result.proposals.filter(proposal=>checked.has(proposal.key)));
+    if(checked.size)return continueWith(result.proposals.filter(proposal=>checked.has(proposal.key)));
    };
    review.append(accept);
   }else review.append(node('p','Die Analyse hat keine Angaben gefunden, die sich eindeutig einem Eingabefeld zuordnen lassen.'));
