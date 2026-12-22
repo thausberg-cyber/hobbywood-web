@@ -7,7 +7,7 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=ablagehinweise';
+} from './core/frame-construction.mjs?v=gehrungsecke';
 import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
  FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=ablagehinweise';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
@@ -313,9 +313,11 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  const printStatus = el('p',{class:'hint',role:'status'});
  const arrange = button('Blatt anordnen',()=>{
   const signature=frameSignature(state.params);
-  openFrameSheetArrangement(basePages,currentArrangement(),async ({positions,extraSheets})=>{
+  const arrangement=currentArrangement();
+  const cornerOnSeparateSheet=separateCornerFor(arrangement);
+  openFrameSheetArrangement(count=>basePages(count,cornerOnSeparateSheet),arrangement,async ({positions,extraSheets})=>{
    if(frameSignature(load().params)!==signature)throw Error('Das Projekt wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-   await saveArrangement(extraSheets||Object.keys(positions).length?{signature,positions,extraSheets}:null);
+   await saveArrangement(extraSheets||Object.keys(positions).length?{signature,positions,extraSheets,cornerLayout:true,cornerOnSeparateSheet}:null);
    printStatus.textContent='';
    refresh();
   });
@@ -398,14 +400,30 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   const open = model.errors.length+model.pending.length;
   return 'Entwurf · '+open+' offene '+(open===1?'Angabe':'Angaben');
  }
- function basePages(extraSheets=extraFrameSheetCount(currentArrangement().extraSheets)) {
-  return model.ok?frameConstructionPages(model,{title:title(),status:currentStatus(),extraSheets}):detailDrawing?[detailDrawing]:[];
+ function separateCornerFor(arrangement){
+  return arrangement.cornerOnSeparateSheet??(!arrangement.cornerLayout&&Object.keys(arrangement.positions??{}).length>0);
+ }
+ function basePages(extraSheets,cornerOnSeparateSheet) {
+  return model.ok?frameConstructionPages(model,{title:title(),status:currentStatus(),extraSheets,cornerOnSeparateSheet}):detailDrawing?[detailDrawing]:[];
  }
  function currentArrangement(){
-  return state.arrangement?.signature===frameSignature(state.params)?state.arrangement:{};
+  const arrangement=state.arrangement;
+  if(arrangement?.signature!==frameSignature(state.params))return {};
+  if(model.ok&&model.p.joint==='dowel_mitre'&&arrangement.extraSheets&&!arrangement.cornerLayout){
+   const sheets=basePages(0,separateCornerFor(arrangement));
+   if(sheets.at(-1)?.includes('data-frame-layout="mitre-corner"')){
+    // The automatic corner sheet is inserted before previously added blank sheets.
+    const extraStart=sheets.length-1;
+    const positions=Object.fromEntries(Object.entries(arrangement.positions??{}).map(([id,value])=>
+     [id,value?.sheet>=extraStart?{...value,sheet:value.sheet+1}:value]));
+    return {...arrangement,positions};
+   }
+  }
+  return arrangement;
  }
  function pages(){
-  return arrangeFramePages(basePages(),currentArrangement().positions);
+  const arrangement=currentArrangement();
+  return arrangeFramePages(basePages(extraFrameSheetCount(arrangement.extraSheets),separateCornerFor(arrangement)),arrangement.positions);
  }
  function refresh() {
   state = load();
