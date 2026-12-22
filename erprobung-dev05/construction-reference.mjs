@@ -96,6 +96,59 @@ function referenceRecord(line) {
 }
 
 const frameDetailKeys=new Set(['thickness','shelfThickness',...Object.keys(lapEvidenceFields)]);
+
+function referenceRetryDelay(header,now) {
+ const value=header?.trim();
+ if(!value)return 30000;
+ if(/^\d+$/u.test(value))return Number(value)*1000;
+ const date=Date.parse(value);
+ return Number.isFinite(date)?Math.max(0,date-now):30000;
+}
+
+function waitForReferenceRetry(delay,signal) {
+ signal?.throwIfAborted();
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{
+   signal?.removeEventListener('abort',cancel);
+   resolve();
+  },delay);
+  const cancel=()=>{
+   clearTimeout(timer);
+   reject(signal.reason);
+  };
+  signal?.addEventListener('abort',cancel,{once:true});
+ });
+}
+
+export function queueReferenceRequests(send,{signal,onRetry=()=>{},wait=waitForReferenceRetry,now=Date.now}={}) {
+ let queue=Promise.resolve(),blocked;
+ function deferRemaining(message){
+  blocked=new Error(message+' Die Vorlagen bleiben geladen.');
+  throw blocked;
+ }
+ return (images,knowledge)=>{
+  const result=queue.then(async()=>{
+   signal?.throwIfAborted();
+   if(blocked)throw blocked;
+   let response=await send(images,knowledge);
+   if(response.status===429){
+    const delay=referenceRetryDelay(response.headers.get('Retry-After'),now());
+    if(delay>120000)deferRemaining('Der Analysedienst ist ausgelastet. Bitte versuche es in etwa '+Math.ceil(delay/60000)+' Minuten erneut.');
+    onRetry(Math.ceil(delay/1000));
+    await wait(delay,signal);
+    signal?.throwIfAborted();
+    onRetry(null);
+    response=await send(images,knowledge);
+    if(response.status===429)deferRemaining('Der Analysedienst ist weiterhin ausgelastet. Bitte versuche es später erneut.');
+   }
+   if(!response.ok)throw Error('Analysedienst meldet HTTP '+response.status+'.');
+   return response.json();
+  });
+  queue=result.then(()=>{},()=>{});
+  return result;
+ };
+}
+
 const sideFields={
  sideFrameThickness:'thickness',sideShelfThickness:'shelfThickness',
  sideLapSplit:'shelfLapSplit',sideSlotHeight:'shelfLapHeight'
@@ -520,7 +573,11 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
   controller=new AbortController();
   setWorking(true,'Vorlage wird analysiert …');
   try{
-   const analysis=await analyze(kind,media,controller.signal);
+   const analysis=await analyze(kind,media,controller.signal,seconds=>{
+    if(!active()||controller.signal.aborted)return;
+    status.textContent=seconds===null?'Vorlage wird analysiert …':
+     'Analysedienst ausgelastet. Automatischer neuer Versuch in '+seconds+' Sekunden. Deine Vorlagen bleiben geladen.';
+   });
    if(!active()||controller.signal.aborted)return;
    result=referenceResult(kind,analysis,media);
    if(existingValues)result.proposals=result.proposals.filter(({key,value})=>
