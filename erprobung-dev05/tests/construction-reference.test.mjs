@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {analyzeReference, referenceKnowledge, referenceResult, mountConstructionReference} from '../construction-reference.mjs';
+import {analyzeReference, queueReferenceRequests, referenceKnowledge, referenceResult, mountConstructionReference} from '../construction-reference.mjs';
 import {frameSample, buildFrameConstruction, frameConstructionPages} from '../core/frame-construction.mjs';
 import {frameShelfLapDetail,FRAME_SHELF_SLIDING_LAP} from '../core/frame-shelf.mjs';
 import {sketchInkRegion} from '../sketch-detail.mjs';
@@ -19,6 +19,41 @@ function result(lines=evidence,sources=media){
  return referenceResult('frame',{recognized:lines},sources);
 }
 const connection=output=>output.proposals.find(item=>item.key==='shelfConnection');
+
+test('Parallele Analyseaufträge werden einzeln gesendet und nur die abgewiesene Anfrage wird wiederholt',async()=>{
+ const calls=[],waits=[],notices=[];
+ const overview=[media[0]],detail=[media[1]];
+ const request=queueReferenceRequests(async(images,knowledge)=>{
+  calls.push({images,knowledge});
+  if(calls.length===1)return new Response(null,{status:429,headers:{'Retry-After':'7'}});
+  return Response.json({knowledge});
+ },{wait:async delay=>waits.push(delay),onRetry:seconds=>notices.push(seconds)});
+ assert.deepEqual(await Promise.all([request(overview,'Übersicht'),request(detail,'Detail')]),[{knowledge:'Übersicht'},{knowledge:'Detail'}]);
+ assert.deepEqual(calls.map(call=>call.knowledge),['Übersicht','Übersicht','Detail']);
+ assert.equal(calls[0].images,calls[1].images);
+ assert.deepEqual(waits,[7000]);
+ assert.deepEqual(notices,[7,null]);
+});
+
+test('Bei erneutem HTTP 429 enden auch bereits wartende Teilanfragen',async()=>{
+ let posts=0;
+ const waits=[];
+ const request=queueReferenceRequests(async()=>{posts++;return new Response(null,{status:429});},
+  {wait:async delay=>waits.push(delay)});
+ const results=await Promise.allSettled([request(media,'Übersicht'),request(media,'Detail')]);
+ assert.equal(posts,2);
+ assert.deepEqual(waits,[30000]);
+ assert.ok(results.every(result=>result.status==='rejected'&&/Vorlagen bleiben geladen/.test(result.reason.message)));
+});
+
+test('Ein Abbruch während der Wartezeit verhindert weitere Anfragen',async()=>{
+ const controller=new AbortController();
+ let posts=0;
+ const request=queueReferenceRequests(async()=>{posts++;return new Response(null,{status:429});},
+  {signal:controller.signal,onRetry:()=>controller.abort()});
+ await assert.rejects(request(media,'Übersicht'),{name:'AbortError'});
+ assert.equal(posts,1);
+});
 
 test('Unabhängige Skizzenbefunde behalten ihre Quelle und verdrängen die falsche Ablagetiefe',async()=>{
  const combined=[
@@ -253,7 +288,7 @@ test('Halbierung der Brettdicke und widersprüchliche Merkmale aktivieren das Mo
  }
 });
 
-test('Bestätigungsweg verlangt die Dicken, bevor die Werkzeichnung gebaut wird',async()=>{
+test('Vorlagen bleiben bei HTTP 429 geladen und erkannte Dicken werden gemeinsam übernommen',async()=>{
  class Node {
   constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.files=[];}
   setAttribute(key,val){this.attrs[key]=val;if(key==='value')this.value=val;}
@@ -271,10 +306,17 @@ test('Bestätigungsweg verlangt die Dicken, bevor die Werkzeichnung gebaut wird'
  const documentBefore=globalThis.document;
  globalThis.document={createElement:tag=>new Node(tag)};
  try{
-  const root=new Node('main'),writes=[];
+  const root=new Node('main'),writes=[],submitted=[];
+  let uploads=0;
   mountConstructionReference(root,{
-   kind:'frame',readFiles:async(_files,sketch)=>sketch?media.slice(1):media.slice(0,1),
-   analyze:async(_kind,files)=>{assert.equal(files.length,3);return {recognized:evidence};},
+   kind:'frame',readFiles:async(_files,sketch)=>{uploads++;return sketch?media.slice(1):media.slice(0,1);},
+   analyze:(_kind,files,signal,onRetry)=>queueReferenceRequests(async images=>{
+    submitted.push(images);
+    return submitted.length===1?new Response(null,{status:429}):Response.json({recognized:evidence});
+   },{signal,onRetry,wait:async delay=>{
+    assert.equal(delay,30000);
+    assert.ok(root.querySelectorAll('[role]').some(node=>node.textContent?.includes('Automatischer neuer Versuch in 30 Sekunden')));
+   }})(files,''),
    active:()=>true,back(){},openDraft:async selected=>writes.push(selected)
   });
   const button=text=>root.querySelectorAll('button').find(item=>item.textContent===text);
@@ -282,6 +324,10 @@ test('Bestätigungsweg verlangt die Dicken, bevor die Werkzeichnung gebaut wird'
    picker.files=[{}];await picker.onchange();
   }
   await button('Vorlage analysieren').onclick();
+  assert.equal(uploads,2);
+  assert.equal(submitted.length,2);
+  assert.equal(submitted[0],submitted[1]);
+  assert.equal(submitted[1].length,3);
   const accept=button('Auswahl in den Entwurf übernehmen');
   const select=key=>{
    const check=root.querySelectorAll('input').find(node=>node.value===key);
