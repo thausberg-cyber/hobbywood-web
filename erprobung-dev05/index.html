@@ -5935,7 +5935,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=gehrung-bohrbild').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=blatt-anordnen').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -5977,7 +5977,7 @@ async function openFrameWorkshop(project=null,initial='project'){
  renderRecord();show('record');
  frameWorkshop=mountFrame(root,{
   title,initial,back:goStart,references:()=>startConstructionReference('frame',project),
-  load:()=>({params:frameParams(project),saved:project.woodDrawing,revision:revision(),history:project.frameTalkHistory||project.chat||[]}),
+  load:()=>({params:frameParams(project),saved:project.woodDrawing,revision:revision(),history:project.frameTalkHistory||project.chat||[],arrangement:project.frameSheetArrangement}),
   onStatus:(status,image,imageNote)=>{
    if(current!==project)return;
    frameView={status,image,imageNote};
@@ -6016,6 +6016,16 @@ async function openFrameWorkshop(project=null,initial='project'){
    }
   },
   saveChat:async history=>write({frameTalkHistory:history}),
+  saveArrangement:async arrangement=>{
+   const previous=project.frameSheetArrangement,previousUpdatedAt=project.updatedAt;
+   const pending=write({frameSheetArrangement:arrangement}),updatedAt=project.updatedAt;
+   try{await pending;}
+   catch(error){
+    if(project.frameSheetArrangement===arrangement)project.frameSheetArrangement=previous;
+    if(project.updatedAt===updatedAt)project.updatedAt=previousUpdatedAt;
+    throw Error('Die Blattanordnung konnte nicht gespeichert werden.');
+   }
+  },
   download:async pages=>{
    const pdf=await drawingPagesPdfBlob(pages);
    const url=URL.createObjectURL(pdf),a=document.createElement('a');
