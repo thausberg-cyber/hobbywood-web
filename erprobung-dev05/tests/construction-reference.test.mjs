@@ -49,6 +49,26 @@ test('Anschlussdetail braucht keine unbemaßten Rahmen- und Ablageabmessungen',(
  assert.equal(frameShelfLapDetail({...params,shelf:{...params.shelf,thickness:''}},{title:'Wandrahmen'}),'');
 });
 
+test('Detailvergrößerung liefert Pfeil und Ausklinkung mit der Nummer der Originalskizze',async()=>{
+ const cropped={...media[2],name:'Vergrößerung'};
+ const analysis=await analyzeReference('frame',media,async(items)=>{
+  if(items.length===3)return {recognized:[evidence[0]]};
+  if(items.length===2){
+   assert.deepEqual(items,[media[2],cropped]);
+   return {recognized:[
+    'ANGABE shelfLapCut = through | Skizze 2: Gestrichelte senkrechte Begrenzung zwischen oberer und unterer Kante der Ausklinkung.',
+    'ANGABE shelfLapDirection = front-to-wall | Skizze 2: Die Spitze zeigt zur Friesausnehmung, der Schaft liegt auf der Seite der getrennten Ablage.'
+   ]};
+  }
+  const selected=items[0]===media[1]?[1,2,4]:[3];
+  return {recognized:selected.map(i=>evidence[i].replace(/Skizze [23]/u,'Skizze 1'))};
+ },false,{enlarge:async item=>item===media[2]?cropped:null});
+ const proposal=connection(referenceResult('frame',analysis,media));
+ assert.deepEqual(proposal?.requirements,{thickness:40,shelfThickness:30});
+ assert.equal(proposal.sources.find(item=>item.evidence.includes('Spitze'))?.source,'Skizze 3');
+ assert.match(proposal.preview,/Einschubtiefe 20 mm/);
+});
+
 test('Bemaßte Seitenansicht und Explosionsskizze liefern getrennte Quellen und eine Schnittvorschau',()=>{
  const proposal=connection(result());
  assert.deepEqual(proposal.requirements,{thickness:40,shelfThickness:30});
