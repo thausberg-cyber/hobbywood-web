@@ -1,5 +1,5 @@
 import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=leiter-oberboden';
-import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=blattwechsel';
+import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=ablagehinweise';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
