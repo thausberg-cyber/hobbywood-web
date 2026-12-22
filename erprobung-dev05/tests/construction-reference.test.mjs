@@ -3,6 +3,7 @@ import test from 'node:test';
 import {analyzeReference, referenceKnowledge, referenceResult, mountConstructionReference} from '../construction-reference.mjs';
 import {frameSample, buildFrameConstruction, frameConstructionPages} from '../core/frame-construction.mjs';
 import {frameShelfLapDetail,FRAME_SHELF_SLIDING_LAP} from '../core/frame-shelf.mjs';
+import {sketchInkRegion} from '../sketch-detail.mjs';
 
 const media=[{name:'Wandrahmen',sketch:false},{name:'Seitenansicht',sketch:true},{name:'Explosionsansicht',sketch:true}];
 const evidence=[
@@ -98,6 +99,37 @@ test('Bemaßte Seitenansicht bestimmt die Brettdicke trotz widersprüchlichem Ex
    }
   }
  }
+});
+
+test('Pfeil aus der vergrößerten Explosionsansicht behält ihre Originalnummer',async()=>{
+ const sources=[media[0],media[2],media[1]];
+ const wrong='Skizze 3 zeigt den Einschubpfeil zum Fries.';
+ const analysis=await analyzeReference('frame',sources,async(items,knowledge)=>{
+  if(items.length===3)return {summary:'Wandrahmen mit Ablage. '+wrong,recognized:[evidence[0],wrong]};
+  if(items.length===2)return {recognized:[5,6].map(i=>evidence[i].replace('Skizze 3','Skizze 2'))};
+  if(items[0]===media[1]){
+   if(knowledge.includes('sideFrameThickness'))return {recognized:[]};
+   return {recognized:[1,2,4,6].map(i=>evidence[i].replace(/Skizze [23]/u,'Skizze 1'))};
+  }
+  return {recognized:[evidence[3].replace('Skizze 3','Skizze 1')]};
+ },false,{enlarge:async item=>item===media[2]?{...item,name:'Vergrößerung'}:null});
+ const output=referenceResult('frame',analysis,sources);
+ const proposal=connection(output);
+ assert.equal(proposal?.sources.find(item=>item.evidence.includes('Pfeil'))?.source,'Skizze 2');
+ assert.equal(output.summary,'Wandrahmen mit Ablage.');
+ assert.ok(!output.recognized.includes(wrong));
+});
+
+test('Ein langer diagonaler Pfeil wird als Region für die separate Prüfung gefunden',()=>{
+ const width=480,height=380,pixels=new Uint8ClampedArray(width*height*4).fill(255);
+ const mark=(x,y)=>pixels.fill(25,(y*width+x)*4,(y*width+x)*4+3);
+ for(let x=70;x<202;x++){
+  const y=Math.round(175+(x-70)*.64);
+  for(let n=-2;n<=2;n++)mark(x,y+n);
+ }
+ for(let x=70;x<89;x++)for(let y=175-(x-70);y<175+(x-70);y++)mark(x,y);
+ const region=sketchInkRegion(pixels,width,height);
+ assert.ok(region&&region.left<=70&&region.right>=202&&region.top<=175&&region.bottom>=260);
 });
 
 test('Bemaßte Seitenansicht und Explosionsskizze liefern getrennte Quellen und eine Schnittvorschau',()=>{
