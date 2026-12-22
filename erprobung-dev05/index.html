@@ -6160,7 +6160,7 @@ async function startConstructionReference(kind,existing=null){
   if(existing&&(busy||reconstructionBusy||sketchBusy))throw Error('Bitte die laufende Projektanfrage abschließen.');
   if(existing&&!await cpFlushDraft(existing))throw Error('Der Entwurf konnte nicht gespeichert werden.');
   if(existing&&cSaveQueues.has(existing.id))await cSaveQueues.get(existing.id);
-  const {mountConstructionReference,analyzeReference}=await import('./construction-reference.mjs?v=erkannte-ablagendicke');
+  const {mountConstructionReference,analyzeReference,queueReferenceRequests}=await import('./construction-reference.mjs?v=analyse-wiederholung');
   if($('.screen.active')?.id!==screen||current!==previous)return;
   const source=existing?constructionReferenceInput(kind,existing):null;
   const existingValues=existing?constructionReferenceValues(kind,source):null;
@@ -6177,15 +6177,14 @@ async function startConstructionReference(kind,existing=null){
     await addFiles(files,entries);
     return entries.map(entry=>isSketch?{...entry,name:'Skizze: '+entry.name}:entry);
    },
-   analyze:(kind,media,signal)=>analyzeReference(kind,media,async(images,knowledge)=>{
-    const r=await secureFetch(API+'/analyze',{
+   analyze:(kind,media,signal,onRetry)=>{
+    const request=queueReferenceRequests((images,knowledge)=>secureFetch(API+'/analyze',{
      method:'POST',signal,headers:{'Content-Type':'application/json'},
      body:JSON.stringify({images:images.map(item=>item.dataUrl),knowledge,
       previousState:null,chat:[],round:0,profile:profilePayload(),sketches:[]})
-    });
-    if(!r.ok)throw Error('Analysedienst meldet HTTP '+r.status+'.');
-    return r.json();
-   },!!existing,{signal}),
+    }),{signal,onRetry});
+    return analyzeReference(kind,media,request,!!existing,{signal});
+   },
    openDraft:async(proposals,media)=>{
     if(!await cpFlushDraft(previous))throw Error('Der vorherige Entwurf konnte nicht gespeichert werden.');
     if(!active())return;
