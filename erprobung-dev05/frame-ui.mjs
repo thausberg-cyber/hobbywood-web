@@ -7,8 +7,8 @@ import {
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
 } from './core/frame-construction.mjs?v=einschub-volle-brettdicke';
-import {frameShelfSolid, frameShelfCutFries, FRAME_SHELF_FIXING_QUESTIONS,
- FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=einschub-volle-brettdicke';
+import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
+ FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=anschlussdetail';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
 import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
 import {frameFieldSolids} from './core/frame-fields.mjs';
@@ -275,7 +275,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
  const purchase = el('div',{class:'card'}), guide = el('div',{class:'card'});
  const proposalBox = el('div'), question = el('textarea',{placeholder:'Was möchtest du ändern oder besprechen?'});
  const working = el('p',{class:'hint',role:'status'});
- let shell, state, model, image = '', rendered = '', lastOutput = '', confirming = false;
+ let shell, state, model, image = '', rendered = '', lastOutput = '', lastPlanOutput = '', confirming = false;
  const settings = {front:'Vorderseite',back:'Rückseite'};
  const placement = {centered:'Automatisch mittig',manual:'Abstand ab Vorderfläche festlegen'};
  const scales = Object.fromEntries(['auto','1','2','5','10','20','50','100'].map(s=>[s,s==='auto'?'Automatisch':'1:'+s]));
@@ -373,8 +373,9 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   finally { send.disabled = false; }
  },'primary');
  const talkStatus = el('p',{class:'hint',role:'status'});
+ let detailDrawing='';
  const tabsAvailable = () => ({
-  talk:true,project:true,drawing:model.ok,material:model.ok,purchase:model.ok,guide:model.ok
+  talk:true,project:true,drawing:model.ok||!!detailDrawing,material:model.ok,purchase:model.ok,guide:model.ok
  });
  function currentStatus() {
   const saved = state.saved;
@@ -387,7 +388,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   return 'Entwurf · '+open+' offene '+(open===1?'Angabe':'Angaben');
  }
  function pages() {
-  return frameConstructionPages(model,{title:title(),status:currentStatus()});
+  return model.ok?frameConstructionPages(model,{title:title(),status:currentStatus()}):detailDrawing?[detailDrawing]:[];
  }
  function refresh() {
   state = load();
@@ -421,15 +422,20 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   approved.disabled = !model.confirmable;
   apply.disabled = confirming || !model.ok;
   const drawingKey = JSON.stringify([design,title(),label]);
-  if (model.ok&&drawingKey!==lastOutput) {
+  if (drawingKey!==lastOutput) {
    lastOutput = drawingKey;
+   detailDrawing = model.ok?'':frameShelfLapDetail(state.params,{title:title()});
+   const sheets=pages();
+   output.replaceChildren(...sheets.map((svg,index)=>el('div',{class:'wdSheet'},[
+    el('img',{class:'wdDrawingImage',alt:detailDrawing?'Rahmen · Werkzeichnung Anschlussdetail':'Rahmen · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})
+   ])),...(sheets.length?[print,printStatus]:[]));
+  }
+  if (model.ok&&drawingKey!==lastPlanOutput) {
+   lastPlanOutput = drawingKey;
    const plan = framePlan(model);
    const itemList = (heading, items, ordered=false) => [
     el('h3',{text:heading}),el(ordered?'ol':'ul',{},items.map(text=>el('li',{text})))
    ];
-   output.replaceChildren(...pages().map((svg,index)=>el('div',{class:'wdSheet'},[
-    el('img',{class:'wdDrawingImage',alt:'Rahmen · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})
-   ])),print,printStatus);
    material.replaceChildren(...itemList('Stückliste',plan.cutlist.map(p=>p.qty+' × '+p.part+' · '+
     [p.length_mm,p.width_mm,p.thickness_mm].map(f).join(' × ')+' mm · '+(p.material||'Material offen')+' · '+p.note)));
    purchase.replaceChildren(...(plan.materials.length
