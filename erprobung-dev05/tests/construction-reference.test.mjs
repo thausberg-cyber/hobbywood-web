@@ -34,6 +34,27 @@ test('Foto allein lässt verdeckten Anschluss offen',()=>{
  assert.ok(output.proposals.every(item=>item.key==='shelf'));
 });
 
+test('Bildnummern vor der Angabe lassen belegte Werte aus der Live-Analyse übernehmen',()=>{
+ const output=result([
+  'Foto 1: shelf = present | Sichtbar ist je Rahmen ein Ablagebrett.',
+  'Skizze 2: shelfThickness = 30 mm | Skizze 2: Die Maßlinie reicht von Brettoberkante bis Brettunterkante.',
+  'Skizze 2: thickness = 40 mm | Skizze 3: Abweichende Quellenangabe.',
+  'Skizze 3: shelfLapSplit = depth-halves | Skizze 3: Die Tiefenmaßlinie ist in zwei Hälften geteilt.'
+ ]);
+ assert.equal(output.proposals.find(item=>item.key==='shelf')?.value,'present');
+ assert.equal(output.proposals.find(item=>item.key==='shelfThickness')?.value,30);
+ assert.ok(!output.proposals.some(item=>item.key==='thickness'));
+ assert.ok(!output.unknown.some(line=>line.includes('zwei gleiche Hälften')));
+ assert.equal(connection(output),undefined);
+});
+
+test('Ein Friesmaß wird nicht als Tiefe der auskragenden Ablage übernommen',()=>{
+ const wrong='ANGABE shelfDepth = 40 mm | Skizze 2: Die waagerechte Maßlinie am dargestellten Ablagequerschnitt ist mit 40 beschriftet.';
+ const valid='ANGABE shelfDepth = 160 mm | Skizze 2: Die Maßlinie verläuft von der Rahmenvorderfläche bis zur Vorderkante des Ablagebretts.';
+ assert.ok(!result([wrong]).proposals.some(item=>item.key==='shelfDepth'));
+ assert.equal(result([wrong,valid]).proposals.find(item=>item.key==='shelfDepth')?.value,160);
+});
+
 test('Fehlender oder unbelegter Einschubpfeil löst eine gezielte Frage aus',()=>{
  for(const lines of [evidence.slice(0,-1),[...evidence.slice(0,-1),evidence.at(-1).replace(/Der Pfeil.*/,'Die Ablage passt wohl in den Fries.')]]){
   const output=result(lines);

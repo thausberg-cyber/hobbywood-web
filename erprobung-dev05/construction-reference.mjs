@@ -36,6 +36,7 @@ export const referenceConstructions={
 };
 const designation = (entry,index)=> (entry.sketch?'Skizze':'Foto')+' '+(index+1);
 const recordLine=/^ANGABE\s+([A-Za-z]+)\s*=\s*([^|]+)\|\s*((?:Foto|Skizze)\s+(\d+))\s*:\s*(.+)$/u;
+const sourceFirstRecord=/^((?:Foto|Skizze)\s+\d+)\s*:\s*(?:ANGABE\s+)?([A-Za-z]+\s*=\s*[^|]+)\|\s*(.+)$/u;
 const numberFormat=new Intl.NumberFormat('de-DE',{maximumFractionDigits:3});
 const lapEvidenceFields={
  shelfLapHeight:{expected:'full',alternative:'half',question:'Ist die Ausnehmung im Fries so hoch wie das ganze Brett oder nur wie die halbe Brettdicke?'},
@@ -55,12 +56,14 @@ export function referenceKnowledge(kind, media, existing=false) {
   'Eine Eckverbindung oder den Werkstoff nur bei sichtbarem Nachweis oder Beschriftung vorschlagen. Unsichtbare Dübel, Schrauben und Befestigungen bleiben offen.',
   ...(kind==='frame'?['Wenn ein Ablagebrett sichtbar ist, melde shelf = present. Bei mehreren ähnlichen Rahmen im Foto bezieht sich der Vorschlag auf einen Rahmen. Frage getrennt nach der Befestigung des Ablagebretts und der Befestigung des Rahmens.']:[]),
   ...(kind==='frame'?[
-   'Für den Anschluss zwischen Ablage und aufrechtem Fries prüfe die folgenden vier Merkmale unabhängig. Benutze dafür nur tatsächlich sichtbare Linien, Bemaßungen, Pfeile oder Beschriftungen in einer Skizze. Ein Foto der montierten Ablage reicht dafür nicht. Lies gegebenenfalls mehrere Detailansichten zusammen.',
+   'Lies jede Skizze zuerst anhand ihrer eigenen Ansicht und ihrer Maßhilfslinien. Verfolge beide Endpunkte jeder Maßlinie bis zu den zugehörigen Bauteilkanten. Gleiche die Ansichten danach miteinander ab: Eine Seitenansicht kann die Dicken und die Tiefenteilung belegen, eine räumliche Detailansicht die Ausklinkung und den Einschub. Die Reihenfolge der Bilder ist unerheblich.',
+   'Ordne eine Maßlinie zwischen Vorder- und Rückfläche eines aufrechten Frieses thickness zu. Eine Halbteilungsmarkierung auf genau dieser Maßstrecke belegt shelfLapSplit = depth-halves. Ordne die senkrechte Maßstrecke von Brettoberkante bis Brettunterkante shelfThickness zu. Verwende shelfDepth ausschließlich für ein ausdrücklich bemaßtes Maß von der Rahmenvorderfläche bis zur vorderen Ablagekante. Ein lokales Maß am Fries, an der Ausklinkung oder am Ablagequerschnitt belegt diese Tiefe nur, wenn beide Bezugskanten genau dazu passen.',
+   'Für den Anschluss zwischen Ablage und aufrechtem Fries prüfe die folgenden vier Merkmale unabhängig. Benutze dafür nur tatsächlich sichtbare Linien, Bemaßungen, Pfeile oder Beschriftungen in einer Skizze. Ein Foto der montierten Ablage reicht dafür nicht.',
    'shelfLapHeight: full, wenn die Ausnehmung im Fries in der Höhe der gesamten Brettdicke entspricht; half, wenn sie nur der halben entspricht. Vergleiche die vertikalen Bezugskanten.',
    'shelfLapSplit: depth-halves, wenn die beiden Hälften entlang der Rahmendicke in Einschubrichtung liegen; other bei anderer Teilung. Begründe dies anhand der Maßlinie oder Teilungsmarkierung. Verwechsle die Tiefe des Frieses nicht mit seiner Breite.',
-   'shelfLapCut: through, wenn die Ausklinkung an der hinteren Brettkante durch die ganze Dicke geht; stepped bei einer Stufe durch einen Teil der Brettdicke.',
-   'shelfLapDirection: front-to-wall nur, wenn der Pfeil oder eine Beschriftung den Einschub eindeutig von der sichtbaren Rahmenvorderseite zur Wandseite zeigt; other für eine sichtbare abweichende Richtung. Bei fehlendem Pfeil oder fehlender Beschriftung offen lassen.',
-   'Gib belegte Merkmale mit ANGABE feld = wert | Skizze N: beschreibe den konkreten Pfeil, die sichtbaren Kanten oder Maßlinie aus dieser Skizze an. Lasse unbelegte Merkmale weg. Gib Rahmendicke als thickness und die Höhe des Ablagequerschnitts als shelfThickness aus, wenn die jeweiligen Maße ausdrücklich bemaßt sind. Unterscheide Eckverbindungen des Rahmens vom Ablageanschluss.'
+   'shelfLapCut: through, wenn die Schnittkante der Ausklinkung an der hinteren Brettkante von der Brettoberkante bis zur Brettunterkante verläuft; stepped, wenn eine stehenbleibende Stufe eingezeichnet ist.',
+   'shelfLapDirection: front-to-wall bedeutet Einschub von der sichtbaren Rahmenvorderseite zur Wandseite. Verfolge den Einschubpfeil von seinem Schaft zur Spitze und benenne das Bauteil an jedem Ende. Das Merkmal ist auch ohne das Wort Wand belegt, wenn der Pfeil von der vor dem Fries liegenden Ablage in die ihr zugewandte Ausnehmung des Frieses zeigt und die Lage von Vorder- und Rückseite aus dem Detail oder den anderen Ansichten hervorgeht. Verwende other für eine sichtbar abweichende Richtung. Fehlt der Pfeil oder ein gleichwertiger ausdrücklicher Richtungshinweis, bleibt das Merkmal offen.',
+   'Setze für jeden belegten Wert einen eigenen Eintrag in recognized, beginnend mit ANGABE. Verwende die Bildnummer einmal direkt hinter dem senkrechten Strich. Beschreibe danach die konkreten Bezugskanten, Teilungsmarken oder Pfeilenden. Ein Wert in der Zusammenfassung oder in einem beschreibenden Absatz ist nicht übernehmbar. Unterscheide Eckverbindungen des Rahmens vom Ablageanschluss.'
   ]:[]),
   ...(kind==='plinth'?['Unterscheide einen Plattensockel von einem offenen Untergestell. Beschreibe auch ein offenes Gestell, ordne seine Stärken und Querschnitte aber keinem Plattensockel zu. Gib für ein offenes Gestell keine strukturierten Angaben zum Plattensockel aus.']:[]),
   'Erlaubte Felder und Werte: '+Object.entries(fields).map(([field,spec])=>field+' ('+spec.label+')'+
@@ -79,12 +82,24 @@ function visibleShelfObservation(lines) {
   !/\b(?:kein\w*|ohne|nicht|fehlt|unklar|möglich\w*|vielleicht|vermut\w*|optional|könnt\w*|ergänzen|vorschlagen)\b/iu.test(line));
 }
 
+function referenceRecord(line) {
+ const text=line.trim().replace(/^[-•]\s+/u,'');
+ const standard=recordLine.exec(text);
+ if(standard)return standard;
+ const prefixed=sourceFirstRecord.exec(text);
+ if(!prefixed)return null;
+ const [,source,assignment,evidence]=prefixed;
+ const repeatedSource=/^((?:Foto|Skizze)\s+\d+)\s*:\s*/u.exec(evidence);
+ if(repeatedSource&&repeatedSource[1]!==source)return null;
+ return recordLine.exec('ANGABE '+assignment+' | '+source+': '+evidence.slice(repeatedSource?.[0].length??0));
+}
+
 export function referenceResult(kind, analysis, media) {
  const fields=referenceConstructions[kind].fields;
  const recognized=observations(analysis?.recognized);
  const proposals=new Map(),conflicts=new Set();
  for(const line of recognized.flatMap(line=>line.split(/\r?\n/u))){
-  const match=recordLine.exec(line.trim().replace(/^[-•]\s+/u,''));
+  const match=referenceRecord(line);
   if(!match)continue;
   const [,key,raw,source,index,evidence]=match;
   const item=media[Number(index)-1];
@@ -106,6 +121,8 @@ export function referenceResult(kind, analysis, media) {
    display=choices[value];
   }else{
    if(!item.sketch)continue;
+   if(kind==='frame'&&key==='shelfDepth'&&
+     (!/rahmenvorder(?:fläche|seite|kante)/iu.test(evidence)||!/vorder(?:e[nr]?\s+(?:ablage|brett)kante|kante\s+(?:der ablage|des (?:ablage)?bretts?))/iu.test(evidence)))continue;
    const mm=/^(\d+(?:[.,]\d{1,3})?)\s*mm$/iu.exec(raw.trim());
    if(!mm)continue;
    value=Number(mm[1].replace(',','.'));
