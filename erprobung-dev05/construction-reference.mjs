@@ -198,6 +198,27 @@ function mergeReferenceOverview(analysis,reads,perspectiveSources) {
  return {...analysis,recognized:[...reads.map(read=>read.line),...overviewLines]};
 }
 
+const resolvedLapTopic=/\bshelfLap(?:Height|Split|Cut|Direction)\b|\b(?:einschub(?:pfeil|richtung)|ausklinkung|ausnehmung|halbteilung)\p{L}*\b/iu;
+const separateFrameTopics=[
+ [/wandbefestigung|befestigung\s+des\s+rahmens\s+an\s+der\s+wand|aufhängung/iu,'Wandbefestigung'],
+ [/werkstoff|holzart|material/iu,'Werkstoff'],
+ [/faserrichtung/iu,'Faserrichtung'],
+ [/eckverbindung/iu,'Eckverbindung des Rahmens'],
+ [/tragfähigkeit|belastung|lastaufnahme/iu,'Belastung der Ablage'],
+ [/außenbreite|außenhöhe|gesamtmaße/iu,'Gesamtmaße']
+];
+
+function openFrameObservations(lines,lapRecognized) {
+ if(!lapRecognized)return lines;
+ return lines.flatMap(line=>{
+  if(!resolvedLapTopic.test(line))return [line];
+  return line.split(/(?<=[.!?;])\s+/u).flatMap(sentence=>{
+   if(!resolvedLapTopic.test(sentence))return [sentence];
+   return separateFrameTopics.filter(([pattern])=>pattern.test(sentence)).map(([,label])=>label+' bleibt offen.');
+  });
+ });
+}
+
 export function referenceResult(kind, analysis, media) {
  const fields=referenceConstructions[kind].fields;
  const recognized=observations(analysis?.recognized);
@@ -273,7 +294,8 @@ export function referenceResult(kind, analysis, media) {
   }
  }
  for(const key of lapKeys)proposals.delete(key);
- const unknown=[...new Set([...observations(analysis?.unknown),...[...conflicts].filter(key=>Object.hasOwn(fields,key)).map(key=>fields[key].label+': widersprüchliche Angaben in den Vorlagen.'),...questions])];
+ const openObservations=openFrameObservations(observations(analysis?.unknown),proposals.has('shelfConnection'));
+ const unknown=[...new Set([...openObservations,...[...conflicts].filter(key=>Object.hasOwn(fields,key)).map(key=>fields[key].label+': widersprüchliche Angaben in den Vorlagen.'),...questions])];
  return {recognized:visible,summary,unknown,proposals:[...proposals.values()]};
 }
 
