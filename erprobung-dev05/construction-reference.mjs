@@ -211,14 +211,30 @@ const separateFrameTopics=[
  [/tragfähigkeit|belastung|lastaufnahme/iu,'Belastung der Ablage'],
  [/außenbreite|außenhöhe|gesamtmaße/iu,'Gesamtmaße']
 ];
+const frameThicknessName=/\b(?:Rahmendicke|Friesdicke|Rahmenstärke|Friesstärke|Dicke des Rahmens|Dicke der Rahmenfriese|thickness)\b/u.source;
+const frameThicknessTopic=new RegExp(frameThicknessName,'iu');
+const frameThicknessItem='(?:\\b(?:die|der)\\s+)?'+frameThicknessName+'(?:\\s*\\(mm\\))?';
+const frameListSeparator='(?:,\\s*|\\s+(?:und|sowie)\\s+)';
+const thicknessBeforeSeparator=new RegExp(frameThicknessItem+frameListSeparator,'giu');
+const thicknessAfterSeparator=new RegExp(frameListSeparator+frameThicknessItem,'giu');
 
-function openFrameObservations(lines,lapRecognized) {
- if(!lapRecognized)return lines;
+function withoutRecognizedThickness(sentence) {
+ const remaining=sentence.replace(thicknessBeforeSeparator,'').replace(thicknessAfterSeparator,'').trim();
+ if(!remaining||frameThicknessTopic.test(remaining))return [];
+ return [remaining.replace(/^\p{L}/u,letter=>letter.toUpperCase())
+  .replace(/^((?:(?:Die|Der) )?(?:Werkstoff|Holzart|Ablagehöhe|Ablagetiefe|Brettdicke|Rahmenaußenhöhe|Rahmenaußenbreite|Eckverbindung|Wandbefestigung)) (fehlen|sind)\b/u,
+   (_,subject,verb)=>subject+' '+(verb==='fehlen'?'fehlt':'ist'))];
+}
+
+function openFrameObservations(lines,lapRecognized,thicknessRecognized) {
+ const resolvedLap=line=>lapRecognized&&resolvedLapTopic.test(line);
+ const resolvedThickness=line=>thicknessRecognized&&frameThicknessTopic.test(line);
  return lines.flatMap(line=>{
-  if(!resolvedLapTopic.test(line))return [line];
+  if(!resolvedLap(line)&&!resolvedThickness(line))return [line];
   return line.split(/(?<=[.!?;])\s+/u).flatMap(sentence=>{
-   if(!resolvedLapTopic.test(sentence))return [sentence];
-   return separateFrameTopics.filter(([pattern])=>pattern.test(sentence)).map(([,label])=>label+' bleibt offen.');
+   if(resolvedLap(sentence))
+    return separateFrameTopics.filter(([pattern])=>pattern.test(sentence)).map(([,label])=>label+' bleibt offen.');
+   return resolvedThickness(sentence)?withoutRecognizedThickness(sentence):[sentence];
   });
  });
 }
@@ -307,7 +323,7 @@ export function referenceResult(kind, analysis, media) {
   }
  }
  for(const key of lapKeys)proposals.delete(key);
- const openObservations=openFrameObservations(observations(analysis?.unknown),proposals.has('shelfConnection'));
+ const openObservations=openFrameObservations(observations(analysis?.unknown),proposals.has('shelfConnection'),kind==='frame'&&proposals.has('thickness'));
  const unknown=[...new Set([...openObservations,...[...conflicts].filter(key=>Object.hasOwn(fields,key)).map(key=>fields[key].label+': widersprüchliche Angaben in den Vorlagen.'),...questions])];
  return {recognized:visible,summary,unknown,proposals:[...proposals.values()]};
 }
