@@ -6160,7 +6160,7 @@ async function startConstructionReference(kind,existing=null){
   if(existing&&(busy||reconstructionBusy||sketchBusy))throw Error('Bitte die laufende Projektanfrage abschließen.');
   if(existing&&!await cpFlushDraft(existing))throw Error('Der Entwurf konnte nicht gespeichert werden.');
   if(existing&&cSaveQueues.has(existing.id))await cSaveQueues.get(existing.id);
-  const {mountConstructionReference,analyzeReference}=await import('./construction-reference.mjs?v=erkannte-masse-offen');
+  const {mountConstructionReference,analyzeReference}=await import('./construction-reference.mjs?v=erkannte-ablagendicke');
   if($('.screen.active')?.id!==screen||current!==previous)return;
   const source=existing?constructionReferenceInput(kind,existing):null;
   const existingValues=existing?constructionReferenceValues(kind,source):null;
