@@ -20,7 +20,7 @@ function frameSectionConnectorDimensions(m,which,{ax,ay,bx,by,q,ext,layout:L}){
  const line=(x,y,X,Y)=>`<path d="M${n(x)},${n(y)} L${n(X)},${n(Y)}" class="dim"/>`;
  const text=(x,y,s,anchor='start')=>`<text x="${n(x)}" y="${n(y)}" class="measure" text-anchor="${anchor}">${e(s)}</text>`;
  const mark=(x,y)=>line(x-1,y-1,x+1,y+1);
- const dh=(x,X,y,o,label)=>`<g data-connector-dimension="${e(label)}">${line(x,o,x,y+1)}${line(X,o,X,y+1)}${line(x,y,X,y)}${mark(x,y)}${mark(X,y)}${text((x+X)/2,y-1.5,label,'middle')}</g>`;
+ const dh=(x,X,y,o,label,outside=false)=>`<g data-connector-dimension="${e(label)}">${line(x,o,x,y+1)}${line(X,o,X,y+1)}${line(outside?x-label.length*1.5-2:x,y,X,y)}${mark(x,y)}${mark(X,y)}${text(outside?x-2:(x+X)/2,y-1.5,label,outside?'end':'middle')}</g>`;
  const dv=(y,Y,x,o,label)=>`<g data-connector-dimension="${e(label)}">${line(o,y,x+1,y)}${line(o,Y,x+1,Y)}${line(x,y,x,Y)}${mark(x,y)}${mark(x,Y)}<text transform="translate(${n(x-1.5)} ${n((y+Y)/2)}) rotate(-90)" class="measure" text-anchor="middle">${e(label)}</text></g>`;
  let a=`<g data-section-connector-dimensions="${which}" data-connector-type="${type}">`;
  // Locate all rows through D, with a grouped pitch if there are many.
@@ -36,7 +36,8 @@ function frameSectionConnectorDimensions(m,which,{ax,ay,bx,by,q,ext,layout:L}){
   if(positions.length>1)chain.push([positions[0],positions.at(-1),(positions.length>2?(positions.length-1)+' × ':'')+f(positions[1]-positions[0])]);
   for(const [index,[lo,hi,label]]of chain.entries()){
    const stagger=staggerDowelDimensions?index*5:0;
-   a+=which===1?dv(ay+lo*q,ay+hi*q,ax-5-stagger,ax,label):dh(bx+(V-hi)*q,bx+(V-lo)*q,by+D*q+7+stagger,by+D*q,label);
+   const outside=!!stagger&&(hi-lo)*q<label.length*1.6;
+   a+=which===1?dv(ay+lo*q,ay+hi*q,ax-5-stagger,ax,label):dh(bx+(V-hi)*q,bx+(V-lo)*q,by+D*q+7+stagger,by+D*q,label,outside);
   }
  }
  const center=seesAxes?positions[0]:which===1?B:V;
@@ -63,7 +64,17 @@ function frameSectionConnectorDimensions(m,which,{ax,ay,bx,by,q,ext,layout:L}){
  const ruleLength=nearDowelCallout?Math.min(box.w,Math.max(...wrapped.map(note=>note.length))*1.12):box.w;
  const px=which===1?ax+row*q:bx+(V-center)*q,py=which===1?ay+center*q:by+row*q;
  const noteBaseline=box.y-(nearDowelCallout?3.5:2);
- a+=`<g data-connector-size-callout="${type}" data-true-size="true">`+(which===1?line(px,py,ax+D*q+2,py)+line(ax+D*q+2,py,ax+D*q+2,noteBaseline)+(compactDowel?line(ax+D*q+2,noteBaseline,box.x-2,noteBaseline):''):line(px,py,px,by+D*q+2)+line(px,by+D*q+2,box.x-2,noteBaseline))+line(box.x-2,noteBaseline,box.x+ruleLength,noteBaseline);
+ let leader;
+ if(which===1){
+  const outside=ax+D*q+2;
+  leader=line(px,py,outside,py)+line(outside,py,outside,noteBaseline);
+  if(compactDowel)leader+=line(outside,noteBaseline,box.x-2,noteBaseline);
+ }else if(nearDowelCallout){
+  // Keep the leader outside the dimension chain under the second section.
+  const outside=box.x-2;
+  leader=line(px,py,outside,py)+line(outside,py,outside,noteBaseline);
+ }else leader=line(px,py,px,by+D*q+2)+line(px,by+D*q+2,box.x-2,noteBaseline);
+ a+=`<g data-connector-size-callout="${type}" data-true-size="true">`+leader+line(box.x-2,noteBaseline,box.x+ruleLength,noteBaseline);
  wrapped.forEach((note,i)=>{a+=`<text x="${n(box.x)}" y="${n(box.y+i*3.2)}" class="connector-note">${e(note)}</text>`;});
  return a+'</g></g>';
 }
@@ -870,7 +881,8 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   a+='</g>';
  }
  // Dimension the actual section and the joint partition; never dimension cut placement.
- a+=dv(ay,ay+Y,ax-(isInsert?17:5),ax,'B = '+f(B))+dh(bx,bx+X,by+Z+(isInsert?15:7),by+Z,'B = '+f(V));
+ const widthDimensionGap=def.connector==='dowel'&&L.id!=='tall'?19:isInsert?15:7;
+ a+=dv(ay,ay+Y,ax-(isInsert?17:5),ax,'B = '+f(B))+dh(bx,bx+X,by+Z+widthDimensionGap,by+Z,'B = '+f(V));
  const division=def.division&&!def.loose;
  if(division){
   const label=f(D/def.division),group=Z/def.division<Math.max(5,label.length*1.5);
