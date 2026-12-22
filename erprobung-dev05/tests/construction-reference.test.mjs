@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {referenceKnowledge, referenceResult, mountConstructionReference} from '../construction-reference.mjs';
+import {analyzeReference, referenceKnowledge, referenceResult, mountConstructionReference} from '../construction-reference.mjs';
 import {frameSample, buildFrameConstruction, frameConstructionPages} from '../core/frame-construction.mjs';
+import {frameShelfLapDetail,FRAME_SHELF_SLIDING_LAP} from '../core/frame-shelf.mjs';
 
 const media=[{name:'Wandrahmen',sketch:false},{name:'Seitenansicht',sketch:true},{name:'Explosionsansicht',sketch:true}];
 const evidence=[
@@ -17,6 +18,36 @@ function result(lines=evidence,sources=media){
  return referenceResult('frame',{recognized:lines},sources);
 }
 const connection=output=>output.proposals.find(item=>item.key==='shelfConnection');
+
+test('Unabhängige Skizzenbefunde behalten ihre Quelle und verdrängen die falsche Ablagetiefe',async()=>{
+ const combined=[
+  evidence[0],
+  'ANGABE shelfDepth = 40 mm | Skizze 2: Die waagerechte Maßlinie verläuft angeblich von der Rahmenvorderfläche zur Vorderkante des Ablagebretts.',
+  'ANGABE thickness = 50 mm | Skizze 2: Maß am Fries.'
+ ];
+ for(const sources of [media,[media[0],media[2],media[1]]]){
+  const analysis=await analyzeReference('frame',sources,async(items,knowledge)=>{
+   if(items.length===3)return {recognized:combined};
+   assert.match(knowledge,/ausschließlich die eine Werkstattskizze/);
+   const selected=items[0]===media[1]?[1,2,4]:[3,5,6];
+   return {recognized:selected.map(i=>evidence[i].replace(/Skizze [23]/u,'Skizze 1'))};
+  });
+  const output=referenceResult('frame',analysis,sources);
+  assert.deepEqual(connection(output)?.requirements,{thickness:40,shelfThickness:30});
+  assert.ok(!output.proposals.some(item=>item.key==='shelfDepth'));
+ }
+});
+
+test('Anschlussdetail braucht keine unbemaßten Rahmen- und Ablageabmessungen',()=>{
+ const params={thickness:40,shelf:{thickness:30,connection:FRAME_SHELF_SLIDING_LAP}};
+ const drawing=frameShelfLapDetail(params,{title:'Wandrahmen'});
+ assert.match(drawing,/Schnitt E–E/);
+ assert.match(drawing,/Einschubtiefe 20/);
+ assert.match(drawing,/Friesdicke 40/);
+ assert.match(drawing,/Brettdicke 30 mm/);
+ assert.match(drawing,/Gesamtmaße des Rahmens und der Ablage offen/);
+ assert.equal(frameShelfLapDetail({...params,shelf:{...params.shelf,thickness:''}},{title:'Wandrahmen'}),'');
+});
 
 test('Bemaßte Seitenansicht und Explosionsskizze liefern getrennte Quellen und eine Schnittvorschau',()=>{
  const proposal=connection(result());
