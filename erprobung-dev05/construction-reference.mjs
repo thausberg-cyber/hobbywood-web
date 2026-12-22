@@ -31,22 +31,23 @@ export const referenceConstructions={
   corner:choice('Eckverbindung',Object.fromEntries(['stumpf','Runddübel','Flachdübel','Gehrung','Falz','Fingerzinken','Schwalbenschwanzzinken'].map(value=>[value,value])))
  }},
  bread:{title:'Backrahmen',fields:boxDimensions},
- plinth:{title:'Plattensockel',fields:{...boxDimensions,material:timber}}
+ plinth:{title:'Sockel und Untergestelle',fields:{...boxDimensions,material:timber}}
 };
 const designation = (entry,index)=> (entry.sketch?'Skizze':'Foto')+' '+(index+1);
 const recordLine=/^ANGABE\s+([A-Za-z]+)\s*=\s*([^|]+)\|\s*((?:Foto|Skizze)\s+(\d+))\s*:\s*(.+)$/u;
 const numberFormat=new Intl.NumberFormat('de-DE',{maximumFractionDigits:3});
 
-export function referenceKnowledge(kind, media) {
+export function referenceKnowledge(kind, media, existing=false) {
  const {title,fields}=referenceConstructions[kind];
  return [
-  'Vorlagen zum neuen Entwurf der gewählten Grundkonstruktion '+title+'.',
+  (existing?'Nachgereichte Vorlagen zum bestehenden Entwurf der Grundkonstruktion ':'Vorlagen zum neuen Entwurf der gewählten Grundkonstruktion ')+title+'.',
   media.map(designation).join(', ')+'. Die Bilder sind in dieser Reihenfolge übermittelt.',
   'Beschreibe in recognized klar erkennbare Teile und in unknown die fehlenden Angaben. Gib zusätzlich übernehmbare Angaben in recognized je als eigene Zeile im folgenden Format aus.',
   'ANGABE feld = wert | Skizze 1: konkret abgelesene Beschriftung. Für Fotobeobachtungen verwende entsprechend Foto und die passende Bildnummer.',
   'Maße nur bei ausdrücklich bemaßter Skizze, in mm umrechnen und als Zahl mit Einheit mm ausgeben. Maße niemals aus Bildproportionen schätzen. Ein Maß nur der zugehörigen Kante, Fläche oder Bezugslinie zuordnen. Widersprüchliche Angaben als offen melden.',
   'Eine Eckverbindung oder den Werkstoff nur bei sichtbarem Nachweis oder Beschriftung vorschlagen. Unsichtbare Dübel, Schrauben und Befestigungen bleiben offen.',
   ...(kind==='frame'?['Wenn ein Ablagebrett sichtbar ist, melde shelf = present. Bei mehreren ähnlichen Rahmen im Foto bezieht sich der Vorschlag auf einen Rahmen. Frage getrennt nach der Befestigung des Ablagebretts und der Befestigung des Rahmens.']:[]),
+  ...(kind==='plinth'?['Unterscheide einen Plattensockel von einem offenen Untergestell. Beschreibe auch ein offenes Gestell, ordne seine Stärken und Querschnitte aber keinem Plattensockel zu. Gib für ein offenes Gestell keine strukturierten Angaben zum Plattensockel aus.']:[]),
   'Erlaubte Felder und Werte: '+Object.entries(fields).map(([field,spec])=>field+' ('+spec.label+')'+
    (spec.choices?': '+Object.entries(spec.choices).map(([key,label])=>key+' für '+label).join(', '):': Zahl in mm')).join('; ')+'.'
  ].join('\n');
@@ -111,11 +112,13 @@ const node=(tag,text,attrs={})=>{
  return element;
 };
 
-export function mountConstructionReference(root,{kind,readFiles,analyze,openDraft,back,active}) {
+export function mountConstructionReference(root,{kind,readFiles,analyze,openDraft,back,active,existingValues=null,savedMedia=[]}) {
  const media=[];
  let result=null,working=false,controller;
  const title=node('h1',referenceConstructions[kind].title);
- const intro=node('p','Füge eine Fotovorlage oder eine bemaßte Skizze hinzu. Du kannst auch direkt mit einem leeren Entwurf beginnen.',{class:'lead'});
+ const intro=node('p',existingValues
+  ?'Ergänze Fotos oder Skizzen zu diesem Projekt. Die Analyse prüft die neuen Vorlagen. Übernimm ausgewählte Angaben oder speichere die Bilder als Referenz.'
+  :'Füge eine Fotovorlage oder eine bemaßte Skizze hinzu. Du kannst auch direkt mit einem leeren Entwurf beginnen.',{class:'lead'});
  const controls=node('div','',{class:'reference-controls'});
  const status=node('p','',{class:'hint',role:'status'});
  const previews=node('ul','',{class:'reference-media','aria-label':'Hinzugefügte Vorlagen'});
@@ -125,11 +128,23 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
  const previous=node('button','Zurück zur Auswahl',{type:'button',class:'ghost'});
  const footer=node('div','',{class:'reference-controls'});
  const photo=picker('Foto hinzufügen',false),sketch=picker('Skizze hinzufügen',true);
+ const saved=node('details');
+ saved.append(node('summary','Vorlagen im Projekt ('+savedMedia.length+')'));
+ if(savedMedia.length){
+  const list=node('ul','',{class:'reference-media'});
+  savedMedia.forEach((entry,index)=>{
+   const label=designation(entry,index);
+   const item=node('li');
+   item.append(node('img','',{src:entry.dataUrl,alt:label,loading:'lazy'}),node('span',label));
+   list.append(item);
+  });
+  saved.append(list);
+ }
  controls.append(photo.label,sketch.label,analyzeButton);
  footer.append(skip,previous);
  root.replaceChildren(title,intro,controls,
   node('p','Beim Tippen auf „Vorlage analysieren“ sendet die App die ausgewählten Bilder an den Analysedienst.',{class:'hint'}),
-  previews,status,review,footer);
+  ...(savedMedia.length?[saved]:[]),previews,status,review,footer);
  refresh();
 
  function picker(label,isSketch) {
@@ -170,7 +185,10 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
  function refresh(){
   photo.input.disabled=sketch.input.disabled=skip.disabled=working;
   analyzeButton.disabled=working||!media.length;
-  skip.textContent=media.length?'Ohne Übernahme zum Entwurf':'Ohne Vorlage zum Entwurf';
+  skip.textContent=existingValues?'Vorlagen speichern und zurück':
+   media.length?'Ohne Übernahme zum Entwurf':'Ohne Vorlage zum Entwurf';
+  if(existingValues)skip.disabled=working||!media.length;
+  previous.textContent=existingValues?'Zurück zum Werkstatt-Talk':'Zurück zur Auswahl';
   for(const control of review.querySelectorAll('input,button'))control.disabled=working;
   const accept=review.querySelector('button');
   if(accept&&!working)accept.disabled=!review.querySelector('input:checked');
@@ -191,7 +209,12 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
     const row=node('label','',{class:'reference-proposal'});
     const input=node('input','',{type:'checkbox',value:proposal.key});
     const content=node('span');
-    content.append(node('strong',proposal.label+' · '+proposal.display),node('small',proposal.source+' · '+proposal.evidence));
+    const before=existingValues?.[proposal.key];
+    const field=referenceConstructions[kind].fields[proposal.key];
+    const current=before==null||before===''||typeof before==='number'&&!Number.isFinite(before)?'offen':
+     field.choices?.[before]??String(before)+(field.choices?'':' mm');
+    content.append(node('strong',proposal.label+' · '+(existingValues?current+' → ':'')+proposal.display),
+     node('small',proposal.source+' · '+proposal.evidence));
     row.append(input,content);
     input.onchange=refresh;
     review.append(row);
@@ -202,7 +225,9 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
     if(checked.size)return continueWith(result.proposals.filter(proposal=>checked.has(proposal.key)));
    };
    review.append(accept);
-  }else review.append(node('p','Die Analyse hat keine Angaben gefunden, die sich eindeutig einem Eingabefeld zuordnen lassen.'));
+  }else review.append(node('p',existingValues
+   ?'Die Analyse schlägt keine Änderungen an den eingetragenen Angaben vor.'
+   :'Die Analyse hat keine Angaben gefunden, die sich eindeutig einem Eingabefeld zuordnen lassen.'));
   review.hidden=false;
  }
 
@@ -215,6 +240,8 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
    const analysis=await analyze(kind,media,controller.signal);
    if(!active()||controller.signal.aborted)return;
    result=referenceResult(kind,analysis,media);
+   if(existingValues)result.proposals=result.proposals.filter(({key,value})=>
+    String(existingValues[key]??'').replace(',','.')!==String(value));
    drawReview();
    status.textContent='Analyse fertig. Prüfe die Vorschläge.';
   }catch(error){if(active()&&!controller.signal.aborted)status.textContent='Analyse fehlgeschlagen: '+error.message;}
@@ -223,7 +250,7 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
 
  async function continueWith(proposals){
   if(working||!active())return;
-  setWorking(true,'Entwurf wird geöffnet …');
+  setWorking(true,existingValues?'Vorlagen werden gespeichert …':'Entwurf wird geöffnet …');
   try{await openDraft(proposals,media);}
   catch(error){if(active())status.textContent=error.message;}
   finally{working=false;refresh();}

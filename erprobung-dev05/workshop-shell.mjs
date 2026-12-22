@@ -5,7 +5,7 @@ export function workshopTabState(available,requested,tabs=WORKSHOP_TABS){
  return {selected:keys.includes(requested)?requested:keys[0]??null,enabled:keys};
 }
 export function workshopElement(tag,attrs={},children=[]){const x=document.createElement(tag);for(const [k,v] of Object.entries(attrs))if(k==='text')x.textContent=v;else if(k==='class')x.className=v;else x.setAttribute(k,v);for(const c of children)x.append(c);return x;}
-export function workshopShell(root,{version,summary,status,talkBox,projectPane,planPane=null,output,materialPane,exit,transcript,proposalBox,question,send,available,initial='talk',onSelect=()=>{},composer=null,purchasePane=null,guidePane=null}){
+export function workshopShell(root,{version,summary,status,talkBox,projectPane,planPane=null,output,materialPane,exit,transcript,proposalBox,question,send,available,initial='talk',onSelect=()=>{},composer=null,purchasePane=null,guidePane=null,references=null}){
  const el=workshopElement;root.classList.add('workshop-shell');
  const style=el('style');style.textContent=`
  .workshop-shell .kc-tabs{display:flex;gap:6px;overflow-x:auto;position:sticky;top:76px;background:#f5f4ef;z-index:5;padding:6px 0}
@@ -38,6 +38,11 @@ export function workshopShell(root,{version,summary,status,talkBox,projectPane,p
  if(talkPane){
   transcript.className='kc-transcript';proposalBox.className='kc-proposal';question.setAttribute('aria-label','Nachricht an den Werkstatt-Talk');
   talkBox.append(transcript,proposalBox,composer||el('div',{class:'kc-compose'},[question,send]));
+  if(references){
+   const add=el('button',{class:'secondary',type:'button',text:'Foto oder Skizze ergänzen'});
+   add.onclick=references;
+   talkBox.append(add);
+  }
   talkPane.append(talkBox);
  }
  root.replaceChildren(style,el('div',{class:'eyebrow',text:version}),...[summary,nav,status,...Object.values(panes),exit].filter(Boolean));

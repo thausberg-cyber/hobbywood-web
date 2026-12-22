@@ -1,4 +1,4 @@
-import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=full-talk';
+import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
  FRAME_JOINTS, FCON_FIELDS, FRAME_ROUND_SIZES, FRAME_MEMBER_TERMS,
@@ -6,8 +6,9 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=wandbefestigung';
-import {frameShelfSolid, FRAME_SHELF_FIXING_QUESTIONS} from './core/frame-shelf.mjs?v=wandbefestigung';
+} from './core/frame-construction.mjs?v=einschub';
+import {frameShelfSolid, frameShelfCutFries, FRAME_SHELF_FIXING_QUESTIONS,
+ FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL} from './core/frame-shelf.mjs?v=einschub';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
 import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
 import {frameFieldSolids} from './core/frame-fields.mjs';
@@ -191,9 +192,13 @@ export function framePreviewSolids(model) {
   id, origin:[0,0,0], previewColor:i<2?[224,192,146]:[188,139,92],
   solid:{axis:'Z', uvAxes:['X','Y'], layers:[]}
  }));
- const finish=()=>parts.concat(frameMemberSolids(model.d.members||[],D),
-  model.d.fillingFields?.length?frameFieldSolids(model.d.fillingFields,model.d.filling,D):[],
-  model.d.shelf&&!model.d.shelf.errors.length?[frameShelfSolid(model.d.shelf,D)]:[]);
+ const finish=()=>{
+  const shelf=model.d.shelf&&!model.d.shelf.errors.length?model.d.shelf:null;
+  if(shelf?.lap)frameShelfCutFries(parts,shelf.lap,D);
+  return parts.concat(frameMemberSolids(model.d.members||[],D),
+   model.d.fillingFields?.length?frameFieldSolids(model.d.fillingFields,model.d.filling,D):[],
+   shelf?[frameShelfSolid(shelf,D)]:[]);
+ };
  const mitres = [[[0,0],[V,B],[V,H-B],[0,H]],[[W,0],[W,H],[W-V,H-B],[W-V,B]],
   [[0,0],[W,0],[W-V,B],[V,B]],[[0,H],[V,H-B],[W-V,H-B],[W,H]]];
  const layeredMitre = p.joint==='lap_mitre'||p.joint==='tenon_mitre';
@@ -233,11 +238,11 @@ export function frameStatusImage(model) {
 }
 
 const shelfNotchNote = 'Seitliche Rahmenfriese und Ablagebrett halbseitig ausgeklinkt.';
-const shelfNotchDetail = 'Für die Werkzeichnung sind die Lage und die Tiefe der Ausklinkung an beiden Teilen noch festzulegen. „Halbseitig“ allein legt diese Maße nicht fest.';
+const shelfNotchDetail = 'Die Ablage wird von vorne zur Wand hin eingeschoben. Die Einschubtiefe ist die halbe Rahmendicke, die Stufe die halbe Brettdicke.';
 
 function frameShelfTalk(text, shelf, pendingFixing) {
  const mentionsShelf = /\b(?:ablage\w*|bordbrett|regalbrett)\b/i.test(text);
- const mounting = /befestig|verbind|verbund|anschluss|montier|häng|haeng|ausklink|ausgeklink|einschieb/i.test(text);
+ const mounting = /befestig|verbind|verbund|anschluss|montier|häng|haeng|ausklink|ausgeklink|einsch(?:ieb|ub)|überplatt/i.test(text);
  const wallMounting = /wandbefestig|aufhäng|aufhaeng|an der wand|an die wand/i.test(text);
  const isQuestion = text.includes('?') || /^(?:wie|welch\w*|kann|soll|geht)\s/i.test(text);
  if (wallMounting && !mentionsShelf && mounting) {
@@ -246,20 +251,22 @@ function frameShelfTalk(text, shelf, pendingFixing) {
  }
  if (!mentionsShelf || !mounting) return null;
  if (!shelf) return {answer:'Im Entwurf ist noch kein Ablagebrett hinterlegt. Füge es unter „Projekt → Anbauteile · Ablagebrett“ hinzu, dann können wir den Anschluss festlegen.'};
- if (/halbseitig/i.test(text) && /ausklink|ausgeklink/i.test(text)) {
+ if (shelf.connection===FRAME_SHELF_SLIDING_LAP)
+  return {answer:'Im Entwurf ist die '+FRAME_SHELF_SLIDING_LABEL+' gewählt. '+shelfNotchDetail+' Die Werkzeichnung zeigt den Anschluss im Schnitt E–E.'};
+ if (/halbseitig.*(?:ausklink|ausgeklink)|(?:ausklink|ausgeklink).*halbseitig|einschub.*überplatt|überplatt.*einschub/i.test(text)) {
   return {
-   fixing:isQuestion?null:shelfNotchNote,
+   fixing:isQuestion?null:FRAME_SHELF_SLIDING_LAP,
    answer:'Du meinst eine Verbindung, bei der beide seitlichen Rahmenfriese und das Ablagebrett an den Kontaktstellen ausgeklinkt werden und ineinandergreifen. '+shelfNotchDetail+
-    (isQuestion?'':' Du kannst die Anschlussart vorerst als Vermerk übernehmen.')
+    (isQuestion?'':' Du kannst die Anschlussart in den Entwurf übernehmen.')
   };
  }
  const fixing = String(shelf.fixing ?? '').trim();
- if (pendingFixing) return {answer:'Dein Vorschlag für die Verbindung von Ablagebrett und Rahmen lautet: '+pendingFixing+' '+shelfNotchDetail+' Die Übernahme steht noch aus.'};
+ if (pendingFixing) return {answer:'Dein Vorschlag für die Verbindung von Ablagebrett und Rahmen lautet: '+FRAME_SHELF_SLIDING_LABEL+'. '+shelfNotchDetail+' Die Übernahme steht noch aus.'};
  if (fixing) return {answer:'Im Entwurf steht als Anschluss des Ablagebretts am Rahmen: '+fixing+(fixing===shelfNotchNote?' '+shelfNotchDetail:'')};
  return {answer:'Die Verbindung zwischen Ablagebrett und Rahmen ist noch offen. Soll das Brett in die seitlichen Rahmenfriese eingreifen, etwa mit Ausklinkungen an beiden Teilen, oder möchtest du eine andere Verbindung festlegen?'};
 }
 
-export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,title,onStatus,initial='project'}) {
+export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,title,onStatus,references,initial='project'}) {
  const summary = el('p',{class:'kc-summary'}), status = el('div',{class:'notice',role:'status'});
  const transcript = el('div');
  let updateJointMeasures=null;
@@ -310,11 +317,11 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   transcript.scrollTop = transcript.scrollHeight;
  };
  let pendingFixing = null;
- function showFixingProposal(fixing, previousFixing) {
+ function showFixingProposal(fixing, previousShelf) {
   pendingFixing = fixing;
-  const accept = button('Anschlussvermerk übernehmen',async()=>{
+  const accept = button('Einschub-Überplattung übernehmen',async()=>{
    const params = load().params;
-   if (!params.shelf || String(params.shelf.fixing ?? '').trim() !== previousFixing) {
+   if (params.shelf !== previousShelf) {
     pendingFixing = null;
     proposalBox.replaceChildren();
     talkStatus.textContent = 'Der Anschluss wurde inzwischen geändert. Bitte den Vorschlag erneut besprechen.';
@@ -322,13 +329,13 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    }
    accept.disabled = dismiss.disabled = send.disabled = true;
    try {
-    await saveDraft({...params,shelf:{...params.shelf,fixing}});
+    await saveDraft({...params,shelf:{...params.shelf,connection:fixing}});
     approved.checked = false;
     renderForm();
     refresh();
     pendingFixing = null;
     proposalBox.replaceChildren();
-    talkStatus.textContent = 'Anschlussvermerk im Entwurf gespeichert. Die Ausklinkung ist in der Zeichnung noch nicht ausgearbeitet.';
+    talkStatus.textContent = 'Einschub-Überplattung im Entwurf gespeichert.';
    } catch (error) {
     talkStatus.textContent = error.message;
    } finally {
@@ -341,8 +348,8 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    talkStatus.textContent = 'Vorschlag verworfen.';
   });
   proposalBox.replaceChildren(el('div',{class:'card'},[
-   el('strong',{text:'Vorgeschlagener Anschlussvermerk'}),
-   el('p',{text:previousFixing?'Bisher: '+previousFixing+' – Vorschlag: '+fixing:fixing}),
+   el('strong',{text:FRAME_SHELF_SLIDING_LABEL}),
+   el('p',{text:shelfNotchDetail}),
    accept,dismiss
   ]));
  }
@@ -361,7 +368,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    if (question.value.trim()===text) question.value='';
    renderMessages();
    talkStatus.textContent='';
-   if (shelfReply?.fixing) showFixingProposal(shelfReply.fixing,String(params.shelf.fixing ?? '').trim());
+   if (shelfReply?.fixing) showFixingProposal(shelfReply.fixing,params.shelf);
   } catch(error) { talkStatus.textContent=error.message; }
   finally { send.disabled = false; }
  },'primary');
@@ -383,9 +390,9 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   state = load();
   model = buildFrameConstruction(state.params);
   if(shelfSummary&&model.d.shelf){
-   const {width,depth,thickness}=model.d.shelf;
+   const {width,depth,thickness,lap}=model.d.shelf;
    shelfSummary.textContent=[width,depth,thickness].every(n=>Number.isFinite(n)&&n>0)
-    ?'Ablagebrett (B × T × D): '+[width,depth,thickness].map(f).join(' × ')+' mm.'
+    ?(lap?'Ablagebrett · Zuschnitt (B × T × D): ':'Ablagebrett (B × T × D): ')+[width,depth+(lap?.insertion??0),thickness].map(f).join(' × ')+' mm.'
     :Number.isFinite(width)&&width>0?'Abgeleitete Brettbreite: '+f(width)+' mm.':'';
   }
   const axes=frameMemberAxes(state.params);
@@ -507,9 +514,9 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   attachments.open=p.shelf?form.querySelector('.frame-attachments')?.open??true:false;
   shelfSummary=null;
   if(p.shelf){
-   const shelfField=(key,label,decimal=true)=>field(key,label,{values:p.shelf,decimal,change:value=>{
+   const shelfField=(key,label,decimal=true,choices)=>field(key,label,{values:p.shelf,decimal,choices,change:value=>{
     const params=load().params;
-    draft({...params,shelf:{...params.shelf,[key]:value}},false);
+    draft({...params,shelf:{...params.shelf,[key]:value}},!!choices);
    }});
    shelfSummary=el('p',{class:'hint','aria-live':'polite'});
    attachments.append(
@@ -519,7 +526,8 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
      shelfField('overhang','Seitlicher Überstand je Seite (mm)'),
      shelfField('depth','Tiefe ab Rahmenvorderfläche (mm)'),
      shelfField('thickness','Brettdicke (mm) · leer = Rahmendicke'),
-     shelfField('material','Werkstoff · leer = Rahmenwerkstoff',false)
+     shelfField('material','Werkstoff · leer = Rahmenwerkstoff',false),
+     shelfField('connection','Anschluss Ablagebrett am Rahmen',false,{'':'Vor dem Rahmen · Befestigung als Freitext',[FRAME_SHELF_SLIDING_LAP]:FRAME_SHELF_SLIDING_LABEL})
     ]),
     shelfSummary,
     grid(Object.entries(FRAME_SHELF_FIXING_QUESTIONS).map(([key,label])=>{
@@ -527,7 +535,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
      answer.querySelector('input').maxLength=240;
      return answer;
     })),
-    el('p',{class:'hint',text:'Die Brettbreite ergibt sich aus der Rahmenbreite und den beiden seitlichen Überständen. Die Hinterkante liegt an der Rahmenvorderfläche.'}),
+    el('p',{class:'hint',text:p.shelf.connection===FRAME_SHELF_SLIDING_LAP?shelfNotchDetail:'Die Brettbreite ergibt sich aus der Rahmenbreite und den beiden seitlichen Überständen. Die Hinterkante liegt an der Rahmenvorderfläche.'}),
     button('Ablagebrett entfernen',()=>{
      const params={...load().params};delete params.shelf;
      draft(params,true);
@@ -673,7 +681,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
  shell=workshopShell(root,{
   version:'0.10.0-dev05 · Rahmen',summary,status,talkBox:el('div',{class:'card'}),
   projectPane:form,output,materialPane:material,purchasePane:purchase,guidePane:guide,
-  exit:button('Zurück zur App',back),transcript,proposalBox,question,send,initial,
+  exit:button('Zurück zur App',back),transcript,proposalBox,question,send,initial,references,
   composer:el('div',{},[el('div',{class:'kc-compose'},[question,send]),talkStatus]),available:tabsAvailable,
   onSelect:key=>{if(key==='talk')transcript.scrollTop=transcript.scrollHeight;}
  });

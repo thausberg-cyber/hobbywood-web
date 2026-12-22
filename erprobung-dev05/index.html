@@ -275,7 +275,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
     <div id="classicalCabinet" class="workshopArea" hidden></div><div id="frameWorkshop" class="workshopArea" hidden></div><div id="plinthWorkshop" class="workshopArea" hidden></div><div id="boardWorkshop" class="workshopArea" hidden></div><div class="workWindow" id="workWindow">
       <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-pane="overview">Mein Projekt</button><button class="tab" data-pane="photosPane">Fotos</button><button class="tab" data-pane="sketchPane">Skizzen</button><button class="tab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-pane="tools">Werkzeug</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-pane="safety">Hinweise</button></div>
       <div id="talkPane" class="pane on"><div class="card"><div id="chatLog"></div><h3>Noch offen</h3><div id="editableOpen"></div><div id="projectSketchRequest"></div><div id="projectDrawingAction"></div></div>
-        <div class="talkComposer"><textarea id="chatInput" placeholder="Frag mich etwas, lass etwas berechnen, korrigiere Maße oder diskutiere eine andere Lösung …"></textarea><div id="pendingTalkPhotos" class="photoStrip"></div><div class="composerActions"><button class="secondary small" id="speechBtn" type="button">🎙 Sprechen</button><label class="button secondary small" for="talkCameraInput">Foto aufnehmen</label><input class="hidden" id="talkCameraInput" type="file" accept="image/*" capture="environment" multiple><label class="button secondary small" for="talkLibraryInput">Aus Mediathek auswählen</label><input class="hidden" id="talkLibraryInput" type="file" accept="image/*" multiple><label class="button ghost small" for="talkSketchInput">Skizze ergänzen</label><input class="hidden" id="talkSketchInput" type="file" accept="image/*"><input class="hidden" id="talkSketchCamera" type="file" accept="image/*" capture="environment"><button class="primary small" id="sendChat">Beitrag senden</button></div><div id="speechStatus" class="speechStatus"><span class="speechDot" aria-hidden="true"></span><span id="speechStatusText">Ich höre zu …</span></div><div id="talkWorking" class="talkWorking"><span class="spinner" aria-hidden="true"></span><span>Ich schaue mir das an …</span></div><div class="hint">Sprechen, tippen, Foto oder Skizze – vor dem Senden bleibt alles editierbar.</div></div>
+        <div class="talkComposer"><textarea id="chatInput" placeholder="Frag mich etwas, lass etwas berechnen, korrigiere Maße oder diskutiere eine andere Lösung …"></textarea><div id="pendingTalkPhotos" class="photoStrip"></div><div class="composerActions"><button class="secondary small" id="speechBtn" type="button">🎙 Sprechen</button><label class="button secondary small" for="talkCameraInput">Foto aufnehmen</label><input class="hidden" id="talkCameraInput" type="file" accept="image/*" capture="environment" multiple><label class="button secondary small" for="talkLibraryInput">Aus Mediathek auswählen</label><input class="hidden" id="talkLibraryInput" type="file" accept="image/*" multiple><label class="button ghost small" for="talkSketchInput">Skizze ergänzen</label><input class="hidden" id="talkSketchInput" type="file" accept="image/*"><input class="hidden" id="talkSketchCamera" type="file" accept="image/*" capture="environment"><button class="primary small" id="sendChat">Beitrag senden</button></div><div id="speechStatus" class="speechStatus"><span class="speechDot" aria-hidden="true"></span><span id="speechStatusText">Ich höre zu …</span></div><button id="legacyConstructionReference" type="button" class="secondary" hidden>Foto oder Skizze ergänzen</button><div id="talkWorking" class="talkWorking"><span class="spinner" aria-hidden="true"></span><span>Ich schaue mir das an …</span></div><div class="hint">Sprechen, tippen, Foto oder Skizze – vor dem Senden bleibt alles editierbar.</div></div>
       </div>
       <div id="overview" class="pane"><div class="card" id="overviewBox"></div><button class="secondary" id="refreshProject">Mein Projekt erstellen</button></div>
       <div id="photosPane" class="pane"><div class="card"><h3 style="margin-top:0">Projektfotos</h3><div id="recordPhotos" class="photos"></div><label class="button secondary" for="recordPhotoInput">Weitere Fotos hinzufügen</label><input class="hidden" id="recordPhotoInput" type="file" accept="image/*" multiple></div></div><div id="sketchPane" class="pane"><div class="card"><h3 style="margin-top:0">Werkstattskizzen</h3><p class="hint">Eine schnelle Handskizze kann Maße und Aufbau oft besser klären als ein weiteres Foto.</p><div id="sketchList"></div><div class="composerActions"><label class="button secondary small" for="recordSketchCamera">Skizze fotografieren</label><input class="hidden" id="recordSketchCamera" type="file" accept="image/*" capture="environment"><label class="button secondary small" for="recordSketchLibrary">Skizze auswählen</label><input class="hidden" id="recordSketchLibrary" type="file" accept="image/*"></div></div></div>
@@ -5406,6 +5406,7 @@ function renderProjectGeometryPreview(project,box){
 }
 
 function renderRecord(){if(boardShell&&boardShellProject!==current)restoreBoardShell();
+  $('#legacyConstructionReference').hidden=constructionReferenceKind(current)!=='bread';
   const frameOpen=current===frameWorkshopProject;
   if(!frameOpen&&frameWorkshopProject)restoreFrameWorkshop();
   const plinthOpen=current===plinthWorkshopProject;
@@ -5800,7 +5801,7 @@ function refreshBoardShell(){
 async function openBoardShell(project,initial='talk'){
  if(current!==project)return;
  if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
- const {workshopShell,workshopElement:el}=await import('./workshop-shell.mjs?v=full-talk');
+ const {workshopShell,workshopElement:el}=await import('./workshop-shell.mjs?v=weitere-vorlagen');
  if(current!==project)return;if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
  restoreBoardShell();renderRecord();show('record');
  const root=$('#boardWorkshop'),summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'}),output=el('div'),projectPane=el('div'),talkBox=el('div',{class:'card'}),proposalBox=el('div'),exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});
@@ -5811,12 +5812,12 @@ async function openBoardShell(project,initial='talk'){
  projectPane.append(form);exit.onclick=()=>goStart();root.hidden=false;$('#workWindow').hidden=true;
  const tabs=$('#record .tabs');if(tabs)tabs.hidden=true;
  boardShellProject=project;boardShellParts={summary,status,output};
- try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
+ try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,references:()=>startConstructionReference('board',project),available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
  refreshBoardShell();}catch(e){restoreBoardShell();throw e;}
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=grundvorlagen');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=weitere-vorlagen');}
 async function duplicateSavedAssembly(source,changes={}){
  const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=duplizieren-nur-uebersicht');
  const projects=await dbGetProjects();
@@ -5894,6 +5895,8 @@ async function openClassicalCabinet(project=null){
  mountCabinet($('#classicalCabinet'),{
   load:()=>project.classicalCabinet||null,
   initialInput:project.cabinetReferenceDraft,
+  initial:project.cabinetReferenceDraft?'talk':undefined,
+  references:()=>startConstructionReference('cabinet',project),
   download:async pages=>{
    const pdf=await drawingPagesPdfBlob(pages);
    const url=URL.createObjectURL(pdf),a=document.createElement('a');
@@ -5930,7 +5933,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=ablage-talk').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=einschub-vorlagen').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -5971,7 +5974,7 @@ async function openFrameWorkshop(project=null,initial='project'){
  const root=$('#frameWorkshop');
  renderRecord();show('record');
  frameWorkshop=mountFrame(root,{
-  title,initial,back:goStart,
+  title,initial,back:goStart,references:()=>startConstructionReference('frame',project),
   load:()=>({params:frameParams(project),saved:project.woodDrawing,revision:revision(),history:project.frameTalkHistory||project.chat||[]}),
   onStatus:(status,image,imageNote)=>{
    if(current!==project)return;
@@ -6032,7 +6035,7 @@ function plinthProjectSummary(project){
 }
 function plinthError(error){alert('Plattensockel: '+error.message);}
 function plinthModule(){
- return plinthModulePromise??=import('./plinth-ui.mjs?v=linienregeln-dev05-plinth').catch(error=>{plinthModulePromise=null;throw error;});
+ return plinthModulePromise??=import('./plinth-ui.mjs?v=weitere-vorlagen').catch(error=>{plinthModulePromise=null;throw error;});
 }
 function restorePlinthWorkshop(){
  const root=$('#plinthWorkshop');
@@ -6059,7 +6062,7 @@ async function openPlinthWorkshop(project=null,initial='project'){
  const root=$('#plinthWorkshop');
  renderRecord();show('record');
  plinthWorkshop=mountPlinth(root,{
-  title,initial,back:goStart,
+  title,initial,back:goStart,references:()=>startConstructionReference('plinth',project),
   load:()=>({params:project.woodDrawingDraft??project.woodDrawing?.params,saved:project.woodDrawing?.confirmed?project.woodDrawing.params:null,revision:project.plinthRevision||1,history:project.plinthTalkHistory||project.chat||[]}),
   onStatus:(status,image)=>{
    if(current!==project)return;
@@ -6097,17 +6100,23 @@ async function openPlinthWorkshop(project=null,initial='project'){
 var cancelConstructionReference=null;
 let constructionReferenceSession=null;
 
-async function startConstructionReference(kind){
+async function startConstructionReference(kind,existing=null){
  const screen=$('.screen.active')?.id,previous=current;
  try{
-  const {mountConstructionReference,referenceKnowledge}=await import('./construction-reference.mjs?v=wandbefestigung');
+  if(existing&&(existing!==previous||constructionReferenceKind(existing)!==kind))return;
+  if(existing&&(busy||reconstructionBusy||sketchBusy))throw Error('Bitte die laufende Projektanfrage abschließen.');
+  if(existing&&!await cpFlushDraft(existing))throw Error('Der Entwurf konnte nicht gespeichert werden.');
+  if(existing&&cSaveQueues.has(existing.id))await cSaveQueues.get(existing.id);
+  const {mountConstructionReference,referenceKnowledge}=await import('./construction-reference.mjs?v=weitere-vorlagen');
   if($('.screen.active')?.id!==screen||current!==previous)return;
-  const session=Symbol(),projectId=newId();
+  const source=existing?constructionReferenceInput(kind,existing):null;
+  const existingValues=existing?constructionReferenceValues(kind,source):null;
+  const session=Symbol(),projectId=existing?.id??newId();
   const active=()=>constructionReferenceSession===session&&$('.screen.active')?.id==='constructionReference'&&current===previous;
   show('constructionReference');
   constructionReferenceSession=session;
   cancelConstructionReference=mountConstructionReference($('#constructionReference'),{
-   kind,active,back:goBackView,
+   kind,active,back:goBackView,existingValues,savedMedia:existing?.photos??[],
    readFiles:async(files,isSketch)=>{
     const entries=[];
     await addFiles(files,entries);
@@ -6116,7 +6125,7 @@ async function startConstructionReference(kind){
    analyze:async(kind,media,signal)=>{
     const r=await secureFetch(API+'/analyze',{
      method:'POST',signal,headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({images:media.map(item=>item.dataUrl),knowledge:referenceKnowledge(kind,media),
+     body:JSON.stringify({images:media.map(item=>item.dataUrl),knowledge:referenceKnowledge(kind,media,!!existing),
       previousState:null,chat:[],round:0,profile:profilePayload(),sketches:[]})
     });
     if(!r.ok)throw Error('Analysedienst meldet HTTP '+r.status+'.');
@@ -6125,6 +6134,7 @@ async function startConstructionReference(kind){
    openDraft:async(proposals,media)=>{
     if(!await cpFlushDraft(previous))throw Error('Der vorherige Entwurf konnte nicht gespeichert werden.');
     if(!active())return;
+    if(existing)return saveConstructionReferenceUpdate(kind,existing,source,proposals,media,active);
     const project=await newConstructionReferenceDraft(kind,proposals,media,projectId);
     if(!active())return;
     if(media.length||proposals.length)await dbPutProject(project);
@@ -6135,11 +6145,82 @@ async function startConstructionReference(kind){
  }catch(error){alert('Grundkonstruktion: '+error.message);}
 }
 
+function constructionReferenceKind(project){
+ if(!project?.id||project.assembly)return null;
+ if(isFrameProject(project))return 'frame';
+ if(isPlinthProject(project))return 'plinth';
+ if(project===cabinetProject||project.classicalCabinet||project.cabinetReferenceDraft)return 'cabinet';
+ if(cHas(project))return 'board';
+ return wdParams(project)?.kind==='bread-frame-v1'?'bread':null;
+}
+
+function constructionReferenceInput(kind,project){
+ if(kind==='board')return project.construction.base;
+ if(kind==='cabinet')return $('#classicalCabinet').readReferenceDraft();
+ return wdParams(project);
+}
+
+const shelfReferenceFields={shelfTop:'top',shelfOverhang:'overhang',shelfDepth:'depth',shelfThickness:'thickness'};
+function constructionReferenceValues(kind,params){
+ if(kind!=='frame')return params;
+ const shelf=params.shelf;
+ return {...params,shelf:shelf?'present':'',...Object.fromEntries(
+  Object.entries(shelfReferenceFields).map(([field,key])=>[field,shelf?.[key]]))};
+}
+
+function mergeFrameReference(params,values){
+ const dimensions=Object.fromEntries(Object.entries(values).filter(([key])=>key!=='shelf'&&!Object.hasOwn(shelfReferenceFields,key)));
+ const shelfValues=Object.fromEntries(Object.entries(shelfReferenceFields)
+  .filter(([field])=>Object.hasOwn(values,field)).map(([field,key])=>[key,values[field]]));
+ return {...params,...dimensions,...(values.shelf||Object.keys(shelfValues).length?{
+  shelf:{top:'',overhang:0,depth:'',thickness:'',material:'',...params.shelf,...shelfValues}
+ }:{})};
+}
+
+function mergeCabinetReference(input,values){
+ const patch={...values};
+ if(Object.hasOwn(values,'material'))patch.materialKind=
+  ['MDF','Spanplatte','Sperrholz'].includes(values.material)?'panel':
+  ['Multiplex','Dreischichtplatte'].includes(values.material)?'technicalWood':'wood';
+ if(values.corner==='Gehrung')patch.layout='KO-04';
+ return {...input,...patch};
+}
+
+async function saveConstructionReferenceUpdate(kind,project,source,proposals,media,active){
+ const next={...project,photos:[...(project.photos??[]),...media],updatedAt:new Date().toISOString()};
+ if(proposals.length){
+  const latest=constructionReferenceValues(kind,constructionReferenceInput(kind,project));
+  const before=constructionReferenceValues(kind,source);
+  if(proposals.some(({key})=>!Object.is(latest[key],before[key])))
+   throw Error('Ausgewählte Eingaben wurden inzwischen geändert. Bitte öffne die Vorlage erneut.');
+  const values=Object.fromEntries(proposals.map(({key,value})=>[key,value]));
+  if(kind==='frame')next.woodDrawingDraft=mergeFrameReference(wdParams(project),values);
+  else if(kind==='cabinet')next.cabinetReferenceDraft=mergeCabinetReference(latest,values);
+  else if(kind==='board'){
+   next.construction=constructionApply(project.construction,[{action:'set_base',values}],
+    {source:'reference',text:'Ausgewählte nachgereichte Vorlagenangaben übernommen.'}).construction;
+   cSync(next);
+  }else next.woodDrawingDraft={...latest,...values};
+  if(kind==='frame'||kind==='plinth')next.statusImage=null;
+ }
+ await dbPutProject(next);
+ Object.assign(project,next);
+ if(!active())return;
+ goBackView();
+ if(proposals.length&&kind==='frame'){restoreFrameWorkshop();return openFrameWorkshop(project,'talk');}
+ if(proposals.length&&kind==='plinth'){restorePlinthWorkshop();return openPlinthWorkshop(project,'talk');}
+ if(proposals.length&&kind==='cabinet'){cabinetProject=null;return openClassicalCabinet(project);}
+ renderRecord();
+ if(kind==='bread')switchTab('talkPane');
+}
+
+$('#legacyConstructionReference').onclick=()=>startConstructionReference('bread',current);
+
 async function newConstructionReferenceDraft(kind,proposals,media,projectId){
  const modes={board:'develop',frame:'Rahmen',cabinet:'Korpus',bread:'develop',plinth:'Plattensockel'};
  const project=newProject(modes[kind]);
  project.id=projectId;
- project.photos=media.map(({sketch,...entry})=>entry);
+ project.photos=media;
  const values=Object.fromEntries(proposals.map(({key,value})=>[key,value]));
  if(kind==='board'){
   const construction=constructionNew();
@@ -6149,16 +6230,10 @@ async function newConstructionReferenceDraft(kind,proposals,media,projectId){
    :construction;
  }else if(kind==='frame'){
   const {frameNew}=await frameModule();
-  const {shelf,shelfTop,shelfOverhang,shelfDepth,shelfThickness,...dimensions}=values;
-  project.woodDrawingDraft={...frameNew(),...dimensions};
-  if(shelf||[shelfTop,shelfOverhang,shelfDepth,shelfThickness].some(value=>value!==undefined))
-   project.woodDrawingDraft.shelf={top:shelfTop??'',overhang:shelfOverhang??0,depth:shelfDepth??'',thickness:shelfThickness??'',material:''};
+  project.woodDrawingDraft=mergeFrameReference(frameNew(),values);
  }else if(kind==='cabinet'){
   if(proposals.length){
-   const materialKind=['MDF','Spanplatte','Sperrholz'].includes(values.material)?'panel':
-    ['Multiplex','Dreischichtplatte'].includes(values.material)?'technicalWood':null;
-   project.cabinetReferenceDraft={...values,...(values.corner==='Gehrung'?{layout:'KO-04'}:{}),
-    ...(materialKind?{materialKind}:{})};
+   project.cabinetReferenceDraft=mergeCabinetReference({},values);
   }
  }else if(kind==='bread'){
   project.drawingEntry='construction';

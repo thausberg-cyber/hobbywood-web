@@ -1,4 +1,4 @@
-import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=full-talk';
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {render} from './core/renderer.mjs';
 import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=linienregeln';
 
@@ -22,7 +22,7 @@ export function plinthStatusImage(model){
  return canvas.toDataURL('image/png');
 }
 
-export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatus,initial='project'}){
+export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatus,references,initial='project'}){
  const summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'});
  const form=el('div',{class:'card'}),output=el('div'),materials=el('div',{class:'card'});
  const purchase=el('div',{class:'card'}),guide=el('div',{class:'card'});
@@ -129,7 +129,7 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
  drawForm();refresh();showHistory();
  shell=workshopShell(root,{version:'0.10.0-dev05 · Plattensockel',summary,status,talkBox:el('div',{class:'card'}),
   projectPane:form,output,materialPane:materials,purchasePane:purchase,guidePane:guide,exit:button('Zurück zur App',back,'ghost'),
-  transcript,proposalBox:el('div'),question,send,initial,
+  transcript,proposalBox:el('div'),question,send,initial,references,
   available:()=>({talk:true,project:true,drawing:model.ok,material:model.ok,purchase:model.ok,guide:model.ok}),
   onSelect:key=>{if(key==='talk')transcript.scrollTop=transcript.scrollHeight;}});
  shell.select(initial);

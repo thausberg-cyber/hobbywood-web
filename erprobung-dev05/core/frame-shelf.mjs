@@ -7,6 +7,8 @@ export const FRAME_SHELF_FIXING_QUESTIONS={
  fixing:'Wie möchtest du das Ablagebrett befestigen?',
  wallFixing:'Wie möchtest du den Rahmen an der Wand befestigen?'
 };
+export const FRAME_SHELF_SLIDING_LAP = 'sliding-lap';
+export const FRAME_SHELF_SLIDING_LABEL = 'Halbseitige Einschub-Überplattung';
 
 export function frameShelfModel(raw, frame) {
  if (raw==null) return null;
@@ -30,20 +32,65 @@ export function frameShelfModel(raw, frame) {
   errors.push('Ablagebrett muss mit seiner gesamten Dicke zwischen Rahmenunterkante und Rahmenoberkante liegen.');
  if (shelf.material.length>300) errors.push('Ablagebrett · Werkstoffbezeichnung zu lang.');
  if(shelf.fixing.length>240||shelf.wallFixing.length>240)errors.push('Ablagebrett · Befestigung mit höchstens 240 Zeichen je Angabe beschreiben.');
+ if(raw.connection===FRAME_SHELF_SLIDING_LAP){
+  const insertion=frame.thickness/2, step=shelf.thickness/2, bottom=shelf.top-shelf.thickness;
+  const lower=frame.bottomClearance+frame.horizontalWidth, upper=frame.height-frame.topRecess-frame.horizontalWidth;
+  if([bottom,lower,upper,shelf.top].every(Number.isFinite)&&(bottom<=lower||shelf.top>=upper))
+   errors.push('Einschub-Überplattung: Das Ablagebrett muss vollständig zwischen den Querfriesen liegen.');
+  shelf.lap={insertion,step,bottom,slotTop:bottom+step,friesWidth:frame.verticalWidth,frameWidth:frame.width};
+ }
  return {...shelf,width:frame.width+2*shelf.overhang,errors};
 }
 
 export function frameShelfPart(shelf) {
- return {id:'frame-shelf',name:'Ablagebrett',quantity:1,length:shelf.width,width:shelf.depth,
-  thickness:shelf.thickness,material:shelf.material,note:'Überstand je Seite '+format(shelf.overhang)+' mm.'};
+ return {id:'frame-shelf',name:'Ablagebrett',quantity:1,length:shelf.width,width:shelf.depth+(shelf.lap?.insertion??0),
+  thickness:shelf.thickness,material:shelf.material,note:'Überstand je Seite '+format(shelf.overhang)+' mm.'+
+   (shelf.lap?' Zwei rückseitige Ausklinkungen, siehe Schnitt E–E.':'')};
 }
 
 export function frameShelfSolid(shelf, frameDepth) {
+ const rect=(x,z,X,Z)=>[[x,z],[X,z],[X,Z],[x,Z]];
+ const lap=shelf.lap;
+ let layers=[{low:0,high:shelf.thickness,cells:[rect(0,0,shelf.width,shelf.depth)]}];
+ if(lap){
+  const left=shelf.overhang, right=left+lap.frameWidth, v=lap.friesWidth, i=lap.insertion;
+  const rearSpans=[[0,left],[left+v,right-v],[right,shelf.width]].filter(([a,b])=>b>a);
+  layers=[
+   {low:0,high:lap.step,cells:[rect(0,-i,shelf.width,shelf.depth)]},
+   {low:lap.step,high:shelf.thickness,cells:[
+    rect(0,0,shelf.width,shelf.depth),...rearSpans.map(([a,b])=>rect(a,-i,b,0))
+   ]}
+  ];
+ }
  return {
   id:'frame-shelf',origin:[-shelf.overhang,shelf.top-shelf.thickness,frameDepth],previewColor:[204,164,110],
-  solid:{axis:'Y',uvAxes:['X','Z'],layers:[{low:0,high:shelf.thickness,
-   cells:[[[0,0],[shelf.width,0],[shelf.width,shelf.depth],[0,shelf.depth]]]}]}
+  solid:{axis:'Y',uvAxes:['X','Z'],layers}
  };
+}
+
+// Clip the front layers at the shoulders, leaving the corner joints intact.
+export function frameShelfCutFries(parts, lap, frameDepth) {
+ const clip=(poly,y,keepBelow)=>poly.flatMap((a,k)=>{
+  const b=poly[(k+1)%poly.length];
+  const inside=p=>keepBelow?p[1]<=y:p[1]>=y;
+  if(inside(a)===inside(b))return inside(a)?[a]:[];
+  const cross=[a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]),y];
+  return inside(a)?[a,cross]:[cross];
+ });
+ const hasArea=poly=>poly.length>=3&&Math.abs(poly.reduce((sum,[x,y],i)=>{
+  const [X,Y]=poly[(i+1)%poly.length];return sum+x*Y-X*y;
+ },0))>1e-8;
+ const shoulder=frameDepth-lap.insertion;
+ for(const part of parts.slice(0,2)){
+  part.solid.layers=part.solid.layers.flatMap(layer=>{
+   if(layer.high<=shoulder)return [layer];
+   const cells=layer.cells.flatMap(poly=>[clip(poly,lap.bottom,true),clip(poly,lap.slotTop,false)]).filter(hasArea);
+   return [
+    ...(layer.low<shoulder?[{...layer,high:shoulder}]:[]),
+    ...(cells.length?[{low:Math.max(layer.low,shoulder),high:layer.high,cells}]:[])
+   ];
+  });
+ }
 }
 
 export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
@@ -78,20 +125,94 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Rahmen mit Ablagebrett" data-frame-shelf="true">
  <style>text{font-family:Arial,sans-serif;font-size:3px;fill:#25372e}.title{font-size:4px;font-weight:bold}.small{font-size:2.6px}
  rect,path{fill:none;stroke:#25372e;stroke-width:.22}.wood{fill:#f4efe4}.shelf{fill:#eadcc0}
- .dim{stroke:#5e6b63;stroke-width:.13}.measure{font-size:2.65px;paint-order:stroke;stroke:white;stroke-width:.5px}</style>
+ .dim{stroke:#5e6b63;stroke-width:.13}.measure{font-size:2.65px;paint-order:stroke;stroke:white;stroke-width:.5px}
+ .cut{stroke-width:.35;stroke-dasharray:3 1 .5 1}</style>
  <rect width="297" height="210" style="fill:white;stroke:none"/>${rect(7,6,283,198)}
  ${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,'Anbauteil · Ablagebrett')}${line(7,26,290,26)}
  ${text(x,36,'Vorderansicht')}${text(side,36,'Ansicht von rechts · Vorderseite rechts')}
  ${frameOutline}${rect(frameLeft+v,upper+b,frameWidth-2*v,lower-upper-2*b)}
  ${rect(x,top,shelf.width*s,thickness,'shelf')}
  ${rect(side,y,frame.thickness*s,frame.height*s,'wood')}${rect(front,top,shelf.depth*s,thickness,'shelf')}
+ ${shelf.lap?line(frameLeft+v/2,top-5,frameLeft+v/2,top+thickness+6,'cut')+
+  text(frameLeft+v/2,top-7,'E','measure','middle')+text(frameLeft+v/2,top+thickness+10,'E','measure','middle'):''}
  ${dv(top,bottom,26,x,'OK '+format(shelf.top))}
  ${dh(x,x+shelf.width*s,bottom+12,bottom,'Ablagebreite '+format(shelf.width))}
  ${dh(front,front+shelf.depth*s,bottom+12,bottom,'Tiefe '+format(shelf.depth))}
- ${text(12,169,'Ablagebrett · '+format(shelf.width)+' × '+format(shelf.depth)+' × '+format(shelf.thickness)+' mm · '+material)}
+ ${text(12,169,'Ablagebrett · '+format(shelf.width)+' × '+format(shelf.depth+(shelf.lap?.insertion??0))+' × '+format(shelf.thickness)+' mm · '+material)}
  ${text(12,176,'Oberkante ab Rahmenunterkante '+format(shelf.top)+' mm · Überstand links und rechts je '+format(shelf.overhang)+' mm.')}
- ${text(12,182,'Anschluss Ablagebrett: '+note(shelf.fixing),'small')}
+ ${text(12,182,'Anschluss Ablagebrett: '+(shelf.lap?FRAME_SHELF_SLIDING_LABEL+' · Schnitt E–E':note(shelf.fixing)),'small')}
  ${text(12,188,'Wandbefestigung Rahmen: '+note(shelf.wallFixing),'small')}
  ${line(7,192,290,192)}${text(12,198,'Maße in mm · M 1:'+format(scale)+' · Druck 100 %','small')}
  ${text(284,198,status+' · '+page+'/'+total,'small','end')}</svg>`;
+}
+
+export function frameShelfLapSheet(frame,shelf,{title,status,page,total}) {
+ const {insertion:a,step:b,friesWidth:v}=shelf.lap;
+ const D=frame.thickness, T=shelf.thickness, shoulder=D-a;
+ const length=Math.min(shelf.depth,Math.max(D,T)*1.25);
+ const stump=Math.max(T/2,D*.35), top=T+stump, bottom=-stump;
+ const scale=[2,1,.5,.4,.2,.1,.05,.025,.01,.005,.002,.001].find(
+  k=>(D+length)*k<=105&&(top-bottom)*k<=77);
+ const n=value=>Number(value.toFixed(5));
+ const pts=points=>points.map(point=>point.map(n).join(',')).join(' ');
+ const poly=(points,cls)=>'<polygon points="'+pts(points)+'" class="'+cls+'"/>';
+ const line=(x,y,X,Y,cls='')=>'<line x1="'+n(x)+'" y1="'+n(y)+'" x2="'+n(X)+'" y2="'+n(Y)+'" class="'+cls+'"/>';
+ const text=(x,y,value,cls='',anchor='start')=>'<text x="'+n(x)+'" y="'+n(y)+'" class="'+cls+'" text-anchor="'+anchor+'">'+escape(value)+'</text>';
+ // Profile coordinates [depth from the wall side, height from the shelf underside].
+ const stile=[[0,bottom],[D,bottom],[D,0],[shoulder,0],[shoulder,b],[D,b],[D,top],[0,top]];
+ const board=[[shoulder,0],[D+length,0],[D+length,T],[D,T],[D,b],[shoulder,b]];
+ const sx=z=>171+z*scale, sy=y=>48+(top-y)*scale;
+ const sectionPoint=([z,y])=>[sx(z),sy(y)];
+ const dimX=(a,b,y,oa,ob,label)=>
+  line(a,oa,a,y+1,'dim')+line(b,ob,b,y+1,'dim')+line(a,y,b,y,'dim')+
+  line(a-1,y+1,a+1,y-1,'dim')+line(b-1,y+1,b+1,y-1,'dim')+text((a+b)/2,y-2,label,'measure','middle');
+ const dimY=(a,b,x,o,label)=>
+  line(o,a,x+1,a,'dim')+line(o,b,x+1,b,'dim')+line(x,a,x,b,'dim')+
+  line(x-1,a+1,x+1,a-1,'dim')+line(x-1,b+1,x+1,b-1,'dim')+
+  text(x-2,(a+b)/2+1,label,'measure','end');
+ const separator=sy(bottom)+8;
+ const endX=sx(D+length);
+ const brokenBoard=length<shelf.depth
+  ?poly([[endX-.9,sy(0)+1],[endX+.6,sy(0)+1],[endX+1.6,sy(T)-1],[endX+.1,sy(T)-1]],'break-mask')+
+   line(endX-.9,sy(0)+1,endX+.1,sy(T)-1,'dim')
+  :'';
+ const gap=Math.max(D,T,v)*.95;
+ const liftedTop=Math.max(...stile.map(([z,y])=>y-.48*z),...board.map(([z,y])=>y-.48*(z+gap)));
+ const liftedBottom=Math.min(...stile.map(([z,y])=>y-.48*z),...board.map(([z,y])=>y-.48*(z+gap)));
+ const isoScale=Math.min(121/(v+.8*(D+length+gap)),97/(liftedTop-liftedBottom));
+ const iso=(x,z,y)=>[14+(x+.8*z)*isoScale,44+(liftedTop-y+.48*z)*isoScale];
+ function extrusion(profile,offset,cls){
+  const at=(x,[z,y])=>iso(x,z+offset,y);
+  const faces=profile.flatMap((p,i)=>{
+   const q=profile[(i+1)%profile.length];
+   if(q[1]<=p[1]&&q[0]>=p[0])return [];
+   return poly([at(0,p),at(0,q),at(v,q),at(v,p)],cls+' '+(q[1]>p[1]?'front':'top'));
+  });
+  return faces.join('')+poly(profile.map(p=>at(0,p)),cls);
+ }
+ const from=iso(0,shoulder+gap,b/2),to=iso(0,D,b/2);
+ const arrow='<line x1="'+n(from[0])+'" y1="'+n(from[1])+'" x2="'+n(to[0])+'" y2="'+n(to[1])+'" class="arrow" marker-end="url(#insertion-arrow)"/>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Einschub-Überplattung mit Explosionsansicht und Schnitt E–E" data-frame-shelf-lap="true">'+
+ '<defs><marker id="insertion-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#225f7a"/></marker>'+
+ '<pattern id="stile-hatch" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#f3ead6"/><path d="M-1 1L1 -1M0 3L3 0M2 4L4 2" stroke="#725632" stroke-width=".15"/></pattern>'+
+ '<pattern id="board-hatch" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#f0dcc1"/><path d="M-1 3L1 5M0 0L4 4M3 -1L5 1" stroke="#725632" stroke-width=".15"/></pattern></defs>'+
+ '<style>text{font:3px Arial,sans-serif;fill:#25372e}.title{font:bold 4px Arial,sans-serif}.small,.measure{font-size:2.6px}.measure{paint-order:stroke;stroke:white;stroke-width:.7}.frame,polygon,line{stroke:#25372e;stroke-width:.23}.dim{stroke-width:.15}.arrow{stroke:#225f7a;stroke-width:.68}.stile{fill:#e2c99e}.board{fill:#efdabc}.stile.front{fill:#cdb07f}.board.front{fill:#d7b584}.stile.top{fill:#efdfbf}.board.top{fill:#f4e3c8}.cut-stile{fill:url(#stile-hatch)}.cut-board{fill:url(#board-hatch)}.break-mask{fill:white;stroke:none}</style>'+
+ '<rect width="297" height="210" fill="white"/><rect x="7" y="6" width="283" height="198" class="frame" fill="none"/>'+
+ text(12,14,'look, talk ’n build · '+title,'title')+text(12,21,FRAME_SHELF_SLIDING_LABEL)+line(7,26,290,26)+
+ text(13,36,'Explosionsansicht · Anschluss eines Rahmenfrieses','title')+
+ text(156,36,'Schnitt E–E · mittig durch den Rahmenfries','title')+
+ '<g data-view="exploded">'+extrusion(stile,0,'stile')+extrusion(board,gap,'board')+arrow+'</g>'+
+ text(14,150,'Rahmenfries zur Wand')+text(82,150,'Ablage · Vorderseite')+
+ text(14,158,'Einschub von vorne zur Wand hin.','small')+
+ '<g data-view="section">'+poly(stile.map(sectionPoint),'cut-stile')+poly(board.map(sectionPoint),'cut-board')+brokenBoard+
+ dimX(sx(0),sx(D),separator+12,sy(bottom),sy(bottom),'D = '+format(D))+
+ dimX(sx(0),sx(shoulder),separator,sy(bottom),sy(0),'Rest '+format(D-a))+
+ dimX(sx(shoulder),sx(D),separator,sy(0),sy(0),'a = '+format(a))+
+ dimY(sy(b),sy(0),sx(0)-7,sx(0),'b = '+format(b))+
+ dimY(sy(T),sy(0),endX+6,endX,'T = '+format(T))+'</g>'+
+ text(14,175,'Fries links und rechts: a = halbe Rahmendicke, b = halbe Brettdicke. Höhe der Ausklinkung im Fries entspricht b.')+
+ text(14,182,'Ablage: zwei Ausklinkungen an der Hinterkante, je '+format(v)+' mm breit, Beginn je '+format(shelf.overhang)+' mm von außen.')+
+ text(14,188,'Einschubtiefe und Tiefe der Brettausklinkung a · verbleibende Brettdicke b. Maße in mm.')+
+ line(7,192,290,192)+text(12,198,'Schnitt '+(scale>1?format(scale)+':1':'1:'+format(1/scale))+' · Ausschnitt · Druck 100 %','small')+
+ text(284,198,status+' · '+page+'/'+total,'small','end')+'</svg>';
 }
