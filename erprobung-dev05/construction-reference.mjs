@@ -212,18 +212,27 @@ const separateFrameTopics=[
  [/außenbreite|außenhöhe|gesamtmaße/iu,'Gesamtmaße']
 ];
 const frameThicknessName=/\b(?:Rahmendicke|Friesdicke|Rahmenstärke|Friesstärke|Dicke des Rahmens|Dicke der Rahmenfriese|thickness)\b/u.source;
-const frameThicknessTopic=new RegExp(frameThicknessName,'iu');
-const frameThicknessItem='(?:\\b(?:die|der)\\s+)?'+frameThicknessName+'(?:\\s*\\(mm\\))?';
+const shelfThicknessName=/\b(?:Dicke des Ablagebretts?|Dicke der Ablage|Brettdicke der Ablage|Ablage(?:brett)?(?:dicke|stärke)|Brettdicke|shelfThickness)\b/u.source;
 const frameListSeparator='(?:,\\s*|\\s+(?:und|sowie)\\s+)';
-const thicknessBeforeSeparator=new RegExp(frameThicknessItem+frameListSeparator,'giu');
-const thicknessAfterSeparator=new RegExp(frameListSeparator+frameThicknessItem,'giu');
 
-function withoutRecognizedThickness(sentence) {
- const remaining=sentence.replace(thicknessBeforeSeparator,'').replace(thicknessAfterSeparator,'').trim();
- if(!remaining||frameThicknessTopic.test(remaining))return [];
- return [remaining.replace(/^\p{L}/u,letter=>letter.toUpperCase())
-  .replace(/^((?:(?:Die|Der) )?(?:Werkstoff|Holzart|Ablagehöhe|Ablagetiefe|Brettdicke|Rahmenaußenhöhe|Rahmenaußenbreite|Eckverbindung|Wandbefestigung)) (fehlen|sind)\b/u,
-   (_,subject,verb)=>subject+' '+(verb==='fehlen'?'fehlt':'ist'))];
+function recognizedThicknessFilter(frameThickness,shelfThickness) {
+ const names=[
+  ...(Number.isFinite(frameThickness)?[frameThicknessName]:[]),
+  ...(Number.isFinite(shelfThickness)?[shelfThicknessName]:[])
+ ];
+ if(!names.length)return null;
+ const name='(?:'+names.join('|')+')';
+ const topic=new RegExp(name,'iu');
+ const item='(?:\\b(?:die|der)\\s+)?'+name+'(?:\\s*\\(mm\\))?';
+ const before=new RegExp(item+frameListSeparator,'giu');
+ const after=new RegExp(frameListSeparator+item,'giu');
+ return {topic,remove(sentence){
+  const remaining=sentence.replace(before,'').replace(after,'').trim();
+  if(!remaining||topic.test(remaining))return [];
+  return [remaining.replace(/^\p{L}/u,letter=>letter.toUpperCase())
+   .replace(/^((?:(?:Die|Der) )?(?:Werkstoff|Holzart|Ablagehöhe|Ablagetiefe|Ablagedicke|Brettdicke|Rahmendicke|Friesdicke|Rahmenaußenhöhe|Rahmenaußenbreite|Eckverbindung|Wandbefestigung)) (fehlen|sind)\b/u,
+    (_,subject,verb)=>subject+' '+(verb==='fehlen'?'fehlt':'ist'))];
+ }};
 }
 
 function onlyKnownMeasuresWithoutUnit(line,knownMeasures) {
@@ -236,7 +245,8 @@ function onlyKnownMeasuresWithoutUnit(line,knownMeasures) {
 function openFrameObservations(lines,lapRecognized,frameThickness,shelfThickness) {
  const knownMeasures=new Set([frameThickness,shelfThickness].filter(Number.isFinite));
  const resolvedLap=line=>lapRecognized&&resolvedLapTopic.test(line);
- const resolvedThickness=line=>Number.isFinite(frameThickness)&&frameThicknessTopic.test(line);
+ const thickness=recognizedThicknessFilter(frameThickness,shelfThickness);
+ const resolvedThickness=line=>thickness?.topic.test(line);
  const resolvedUnit=line=>onlyKnownMeasuresWithoutUnit(line,knownMeasures);
  return lines.flatMap(line=>{
   if(!resolvedLap(line)&&!resolvedThickness(line)&&!resolvedUnit(line))return [line];
@@ -244,7 +254,7 @@ function openFrameObservations(lines,lapRecognized,frameThickness,shelfThickness
    if(resolvedUnit(sentence))return [];
    if(resolvedLap(sentence))
     return separateFrameTopics.filter(([pattern])=>pattern.test(sentence)).map(([,label])=>label+' bleibt offen.');
-   return resolvedThickness(sentence)?withoutRecognizedThickness(sentence):[sentence];
+   return resolvedThickness(sentence)?thickness.remove(sentence):[sentence];
   });
  });
 }
