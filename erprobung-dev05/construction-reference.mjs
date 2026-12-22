@@ -112,8 +112,9 @@ const node=(tag,text,attrs={})=>{
  return element;
 };
 
-export function mountConstructionReference(root,{kind,readFiles,analyze,openDraft,back,active,existingValues=null,savedMedia=[]}) {
+export function mountConstructionReference(root,{kind,readFiles,analyze,openDraft,back,active,existingValues=null,savedMedia=[],removeSaved=null}) {
  const media=[];
+ let stored=[...savedMedia];
  let result=null,working=false,controller;
  const title=node('h1',referenceConstructions[kind].title);
  const intro=node('p',existingValues
@@ -129,23 +130,44 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
  const footer=node('div','',{class:'reference-controls'});
  const photo=picker('Foto hinzufügen',false),sketch=picker('Skizze hinzufügen',true);
  const saved=node('details');
- saved.append(node('summary','Vorlagen im Projekt ('+savedMedia.length+')'));
- if(savedMedia.length){
-  const list=node('ul','',{class:'reference-media'});
-  savedMedia.forEach((entry,index)=>{
-   const label=designation({...entry,sketch:entry.sketch||entry.name?.startsWith('Skizze: ')},index);
-   const item=node('li');
-   item.append(node('img','',{src:entry.dataUrl,alt:label,loading:'lazy'}),node('span',label));
-   list.append(item);
-  });
-  saved.append(list);
- }
+ const savedTitle=node('summary');
+ const savedList=node('ul','',{class:'reference-media'});
+ saved.append(savedTitle,savedList);
+ if(stored.length)saved.open=true;
+ drawSaved();
  controls.append(photo.label,sketch.label,analyzeButton);
  footer.append(skip,previous);
  root.replaceChildren(title,intro,controls,
   node('p','Beim Tippen auf „Vorlage analysieren“ sendet die App die ausgewählten Bilder an den Analysedienst.',{class:'hint'}),
-  ...(savedMedia.length?[saved]:[]),previews,status,review,footer);
+  ...(existingValues?[saved]:[]),previews,status,review,footer);
  refresh();
+
+ function drawSaved(){
+  savedTitle.textContent='Vorlagen im Projekt ('+stored.length+')';
+  saved.hidden=!stored.length;
+  savedList.replaceChildren(...stored.map((entry,index)=>{
+   const label=designation({...entry,sketch:entry.sketch||entry.name?.startsWith('Skizze: ')},index);
+   const item=node('li');
+   item.append(node('img','',{src:entry.dataUrl,alt:label,loading:'lazy'}),node('span',label));
+   if(removeSaved){
+    const remove=node('button','Entfernen',{type:'button',class:'ghost','aria-label':label+' aus dem Projekt entfernen'});
+    remove.onclick=async()=>{
+     if(working||!active()||!window.confirm(label+' aus diesem Projekt entfernen?'))return;
+     setWorking(true,'Vorlage wird entfernt …');
+     try{
+      await removeSaved(entry);
+      if(!active())return;
+      stored=stored.filter(savedEntry=>savedEntry!==entry);
+      drawSaved();
+      status.textContent=label+' aus dem Projekt entfernt.';
+     }catch(error){if(active())status.textContent=error.message;}
+     finally{working=false;refresh();if(active())(stored.length?savedTitle:photo.input).focus();}
+    };
+    item.append(remove);
+   }
+   return item;
+  }));
+ }
 
  function picker(label,isSketch) {
   const input=node('input','',{type:'file',accept:'image/*',multiple:''});
@@ -185,6 +207,7 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
  function refresh(){
   photo.input.disabled=sketch.input.disabled=skip.disabled=working;
   analyzeButton.disabled=working||!media.length;
+  for(const control of savedList.querySelectorAll('button'))control.disabled=working;
   skip.textContent=existingValues?'Vorlagen speichern und zurück':
    media.length?'Ohne Übernahme zum Entwurf':'Ohne Vorlage zum Entwurf';
   if(existingValues)skip.disabled=working||!media.length;

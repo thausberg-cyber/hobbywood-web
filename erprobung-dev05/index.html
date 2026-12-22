@@ -534,8 +534,9 @@ function renderProjectPhotos(){
   const photos=current.photos||[];
   photos.forEach(p=>{if(!p.id)p.id=newId()});
   const selected=selectedProjectPhoto(current);
-  box.innerHTML=photos.map((p,i)=>`<div class="projectPhotoCard ${p===selected?'selected':''}"><img src="${esc(p.dataUrl||'')}" data-photo-index="${i}" alt="Projektfoto ${i+1}">${p===selected?'<div class="photoBadge">Aktuelles Projektbild</div>':''}<button type="button" class="secondary chooseProjectPhoto" data-photo-index="${i}" ${p===selected?'disabled':''}>Als Projektbild verwenden</button></div>`).join('');
+  box.innerHTML=photos.map((p,i)=>`<div class="projectPhotoCard ${p===selected?'selected':''}"><img src="${esc(p.dataUrl||'')}" data-photo-index="${i}" alt="Projektfoto ${i+1}">${p===selected?'<div class="photoBadge">Aktuelles Projektbild</div>':''}<button type="button" class="secondary chooseProjectPhoto" data-photo-index="${i}" ${p===selected?'disabled':''}>Als Projektbild verwenden</button><button type="button" class="ghost" data-remove-photo="${i}" aria-label="Projektbild ${i+1} entfernen">Entfernen</button></div>`).join('');
   box.querySelectorAll('img').forEach(img=>img.onclick=()=>openPhoto(photos[Number(img.dataset.photoIndex)].dataUrl));
+  bindProjectMediaRemoval(box,'data-remove-photo','photos',photos);
   box.querySelectorAll('.chooseProjectPhoto').forEach(button=>button.onclick=async()=>{
     const project=current,photo=project.photos[Number(button.dataset.photoIndex)];
     if(!photo)return;
@@ -1353,7 +1354,8 @@ function mergeSketchIntoAnalysis(s){
 function renderSketches(){
   const box=$('#sketchList');if(!box)return;
   const ss=current.sketches||[];
-  box.innerHTML=ss.length?ss.map((s,i)=>`<div class="card sketchCard"><div class="sketchGrid"><div><img class="sketchSource" src="${s.dataUrl}" alt="Handskizze ${i+1}"><p><strong>${esc(s.analysis?.title||s.name||'Werkstattskizze')}</strong></p><p class="hint">${esc(s.analysis?.summary||'')}</p></div><div><h3 style="margin-top:0">Übernommene Angaben</h3>${sketchDataSummary(s.analysis||{})}${!cHas(current)?'<button class="secondary" type="button" data-review-sketch="'+i+'">Erneut im Werkstatt-Talk abgleichen</button>':''}</div></div></div>`).join(''):'<p>Noch keine Skizze im Projekt.</p>';
+  box.innerHTML=ss.length?ss.map((s,i)=>`<div class="card sketchCard"><div class="sketchGrid"><div><img class="sketchSource" src="${s.dataUrl}" alt="Handskizze ${i+1}"><p><strong>${esc(s.analysis?.title||s.name||'Werkstattskizze')}</strong></p><p class="hint">${esc(s.analysis?.summary||'')}</p></div><div><h3 style="margin-top:0">Übernommene Angaben</h3>${sketchDataSummary(s.analysis||{})}${!cHas(current)?'<button class="secondary" type="button" data-review-sketch="'+i+'">Erneut im Werkstatt-Talk abgleichen</button>':''}<button class="ghost" type="button" data-remove-sketch="${i}" aria-label="Skizze ${i+1} entfernen">Entfernen</button></div></div></div>`).join(''):'<p>Noch keine Skizze im Projekt.</p>';
+  bindProjectMediaRemoval(box,'data-remove-sketch','sketches',ss);
 }
 $('#applySketchDimensions').onclick=()=>{applyDimensionEdits();renderSketchReview();};
 
@@ -6097,6 +6099,57 @@ async function openPlinthWorkshop(project=null,initial='project'){
   }
  });
 }
+const projectMediaRemovals=new WeakSet();
+
+async function removeProjectMedia(project,collection,entry){
+ if(current!==project||busy||reconstructionBusy||sketchBusy||projectMediaRemovals.has(project))
+  throw Error('Bitte die laufende Projektanfrage abschließen.');
+ projectMediaRemovals.add(project);
+ try{
+  if(cSaveQueues.has(project.id))await cSaveQueues.get(project.id);
+  if(current!==project)throw Error('Das Projekt wurde gewechselt.');
+  const before=project[collection]??[];
+  const index=before.indexOf(entry);
+  if(index<0)return;
+  const previous={projectPhotoId:project.projectPhotoId,updatedAt:project.updatedAt,woodDrawing:project.woodDrawing};
+  const source=drawingSource(project);
+  const remaining=before.filter(item=>item!==entry);
+  project[collection]=remaining;
+  if(collection==='photos'&&entry.id&&project.projectPhotoId===entry.id)project.projectPhotoId=null;
+  if(project.woodDrawing?.source===source)project.woodDrawing={...project.woodDrawing,source:drawingSource(project)};
+  project.updatedAt=new Date().toISOString();
+  const updatedAt=project.updatedAt, drawing=project.woodDrawing;
+  try{await dbPutProject(project);}
+  catch(error){
+   if(project[collection]===remaining)project[collection]=[...remaining.slice(0,index),entry,...remaining.slice(index)];
+   if(project.projectPhotoId===null)project.projectPhotoId=previous.projectPhotoId;
+   if(project.woodDrawing===drawing)project.woodDrawing=previous.woodDrawing;
+   if(project.updatedAt===updatedAt)project.updatedAt=previous.updatedAt;
+   throw Error('Die Vorlage konnte nicht aus dem Projekt entfernt werden.');
+  }
+ }finally{projectMediaRemovals.delete(project);}
+}
+
+function bindProjectMediaRemoval(box,attribute,collection,entries){
+ box.querySelectorAll('['+attribute+']').forEach(button=>button.onclick=async()=>{
+  const entry=entries[Number(button.getAttribute(attribute))],project=current;
+  if(!entry||!window.confirm('Diese Vorlage aus dem Projekt entfernen?'))return;
+  button.disabled=true;
+  try{
+   await removeProjectMedia(project,collection,entry);
+   if(current===project)renderRecord();
+  }catch(error){alert(error.message);}
+  finally{button.disabled=false;}
+ });
+}
+
+function savedConstructionMedia(project){
+ return [
+  ...(project?.photos??[]).map(entry=>({...entry,collection:'photos',entry})),
+  ...(project?.sketches??[]).map(entry=>({...entry,sketch:true,collection:'sketches',entry}))
+ ];
+}
+
 var cancelConstructionReference=null;
 let constructionReferenceSession=null;
 
@@ -6107,7 +6160,7 @@ async function startConstructionReference(kind,existing=null){
   if(existing&&(busy||reconstructionBusy||sketchBusy))throw Error('Bitte die laufende Projektanfrage abschließen.');
   if(existing&&!await cpFlushDraft(existing))throw Error('Der Entwurf konnte nicht gespeichert werden.');
   if(existing&&cSaveQueues.has(existing.id))await cSaveQueues.get(existing.id);
-  const {mountConstructionReference,referenceKnowledge}=await import('./construction-reference.mjs?v=weitere-vorlagen');
+  const {mountConstructionReference,referenceKnowledge}=await import('./construction-reference.mjs?v=vorlagen-entfernen');
   if($('.screen.active')?.id!==screen||current!==previous)return;
   const source=existing?constructionReferenceInput(kind,existing):null;
   const existingValues=existing?constructionReferenceValues(kind,source):null;
@@ -6116,7 +6169,9 @@ async function startConstructionReference(kind,existing=null){
   show('constructionReference');
   constructionReferenceSession=session;
   cancelConstructionReference=mountConstructionReference($('#constructionReference'),{
-   kind,active,back:goBackView,existingValues,savedMedia:existing?.photos??[],
+   kind,active,existingValues,savedMedia:savedConstructionMedia(existing),
+   back:()=>{goBackView();if(existing&&current===existing&&$('.screen.active')?.id==='record')renderRecord();},
+   removeSaved:existing?({collection,entry})=>removeProjectMedia(existing,collection,entry):null,
    readFiles:async(files,isSketch)=>{
     const entries=[];
     await addFiles(files,entries);
