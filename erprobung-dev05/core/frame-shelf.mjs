@@ -131,7 +131,7 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  <rect width="297" height="210" style="fill:white;stroke:none"/>${rect(7,6,283,198)}
  ${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,'Anbauteil · Ablagebrett')}${line(7,26,290,26)}
  <g data-arrange-id="shelf-front" data-arrange-label="Vorderansicht">
- ${text(x,36,'Vorderansicht')}
+ ${text(x,36,'Vorderansicht · M 1:'+format(scale))}
  ${frameOutline}${rect(frameLeft+v,upper+b,frameWidth-2*v,lower-upper-2*b)}
  ${rect(x,top,shelf.width*s,thickness,'shelf')}
  ${shelf.lap?line(frameLeft+v/2,top-5,frameLeft+v/2,top+thickness+6,'cut')+
@@ -139,7 +139,7 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  ${dv(top,bottom,26,x,'OK '+format(shelf.top))}
  ${dh(x,x+shelf.width*s,bottom+12,bottom,'Ablagebreite '+format(shelf.width))}
  </g><g data-arrange-id="shelf-side" data-arrange-label="Ansicht von rechts">
- ${text(side,36,'Ansicht von rechts · Vorderseite rechts')}
+ ${text(side,36,'Ansicht von rechts · M 1:'+format(scale))+text(side,42,'Vorderseite rechts','small')}
  ${rect(side,y,frame.thickness*s,frame.height*s,'wood')}${rect(rear,top,(shelf.stockDepth??shelf.depth)*s,thickness,'shelf')}
  ${shelf.lap?line(seam,top,seam,top+thickness,'hidden')+line(front,top,front,top+thickness,'hidden'):''}
  ${dh(front,front+shelf.depth*s,bottom+12,bottom,'Tiefe '+format(shelf.depth))}
@@ -148,7 +148,7 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  ${text(12,176,'Oberkante ab Rahmenunterkante '+format(shelf.top)+' mm · Überstand links und rechts je '+format(shelf.overhang)+' mm.')}
  ${text(12,182,'Anschluss Ablagebrett: '+(shelf.lap?FRAME_SHELF_SLIDING_LABEL+' · Schnitt E–E':note(shelf.fixing)),'small')}
  ${text(12,188,'Wandbefestigung Rahmen: '+note(shelf.wallFixing),'small')}
- ${line(7,192,290,192)}${text(12,198,'Maße in mm · M 1:'+format(scale)+' · Druck 100 %','small')}
+ ${line(7,192,290,192)}${text(12,198,'Maße in mm · Druck 100 %','small')}
  ${text(284,198,status+' · '+page+'/'+total,'small','end')}</svg>`;
 }
 
@@ -279,7 +279,8 @@ export function frameShelfLapSheet(frame,shelf,{title,status,page,total}) {
  text(14,150,'Rahmenfries zur Wand')+text(82,150,'Ablage · Vorderseite')+
  text(14,158,'Einschub von vorne zur Wand hin.','small')+'</g>'+
  '<g data-view="section" data-arrange-id="shelf-section" data-arrange-label="Schnitt E–E">'+
- text(156,36,'Schnitt E–E · mittig durch den Rahmenfries','title')+poly(stile.map(sectionPoint),'cut-stile')+poly(board.map(sectionPoint),'cut-board')+brokenBoard+
+ text(156,36,'Schnitt E–E · mittig durch den Rahmenfries','title')+
+ text(156,42,'M '+(scale>1?format(scale)+':1':'1:'+format(1/scale)),'small')+poly(stile.map(sectionPoint),'cut-stile')+poly(board.map(sectionPoint),'cut-board')+brokenBoard+
  dimX(sx(0),sx(D),separator+12,sy(bottom),sy(bottom),'D = '+format(D))+
  dimX(sx(0),sx(shoulder),separator,sy(bottom),sy(0),'Rest '+format(D-a))+
  dimX(sx(shoulder),sx(D),separator,sy(0),sy(0),'a = '+format(a))+
@@ -288,6 +289,6 @@ export function frameShelfLapSheet(frame,shelf,{title,status,page,total}) {
  text(14,175,'Fries links und rechts: Ausnehmung von vorne, Tiefe a = halbe Rahmendicke. Ihre Höhe entspricht der Brettdicke T.')+
  text(14,182,'Ablage: zwei durchgehende Ausklinkungen an der Hinterkante, je '+format(v)+' mm breit und '+format(a)+' mm tief; Beginn je '+format(shelf.overhang)+' mm von außen.')+
  text(14,188,'Ablagenhinterkante außerhalb der Ausklinkungen bündig mit der Rahmenrückseite. Maße in mm.')+
- line(7,192,290,192)+text(12,198,'Schnitt '+(scale>1?format(scale)+':1':'1:'+format(1/scale))+' · Ausschnitt · Druck 100 %','small')+
+ line(7,192,290,192)+text(12,198,'Maße in mm · Druck 100 %','small')+
  text(284,198,status+' · '+page+'/'+total,'small','end')+'</svg>';
 }
