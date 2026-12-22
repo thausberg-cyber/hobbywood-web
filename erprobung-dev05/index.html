@@ -5935,7 +5935,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=einschub-volle-brettdicke').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=anschlussdetail').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -6160,7 +6160,7 @@ async function startConstructionReference(kind,existing=null){
   if(existing&&(busy||reconstructionBusy||sketchBusy))throw Error('Bitte die laufende Projektanfrage abschließen.');
   if(existing&&!await cpFlushDraft(existing))throw Error('Der Entwurf konnte nicht gespeichert werden.');
   if(existing&&cSaveQueues.has(existing.id))await cSaveQueues.get(existing.id);
-  const {mountConstructionReference,referenceKnowledge}=await import('./construction-reference.mjs?v=vorlagen-bezugskanten');
+  const {mountConstructionReference,analyzeReference}=await import('./construction-reference.mjs?v=einzelansichten');
   if($('.screen.active')?.id!==screen||current!==previous)return;
   const source=existing?constructionReferenceInput(kind,existing):null;
   const existingValues=existing?constructionReferenceValues(kind,source):null;
@@ -6177,15 +6177,15 @@ async function startConstructionReference(kind,existing=null){
     await addFiles(files,entries);
     return entries.map(entry=>isSketch?{...entry,name:'Skizze: '+entry.name}:entry);
    },
-   analyze:async(kind,media,signal)=>{
+   analyze:(kind,media,signal)=>analyzeReference(kind,media,async(images,knowledge)=>{
     const r=await secureFetch(API+'/analyze',{
      method:'POST',signal,headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({images:media.map(item=>item.dataUrl),knowledge:referenceKnowledge(kind,media,!!existing),
+     body:JSON.stringify({images:images.map(item=>item.dataUrl),knowledge,
       previousState:null,chat:[],round:0,profile:profilePayload(),sketches:[]})
     });
     if(!r.ok)throw Error('Analysedienst meldet HTTP '+r.status+'.');
     return r.json();
-   },
+   },!!existing),
    openDraft:async(proposals,media)=>{
     if(!await cpFlushDraft(previous))throw Error('Der vorherige Entwurf konnte nicht gespeichert werden.');
     if(!active())return;
