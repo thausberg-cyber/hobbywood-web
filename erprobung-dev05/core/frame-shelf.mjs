@@ -1,3 +1,5 @@
+import {interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
+
 const number = value=>String(value??'').trim()===''?NaN:Number(String(value).replace(',','.'));
 const format = value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
 const escape = value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -165,6 +167,43 @@ export function frameShelfLapPreview(depth,thickness){
   '<g font-family="sans-serif" font-size="5" fill="#25372e"><text x="10" y="9">Rahmenfries · '+format(depth)+' mm</text>'+
   '<text x="105" y="9">Ablage · '+format(thickness)+' mm</text>'+
   '<text x="10" y="80">Einschubtiefe '+format(insertion)+' mm · Ausnehmung '+format(thickness)+' mm hoch</text></g></svg>';
+}
+
+export function frameShelfLapDetail(params,{title}) {
+ const D=number(params.thickness),T=number(params.shelf?.thickness);
+ if(params.shelf?.connection!==FRAME_SHELF_SLIDING_LAP||!validDimension(D,.001)||!validDimension(T,.001))return '';
+ const a=D/2,margin=Math.max(D,T)*.65,length=Math.max(D,T);
+ const scale=[2,1,.5,.4,.2,.1,.05,.025,.01,.005,.002,.001].find(k=>(D+length)*k<=145&&(T+2*margin)*k<=98);
+ const x=z=>65+z*scale,y=h=>47+(T+margin-h)*scale;
+ const {stile,board}=shelfLapProfiles(D,T,a,length,margin);
+ const outline=(points,waves,fill)=>interruptedContour(points.map(([z,h])=>[x(z),y(h)]),waves,fill);
+ const line=(x,y,X,Y)=>`<line x1="${x}" y1="${y}" x2="${X}" y2="${Y}"/>`;
+ const text=(x,y,value,cls='')=>`<text x="${x}" y="${y}" class="${cls}">${escape(value)}</text>`;
+ const dim=(start,end,level,originA,originB,label)=>
+  line(start,originA,start,level+2)+line(end,originB,end,level+2)+line(start,level,end,level)+
+  line(start-1,level+1,start+1,level-1)+line(end-1,level+1,end+1,level-1)+text((start+end)/2,level-2,label,'center');
+ const bottom=y(-margin),upper=y(T),lower=y(0),shoulder=x(a),front=x(D),measureX=46;
+ const scaleText=scale>1?format(scale)+':1':'1:'+format(1/scale);
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Anschlussdetail · Schnitt E–E">'+
+  '<defs><pattern id="fries" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M-1 1L1 -1M0 3L3 0M2 4L4 2" stroke="#181818" stroke-width=".15"/></pattern>'+
+  '<pattern id="ablage" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M-1 3L3 -1M0 4L4 0M3 5L5 3" stroke="#181818" stroke-width=".15"/></pattern>'+
+  '<marker id="richtung" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#225f7a"/></marker></defs>'+
+  '<style>'+technicalLineStyles+'text{font:3.2px Arial,sans-serif;fill:#181818}.title{font:bold 4.3px Arial,sans-serif}.center{text-anchor:middle;paint-order:stroke;stroke:white;stroke-width:.7}.fries{fill:url(#fries)}.ablage{fill:url(#ablage)}line{fill:none;stroke:#181818;stroke-width:.2}.arrow{stroke:#225f7a;stroke-width:.6;marker-end:url(#richtung)}</style>'+
+  '<rect width="297" height="210" fill="white"/><rect x="7" y="6" width="283" height="198" fill="none" stroke="#181818" stroke-width=".25"/>'+
+  text(12,15,'look, talk ’n build · '+title,'title')+text(12,23,FRAME_SHELF_SLIDING_LABEL)+line(7,28,290,28)+
+  text(12,38,'Schnitt E–E · mittig durch den Rahmenfries','title')+
+  outline(stile,[0,6],'fries')+outline(board,[1],'ablage')+
+  dim(x(0),shoulder,bottom+8,bottom,lower,'Rest '+format(D-a))+
+  dim(shoulder,front,bottom+18,lower,bottom,'Einschubtiefe '+format(a))+
+  dim(x(0),front,bottom+30,bottom,bottom,'Friesdicke '+format(D))+
+  line(measureX,upper,x(0),upper)+line(measureX,lower,x(0),lower)+line(measureX,upper,measureX,lower)+
+  line(measureX-1,upper+1,measureX+1,upper-1)+line(measureX-1,lower+1,measureX+1,lower-1)+
+  text(12,(upper+lower)/2-2,'Ausnehmung')+text(12,(upper+lower)/2+4,format(T)+' mm')+
+  text(front+7,upper-17,'Einschub von vorne zur Wand')+
+  `<line class="arrow" x1="${front+26}" y1="${upper-10}" x2="${front+5}" y2="${upper-10}"/>`+
+  text(front+7,lower+8,'Brettdicke '+format(T)+' mm')+
+  line(7,186,290,186)+text(12,193,'Anschlussdetail · Gesamtmaße des Rahmens und der Ablage offen')+
+  text(12,199,'Maße in mm · Schnitt '+scaleText+' · Druck 100 %')+'</svg>';
 }
 
 export function frameShelfLapSheet(frame,shelf,{title,status,page,total}) {
