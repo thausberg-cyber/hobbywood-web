@@ -1,5 +1,5 @@
 import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=leiter-oberboden';
-import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=einschub';
+import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=einschub-volle-brettdicke';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
@@ -551,6 +551,8 @@ function buildFrameConstruction(input){
    const profile=frameProfileInterval({p,d});
    if(profile&&profile[0]<lap.insertion)
     d.shelf.errors.push('Einschub-Überplattung überschneidet sich mit der Nut oder dem Falz in den aufrechten Friesen.');
+   if(d.filling?.ok)
+    d.shelf.errors.push('Einschub-Überplattung: Die Ablage reicht bis zur Rahmenrückseite und trifft auf die Füllung.');
    if(d.members.some(member=>member.y<d.shelf.top&&member.y+member.h>lap.bottom))
     d.shelf.errors.push('Einschub-Überplattung: Die Ablage trifft auf eine Rahmenerweiterung. Bitte die Ablagehöhe oder Erweiterung ändern.');
    if(p.hardwareMachining?.operations?.length)
@@ -560,7 +562,7 @@ function buildFrameConstruction(input){
   if(!d.shelf.errors.length){
    parts.push(frameShelfPart(d.shelf));
    notes.push('Ablagebrett: Oberkante '+ff(d.shelf.top)+' mm ab Rahmenunterkante, Überstand je Seite '+ff(d.shelf.overhang)+' mm. '+
-    (lap?'Von vorne zur Wand hin einschieben. Beide Ausklinkungen vor der Montage trocken einpassen.':'Hinterkante an der Rahmenvorderfläche.'));
+    (lap?'Von vorne zur Wand hin einschieben. Ausnehmung im Fries über die volle Brettdicke. Beide Ausklinkungen vor der Montage trocken einpassen.':'Hinterkante an der Rahmenvorderfläche.'));
    notes.push('Anschluss Ablagebrett: '+(lap?FRAME_SHELF_SLIDING_LABEL:d.shelf.fixing||'offen')+'. Wandbefestigung Rahmen: '+(d.shelf.wallFixing||'offen')+'.');
   }
  }

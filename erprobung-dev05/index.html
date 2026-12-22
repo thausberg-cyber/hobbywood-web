@@ -5935,7 +5935,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=ablage-masse-sichtbar').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=einschub-volle-brettdicke').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -5951,7 +5951,7 @@ function restoreFrameWorkshop(){
 async function openFrameWorkshop(project=null,initial='project'){
  const previous=current,screen=$('.screen.active')?.id;
  if(project===frameWorkshopProject&&frameWorkshop){show('record');frameWorkshop.select(initial);return;}
- const {mountFrame,frameNew}=await frameModule();
+ const {mountFrame,frameNew,FRAME_SHELF_LAP_VERSION}=await frameModule();
  if(current!==previous||$('.screen.active')?.id!==screen)return;
  if(project===frameWorkshopProject&&frameWorkshop){show('record');frameWorkshop.select(initial);return;}
  if(!await cpFlushDraft(previous))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
@@ -6002,7 +6002,7 @@ async function openFrameWorkshop(project=null,initial='project'){
    const params=frameParams(project),next=revision()+1;
    const patch={
     frameRevision:next,
-    woodDrawing:{...project.woodDrawing,type:FRAME_DRAWING_KIND,schemaVersion:1,params,confirmed},
+    woodDrawing:{...project.woodDrawing,type:FRAME_DRAWING_KIND,schemaVersion:1,params,confirmed,shelfLapVersion:FRAME_SHELF_LAP_VERSION},
     statusImage:validStatusImage(image)?{revision:next,dataUrl:image,view:'frame-assembly'}:null
    };
    const previous={frameRevision:project.frameRevision,woodDrawing:project.woodDrawing,statusImage:project.statusImage};

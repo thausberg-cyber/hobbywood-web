@@ -6,14 +6,14 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=einschub';
+} from './core/frame-construction.mjs?v=einschub-volle-brettdicke';
 import {frameShelfSolid, frameShelfCutFries, FRAME_SHELF_FIXING_QUESTIONS,
- FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL} from './core/frame-shelf.mjs?v=einschub';
+ FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=einschub-volle-brettdicke';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
 import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
 import {frameFieldSolids} from './core/frame-fields.mjs';
 
-export {frameNew, buildFrameConstruction};
+export {frameNew, buildFrameConstruction, FRAME_SHELF_LAP_VERSION};
 
 const f = number => Number.isFinite(number) ? number.toLocaleString('de-DE', {maximumFractionDigits:2}) : 'offen';
 const rectangle = (x, y, X, Y) => [[x,y],[X,y],[X,Y],[x,Y]];
@@ -238,7 +238,7 @@ export function frameStatusImage(model) {
 }
 
 const shelfNotchNote = 'Seitliche Rahmenfriese und Ablagebrett halbseitig ausgeklinkt.';
-const shelfNotchDetail = 'Die Ablage wird von vorne zur Wand hin eingeschoben. Die Einschubtiefe ist die halbe Rahmendicke, die Stufe die halbe Brettdicke.';
+const shelfNotchDetail = 'Die Ablage wird von vorne zur Wand hin eingeschoben. Die Ausnehmung im Fries ist so hoch wie das Ablagebrett und halb so tief wie der Fries. Die Ablage ist an beiden Stellen über ihre volle Dicke ausgeklinkt.';
 
 function frameShelfTalk(text, shelf, pendingFixing) {
  const mentionsShelf = /\b(?:ablage\w*|bordbrett|regalbrett)\b/i.test(text);
@@ -378,8 +378,11 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
  });
  function currentStatus() {
   const saved = state.saved;
-  if (saved && frameSignature(state.params)===frameSignature(saved.params))
+  if (saved && frameSignature(state.params)===frameSignature(saved.params)){
+   if(model.d.shelf?.lap&&saved.shelfLapVersion!==FRAME_SHELF_LAP_VERSION)
+    return 'Entwurf · Anschluss neu prüfen';
    return (saved.confirmed?'Fachlich bestätigt':'Entwurf gespeichert')+' · Revision '+state.revision;
+  }
   const open = model.errors.length+model.pending.length;
   return 'Entwurf · '+open+' offene '+(open===1?'Angabe':'Angaben');
  }
@@ -390,9 +393,9 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   state = load();
   model = buildFrameConstruction(state.params);
   if(shelfSummary&&model.d.shelf){
-   const {width,depth,thickness,lap}=model.d.shelf;
+   const {width,depth,thickness,lap,stockDepth}=model.d.shelf;
    shelfSummary.textContent=[width,depth,thickness].every(n=>Number.isFinite(n)&&n>0)
-    ?(lap?'Ablagebrett · Zuschnitt (B × T × D): ':'Ablagebrett (B × T × D): ')+[width,depth+(lap?.insertion??0),thickness].map(f).join(' × ')+' mm.'
+    ?(lap?'Ablagebrett · Zuschnitt (B × T × D): ':'Ablagebrett (B × T × D): ')+[width,stockDepth??depth,thickness].map(f).join(' × ')+' mm.'
     :Number.isFinite(width)&&width>0?'Abgeleitete Brettbreite: '+f(width)+' mm.':'';
   }
   const axes=frameMemberAxes(state.params);
