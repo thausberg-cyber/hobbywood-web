@@ -174,12 +174,26 @@ test('Erkannte Rahmendicke entfällt auch in Sammelmeldungen zu offenen Angaben'
   'Werkstoff, Rahmenaußenbreite, Rahmenaußenhöhe, Breite der aufrechten und waagerechten Friese, Ablagehöhe und seitlicher Überstand fehlen.',
   'Werkstoff fehlt.',
   'Ablagehöhe fehlt.',
-  'Die Brettdicke und die Wandbefestigung fehlen.'
+  'Die Wandbefestigung fehlt.'
  ])assert.ok(complete.unknown.includes(line),line);
  const incomplete=referenceResult('frame',{recognized:evidence.filter(line=>!line.includes('ANGABE thickness')),unknown},media);
  assert.ok(!incomplete.proposals.some(item=>item.key==='thickness'));
  assert.ok(incomplete.unknown.includes(unknown[0]));
  assert.ok(incomplete.unknown.includes(unknown[3]));
+});
+
+test('Erkannte Ablagedicke entfällt aus Sammelmeldungen, unbekannte Dicken bleiben offen',()=>{
+ const combined='Werkstoff, Rahmenmaße, Friesenbreiten, Ablageposition, Ablagetiefe, Ablagedicke, Überstand und Eckverbindung sind nicht eindeutig aus den Bildern übernehmbar.';
+ const unknown=[combined,'Die Dicke des Ablagebretts ist nicht erkennbar.','Rahmendicke und Brettdicke sind nicht eindeutig.','Die Wandbefestigung bleibt offen.'];
+ const complete=referenceResult('frame',{recognized:evidence,unknown},media);
+ assert.equal(complete.proposals.find(item=>item.key==='shelfThickness')?.value,30);
+ assert.ok(complete.unknown.every(line=>!/Ablagedicke|Brettdicke|Dicke des Ablagebretts|Rahmendicke/u.test(line)));
+ assert.ok(complete.unknown.includes(combined.replace('Ablagedicke, ','')));
+ assert.ok(complete.unknown.includes('Die Wandbefestigung bleibt offen.'));
+ const withoutShelf=referenceResult('frame',{recognized:evidence.filter(line=>!line.includes('ANGABE shelfThickness')),unknown},media);
+ assert.ok(withoutShelf.unknown.includes(combined));
+ assert.ok(withoutShelf.unknown.includes(unknown[1]));
+ assert.ok(withoutShelf.unknown.includes('Brettdicke ist nicht eindeutig.'));
 });
 
 test('Allgemeiner Einheitshinweis entfällt für bereits sicher zugeordnete Maßzahlen',()=>{
