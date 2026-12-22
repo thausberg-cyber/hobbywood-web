@@ -1,4 +1,4 @@
-import {arrangeFramePages,openFrameSheetArrangement} from './frame-sheet-arrange.mjs?v=blattwechsel';
+import {arrangeFramePages,extraFrameSheetCount,openFrameSheetArrangement} from './frame-sheet-arrange.mjs?v=leeres-a4-blatt';
 import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
@@ -7,7 +7,7 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=blattwechsel';
+} from './core/frame-construction.mjs?v=leeres-a4-blatt';
 import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
  FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=anschlussdetail';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
@@ -313,9 +313,9 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  const printStatus = el('p',{class:'hint',role:'status'});
  const arrange = button('Blatt anordnen',()=>{
   const signature=frameSignature(state.params);
-  openFrameSheetArrangement(basePages(),currentPositions(),async positions=>{
+  openFrameSheetArrangement(basePages,currentArrangement(),async ({positions,extraSheets})=>{
    if(frameSignature(load().params)!==signature)throw Error('Das Projekt wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-   await saveArrangement(Object.keys(positions).length?{signature,positions}:null);
+   await saveArrangement(extraSheets||Object.keys(positions).length?{signature,positions,extraSheets}:null);
    printStatus.textContent='';
    refresh();
   });
@@ -398,14 +398,14 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   const open = model.errors.length+model.pending.length;
   return 'Entwurf · '+open+' offene '+(open===1?'Angabe':'Angaben');
  }
- function basePages() {
-  return model.ok?frameConstructionPages(model,{title:title(),status:currentStatus()}):detailDrawing?[detailDrawing]:[];
+ function basePages(extraSheets=extraFrameSheetCount(currentArrangement().extraSheets)) {
+  return model.ok?frameConstructionPages(model,{title:title(),status:currentStatus(),extraSheets}):detailDrawing?[detailDrawing]:[];
  }
- function currentPositions(){
-  return state.arrangement?.signature===frameSignature(state.params)?state.arrangement.positions??{}:{};
+ function currentArrangement(){
+  return state.arrangement?.signature===frameSignature(state.params)?state.arrangement:{};
  }
  function pages(){
-  return arrangeFramePages(basePages(),currentPositions());
+  return arrangeFramePages(basePages(),currentArrangement().positions);
  }
  function refresh() {
   state = load();
@@ -439,7 +439,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   approved.disabled = !model.confirmable;
   apply.disabled = confirming || !model.ok;
   const drawingKey = JSON.stringify([design,title(),label]);
-  const previewKey=JSON.stringify([drawingKey,currentPositions()]);
+  const previewKey=JSON.stringify([drawingKey,currentArrangement()]);
   if (previewKey!==lastOutput) {
    lastOutput = previewKey;
    detailDrawing = model.ok?'':frameShelfLapDetail(state.params,{title:title()});
