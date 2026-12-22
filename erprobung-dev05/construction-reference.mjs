@@ -94,6 +94,40 @@ function referenceRecord(line) {
  return recordLine.exec('ANGABE '+assignment+' | '+source+': '+evidence.slice(repeatedSource?.[0].length??0));
 }
 
+const frameDetailKeys=new Set(['thickness','shelfThickness',...Object.keys(lapEvidenceFields)]);
+const frameDetailKnowledge=[
+ 'Lies ausschließlich die eine Werkstattskizze (Skizze 1) als technische Detailzeichnung. Die Skizze kann eine Seitenansicht oder eine räumliche Explosionszeichnung eines Ablageanschlusses zeigen. Gib keine Schätzmaße aus und ergänze keine Gesamtmaße oder Werkstoffangaben.',
+ 'Beginne mit abgelesenen Maßzahlen. Verfolge beide Hilfslinien bis zu den Kanten: thickness ist das waagerechte Gesamtmaß zwischen den Außenflächen des senkrechten Frieses in der Seitenansicht; shelfThickness ist das senkrechte Maß zwischen Ober- und Unterseite des waagerechten Bretts. Wenn die Hilfslinien die Bezüge zeigen, gib diese Zahlen auch bei fehlender Maßbeschriftung in Worten aus. Gib nur tatsächlich lesbare Zahlen mit Einheit mm aus.',
+ 'Prüfe dann getrennt: shelfLapSplit = depth-halves, wenn die Tiefenmaßlinie des senkrechten Frieses mit zwei Halbzeichen oder zwei gleichen Teilstrecken geteilt ist; other bei anderer Teilung. shelfLapHeight = full, wenn die Ober- und Unterkante der Ablage im Seitendetail auf den beiden waagerechten Begrenzungen der Friesausnehmung weiterlaufen oder beide Höhen gleich bemaßt sind; half bei halber Ausnehmungshöhe. Prüfe dafür die Linienlage, auch ohne Text.',
+ 'In einer Explosionsskizze verfolge die Schnittkanten der Ausklinkung an der hinteren Ablagekante. shelfLapCut = through, wenn die senkrechten Knickkanten über die ganze Brettdicke laufen und an Ober- und Unterseite dieselbe Aussparung bilden; stepped, wenn ein Absatz stehen bleibt. shelfLapDirection = front-to-wall, wenn der Pfeil vom vorstehenden Ablagebrett in die Öffnung des aufrechten Frieses zeigt. Der Fries kommt hinter der sichtbaren Ablage zu liegen. Eine Beschriftung der Wandseite ist dafür nicht erforderlich. Gib other bei einem klar entgegengesetzten Einschub in Tiefenrichtung aus. Ohne sichtbaren Richtungshinweis lasse das Feld weg.',
+ 'Gib jede belegte Beobachtung als eigenen Eintrag in recognized aus: ANGABE feld = wert | Skizze 1: konkret sichtbare Maßlinie, gleichlaufende Kanten oder Pfeil mit Ausgangs- und Zielbauteil. Verwende genau die genannten sechs Feldnamen. Beginne recognized mit diesen Angaben. Lasse Felder weg, die diese einzelne Skizze offen lässt.'
+].join('\n');
+
+export async function analyzeReference(kind,media,request,existing=false) {
+ const overview=request(media,referenceKnowledge(kind,media,existing));
+ const sketches=kind==='frame'?media.flatMap((item,index)=>item.sketch?[{item,index}]:[]):[];
+ if(!sketches.length)return overview;
+ const [analysis,details]=await Promise.all([overview,Promise.allSettled(sketches.map(({item})=>request([item],frameDetailKnowledge)))]);
+ const reads=details.flatMap((detail,i)=>{
+  if(detail.status!=='fulfilled')return [];
+  const {item,index}=sketches[i];
+  return observations(detail.value?.recognized).flatMap(line=>line.split(/\r?\n/u)).flatMap(line=>{
+   const record=referenceRecord(line);
+   if(!record||record[3]!=='Skizze 1'||!frameDetailKeys.has(record[1]))return [];
+   const [,key,value,,,evidence]=record;
+   return [{key,source:designation(item,index),line:'ANGABE '+key+' = '+value+' | '+designation(item,index)+': '+evidence}];
+  });
+ });
+ if(!reads.length)return analysis;
+ const verifiedKeys=new Set(reads.map(read=>read.key));
+ const detailSources=new Set(reads.filter(read=>read.key==='thickness'||Object.hasOwn(lapEvidenceFields,read.key)).map(read=>read.source));
+ const overviewLines=observations(analysis?.recognized).flatMap(line=>line.split(/\r?\n/u)).filter(line=>{
+  const record=referenceRecord(line);
+  return !record||(!verifiedKeys.has(record[1])&&!(record[1]==='shelfDepth'&&detailSources.has(record[3])));
+ });
+ return {...analysis,recognized:[...reads.map(read=>read.line),...overviewLines]};
+}
+
 export function referenceResult(kind, analysis, media) {
  const fields=referenceConstructions[kind].fields;
  const recognized=observations(analysis?.recognized);
