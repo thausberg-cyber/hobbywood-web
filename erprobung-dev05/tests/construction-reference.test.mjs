@@ -159,6 +159,29 @@ test('Erkannter Anschluss räumt widersprüchliche Hinweise unter Offen auf',()=
  assert.ok(incomplete.unknown.some(line=>line.includes('Zeigt der Einschubpfeil')));
 });
 
+test('Erkannte Rahmendicke entfällt auch in Sammelmeldungen zu offenen Angaben',()=>{
+ const unknown=[
+  'Werkstoff, Rahmenaußenbreite, Rahmenaußenhöhe, Rahmendicke, Breite der aufrechten und waagerechten Friese, Ablagehöhe und seitlicher Überstand fehlen. Bitte ergänze die Maße und Ausführung unter „Werkzeichnung“.',
+  'Rahmendicke und Werkstoff fehlen.',
+  'Ablagehöhe sowie Friesdicke fehlen.',
+  'Die Rahmendicke ist nicht ablesbar.',
+  'Die Brettdicke und die Wandbefestigung fehlen.'
+ ];
+ const complete=referenceResult('frame',{recognized:evidence,unknown},media);
+ assert.equal(complete.proposals.find(item=>item.key==='thickness')?.value,40);
+ assert.ok(complete.unknown.every(line=>!/Rahmendicke|Friesdicke/u.test(line)));
+ for(const line of [
+  'Werkstoff, Rahmenaußenbreite, Rahmenaußenhöhe, Breite der aufrechten und waagerechten Friese, Ablagehöhe und seitlicher Überstand fehlen.',
+  'Werkstoff fehlt.',
+  'Ablagehöhe fehlt.',
+  'Die Brettdicke und die Wandbefestigung fehlen.'
+ ])assert.ok(complete.unknown.includes(line),line);
+ const incomplete=referenceResult('frame',{recognized:evidence.filter(line=>!line.includes('ANGABE thickness')),unknown},media);
+ assert.ok(!incomplete.proposals.some(item=>item.key==='thickness'));
+ assert.ok(incomplete.unknown.includes(unknown[0]));
+ assert.ok(incomplete.unknown.includes(unknown[3]));
+});
+
 test('Foto allein lässt verdeckten Anschluss offen',()=>{
  const output=result(evidence.map(line=>line.replace(/Skizze [23]/g,'Foto 1')),media.slice(0,1));
  assert.equal(connection(output),undefined);
