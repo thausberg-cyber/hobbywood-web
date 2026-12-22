@@ -29,12 +29,15 @@ export function sketchInkRegion(rgba,width,height) {
    }
   }
   const w=right-left+1,h=bottom-top+1,area=pixels.length,extent=Math.max(w,h);
-  if(w<10||h<8||extent<Math.max(width,height)*.05||extent>Math.max(width,height)*.25||
-     area<70||area/(w*h)<.12||area/(w*h)>.8)continue;
+  const size=Math.max(width,height),density=area/(w*h);
+  const compactMark=extent<=size*.25&&density>=.12;
+  const longDiagonalMark=extent<=size*.42&&Math.min(w,h)>=extent*.38&&area>=240&&density>=.022;
+  if(w<10||h<8||extent<size*.05||area<70||density>.8||!compactMark&&!longDiagonalMark)continue;
   if(!best||area>best.area)best={left,top,right,bottom,area};
  }
  if(!best)return null;
- const extent=Math.max(best.right-best.left,best.bottom-best.top),padding=extent*2.35;
+ const extent=Math.max(best.right-best.left,best.bottom-best.top);
+ const padding=Math.min(extent*2.35,Math.max(width,height)*.23);
  const left=Math.max(0,Math.floor(best.left-padding)),top=Math.max(0,Math.floor(best.top-padding));
  const right=Math.min(width,Math.ceil(best.right+padding)),bottom=Math.min(height,Math.ceil(best.bottom+padding));
  return {left,top,right,bottom};
