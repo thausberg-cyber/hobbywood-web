@@ -1,4 +1,4 @@
-import {arrangeFramePages,openFrameSheetArrangement} from './frame-sheet-arrange.mjs?v=blatt-anordnen';
+import {arrangeFramePages,openFrameSheetArrangement} from './frame-sheet-arrange.mjs?v=blattwechsel';
 import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
@@ -7,7 +7,7 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=blatt-anordnen';
+} from './core/frame-construction.mjs?v=blattwechsel';
 import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
  FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=anschlussdetail';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
