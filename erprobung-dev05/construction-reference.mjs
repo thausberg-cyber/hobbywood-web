@@ -226,12 +226,22 @@ function withoutRecognizedThickness(sentence) {
    (_,subject,verb)=>subject+' '+(verb==='fehlen'?'fehlt':'ist'))];
 }
 
-function openFrameObservations(lines,lapRecognized,thicknessRecognized) {
+function onlyKnownMeasuresWithoutUnit(line,knownMeasures) {
+ if(!/(?:maßangaben?|maßzahlen?|maße|zahlen)\b/iu.test(line)||
+    !/(?:keine\w*|ohne|fehl\w*|nicht\s+(?:eindeutig|sicher|erkennbar))[^.;]{0,40}\beinheit\b/iu.test(line))return false;
+ const values=[...line.matchAll(/\d+(?:[.,]\d+)?/gu)].map(match=>Number(match[0].replace(',','.')));
+ return values.length>0&&values.every(value=>knownMeasures.has(value));
+}
+
+function openFrameObservations(lines,lapRecognized,frameThickness,shelfThickness) {
+ const knownMeasures=new Set([frameThickness,shelfThickness].filter(Number.isFinite));
  const resolvedLap=line=>lapRecognized&&resolvedLapTopic.test(line);
- const resolvedThickness=line=>thicknessRecognized&&frameThicknessTopic.test(line);
+ const resolvedThickness=line=>Number.isFinite(frameThickness)&&frameThicknessTopic.test(line);
+ const resolvedUnit=line=>onlyKnownMeasuresWithoutUnit(line,knownMeasures);
  return lines.flatMap(line=>{
-  if(!resolvedLap(line)&&!resolvedThickness(line))return [line];
+  if(!resolvedLap(line)&&!resolvedThickness(line)&&!resolvedUnit(line))return [line];
   return line.split(/(?<=[.!?;])\s+/u).flatMap(sentence=>{
+   if(resolvedUnit(sentence))return [];
    if(resolvedLap(sentence))
     return separateFrameTopics.filter(([pattern])=>pattern.test(sentence)).map(([,label])=>label+' bleibt offen.');
    return resolvedThickness(sentence)?withoutRecognizedThickness(sentence):[sentence];
@@ -323,7 +333,9 @@ export function referenceResult(kind, analysis, media) {
   }
  }
  for(const key of lapKeys)proposals.delete(key);
- const openObservations=openFrameObservations(observations(analysis?.unknown),proposals.has('shelfConnection'),kind==='frame'&&proposals.has('thickness'));
+ const generalOpen=observations(analysis?.unknown);
+ const openObservations=kind==='frame'?openFrameObservations(generalOpen,proposals.has('shelfConnection'),
+  proposals.get('thickness')?.value,proposals.get('shelfThickness')?.value):generalOpen;
  const unknown=[...new Set([...openObservations,...[...conflicts].filter(key=>Object.hasOwn(fields,key)).map(key=>fields[key].label+': widersprüchliche Angaben in den Vorlagen.'),...questions])];
  return {recognized:visible,summary,unknown,proposals:[...proposals.values()]};
 }
