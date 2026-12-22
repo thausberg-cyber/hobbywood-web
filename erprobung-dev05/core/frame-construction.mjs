@@ -642,6 +642,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
  if(!m.ok)return [];
  const {p,def,d}=m,{width:W,height:H,verticalWidth:V,horizontalWidth:B,thickness:D}=p,s=m.scale;
  const n=v=>Number(v.toFixed(4)),e=fe,f=ff,L=m.layout||frameDrawingLayout(p,def,d);
+ const mitreBores=p.joint==='dowel_mitre', showStockSections=!mitreBores||!!d.filling?.ok;
  const isInsert=!!def.connector||!!def.loose,physicalEdges=!def.mitre,faceLength=def.mitre?Math.hypot(V,B):d.joiningWidth;
  const line=(x,y,X,Y,cls='')=>`<path d="M${n(x)},${n(y)} L${n(X)},${n(Y)}" class="${cls}"/>`;
  const rect=(x,y,w,h,cls='')=>`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" class="${cls}"/>`;
@@ -807,113 +808,176 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   a+=text(x+u*s,y+(H-z)*s,m.mark,'measure','middle');
  }
  a+=text(sideX-2,y+h+6,'Seite','tiny')+(L.id==='tall'?text(x+w+2,belowY+t/2+1,'Draufsicht','tiny'):text(x,belowY+t+5,'Draufsicht · M 1:'+f(1/s),'tiny'));
- // Schema 3: cuts in clear stock, looking toward the neighbouring corner.
- // Offsets position the plane only; they are deliberately not workpiece dimensions.
- const gapX=Math.min(40,(W-2*V)/4),gapY=Math.min(40,d.openingHeight/4);
- let cutX=V+gapX,cutY=B+p.bottomClearance+gapY;
- if(def.connector==='angle'){
-  const far=Math.max(...d.axes)/Math.SQRT2;
-  cutX=Math.max(cutX,Math.min(W/2,(far+p.angleLegHorizontal+p.glueAir+W/2)/2));
-  cutY=Math.max(cutY,Math.min(H/2,(far+p.angleLegVertical+p.glueAir+H/2)/2));
- }
- a+=`<g data-cut-source="1-1" data-cut-x="${n(cutX)}" data-clear-stock="true">`+line(x+cutX*s,upperY-2,x+cutX*s,upperY+b+2,'section-axis')+arrow(x+cutX*s,upperY-1,-1,0)+arrow(x+cutX*s,upperY+b+1,-1,0)+text(x+cutX*s+2,upperY+b+6,'1–1','bold')+'</g>';
- a+=`<g data-cut-source="2-2" data-cut-y="${n(H-cutY)}" data-clear-stock="true">`+line(x+w-v-3,y+h-cutY*s,x+w+3,y+h-cutY*s,'section-axis')+arrow(x+w-v-2,y+h-cutY*s,0,1)+arrow(x+w+2,y+h-cutY*s,0,1)+text(L.id==='compact'?x+w+6:x+w-v-10,y+h-cutY*s+1,'2–2','bold')+'</g>';
- const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(L.id==='compact'&&def.connector==='dowel'?['Werkstoff · '+p.material,...data.slice(3)]:data,box.w);
+ const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(L.id==='compact'&&def.connector==='dowel'?[mitreBores?'D = '+f(D)+' mm · '+p.material:'Werkstoff · '+p.material,...data.slice(3)]:data,box.w);
  let dataY=box.y;for(const row of wrapped){a+=text(box.x,dataY,row,'tiny');dataY+=box.step;}
  const [limitD,maxB,maxV]=L.detailLimits,maxD=d.filling?.ok?Math.min(limitD,L.width-7-L.ax-6):limitD,q=[1,.5,.2,.1,.05,.02,.01].find(q=>Math.max(D,d.filling?.beadBack||0)*q<=maxD&&V*q<=maxV&&B*q<=maxB)||.005;
  const {ax,ay,bx,by,ext}=L,Z=D*q,Y=B*q,X=V*q;
- const ellipse=(cx,cy,rx,ry,cls='hidden')=>`<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(rx)}" ry="${n(ry)}" class="${cls}"/>`;
- const poly=(pts,cls)=>`<path d="M${pts.map(pt=>pt.map(n).join(',')).join(' L')} Z" class="${cls}"/>`;
- const interval=frameProfileInterval(m);
- function cutProfile(which){
-  const total=which===1?B:V,dep=d.profile?.depth||0;
-  if(!interval)return rect(which===1?ax:bx,which===1?ay:by,which===1?Z:X,which===1?Y:Z,'hatched');
-  const [z0,z1]=interval;
-  const points=which===1?[[0,0],[D,0],[D,total],[z1,total],[z1,total-dep],[z0,total-dep],[z0,total],[0,total]]:[[0,0],[total,0],[total,D],[0,D],[0,z1],[dep,z1],[dep,z0],[0,z0]];
-  return poly(points.map(([u,v])=>[which===1?ax+u*q:bx+u*q,which===1?ay+v*q:by+v*q]),'hatched');
+ const boreLeft=sideX+t+27,boreTop=L.data.x>=sideX+t?96:y+21;
+ const inlineBores=mitreBores&&!showStockSections&&boreLeft+faceLength+30<=L.width-12&&boreTop+D+26<=L.footer-3;
+ const separateBores=mitreBores&&!inlineBores;
+
+ function mitreBoreDrawing(left,top,scale){
+  const right=left+faceLength*scale,bottom=top+D*scale;
+  const centers=d.axes.map(axis=>left+axis*scale);
+  const rows=d.rows.map(row=>top+row*scale);
+  const radius=p.connectorDiameter*scale/2;
+  const tick=(x,y)=>line(x-.85,y-.85,x+.85,y+.85,'dim');
+  const horizontal=(points,y,label)=>{
+   const first=points[0],last=points.at(-1),fits=last-first>=label.length*1.65;
+   return points.map(x=>line(x,top,x,y-1.6,'dim')+tick(x,y)).join('')+
+    line(first,y,fits?last:last+label.length*1.65+3,y,'dim')+
+    text(fits?(first+last)/2:last+2,y-1.7,label,'measure',fits?'middle':'start');
+  };
+  const vertical=(points,x,label)=>{
+   const first=points[0],last=points.at(-1),fits=last-first>=label.length*1.65;
+   return points.map(y=>line(left,y,x-1.6,y,'dim')+tick(x,y)).join('')+
+    line(x,first,x,fits?last:last+label.length*1.65+3,'dim')+
+    `<text class="measure" transform="translate(${n(x-1.7)} ${n(fits?(first+last)/2:last+2)}) rotate(-90)" text-anchor="${fits?'middle':'end'}">${e(label)}</text>`;
+  };
+  let drawing=`<g data-mitre-bore-pattern="true" data-detail-scale="${n(scale)}">`;
+  drawing+=text(left,top-34,'Bohrbild · Gehrungsfläche','bold');
+  drawing+=text(left,top-29,'M 1:'+f(1/scale)+' · je Gehrungsfläche','tiny');
+  drawing+=line(left,bottom,left,bottom+2,'dim')+text(left,bottom+5,'Außenkante','tiny');
+  drawing+=text(right+2,top+1,'Vorderfläche','tiny');
+  drawing+=text(right+2,bottom+1,'Rückfläche','tiny');
+  const profile=frameProfileInterval(m);
+  if(profile){
+   const notchX=right-d.profile.depth*Math.SQRT2*scale;
+   const notchStart=top+profile[0]*scale;
+   const outline=[[left,top],[right,top],[right,notchStart],[notchX,notchStart],[notchX,bottom],[left,bottom]];
+   drawing+=`<path d="M${outline.map(point=>point.map(n).join(',')).join(' L')} Z" class="wood"/>`;
+  }else drawing+=rect(left,top,right-left,bottom-top,'wood');
+  const firstOffset=f(d.axes[0]);
+  drawing+=horizontal([left,centers[0]],top-8,firstOffset);
+  if(centers.length>1)drawing+=horizontal(centers,centers[0]-left>=firstOffset.length*1.65?top-8:top-18,(centers.length>2?(centers.length-1)+' × ':'')+f(p.connectorSpacing));
+  drawing+=vertical([top,rows[0]],left-8,f(d.rows[0]));
+  if(rows.length>1)drawing+=vertical(rows,left-16,(rows.length>2?(rows.length-1)+' × ':'')+f(p.connectorRowSpacing));
+  for(const y of rows){
+   drawing+=line(left,y,right,y,'axis');
+   for(const x of centers){
+    drawing+=`<circle data-mitre-bore="true" cx="${n(x)}" cy="${n(y)}" r="${n(radius)}" class="white"/>`;
+    drawing+=line(x-radius-1,y,x+radius+1,y,'axis')+line(x,y-radius-1,x,y+radius+1,'axis');
+   }
+  }
+  drawing+=text(left,bottom+11,(centers.length*rows.length)+' × Ø '+f(p.connectorDiameter)+' · Bohrtiefe '+f(d.boreDepth)+' mm','small');
+  drawing+=text(left,bottom+16,'Rechtwinklig zur Gehrungsfläche bohren','tiny');
+  return drawing+'</g>';
  }
+
  let detailDefs='';
- for(const which of [1,2]){
-  const cx=which===1?ax:bx-ext,cy=which===1?ay:by,cw=which===1?Z:X+ext,ch=which===1?Y+ext:Z;
-  detailDefs+=`<clipPath id="frame-clear-${which}"><rect x="${cx-.15}" y="${cy-.15}" width="${cw+.3}" height="${ch+.3}"/></clipPath>`;
-  a+=text(which===1?ax:bx,which===1?ay-8:by-8,'Schnitt '+which+'–'+which,'bold')+text(which===1?ax:bx,which===1?ay-3:by-3,'M 1:'+f(1/q)+(L.id==='tall'&&which===1?' · Querschnitt':' · freier Rahmenquerschnitt'),'tiny');
-  a+=`<g data-cut-detail="${which}-${which}" data-clear-stock="true">`+cutProfile(which);
-  a+=`<g clip-path="url(#frame-clear-${which})">`;
-  if(physicalEdges){
-   const edges=frameProjectedEdges(m,which===1?'side':'top',which===1?{xMax:cutX}:{yMin:H-cutY});
-   for(const edge of edges){const project=pt=>which===1?[ax+pt[0]*q,ay+(pt[1]-p.topRecess)*q]:[bx+(pt[0]-W+V)*q,by+pt[1]*q];a+=`<g data-detail-edge="${which}" data-edge-visibility="${edge.visible?'visible':'hidden'}">`+line(...project(edge.a),...project(edge.b),edge.visible?'visible-edge':'hidden')+'</g>';}
-  }else{
-   if(which===1)a+=rect(ax,ay,Z,Y,'visible-edge')+line(ax,ay+Y,ax,ay+Y+ext)+line(ax+Z,ay+Y,ax+Z,ay+Y+ext);
-   else a+=rect(bx,by,X,Z,'visible-edge')+line(bx-ext,by,bx,by)+line(bx-ext,by+Z,bx,by+Z);
-   if(def.division&&!def.loose)for(let j=1;j<def.division;j++)a+=which===1?line(ax+D*j/def.division*q,ay,ax+D*j/def.division*q,ay+Y,'hidden'):line(bx,by+D*j/def.division*q,bx+X,by+D*j/def.division*q,'hidden');
-  }
-  // Projection of a circular cylinder: circle only when the axis is normal to view.
-  function cylinder(center,row,half,normal,radius){
-   const span=half*Math.sqrt(1-normal*normal),cap=radius*Math.abs(normal);
-   if(which===1){const xx=ax+row*q,yy=ay+center*q;if(span<1e-8)return ellipse(xx,yy,radius*q,radius*q);return ellipse(xx,yy-span*q,radius*q,cap*q)+ellipse(xx,yy+span*q,radius*q,cap*q)+line(xx-radius*q,yy-span*q,xx-radius*q,yy+span*q,'hidden')+line(xx+radius*q,yy-span*q,xx+radius*q,yy+span*q,'hidden');}
-   const xx=bx+(V-center)*q,yy=by+row*q;if(span<1e-8)return ellipse(xx,yy,radius*q,radius*q);return ellipse(xx-span*q,yy,cap*q,radius*q)+ellipse(xx+span*q,yy,cap*q,radius*q)+line(xx-span*q,yy-radius*q,xx+span*q,yy-radius*q,'hidden')+line(xx-span*q,yy+radius*q,xx+span*q,yy+radius*q,'hidden');
-  }
-  if(def.connector==='dowel'){
-   a+='<g data-connector="dowel" data-projection="hidden-cylinder">';
-   for(const row of d.rows){
-    if(def.mitre)for(const axis of d.axes)a+=cylinder(axis/Math.SQRT2,row,d.boreDepth,1/Math.SQRT2,p.connectorDiameter/2);
-    else if(which===1&&p.through==='vertical'||which===2&&p.through==='horizontal')for(const axis of d.axes)a+=cylinder(axis,row,0,1,p.connectorDiameter/2);
-    else a+=cylinder(which===1?B:V,row,d.boreDepth,0,p.connectorDiameter/2);
-   }a+='</g>';
-  }
+ if(inlineBores)a+=mitreBoreDrawing(boreLeft,boreTop,1);
+ if(showStockSections){
+  // Schema 3: cuts in clear stock, looking toward the neighbouring corner.
+  // Offsets position the plane only; they are deliberately not workpiece dimensions.
+  const gapX=Math.min(40,(W-2*V)/4),gapY=Math.min(40,d.openingHeight/4);
+  let cutX=V+gapX,cutY=B+p.bottomClearance+gapY;
   if(def.connector==='angle'){
-   a+='<g data-connector="angle" data-projection="hidden-cylinder">';
-   for(const row of d.rows)for(const axis of d.axes){const c=axis/Math.SQRT2,r=p.connectorDiameter/2,L=which===1?p.angleLegVertical:p.angleLegHorizontal;
-    if(which===1){const xx=ax+row*q,yy=ay+c*q;a+=ellipse(xx,yy,r*q,r*q)+line(xx-r*q,yy,xx-r*q,yy+L*q,'hidden')+line(xx+r*q,yy,xx+r*q,yy+L*q,'hidden')+line(xx-r*q,yy+L*q,xx+r*q,yy+L*q,'hidden');}
-    else{const xx=bx+(V-c)*q,yy=by+row*q;a+=ellipse(xx,yy,r*q,r*q)+line(xx,yy-r*q,xx-L*q,yy-r*q,'hidden')+line(xx,yy+r*q,xx-L*q,yy+r*q,'hidden')+line(xx-L*q,yy-r*q,xx-L*q,yy+r*q,'hidden');}
-   }a+='</g>';
+   const far=Math.max(...d.axes)/Math.SQRT2;
+   cutX=Math.max(cutX,Math.min(W/2,(far+p.angleLegHorizontal+p.glueAir+W/2)/2));
+   cutY=Math.max(cutY,Math.min(H/2,(far+p.angleLegVertical+p.glueAir+H/2)/2));
   }
-  if(def.loose||def.connector==='biscuit'){
-   let lo,hi,thick,rows;
-   if(def.loose){const mid=faceLength/2,dep=p.looseDepth,cs=[mid-dep/2,mid+dep/2+dep,mid+dep/2-dep].map(v=>v/Math.SQRT2);lo=Math.min(...cs);hi=Math.max(...cs);thick=D/3;rows=[D/2];}
-   else{const h=p.biscuitSlotLength/2,R=(h*h+p.biscuitDepth**2)/(2*p.biscuitDepth);let span=0;for(let j=0;j<=400;j++){const u=-h+2*h*j/400,norm=Math.sqrt(Math.max(0,R*R-u*u))-(R-p.biscuitDepth);span=Math.max(span,Math.abs((u+norm)/Math.SQRT2),Math.abs((u-norm)/Math.SQRT2));}lo=p.biscuitCenter/Math.SQRT2-span;hi=p.biscuitCenter/Math.SQRT2+span;thick=4;rows=d.rows;}
-   a+=`<g data-connector="${def.loose?'loose-tenon':'biscuit'}" data-projection="hidden">`;
-   for(const row of rows)a+=which===1?rect(ax+(row-thick/2)*q,ay+lo*q,thick*q,(hi-lo)*q,'hidden'):rect(bx+(V-hi)*q,by+(row-thick/2)*q,(hi-lo)*q,thick*q,'hidden');
+  a+=`<g data-cut-source="1-1" data-cut-x="${n(cutX)}" data-clear-stock="true">`+line(x+cutX*s,upperY-2,x+cutX*s,upperY+b+2,'section-axis')+arrow(x+cutX*s,upperY-1,-1,0)+arrow(x+cutX*s,upperY+b+1,-1,0)+text(x+cutX*s+2,upperY+b+6,'1–1','bold')+'</g>';
+  a+=`<g data-cut-source="2-2" data-cut-y="${n(H-cutY)}" data-clear-stock="true">`+line(x+w-v-3,y+h-cutY*s,x+w+3,y+h-cutY*s,'section-axis')+arrow(x+w-v-2,y+h-cutY*s,0,1)+arrow(x+w+2,y+h-cutY*s,0,1)+text(L.id==='compact'?x+w+6:x+w-v-10,y+h-cutY*s+1,'2–2','bold')+'</g>';
+  const ellipse=(cx,cy,rx,ry,cls='hidden')=>`<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(rx)}" ry="${n(ry)}" class="${cls}"/>`;
+  const poly=(pts,cls)=>`<path d="M${pts.map(pt=>pt.map(n).join(',')).join(' L')} Z" class="${cls}"/>`;
+  const interval=frameProfileInterval(m);
+  function cutProfile(which){
+   const total=which===1?B:V,dep=d.profile?.depth||0;
+   if(!interval)return rect(which===1?ax:bx,which===1?ay:by,which===1?Z:X,which===1?Y:Z,'hatched');
+   const [z0,z1]=interval;
+   const points=which===1?[[0,0],[D,0],[D,total],[z1,total],[z1,total-dep],[z0,total-dep],[z0,total],[0,total]]:[[0,0],[total,0],[total,D],[0,D],[0,z1],[dep,z1],[dep,z0],[0,z0]];
+   return poly(points.map(([u,v])=>[which===1?ax+u*q:bx+u*q,which===1?ay+v*q:by+v*q]),'hatched');
+  }
+  for(const which of [1,2]){
+   const cx=which===1?ax:bx-ext,cy=which===1?ay:by,cw=which===1?Z:X+ext,ch=which===1?Y+ext:Z;
+   detailDefs+=`<clipPath id="frame-clear-${which}"><rect x="${cx-.15}" y="${cy-.15}" width="${cw+.3}" height="${ch+.3}"/></clipPath>`;
+   a+=text(which===1?ax:bx,which===1?ay-8:by-8,'Schnitt '+which+'–'+which,'bold')+text(which===1?ax:bx,which===1?ay-3:by-3,'M 1:'+f(1/q)+(L.id==='tall'&&which===1?' · Querschnitt':' · freier Rahmenquerschnitt'),'tiny');
+   a+=`<g data-cut-detail="${which}-${which}" data-clear-stock="true">`+cutProfile(which);
+   a+=`<g clip-path="url(#frame-clear-${which})">`;
+   if(physicalEdges){
+    const edges=frameProjectedEdges(m,which===1?'side':'top',which===1?{xMax:cutX}:{yMin:H-cutY});
+    for(const edge of edges){const project=pt=>which===1?[ax+pt[0]*q,ay+(pt[1]-p.topRecess)*q]:[bx+(pt[0]-W+V)*q,by+pt[1]*q];a+=`<g data-detail-edge="${which}" data-edge-visibility="${edge.visible?'visible':'hidden'}">`+line(...project(edge.a),...project(edge.b),edge.visible?'visible-edge':'hidden')+'</g>';}
+   }else{
+    if(which===1)a+=rect(ax,ay,Z,Y,'visible-edge')+line(ax,ay+Y,ax,ay+Y+ext)+line(ax+Z,ay+Y,ax+Z,ay+Y+ext);
+    else a+=rect(bx,by,X,Z,'visible-edge')+line(bx-ext,by,bx,by)+line(bx-ext,by+Z,bx,by+Z);
+    if(def.division&&!def.loose)for(let j=1;j<def.division;j++)a+=which===1?line(ax+D*j/def.division*q,ay,ax+D*j/def.division*q,ay+Y,'hidden'):line(bx,by+D*j/def.division*q,bx+X,by+D*j/def.division*q,'hidden');
+   }
+   // Projection of a circular cylinder: circle only when the axis is normal to view.
+   function cylinder(center,row,half,normal,radius){
+    const span=half*Math.sqrt(1-normal*normal),cap=radius*Math.abs(normal);
+    if(which===1){const xx=ax+row*q,yy=ay+center*q;if(span<1e-8)return ellipse(xx,yy,radius*q,radius*q);return ellipse(xx,yy-span*q,radius*q,cap*q)+ellipse(xx,yy+span*q,radius*q,cap*q)+line(xx-radius*q,yy-span*q,xx-radius*q,yy+span*q,'hidden')+line(xx+radius*q,yy-span*q,xx+radius*q,yy+span*q,'hidden');}
+    const xx=bx+(V-center)*q,yy=by+row*q;if(span<1e-8)return ellipse(xx,yy,radius*q,radius*q);return ellipse(xx-span*q,yy,cap*q,radius*q)+ellipse(xx+span*q,yy,cap*q,radius*q)+line(xx-span*q,yy-radius*q,xx+span*q,yy-radius*q,'hidden')+line(xx-span*q,yy+radius*q,xx+span*q,yy+radius*q,'hidden');
+   }
+   if(def.connector==='dowel'){
+    a+='<g data-connector="dowel" data-projection="hidden-cylinder">';
+    for(const row of d.rows){
+     if(def.mitre)for(const axis of d.axes)a+=cylinder(axis/Math.SQRT2,row,d.boreDepth,1/Math.SQRT2,p.connectorDiameter/2);
+     else if(which===1&&p.through==='vertical'||which===2&&p.through==='horizontal')for(const axis of d.axes)a+=cylinder(axis,row,0,1,p.connectorDiameter/2);
+     else a+=cylinder(which===1?B:V,row,d.boreDepth,0,p.connectorDiameter/2);
+    }a+='</g>';
+   }
+   if(def.connector==='angle'){
+    a+='<g data-connector="angle" data-projection="hidden-cylinder">';
+    for(const row of d.rows)for(const axis of d.axes){const c=axis/Math.SQRT2,r=p.connectorDiameter/2,L=which===1?p.angleLegVertical:p.angleLegHorizontal;
+     if(which===1){const xx=ax+row*q,yy=ay+c*q;a+=ellipse(xx,yy,r*q,r*q)+line(xx-r*q,yy,xx-r*q,yy+L*q,'hidden')+line(xx+r*q,yy,xx+r*q,yy+L*q,'hidden')+line(xx-r*q,yy+L*q,xx+r*q,yy+L*q,'hidden');}
+     else{const xx=bx+(V-c)*q,yy=by+row*q;a+=ellipse(xx,yy,r*q,r*q)+line(xx,yy-r*q,xx-L*q,yy-r*q,'hidden')+line(xx,yy+r*q,xx-L*q,yy+r*q,'hidden')+line(xx-L*q,yy-r*q,xx-L*q,yy+r*q,'hidden');}
+    }a+='</g>';
+   }
+   if(def.loose||def.connector==='biscuit'){
+    let lo,hi,thick,rows;
+    if(def.loose){const mid=faceLength/2,dep=p.looseDepth,cs=[mid-dep/2,mid+dep/2+dep,mid+dep/2-dep].map(v=>v/Math.SQRT2);lo=Math.min(...cs);hi=Math.max(...cs);thick=D/3;rows=[D/2];}
+    else{const h=p.biscuitSlotLength/2,R=(h*h+p.biscuitDepth**2)/(2*p.biscuitDepth);let span=0;for(let j=0;j<=400;j++){const u=-h+2*h*j/400,norm=Math.sqrt(Math.max(0,R*R-u*u))-(R-p.biscuitDepth);span=Math.max(span,Math.abs((u+norm)/Math.SQRT2),Math.abs((u-norm)/Math.SQRT2));}lo=p.biscuitCenter/Math.SQRT2-span;hi=p.biscuitCenter/Math.SQRT2+span;thick=4;rows=d.rows;}
+    a+=`<g data-connector="${def.loose?'loose-tenon':'biscuit'}" data-projection="hidden">`;
+    for(const row of rows)a+=which===1?rect(ax+(row-thick/2)*q,ay+lo*q,thick*q,(hi-lo)*q,'hidden'):rect(bx+(V-hi)*q,by+(row-thick/2)*q,(hi-lo)*q,thick*q,'hidden');
+    a+='</g>';
+   }
+   a+='</g>'+frameFillingSectionDrawing(m,which,{ax,ay,bx,by,q,ext})+(which===1?waveH(ax,ay+Y+ext,Z):waveV(bx-ext,by,Z));
+   a+=frameSectionConnectorDimensions(m,which,{ax,ay,bx,by,q,ext,layout:L});
    a+='</g>';
   }
-  a+='</g>'+frameFillingSectionDrawing(m,which,{ax,ay,bx,by,q,ext})+(which===1?waveH(ax,ay+Y+ext,Z):waveV(bx-ext,by,Z));
-  a+=frameSectionConnectorDimensions(m,which,{ax,ay,bx,by,q,ext,layout:L});
-  a+='</g>';
- }
- // Dimension the actual section and the joint partition; never dimension cut placement.
- const widthDimensionGap=def.connector==='dowel'&&L.id!=='tall'?19:isInsert?15:7;
- a+=dv(ay,ay+Y,ax-(isInsert?17:5),ax,'B = '+f(B))+dh(bx,bx+X,by+Z+widthDimensionGap,by+Z,'B = '+f(V));
- const division=def.division&&!def.loose;
- if(division){
-  const label=f(D/def.division),group=Z/def.division<Math.max(5,label.length*1.5);
-  if(group){a+='<g data-grouped-division="true">'+dh(ax,ax+Z,ay+Y+ext+7,ay+Y+ext+2,def.division+' × '+label)+dv(by,by+Z,bx+X+5,bx+X,def.division+' × '+label);for(let j=1;j<def.division;j++){a+=line(ax+Z*j/def.division,ay+Y+ext+5,ax+Z*j/def.division,ay+Y+ext+9,'dim')+line(bx+X+3,by+Z*j/def.division,bx+X+7,by+Z*j/def.division,'dim');}a+='</g>';}
-  else for(let j=0;j<def.division;j++)a+=dh(ax+Z*j/def.division,ax+Z*(j+1)/def.division,ay+Y+ext+7,ay+Y+ext+2,label)+dv(by+Z*j/def.division,by+Z*(j+1)/def.division,bx+X+5,bx+X,label);
- }
- a+=dh(ax,ax+Z,ay+Y+ext+(division||isInsert?15:7),ay+Y+ext+2,'D = '+f(D))+dv(by,by+Z,bx+X+(division?11:isInsert?13:5),bx+X,'D = '+f(D));
- if(d.profile){const [z0,z1]=interval,dd=d.profile.depth;
-  a+=dh(bx,bx+dd*q,by+Z+11,by+Z,'a = '+f(dd))+dv(by+z0*q,by+z1*q,L.id==='compact'?289:bx+X+16,bx+X,(def.groove?'Nut ':'b = ')+f(z1-z0));
- }
- if(d.filling?.ok&&d.filling.enabled){
-  const g=d.filling,out=g.beadOuter,dimensionBottom=L.id==='wide'?L.by-12:L.footer-5;
-  a+='<g data-filling-dimensions="true">';
-  a+=dv(ay+(B-out)*q,ay+(B-g.beadStart)*q,ax+g.beadBack*q+6,ax+g.beadBack*q,ff(g.p.beadWidth));
-  if(ay+Y+ext+23<=dimensionBottom)a+=dh(ax+g.beadFront*q,ax+g.beadBack*q,ay+Y+ext+23,ay+(B-g.beadStart)*q,ff(g.p.beadInnerThickness));
-  if(ay+Y+ext+31<=dimensionBottom)a+=dh(ax+g.mirrorFront*q,ax+g.mirrorBack*q,ay+Y+ext+31,ay+Y+ext,'Füllung '+ff(g.p.mirrorThickness));
-  if(g.rearProjection>0&&ay+Y+ext+39<=dimensionBottom)a+=dh(ax+D*q,ax+g.beadBack*q,ay+Y+ext+39,ay+(B-g.beadStart)*q,ff(g.rearProjection));
-  a+='</g>';
- }
- const lx=L.legend.x,ly=L.legend.y,short=L.id!=='compact';
- if(!isInsert)a+=rect(lx,ly,4,3,'hatched')+text(lx+7,ly+2.5,short?'Schnittfläche':'Tatsächlich geschnittenes Holz','tiny')+line(lx,ly+8,lx+4,ly+8)+text(lx+7,ly+9,short?'Sichtbare Kante':'Sichtbare Kante hinter dem Schnitt','tiny')+line(lx,ly+16,lx+4,ly+16,'hidden')+text(lx+7,ly+17,short?'Verdeckte Kante':'Verdeckte Verbindungskante','tiny');
- if(!short&&!isInsert)a+=text(lx,ly+23,'Rückliegende Hölzer: ohne Schraffur, gewellter Abbruch.','tiny');
- if(d.filling?.ok)a+=rect(lx,ly+25,4,3,'filling-bead')+text(lx+7,ly+27.5,'Halteleiste','tiny');
+  // Dimension the actual section and the joint partition; never dimension cut placement.
+  const widthDimensionGap=def.connector==='dowel'&&L.id!=='tall'?19:isInsert?15:7;
+  a+=dv(ay,ay+Y,ax-(isInsert?17:5),ax,'B = '+f(B))+dh(bx,bx+X,by+Z+widthDimensionGap,by+Z,'B = '+f(V));
+  const division=def.division&&!def.loose;
+  if(division){
+   const label=f(D/def.division),group=Z/def.division<Math.max(5,label.length*1.5);
+   if(group){a+='<g data-grouped-division="true">'+dh(ax,ax+Z,ay+Y+ext+7,ay+Y+ext+2,def.division+' × '+label)+dv(by,by+Z,bx+X+5,bx+X,def.division+' × '+label);for(let j=1;j<def.division;j++){a+=line(ax+Z*j/def.division,ay+Y+ext+5,ax+Z*j/def.division,ay+Y+ext+9,'dim')+line(bx+X+3,by+Z*j/def.division,bx+X+7,by+Z*j/def.division,'dim');}a+='</g>';}
+   else for(let j=0;j<def.division;j++)a+=dh(ax+Z*j/def.division,ax+Z*(j+1)/def.division,ay+Y+ext+7,ay+Y+ext+2,label)+dv(by+Z*j/def.division,by+Z*(j+1)/def.division,bx+X+5,bx+X,label);
+  }
+  a+=dh(ax,ax+Z,ay+Y+ext+(division||isInsert?15:7),ay+Y+ext+2,'D = '+f(D))+dv(by,by+Z,bx+X+(division?11:isInsert?13:5),bx+X,'D = '+f(D));
+  if(d.profile){const [z0,z1]=interval,dd=d.profile.depth;
+   a+=dh(bx,bx+dd*q,by+Z+11,by+Z,'a = '+f(dd))+dv(by+z0*q,by+z1*q,L.id==='compact'?289:bx+X+16,bx+X,(def.groove?'Nut ':'b = ')+f(z1-z0));
+  }
+  if(d.filling?.ok&&d.filling.enabled){
+   const g=d.filling,out=g.beadOuter,dimensionBottom=L.id==='wide'?L.by-12:L.footer-5;
+   a+='<g data-filling-dimensions="true">';
+   a+=dv(ay+(B-out)*q,ay+(B-g.beadStart)*q,ax+g.beadBack*q+6,ax+g.beadBack*q,ff(g.p.beadWidth));
+   if(ay+Y+ext+23<=dimensionBottom)a+=dh(ax+g.beadFront*q,ax+g.beadBack*q,ay+Y+ext+23,ay+(B-g.beadStart)*q,ff(g.p.beadInnerThickness));
+   if(ay+Y+ext+31<=dimensionBottom)a+=dh(ax+g.mirrorFront*q,ax+g.mirrorBack*q,ay+Y+ext+31,ay+Y+ext,'Füllung '+ff(g.p.mirrorThickness));
+   if(g.rearProjection>0&&ay+Y+ext+39<=dimensionBottom)a+=dh(ax+D*q,ax+g.beadBack*q,ay+Y+ext+39,ay+(B-g.beadStart)*q,ff(g.rearProjection));
+   a+='</g>';
+  }
+  const lx=L.legend.x,ly=L.legend.y,short=L.id!=='compact';
+  if(!isInsert)a+=rect(lx,ly,4,3,'hatched')+text(lx+7,ly+2.5,short?'Schnittfläche':'Tatsächlich geschnittenes Holz','tiny')+line(lx,ly+8,lx+4,ly+8)+text(lx+7,ly+9,short?'Sichtbare Kante':'Sichtbare Kante hinter dem Schnitt','tiny')+line(lx,ly+16,lx+4,ly+16,'hidden')+text(lx+7,ly+17,short?'Verdeckte Kante':'Verdeckte Verbindungskante','tiny');
+  if(!short&&!isInsert)a+=text(lx,ly+23,'Rückliegende Hölzer: ohne Schraffur, gewellter Abbruch.','tiny');
+  if(d.filling?.ok)a+=rect(lx,ly+25,4,3,'filling-bead')+text(lx+7,ly+27.5,'Halteleiste','tiny');
 
- const main=`<svg xmlns="http://www.w3.org/2000/svg" width="${L.width}mm" height="${L.height}mm" viewBox="0 0 ${L.width} ${L.height}" role="img" data-frame-schema="${frameGeometryVersion(p)}" data-frame-layout="${L.id}" aria-label="Rahmenzeichnung mit Schnitten im freien Rahmenholz"><defs><pattern id="frame-hatch" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M-1,1 L1,-1 M0,2 L2,0 M1,3 L3,1" class="hatchline"/></pattern><pattern id="frame-bead-hatch" width="1.8" height="1.8" patternUnits="userSpaceOnUse"><path d="M-1,.8 L.8,2.6 M0,0 L1.8,1.8 M1,-.8 L2.6,.8" class="hatchline"/></pattern>${detailDefs}</defs><style>text{font-family:Arial,sans-serif;fill:#25372e}text.small{font-size:2.65px}.tiny{font-size:2.3px}.bold{font-size:3.15px;font-weight:bold}.title{font-size:4px;font-weight:bold}path,rect,circle,ellipse{stroke:#25372e;stroke-width:.22;fill:none}.wood{fill:#f3eee3}.white{fill:white}.hatched{fill:url(#frame-hatch)}.hatchline{stroke:#5e6b63;stroke-width:.12}.dim{stroke:#5e6b63;stroke-width:.13}.connector-note{font-size:2.25px;paint-order:stroke;stroke:white;stroke-width:.7px}.measure{font-size:2.5px;paint-order:stroke;stroke:white;stroke-width:.5px}.plan-edges .hidden{stroke-width:${n(.12/s)};stroke-dasharray:${n(1.3/s)} ${n(1/s)}}.plan-edges .axis{stroke-width:${n(.1/s)};stroke-dasharray:${n(3/s)} ${n(1/s)}}.axis{stroke-dasharray:4 1 .5 1;stroke-width:.12}.visible-edge{stroke-width:.22}.hidden{stroke-dasharray:1.3 1;stroke-width:.12}.section-axis{stroke-dasharray:3 1 .5 1}.cutmark{stroke-width:.35}.arrow{fill:#25372e;stroke:none}.break{stroke-width:.2}.connector{fill:#eef0e9;stroke-width:.18}.mirror-face{fill:#f9fcfd}.filling-glass{fill:#e1edf0;stroke-width:.25}.filling-panel{fill:#eadcc0;stroke-width:.25}.filling-padding{fill:#c5ccc7;stroke-width:.13}.filling-bead-mask{fill:white;stroke:none}.filling-bead{fill:url(#frame-bead-hatch);stroke-width:.3}.bead-projection{fill:#f3eee3;stroke-width:.22}</style><rect width="${L.width}" height="${L.height}" style="fill:white;stroke:none"/>${rect(7,6,L.width-14,L.height-12)}${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,'Nr. '+def.number+' · '+def.name)}${line(7,26,L.width-7,26)}${a}${d.profile?text(L.id==='tall'?110:12,L.footer-2,'Nut/Falz: Brüstungen fachlich prüfen','tiny'):''}${line(7,L.footer,L.width-7,L.footer)}${text(12,L.footer+6,'mm · Druck 100 % · Gesamt 1:'+f(1/s)+' · Schnitte 1:'+f(1/q),'tiny')}${text(L.width-9,L.footer+6,status+' · 1/1','tiny','end')}</svg>`;
+ }
+ const drawingSheet=({width,height,footer,layout,description,defs,body,foot,page})=>`<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" role="img" data-frame-schema="${frameGeometryVersion(p)}" data-frame-layout="${layout}" aria-label="${description}"><defs><pattern id="frame-hatch" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M-1,1 L1,-1 M0,2 L2,0 M1,3 L3,1" class="hatchline"/></pattern><pattern id="frame-bead-hatch" width="1.8" height="1.8" patternUnits="userSpaceOnUse"><path d="M-1,.8 L.8,2.6 M0,0 L1.8,1.8 M1,-.8 L2.6,.8" class="hatchline"/></pattern>${defs}</defs><style>text{font-family:Arial,sans-serif;fill:#25372e}text.small{font-size:2.65px}.tiny{font-size:2.3px}.bold{font-size:3.15px;font-weight:bold}.title{font-size:4px;font-weight:bold}path,rect,circle,ellipse{stroke:#25372e;stroke-width:.22;fill:none}.wood{fill:#f3eee3}.white{fill:white}.hatched{fill:url(#frame-hatch)}.hatchline{stroke:#5e6b63;stroke-width:.12}.dim{stroke:#5e6b63;stroke-width:.13}.connector-note{font-size:2.25px;paint-order:stroke;stroke:white;stroke-width:.7px}.measure{font-size:2.5px;paint-order:stroke;stroke:white;stroke-width:.5px}.plan-edges .hidden{stroke-width:${n(.12/s)};stroke-dasharray:${n(1.3/s)} ${n(1/s)}}.plan-edges .axis{stroke-width:${n(.1/s)};stroke-dasharray:${n(3/s)} ${n(1/s)}}.axis{stroke-dasharray:4 1 .5 1;stroke-width:.12}.visible-edge{stroke-width:.22}.hidden{stroke-dasharray:1.3 1;stroke-width:.12}.section-axis{stroke-dasharray:3 1 .5 1}.cutmark{stroke-width:.35}.arrow{fill:#25372e;stroke:none}.break{stroke-width:.2}.connector{fill:#eef0e9;stroke-width:.18}.mirror-face{fill:#f9fcfd}.filling-glass{fill:#e1edf0;stroke-width:.25}.filling-panel{fill:#eadcc0;stroke-width:.25}.filling-padding{fill:#c5ccc7;stroke-width:.13}.filling-bead-mask{fill:white;stroke:none}.filling-bead{fill:url(#frame-bead-hatch);stroke-width:.3}.bead-projection{fill:#f3eee3;stroke-width:.22}</style><rect width="${width}" height="${height}" style="fill:white;stroke:none"/>${rect(7,6,width-14,height-12)}${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,'Nr. '+def.number+' · '+def.name)}${line(7,26,width-7,26)}${body}${line(7,footer,width-7,footer)}${text(12,footer+6,foot,'tiny')}${text(width-9,footer+6,status+' · '+page,'tiny','end')}</svg>`;
  const machining=p.hardwareMachining?.operations?.length;
- const basePages=1+Number(!!machining)+Number(!!fields.length)+Number(!!d.shelf)+Number(!!d.shelf?.lap);
- const memberPages=frameMemberSheets(members,{title,status,page:2+Number(!!machining),total:basePages+1,crossing:d.memberCrossing});
+ const basePages=1+Number(separateBores)+Number(!!machining)+Number(!!fields.length)+Number(!!d.shelf)+Number(!!d.shelf?.lap);
+ const memberPages=frameMemberSheets(members,{title,status,page:2+Number(separateBores)+Number(!!machining),total:basePages+1,crossing:d.memberCrossing});
  const total=basePages+memberPages.length;
- const pages=[total===1?main:main.replace(' · 1/1',' · 1/'+total)];
- if(machining)pages.push(hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,status,pageLabel:'2/'+total}));
+ const pages=[drawingSheet({...L,layout:L.id,description:showStockSections?'Rahmenzeichnung mit Schnitten im freien Rahmenholz':'Rahmenzeichnung · Übersichtsansichten',defs:detailDefs,
+  body:a+(d.profile?text(L.id==='tall'?110:12,L.footer-2,'Nut/Falz: Brüstungen fachlich prüfen','tiny'):''),
+  foot:'mm · Druck 100 % · Gesamt 1:'+f(1/s)+(showStockSections?' · Schnitte 1:'+f(1/q):inlineBores?' · Bohrbild 1:1':''),
+  page:'1/'+total})];
+ if(separateBores){
+  const scale=[1,.5,.2,.1,.05,.02,.01,.005].find(value=>faceLength*value<=210&&D*value<=103)||.002;
+  pages.push(drawingSheet({width:297,height:210,footer:194,layout:'mitre-bore',description:'Bohrbild · Gehrungsfläche',defs:'',
+   body:mitreBoreDrawing(45,69,scale),foot:'mm · Druck 100 % · Bohrbild 1:'+f(1/scale),page:'2/'+total}));
+ }
+ if(machining)pages.push(hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,status,pageLabel:pages.length+1+'/'+total}));
  pages.push(...memberPages);
  if(fields.length)pages.push(frameFieldsSheet(fields,d.filling,{title,status,page:pages.length+1,total}));
  if(d.shelf)pages.push(frameShelfSheet(p,d.shelf,{title,status,page:pages.length+1,total}));
