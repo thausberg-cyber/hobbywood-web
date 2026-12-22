@@ -509,9 +509,10 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    editPlacement:(key,value)=>draft({...load().params,[key]:value},false)
   }):null;
   const children = [el('h3',{text:'Rahmenkonstruktion'}),
-   ...(measureSketch?[grid([joint]),measureSketch.section,grid(fields)]:[grid([joint,...fields])]),advanced,glossary];
-  const attachments=el('details',{class:'frame-attachments'},[el('summary',{text:p.shelf?'Anbauteile · Ablagebrett':'Anbauteile'})]);
-  attachments.open=p.shelf?form.querySelector('.frame-attachments')?.open??true:false;
+   ...(measureSketch?[grid([joint]),measureSketch.section,grid(fields)]:[grid([joint,...fields])])];
+  const attachments=el('section',{class:'frame-attachments card','aria-labelledby':'frameShelfHeading'},[
+   el('h3',{id:'frameShelfHeading',text:'Ablagebrett'})
+  ]);
   shelfSummary=null;
   if(p.shelf){
    const shelfField=(key,label,decimal=true,choices)=>field(key,label,{values:p.shelf,decimal,choices,change:value=>{
@@ -520,7 +521,6 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
    }});
    shelfSummary=el('p',{class:'hint','aria-live':'polite'});
    attachments.append(
-    el('h4',{text:'Ablagebrett'}),
     grid([
      shelfField('top','Oberkante ab Rahmenunterkante (mm)'),
      shelfField('overhang','Seitlicher Überstand je Seite (mm)'),
@@ -544,7 +544,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   }else attachments.append(button('Ablagebrett hinzufügen',()=>{
    draft({...load().params,shelf:{top:'',overhang:'0',depth:'',thickness:'',material:''}},true);
   }));
-  children.push(attachments);
+  children.push(attachments,advanced,glossary);
   const memberInputs=Array.isArray(p.members)?p.members:[];
   const extensions=el('details',{class:'frame-extensions'},[el('summary',{text:'Erweiterungen'+(memberInputs.length?' ('+memberInputs.length+')':'')})]);
   extensions.open=!!form.querySelector('.frame-extensions[open]');
