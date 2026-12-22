@@ -1,6 +1,6 @@
 import {FRAME_SHELF_FIXING_QUESTIONS, FRAME_SHELF_SLIDING_LAP,
  FRAME_SHELF_SLIDING_LABEL, frameShelfLapPreview} from './core/frame-shelf.mjs?v=vorlagen-schnitt';
-import {enlargeSketchDetail} from './sketch-detail.mjs';
+import {enlargeSketchDetail} from './sketch-detail.mjs?v=lange-pfeile';
 
 const material=['Buche','Eiche','Esche','Ahorn','Birke','Kiefer','Fichte','Tanne','Lärche','Nussbaum','MDF','Spanplatte','Multiplex','Sperrholz','Dreischichtplatte'];
 const dim=(label,min=0.001)=>({label,min});
@@ -157,12 +157,15 @@ export async function analyzeReference(kind,media,request,existing=false,{enlarg
    .map(result=>result.status==='fulfilled'?result.value:[]);
   return {baseRead,sideRead,junctionRead,item,crop,source};
  }))]);
+ const arrowSources=new Set(details.filter(detail=>detail.crop).map(detail=>detail.source));
  const profileAlternatives=details.some(detail=>!detail.crop);
  const perspectiveSources=new Set(profileAlternatives?details.filter(detail=>detail.crop).map(detail=>detail.source):[]);
- const base=details.flatMap(detail=>detail.baseRead).filter(read=>!perspectiveSources.has(read.source)||!sideDimensionKeys.has(read.key));
+ const base=details.flatMap(detail=>detail.baseRead).filter(({key,source})=>
+  !(sideDimensionKeys.has(key)&&perspectiveSources.has(source))&&
+  !(key==='shelfLapDirection'&&arrowSources.size&&!arrowSources.has(source)));
  const side=details.flatMap(detail=>detail.sideRead),junction=details.flatMap(detail=>detail.junctionRead);
  const reads=mergeSketchReadings(base,side,junction);
- const merged=mergeReferenceOverview(analysis,reads,perspectiveSources);
+ const merged=mergeReferenceOverview(analysis,reads,perspectiveSources,arrowSources);
  const proposals=referenceResult('frame',merged,media).proposals;
  if(signal?.aborted||!details.some(detail=>detail.crop)||proposals.some(p=>p.key==='shelfConnection'))return merged;
  const missingSide=new Set([...sideKeys].filter(field=>!side.some(read=>read.key===sideFields[field])));
@@ -181,11 +184,11 @@ export async function analyzeReference(kind,media,request,existing=false,{enlarg
  }));
  const reruns=followups.flatMap(result=>result.status==='fulfilled'?[result.value]:[]);
  return mergeReferenceOverview(analysis,mergeSketchReadings(base,
-  [...side,...reruns.flatMap(result=>result.side??[])],[...junction,...reruns.flatMap(result=>result.junction??[])]),perspectiveSources);
+  [...side,...reruns.flatMap(result=>result.side??[])],[...junction,...reruns.flatMap(result=>result.junction??[])]),perspectiveSources,arrowSources);
 }
 
-function mergeReferenceOverview(analysis,reads,perspectiveSources) {
- if(!reads.length)return analysis;
+function mergeReferenceOverview(analysis,reads,perspectiveSources,arrowSources) {
+ if(!reads.length&&!arrowSources.size)return analysis;
  const verifiedKeys=new Set(reads.map(read=>read.key));
  const detailSources=new Set(reads.filter(read=>read.key==='thickness'||Object.hasOwn(lapEvidenceFields,read.key)).map(read=>read.source));
  const overviewLines=observations(analysis?.recognized).flatMap(line=>line.split(/\r?\n/u)).filter(line=>{
@@ -193,7 +196,8 @@ function mergeReferenceOverview(analysis,reads,perspectiveSources) {
   if(!record)return true;
   const [,key,,source]=record;
   return !verifiedKeys.has(key)&&!(key==='shelfDepth'&&detailSources.has(source))&&
-   !(sideDimensionKeys.has(key)&&perspectiveSources.has(source));
+   !(sideDimensionKeys.has(key)&&perspectiveSources.has(source))&&
+   !(key==='shelfLapDirection'&&arrowSources.size&&!arrowSources.has(source));
  });
  return {...analysis,recognized:[...reads.map(read=>read.line),...overviewLines]};
 }
@@ -217,6 +221,12 @@ function openFrameObservations(lines,lapRecognized) {
    return separateFrameTopics.filter(([pattern])=>pattern.test(sentence)).map(([,label])=>label+' bleibt offen.');
   });
  });
+}
+
+function withoutMisattributedArrow(line,source) {
+ if(!source||!/(?:einschubpfeil|pfeilspitze|\bpfeil\b)/iu.test(line))return true;
+ const references=new Set(line.match(/\bSkizze\s+\d+\b/gu)??[]);
+ return references.size===0||references.has(source);
 }
 
 export function referenceResult(kind, analysis, media) {
@@ -259,8 +269,11 @@ export function referenceResult(kind, analysis, media) {
   else if(!proposals.has(key))proposals.set(key,{key,label,value,display,source,evidence:evidence.slice(0,240)});
  }
  for(const key of conflicts)proposals.delete(key);
- const visible=recognized.flatMap(line=>line.split(/\r?\n/u)).filter(line=>!/^\s*(?:[-•]\s*)?ANGABE\b/u.test(line));
- const summary=typeof analysis?.summary==='string'?analysis.summary.slice(0,1500):'';
+ const arrowSource=kind==='frame'?proposals.get('shelfLapDirection')?.source:null;
+ const visible=recognized.flatMap(line=>line.split(/\r?\n/u)).filter(line=>
+  !/^\s*(?:[-•]\s*)?ANGABE\b/u.test(line)&&withoutMisattributedArrow(line,arrowSource));
+ const summary=typeof analysis?.summary==='string'?analysis.summary.slice(0,1500).split(/(?<=[.!?])\s+/u)
+  .filter(line=>withoutMisattributedArrow(line,arrowSource)).join(' '):'';
  if(kind==='frame'&&media.length===1&&!proposals.has('shelf')){
   const observation=visibleShelfObservation([...visible,summary]);
   if(observation)proposals.set('shelf',{
