@@ -1,5 +1,6 @@
 import {FRAME_SHELF_FIXING_QUESTIONS, FRAME_SHELF_SLIDING_LAP,
  FRAME_SHELF_SLIDING_LABEL, frameShelfLapPreview} from './core/frame-shelf.mjs?v=vorlagen-schnitt';
+import {enlargeSketchDetail} from './sketch-detail.mjs';
 
 const material=['Buche','Eiche','Esche','Ahorn','Birke','Kiefer','Fichte','Tanne','Lärche','Nussbaum','MDF','Spanplatte','Multiplex','Sperrholz','Dreischichtplatte'];
 const dim=(label,min=0.001)=>({label,min});
@@ -103,21 +104,38 @@ const frameDetailKnowledge=[
  'Gib jede belegte Beobachtung als eigenen Eintrag in recognized aus: ANGABE feld = wert | Skizze 1: konkret sichtbare Maßlinie, gleichlaufende Kanten oder Pfeil mit Ausgangs- und Zielbauteil. Verwende genau die genannten sechs Feldnamen. Beginne recognized mit diesen Angaben. Lasse Felder weg, die diese einzelne Skizze offen lässt.'
 ].join('\n');
 
-export async function analyzeReference(kind,media,request,existing=false) {
+const junctionKeys=new Set(['shelfLapCut','shelfLapDirection']);
+const junctionKnowledge=[
+ 'Zwei Bilder derselben handgezeichneten Werkstattskizze: zuerst die Gesamtansicht (Skizze 1), danach eine Vergrößerung daraus (Skizze 2). Der Ausschnitt kann einen kräftigen dunklen Strich zeigen. Er kann auch etwas anderes als einen Pfeil enthalten.',
+ 'Unterscheide in einer Explosionszeichnung den langen waagerechten Körper (Ablagebrett) und den senkrechten Körper (Fries). Betrachte den freien Raum zwischen den beiden Bauteilen. Gibt es dort einen freistehenden Bewegungspfeil? Entscheide nach der gefüllten Spitze und dem Schaft. Maßpfeile an Maßlinien oder helle Linien im Raster zählen nicht. Wenn die Spitze auf die Ausnehmung im Fries zeigt und der Schaft auf der Seite der getrennt dargestellten Ablage liegt, melde shelfLapDirection = front-to-wall. Benenne Spitze und Schaft in der Begründung. Die Wand muss dafür nicht beschriftet sein. Die umgekehrte sichtbare Richtung ist other. Bei fehlendem Pfeil keine Angabe.',
+ 'Suche den Rücksprung an der dem Fries zugewandten Längskante des Ablagebretts. Verfolge die senkrechten Kanten am Rücksprung zwischen Ober- und Unterseite. Strichlinien kennzeichnen verdeckte Konturen. Eine durchgezeichnete oder gestrichelte senkrechte Begrenzung zwischen oberer und unterer Kontur und ein in beiden Konturen gleicher Rücksprung belegen shelfLapCut = through. Eine sichtbare Zwischenfläche auf halber Höhe belegt stepped. Beschreibe den tatsächlich sichtbaren Linienverlauf. Bei fehlender eindeutiger Kontur keine Angabe.',
+ 'Gib ausschließlich belegte Angaben als eigene Einträge in recognized aus. Format: ANGABE feld = wert | Skizze 2: konkret sichtbare Spitze und Schaft oder obere und untere Kante der Ausklinkung. Antworte zuerst mit diesen Zeilen. Keine Maße und keine Schätzung.'
+].join('\n');
+
+function sketchReadings(analysis,source,keys,allowCrop=false){
+ return observations(analysis?.recognized).flatMap(line=>line.split(/\r?\n/u)).flatMap(line=>{
+  const record=referenceRecord(line);
+  if(!record||!keys.has(record[1])||
+    (allowCrop?!['1','2'].includes(record[4]):record[3]!=='Skizze 1'))return [];
+  const [,key,value,,,evidence]=record;
+  return [{key,source,line:'ANGABE '+key+' = '+value+' | '+source+': '+evidence}];
+ });
+}
+
+export async function analyzeReference(kind,media,request,existing=false,{enlarge=enlargeSketchDetail,signal}={}) {
  const overview=request(media,referenceKnowledge(kind,media,existing));
  const sketches=kind==='frame'?media.flatMap((item,index)=>item.sketch?[{item,index}]:[]):[];
  if(!sketches.length)return overview;
- const [analysis,details]=await Promise.all([overview,Promise.allSettled(sketches.map(({item})=>request([item],frameDetailKnowledge)))]);
- const reads=details.flatMap((detail,i)=>{
-  if(detail.status!=='fulfilled')return [];
-  const {item,index}=sketches[i];
-  return observations(detail.value?.recognized).flatMap(line=>line.split(/\r?\n/u)).flatMap(line=>{
-   const record=referenceRecord(line);
-   if(!record||record[3]!=='Skizze 1'||!frameDetailKeys.has(record[1]))return [];
-   const [,key,value,,,evidence]=record;
-   return [{key,source:designation(item,index),line:'ANGABE '+key+' = '+value+' | '+designation(item,index)+': '+evidence}];
+ const [analysis,details]=await Promise.all([overview,Promise.all(sketches.map(async({item,index})=>{
+  const source=designation(item,index);
+  const broad=request([item],frameDetailKnowledge).then(result=>sketchReadings(result,source,frameDetailKeys));
+  const focused=Promise.resolve().then(()=>enlarge(item,signal)).then(async crop=>{
+   if(!crop||signal?.aborted)return [];
+   return sketchReadings(await request([item,crop],junctionKnowledge),source,junctionKeys,true);
   });
- });
+  return (await Promise.allSettled([broad,focused])).flatMap(result=>result.status==='fulfilled'?result.value:[]);
+ }))]);
+ const reads=details.flat();
  if(!reads.length)return analysis;
  const verifiedKeys=new Set(reads.map(read=>read.key));
  const detailSources=new Set(reads.filter(read=>read.key==='thickness'||Object.hasOwn(lapEvidenceFields,read.key)).map(read=>read.source));
@@ -141,7 +159,8 @@ export function referenceResult(kind, analysis, media) {
   if(kind==='frame'&&Object.hasOwn(lapEvidenceFields,key)){
    const value=raw.trim(),spec=lapEvidenceFields[key];
    if(!item.sketch||![spec.expected,spec.alternative].includes(value)||/\b(?:vermutlich|unklar|eventuell|möglicherweise|unsicher)\b/iu.test(evidence))continue;
-   if(key==='shelfLapDirection'&&value===spec.expected&&!/pfeil|beschriftung|beschriftet/iu.test(evidence))continue;
+   if(key==='shelfLapDirection'&&value===spec.expected&&!/pfeil|beschriftung|beschriftet/iu.test(evidence)&&
+      !(/spitze/iu.test(evidence)&&/schaft/iu.test(evidence)))continue;
    if(proposals.has(key)&&proposals.get(key).value!==value)conflicts.add(key);
    else if(!proposals.has(key))proposals.set(key,{value,source,evidence:evidence.slice(0,240)});
    continue;
