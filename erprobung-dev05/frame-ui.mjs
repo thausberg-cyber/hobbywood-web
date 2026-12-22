@@ -1,3 +1,4 @@
+import {arrangeFramePages,openFrameSheetArrangement} from './frame-sheet-arrange.mjs?v=blatt-anordnen';
 import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
@@ -6,7 +7,7 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=gehrung-bohrbild';
+} from './core/frame-construction.mjs?v=blatt-anordnen';
 import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
  FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=anschlussdetail';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
@@ -266,7 +267,7 @@ function frameShelfTalk(text, shelf, pendingFixing) {
  return {answer:'Die Verbindung zwischen Ablagebrett und Rahmen ist noch offen. Soll das Brett in die seitlichen Rahmenfriese eingreifen, etwa mit Ausklinkungen an beiden Teilen, oder möchtest du eine andere Verbindung festlegen?'};
 }
 
-export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,title,onStatus,references,initial='project'}) {
+export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement,download,back,title,onStatus,references,initial='project'}) {
  const summary = el('p',{class:'kc-summary'}), status = el('div',{class:'notice',role:'status'});
  const transcript = el('div');
  let updateJointMeasures=null;
@@ -304,11 +305,21 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
  },'primary');
  const print = button('A4-PDF herunterladen',async()=>{
   print.disabled = true;
+  printStatus.textContent='';
   try { await download(pages()); }
   catch(error) { printStatus.textContent = error.message; }
   finally { print.disabled = false; }
  },'secondary');
  const printStatus = el('p',{class:'hint',role:'status'});
+ const arrange = button('Blatt anordnen',()=>{
+  const signature=frameSignature(state.params);
+  openFrameSheetArrangement(basePages(),currentPositions(),async positions=>{
+   if(frameSignature(load().params)!==signature)throw Error('Das Projekt wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
+   await saveArrangement(Object.keys(positions).length?{signature,positions}:null);
+   printStatus.textContent='';
+   refresh();
+  });
+ },'secondary');
  const renderMessages = () => {
   const history = load().history;
   transcript.replaceChildren(...history.map(entry=>el('div',{class:'kc-message'+(entry.role==='user'?' kc-user':'')},[
@@ -387,8 +398,14 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   const open = model.errors.length+model.pending.length;
   return 'Entwurf · '+open+' offene '+(open===1?'Angabe':'Angaben');
  }
- function pages() {
+ function basePages() {
   return model.ok?frameConstructionPages(model,{title:title(),status:currentStatus()}):detailDrawing?[detailDrawing]:[];
+ }
+ function currentPositions(){
+  return state.arrangement?.signature===frameSignature(state.params)?state.arrangement.positions??{}:{};
+ }
+ function pages(){
+  return arrangeFramePages(basePages(),currentPositions());
  }
  function refresh() {
   state = load();
@@ -422,11 +439,13 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,download,back,t
   approved.disabled = !model.confirmable;
   apply.disabled = confirming || !model.ok;
   const drawingKey = JSON.stringify([design,title(),label]);
-  if (drawingKey!==lastOutput) {
-   lastOutput = drawingKey;
+  const previewKey=JSON.stringify([drawingKey,currentPositions()]);
+  if (previewKey!==lastOutput) {
+   lastOutput = previewKey;
    detailDrawing = model.ok?'':frameShelfLapDetail(state.params,{title:title()});
    const sheets=pages();
-   output.replaceChildren(...sheets.map((svg,index)=>el('div',{class:'wdSheet'},[
+   const arrangementControls=sheets.some(svg=>svg.includes(' data-arrange-id='))?[arrange]:[];
+   output.replaceChildren(...arrangementControls,...sheets.map((svg,index)=>el('div',{class:'wdSheet'},[
     el('img',{class:'wdDrawingImage',alt:detailDrawing?'Rahmen · Werkzeichnung Anschlussdetail':'Rahmen · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})
    ])),...(sheets.length?[print,printStatus]:[]));
   }
