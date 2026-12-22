@@ -1,5 +1,5 @@
 import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=leiter-oberboden';
-import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=blatt-anordnen';
+import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=blattwechsel';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
@@ -811,8 +811,8 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   const u=m.x+(m.horizontal?position:m.w/2), z=m.y+(m.horizontal?m.h/2:position);
   a+=text(x+u*s,y+(H-z)*s,m.mark,'measure','middle');
  }
- side+=text(sideX-2,y+h+6,'Seite','tiny');
- top+=L.id==='tall'?text(x+w+2,belowY+t/2+1,'Draufsicht','tiny'):text(x,belowY+t+5,'Draufsicht · M 1:'+f(1/s),'tiny');
+ side+=text(sideX-2,y+h+6,'Seitenansicht · M 1:'+f(1/s),'tiny');
+ top+=L.id==='tall'?text(x+w+2,belowY+t/2+1,'Draufsicht · M 1:'+f(1/s),'tiny'):text(x,belowY+t+5,'Draufsicht · M 1:'+f(1/s),'tiny');
  const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(L.id==='compact'&&def.connector==='dowel'?[mitreBores?'D = '+f(D)+' mm · '+p.material:'Werkstoff · '+p.material,...data.slice(3)]:data,box.w);
  let notes='';
  let dataY=box.y;for(const row of wrapped){notes+=text(box.x,dataY,row,'tiny');dataY+=box.step;}
@@ -991,12 +991,12 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
  const total=basePages+memberPages.length;
  const pages=[drawingSheet({...L,layout:L.id,description:showStockSections?'Rahmenzeichnung mit Schnitten im freien Rahmenholz':'Rahmenzeichnung · Übersichtsansichten',defs:detailDefs,
   body:drawingBlock('front','Vorderansicht',a)+drawingBlock('side','Seitenansicht',side)+drawingBlock('top','Draufsicht',top)+notes+details+(d.profile?text(L.id==='tall'?110:12,L.footer-2,'Nut/Falz: Brüstungen fachlich prüfen','tiny'):''),
-  foot:'mm · Druck 100 % · Gesamt 1:'+f(1/s)+(showStockSections?' · Schnitte 1:'+f(1/q):inlineBores?' · Bohrbild 1:1':''),
+  foot:'mm · Druck 100 %',
   page:'1/'+total})];
  if(separateBores){
   const scale=[1,.5,.2,.1,.05,.02,.01,.005].find(value=>faceLength*value<=210&&D*value<=103)||.002;
   pages.push(drawingSheet({width:297,height:210,footer:194,layout:'mitre-bore',description:'Bohrbild · Gehrungsfläche',defs:'',
-   body:mitreBoreDrawing(45,69,scale),foot:'mm · Druck 100 % · Bohrbild 1:'+f(1/scale),page:'2/'+total}));
+   body:mitreBoreDrawing(45,69,scale),foot:'mm · Druck 100 %',page:'2/'+total}));
  }
  if(machining)pages.push(hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,status,pageLabel:pages.length+1+'/'+total}));
  pages.push(...memberPages);
