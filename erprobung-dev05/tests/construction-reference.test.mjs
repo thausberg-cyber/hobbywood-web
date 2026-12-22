@@ -182,6 +182,18 @@ test('Erkannte Rahmendicke entfällt auch in Sammelmeldungen zu offenen Angaben'
  assert.ok(incomplete.unknown.includes(unknown[3]));
 });
 
+test('Allgemeiner Einheitshinweis entfällt für bereits sicher zugeordnete Maßzahlen',()=>{
+ const unitWarning='Die Maßangaben „40“ und „30“ haben keine erkennbare Einheit und lassen sich deshalb nicht sicher in mm übernehmen.';
+ const genuinelyOpen='Die Maßangaben „40“ und „75“ haben keine erkennbare Einheit.';
+ const unknown=[unitWarning+' Die Wandbefestigung ist offen.',genuinelyOpen];
+ const complete=referenceResult('frame',{recognized:evidence,unknown},media);
+ assert.ok(!complete.unknown.some(line=>line.includes('„40“ und „30“')));
+ assert.ok(complete.unknown.includes('Die Wandbefestigung ist offen.'));
+ assert.ok(complete.unknown.includes(genuinelyOpen));
+ const incomplete=referenceResult('frame',{recognized:evidence.filter(line=>!line.includes('ANGABE thickness')),unknown},media);
+ assert.ok(incomplete.unknown.some(line=>line.includes(unitWarning)));
+});
+
 test('Foto allein lässt verdeckten Anschluss offen',()=>{
  const output=result(evidence.map(line=>line.replace(/Skizze [23]/g,'Foto 1')),media.slice(0,1));
  assert.equal(connection(output),undefined);
