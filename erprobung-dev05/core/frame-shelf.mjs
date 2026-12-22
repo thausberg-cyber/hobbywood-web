@@ -123,7 +123,7 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  const frameOutline=`<path class="wood" d="M${n(frameLeft)} ${n(y)}H${n(frameLeft+v)}V${n(upper)}
   H${n(frameLeft+frameWidth-v)}V${n(y)}H${n(frameLeft+frameWidth)}V${n(bottom)}H${n(frameLeft+frameWidth-v)}
   V${n(lower)}H${n(frameLeft+v)}V${n(bottom)}H${n(frameLeft)}Z"/>`;
- return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Rahmen mit Ablagebrett" data-frame-shelf="true" data-arrange-area="8 27 289 165">
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Rahmen mit Ablagebrett" data-frame-shelf="true" data-arrange-area="8 27 289 191">
  <style>text{font-family:Arial,sans-serif;font-size:3px;fill:#25372e}.title{font-size:4px;font-weight:bold}.small{font-size:2.6px}
  rect,path{fill:none;stroke:#25372e;stroke-width:.22}.wood{fill:#f4efe4}.shelf{fill:#eadcc0}
  .dim{stroke:#5e6b63;stroke-width:.13}.measure{font-size:2.65px;paint-order:stroke;stroke:white;stroke-width:.5px}
@@ -144,10 +144,12 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  ${shelf.lap?line(seam,top,seam,top+thickness,'hidden')+line(front,top,front,top+thickness,'hidden'):''}
  ${dh(front,front+shelf.depth*s,bottom+12,bottom,'Tiefe '+format(shelf.depth))}
  </g>
+ <g data-arrange-id="shelf-notes" data-arrange-label="Hinweise zum Ablagebrett">
  ${text(12,169,'Ablagebrett · '+format(shelf.width)+' × '+format(shelf.stockDepth??shelf.depth)+' × '+format(shelf.thickness)+' mm · '+material)}
  ${text(12,176,'Oberkante ab Rahmenunterkante '+format(shelf.top)+' mm · Überstand links und rechts je '+format(shelf.overhang)+' mm.')}
  ${text(12,182,'Anschluss Ablagebrett: '+(shelf.lap?FRAME_SHELF_SLIDING_LABEL+' · Schnitt E–E':note(shelf.fixing)),'small')}
  ${text(12,188,'Wandbefestigung Rahmen: '+note(shelf.wallFixing),'small')}
+ </g>
  ${line(7,192,290,192)}${text(12,198,'Maße in mm · Druck 100 %','small')}
  ${text(284,198,status+' · '+page+'/'+total,'small','end')}</svg>`;
 }
