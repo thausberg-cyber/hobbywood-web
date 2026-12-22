@@ -146,6 +146,27 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  ${text(284,198,status+' · '+page+'/'+total,'small','end')}</svg>`;
 }
 
+function shelfLapProfiles(depth,thickness,insertion,length,margin){
+ const shoulder=depth-insertion,top=thickness+margin,bottom=-margin;
+ return {
+  stile:[[0,bottom],[depth,bottom],[depth,0],[shoulder,0],[shoulder,thickness],[depth,thickness],[depth,top],[0,top]],
+  board:[[shoulder,0],[depth+length,0],[depth+length,thickness],[shoulder,thickness]]
+ };
+}
+
+export function frameShelfLapPreview(depth,thickness){
+ const insertion=depth/2,margin=Math.max(depth,thickness)*.45,length=Math.max(depth,thickness)*.8;
+ const {stile,board}=shelfLapProfiles(depth,thickness,insertion,length,margin);
+ const scale=Math.min(108/(depth+length),52/(thickness+2*margin));
+ const points=profile=>profile.map(([z,y])=>[27+z*scale,15+(thickness+margin-y)*scale].join(',')).join(' ');
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="160" viewBox="0 0 165 88" role="img" aria-label="Schnittvorschau der Einschub-Überplattung">'+
+  '<rect width="165" height="88" fill="#faf8f3"/><g stroke="#25372e" stroke-width=".55">'+
+  '<polygon fill="#ead9b9" points="'+points(stile)+'"/><polygon fill="#d1a96b" points="'+points(board)+'"/></g>'+
+  '<g font-family="sans-serif" font-size="5" fill="#25372e"><text x="10" y="9">Rahmenfries · '+format(depth)+' mm</text>'+
+  '<text x="105" y="9">Ablage · '+format(thickness)+' mm</text>'+
+  '<text x="10" y="80">Einschubtiefe '+format(insertion)+' mm · Ausnehmung '+format(thickness)+' mm hoch</text></g></svg>';
+}
+
 export function frameShelfLapSheet(frame,shelf,{title,status,page,total}) {
  const {insertion:a,friesWidth:v}=shelf.lap;
  const D=frame.thickness, T=shelf.thickness, shoulder=D-a;
@@ -159,8 +180,7 @@ export function frameShelfLapSheet(frame,shelf,{title,status,page,total}) {
  const line=(x,y,X,Y,cls='')=>'<line x1="'+n(x)+'" y1="'+n(y)+'" x2="'+n(X)+'" y2="'+n(Y)+'" class="'+cls+'"/>';
  const text=(x,y,value,cls='',anchor='start')=>'<text x="'+n(x)+'" y="'+n(y)+'" class="'+cls+'" text-anchor="'+anchor+'">'+escape(value)+'</text>';
  // Profile coordinates [depth from the wall side, height from the shelf underside].
- const stile=[[0,bottom],[D,bottom],[D,0],[shoulder,0],[shoulder,T],[D,T],[D,top],[0,top]];
- const board=[[shoulder,0],[D+length,0],[D+length,T],[shoulder,T]];
+ const {stile,board}=shelfLapProfiles(D,T,a,length,stump);
  const sx=z=>171+z*scale, sy=y=>48+(top-y)*scale;
  const sectionPoint=([z,y])=>[sx(z),sy(y)];
  const dimX=(a,b,y,oa,ob,label)=>

@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {referenceKnowledge, referenceResult, mountConstructionReference} from '../construction-reference.mjs';
+import {frameSample, buildFrameConstruction, frameConstructionPages} from '../core/frame-construction.mjs';
+
+const media=[{name:'Wandrahmen',sketch:false},{name:'Seitenansicht',sketch:true},{name:'Explosionsansicht',sketch:true}];
+const evidence=[
+ 'ANGABE shelf = present | Foto 1: Eine Ablage sitzt zwischen den aufrechten Friesen.',
+ 'ANGABE thickness = 40 mm | Skizze 2: 40 an der Tiefenmaßlinie in der Seitenansicht.',
+ 'ANGABE shelfThickness = 30 mm | Skizze 2: 30 als vertikales Maß zwischen Ober- und Unterkante der Ablage.',
+ 'ANGABE shelfLapHeight = full | Skizze 3: Die 30-mm-Ausnehmung reicht von der Ablageunterkante bis zu ihrer Oberkante.',
+ 'ANGABE shelfLapSplit = depth-halves | Skizze 2: Die waagerechte 40-mm-Maßlinie ist mit 1/2 und 1/2 geteilt.',
+ 'ANGABE shelfLapCut = through | Skizze 3: Die gezeichnete Ausklinkung an der Hinterkante reicht bis zur Brettunterseite.',
+ 'ANGABE shelfLapDirection = front-to-wall | Skizze 3: Der Pfeil weist von der Ablage zum Fries und zur Wandseite.'
+];
+function result(lines=evidence,sources=media){
+ return referenceResult('frame',{recognized:lines},sources);
+}
+const connection=output=>output.proposals.find(item=>item.key==='shelfConnection');
+
+test('Bemaßte Seitenansicht und Explosionsskizze liefern getrennte Quellen und eine Schnittvorschau',()=>{
+ const proposal=connection(result());
+ assert.deepEqual(proposal.requirements,{thickness:40,shelfThickness:30});
+ assert.equal(proposal.sources.length,4);
+ assert.deepEqual(new Set(proposal.sources.map(item=>item.source)),new Set(['Skizze 2','Skizze 3']));
+ assert.match(proposal.preview,/Einschubtiefe 20 mm · Ausnehmung 30 mm hoch/);
+ assert.match(referenceKnowledge('frame',media),/sichtbaren Rahmenvorderseite zur Wandseite/);
+});
+
+test('Foto allein lässt verdeckten Anschluss offen',()=>{
+ const output=result(evidence.map(line=>line.replace(/Skizze [23]/g,'Foto 1')),media.slice(0,1));
+ assert.equal(connection(output),undefined);
+ assert.ok(output.unknown.some(line=>line.includes('Ablagebrett befestigen')));
+ assert.ok(output.proposals.every(item=>item.key==='shelf'));
+});
+
+test('Fehlender oder unbelegter Einschubpfeil löst eine gezielte Frage aus',()=>{
+ for(const lines of [evidence.slice(0,-1),[...evidence.slice(0,-1),evidence.at(-1).replace(/Der Pfeil.*/,'Die Ablage passt wohl in den Fries.')]]){
+  const output=result(lines);
+  assert.equal(connection(output),undefined);
+  assert.ok(output.unknown.some(line=>line.includes('Einschubpfeil')));
+ }
+});
+
+test('Halbierung der Brettdicke und widersprüchliche Merkmale aktivieren das Modell nicht',()=>{
+ const half=evidence.map(line=>line.replace('Height = full','Height = half'));
+ for(const lines of [half,[...evidence,half[3]],evidence.map(line=>line.replace('Cut = through','Cut = stepped'))]){
+  const output=result(lines);
+  assert.equal(connection(output),undefined);
+  assert.ok(output.unknown.length);
+ }
+});
+
+test('Bestätigungsweg verlangt die Dicken, bevor die Werkzeichnung gebaut wird',async()=>{
+ class Node {
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.files=[];}
+  setAttribute(key,val){this.attrs[key]=val;if(key==='value')this.value=val;}
+  append(...nodes){this.children.push(...nodes);}
+  replaceChildren(...nodes){this.children=nodes;}
+  querySelectorAll(selector){
+   return this.children.flatMap(child=>[
+    ...(selector.split(',').some(key=>key==='input:checked'?child.tag==='input'&&child.checked:
+     key.startsWith('[')?Object.hasOwn(child.attrs,key.slice(1,-1)):child.tag===key)?[child]:[]),
+    ...child.querySelectorAll(selector)
+   ]);
+  }
+  querySelector(selector){return this.querySelectorAll(selector)[0]??null;}
+ }
+ const documentBefore=globalThis.document;
+ globalThis.document={createElement:tag=>new Node(tag)};
+ try{
+  const root=new Node('main'),writes=[];
+  mountConstructionReference(root,{
+   kind:'frame',readFiles:async(_files,sketch)=>sketch?media.slice(1):media.slice(0,1),
+   analyze:async(_kind,files)=>{assert.equal(files.length,3);return {recognized:evidence};},
+   active:()=>true,back(){},openDraft:async selected=>writes.push(selected)
+  });
+  const button=text=>root.querySelectorAll('button').find(item=>item.textContent===text);
+  for(const picker of root.querySelectorAll('input')){
+   picker.files=[{}];await picker.onchange();
+  }
+  await button('Vorlage analysieren').onclick();
+  const accept=button('Auswahl in den Entwurf übernehmen');
+  const select=key=>{
+   const check=root.querySelectorAll('input').find(node=>node.value===key);
+   assert.ok(!check.checked);
+   check.checked=true;
+   check.onchange();
+  };
+  assert.equal(accept.disabled,true);
+  select('shelfConnection');
+  await accept.onclick();
+  assert.equal(writes.length,0);
+  select('thickness');select('shelfThickness');
+  assert.equal(accept.disabled,false);
+  await accept.onclick();
+  const selected=Object.fromEntries(writes[0].map(({key,value})=>[key,value]));
+  const frame=buildFrameConstruction({...frameSample('lap'),thickness:selected.thickness,width:400,height:600,
+   verticalWidth:40,horizontalWidth:40,
+   shelf:{top:210,depth:160,overhang:15,thickness:selected.shelfThickness,connection:selected.shelfConnection}
+  });
+  assert.equal(frame.ok,true);
+  assert.equal(frame.d.shelf.lap.insertion,20);
+  assert.equal(frame.d.shelf.lap.slotTop-frame.d.shelf.lap.bottom,30);
+  assert.match(frameConstructionPages(frame).at(-1),/Ausnehmung 30/);
+ }finally{
+  globalThis.document=documentBefore;
+ }
+});

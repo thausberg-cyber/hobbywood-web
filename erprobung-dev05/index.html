@@ -6160,7 +6160,7 @@ async function startConstructionReference(kind,existing=null){
   if(existing&&(busy||reconstructionBusy||sketchBusy))throw Error('Bitte die laufende Projektanfrage abschließen.');
   if(existing&&!await cpFlushDraft(existing))throw Error('Der Entwurf konnte nicht gespeichert werden.');
   if(existing&&cSaveQueues.has(existing.id))await cSaveQueues.get(existing.id);
-  const {mountConstructionReference,referenceKnowledge}=await import('./construction-reference.mjs?v=vorlagen-entfernen');
+  const {mountConstructionReference,referenceKnowledge}=await import('./construction-reference.mjs?v=ablage-quellen-schnitt');
   if($('.screen.active')?.id!==screen||current!==previous)return;
   const source=existing?constructionReferenceInput(kind,existing):null;
   const existingValues=existing?constructionReferenceValues(kind,source):null;
@@ -6189,6 +6189,13 @@ async function startConstructionReference(kind,existing=null){
    openDraft:async(proposals,media)=>{
     if(!await cpFlushDraft(previous))throw Error('Der vorherige Entwurf konnte nicht gespeichert werden.');
     if(!active())return;
+    if(kind==='frame'){
+     const selected=Object.fromEntries(proposals.map(({key,value})=>[key,value]));
+     const currentValues=existing?constructionReferenceValues(kind,wdParams(existing)):{};
+     const required=proposals.find(({key})=>key==='shelfConnection')?.requirements??{};
+     if(Object.entries(required).some(([key,value])=>Number(String(selected[key]??currentValues[key]??'').replace(',','.'))!==value))
+      throw Error('Bitte die erkannten Dicken zusammen mit dem Anschluss prüfen und auswählen.');
+    }
     if(existing)return saveConstructionReferenceUpdate(kind,existing,source,proposals,media,active);
     const project=await newConstructionReferenceDraft(kind,proposals,media,projectId);
     if(!active())return;
@@ -6215,7 +6222,7 @@ function constructionReferenceInput(kind,project){
  return wdParams(project);
 }
 
-const shelfReferenceFields={shelfTop:'top',shelfOverhang:'overhang',shelfDepth:'depth',shelfThickness:'thickness'};
+const shelfReferenceFields={shelfTop:'top',shelfOverhang:'overhang',shelfDepth:'depth',shelfThickness:'thickness',shelfConnection:'connection'};
 function constructionReferenceValues(kind,params){
  if(kind!=='frame')return params;
  const shelf=params.shelf;

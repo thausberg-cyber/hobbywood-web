@@ -1,4 +1,5 @@
-import {FRAME_SHELF_FIXING_QUESTIONS} from './core/frame-shelf.mjs?v=wandbefestigung';
+import {FRAME_SHELF_FIXING_QUESTIONS, FRAME_SHELF_SLIDING_LAP,
+ FRAME_SHELF_SLIDING_LABEL, frameShelfLapPreview} from './core/frame-shelf.mjs?v=vorlagen-schnitt';
 
 const material=['Buche','Eiche','Esche','Ahorn','Birke','Kiefer','Fichte','Tanne','Lärche','Nussbaum','MDF','Spanplatte','Multiplex','Sperrholz','Dreischichtplatte'];
 const dim=(label,min=0.001)=>({label,min});
@@ -36,6 +37,12 @@ export const referenceConstructions={
 const designation = (entry,index)=> (entry.sketch?'Skizze':'Foto')+' '+(index+1);
 const recordLine=/^ANGABE\s+([A-Za-z]+)\s*=\s*([^|]+)\|\s*((?:Foto|Skizze)\s+(\d+))\s*:\s*(.+)$/u;
 const numberFormat=new Intl.NumberFormat('de-DE',{maximumFractionDigits:3});
+const lapEvidenceFields={
+ shelfLapHeight:{expected:'full',alternative:'half',question:'Ist die Ausnehmung im Fries so hoch wie das ganze Brett oder nur wie die halbe Brettdicke?'},
+ shelfLapSplit:{expected:'depth-halves',alternative:'other',question:'Wird die Tiefe des Rahmenfrieses in zwei gleiche Hälften geteilt?'},
+ shelfLapCut:{expected:'through',alternative:'stepped',question:'Geht die Ausklinkung an der Hinterkante ganz durch die Brettdicke oder bleibt eine Stufe stehen?'},
+ shelfLapDirection:{expected:'front-to-wall',alternative:'other',question:'Zeigt der Einschubpfeil von der Rahmenvorderseite zur Wand?'}
+};
 
 export function referenceKnowledge(kind, media, existing=false) {
  const {title,fields}=referenceConstructions[kind];
@@ -47,9 +54,18 @@ export function referenceKnowledge(kind, media, existing=false) {
   'Maße nur bei ausdrücklich bemaßter Skizze, in mm umrechnen und als Zahl mit Einheit mm ausgeben. Maße niemals aus Bildproportionen schätzen. Ein Maß nur der zugehörigen Kante, Fläche oder Bezugslinie zuordnen. Widersprüchliche Angaben als offen melden.',
   'Eine Eckverbindung oder den Werkstoff nur bei sichtbarem Nachweis oder Beschriftung vorschlagen. Unsichtbare Dübel, Schrauben und Befestigungen bleiben offen.',
   ...(kind==='frame'?['Wenn ein Ablagebrett sichtbar ist, melde shelf = present. Bei mehreren ähnlichen Rahmen im Foto bezieht sich der Vorschlag auf einen Rahmen. Frage getrennt nach der Befestigung des Ablagebretts und der Befestigung des Rahmens.']:[]),
+  ...(kind==='frame'?[
+   'Für den Anschluss zwischen Ablage und aufrechtem Fries prüfe die folgenden vier Merkmale unabhängig. Benutze dafür nur tatsächlich sichtbare Linien, Bemaßungen, Pfeile oder Beschriftungen in einer Skizze. Ein Foto der montierten Ablage reicht dafür nicht. Lies gegebenenfalls mehrere Detailansichten zusammen.',
+   'shelfLapHeight: full, wenn die Ausnehmung im Fries in der Höhe der gesamten Brettdicke entspricht; half, wenn sie nur der halben entspricht. Vergleiche die vertikalen Bezugskanten.',
+   'shelfLapSplit: depth-halves, wenn die beiden Hälften entlang der Rahmendicke in Einschubrichtung liegen; other bei anderer Teilung. Begründe dies anhand der Maßlinie oder Teilungsmarkierung. Verwechsle die Tiefe des Frieses nicht mit seiner Breite.',
+   'shelfLapCut: through, wenn die Ausklinkung an der hinteren Brettkante durch die ganze Dicke geht; stepped bei einer Stufe durch einen Teil der Brettdicke.',
+   'shelfLapDirection: front-to-wall nur, wenn der Pfeil oder eine Beschriftung den Einschub eindeutig von der sichtbaren Rahmenvorderseite zur Wandseite zeigt; other für eine sichtbare abweichende Richtung. Bei fehlendem Pfeil oder fehlender Beschriftung offen lassen.',
+   'Gib belegte Merkmale mit ANGABE feld = wert | Skizze N: beschreibe den konkreten Pfeil, die sichtbaren Kanten oder Maßlinie aus dieser Skizze an. Lasse unbelegte Merkmale weg. Gib Rahmendicke als thickness und die Höhe des Ablagequerschnitts als shelfThickness aus, wenn die jeweiligen Maße ausdrücklich bemaßt sind. Unterscheide Eckverbindungen des Rahmens vom Ablageanschluss.'
+  ]:[]),
   ...(kind==='plinth'?['Unterscheide einen Plattensockel von einem offenen Untergestell. Beschreibe auch ein offenes Gestell, ordne seine Stärken und Querschnitte aber keinem Plattensockel zu. Gib für ein offenes Gestell keine strukturierten Angaben zum Plattensockel aus.']:[]),
   'Erlaubte Felder und Werte: '+Object.entries(fields).map(([field,spec])=>field+' ('+spec.label+')'+
-   (spec.choices?': '+Object.entries(spec.choices).map(([key,label])=>key+' für '+label).join(', '):': Zahl in mm')).join('; ')+'.'
+   (spec.choices?': '+Object.entries(spec.choices).map(([key,label])=>key+' für '+label).join(', '):': Zahl in mm')).join('; ')+
+   (kind==='frame'?'; zusätzlich die vier oben erläuterten Merkmalsfelder zum Ablageanschluss.':'.')
  ].join('\n');
 }
 
@@ -72,7 +88,16 @@ export function referenceResult(kind, analysis, media) {
   if(!match)continue;
   const [,key,raw,source,index,evidence]=match;
   const item=media[Number(index)-1];
-  if(!Object.hasOwn(fields,key)||!item||designation(item,Number(index)-1)!==source)continue;
+  if(!item||designation(item,Number(index)-1)!==source)continue;
+  if(kind==='frame'&&Object.hasOwn(lapEvidenceFields,key)){
+   const value=raw.trim(),spec=lapEvidenceFields[key];
+   if(!item.sketch||![spec.expected,spec.alternative].includes(value)||/\b(?:vermutlich|unklar|eventuell|möglicherweise|unsicher)\b/iu.test(evidence))continue;
+   if(key==='shelfLapDirection'&&value===spec.expected&&!/pfeil|beschriftung|beschriftet/iu.test(evidence))continue;
+   if(proposals.has(key)&&proposals.get(key).value!==value)conflicts.add(key);
+   else if(!proposals.has(key))proposals.set(key,{value,source,evidence:evidence.slice(0,240)});
+   continue;
+  }
+  if(!Object.hasOwn(fields,key))continue;
   const {label,min,choices}=fields[key];
   let value,display;
   if(choices){
@@ -101,7 +126,32 @@ export function referenceResult(kind, analysis, media) {
   });
  }
  const questions=kind==='frame'&&proposals.has('shelf')?Object.values(FRAME_SHELF_FIXING_QUESTIONS):[];
- const unknown=[...new Set([...observations(analysis?.unknown),...[...conflicts].map(key=>fields[key].label+': widersprüchliche Angaben in den Vorlagen.'),...questions])];
+ const lapKeys=Object.keys(lapEvidenceFields);
+ const mentionsLap=media.some(item=>item.sketch)&&[...visible,summary].some(line=>
+  /ausklink|ausgeklink|ausnehmung|einschub.*überplatt|überplatt.*einschub/iu.test(line));
+ if(kind==='frame'&&(mentionsLap||lapKeys.some(key=>proposals.has(key)||conflicts.has(key)))){
+  const missing=lapKeys.filter(key=>!proposals.has(key));
+  const alternate=lapKeys.some(key=>proposals.has(key)&&proposals.get(key).value!==lapEvidenceFields[key].expected);
+  if(alternate)questions.push('Die Detailmerkmale passen zu einer anderen Ablageverbindung. Welche Ausführung möchtest du verwenden?');
+  else questions.push(...missing.map(key=>lapEvidenceFields[key].question));
+  if(!missing.length&&!alternate){
+   const dimensions=['thickness','shelfThickness'];
+   for(const key of dimensions.filter(key=>!proposals.has(key)))questions.push('Welches Maß zeigt die Skizze für „'+fields[key].label+'“?');
+   if(dimensions.every(key=>proposals.has(key))){
+    const [frame,shelf]=dimensions.map(key=>proposals.get(key));
+    proposals.set('shelfConnection',{
+     key:'shelfConnection',label:'Anschluss Ablagebrett am Rahmen',value:FRAME_SHELF_SLIDING_LAP,
+     display:FRAME_SHELF_SLIDING_LABEL,requirements:{thickness:frame.value,shelfThickness:shelf.value},
+     sources:lapKeys.map(key=>proposals.get(key)),preview:frameShelfLapPreview(frame.value,shelf.value)
+    });
+    const fixing=questions.indexOf(FRAME_SHELF_FIXING_QUESTIONS.fixing);
+    if(fixing!==-1)questions.splice(fixing,1);
+    questions.push(FRAME_SHELF_FIXING_QUESTIONS.wallFixing);
+   }
+  }
+ }
+ for(const key of lapKeys)proposals.delete(key);
+ const unknown=[...new Set([...observations(analysis?.unknown),...[...conflicts].filter(key=>Object.hasOwn(fields,key)).map(key=>fields[key].label+': widersprüchliche Angaben in den Vorlagen.'),...questions])];
  return {recognized:visible,summary,unknown,proposals:[...proposals.values()]};
 }
 
@@ -214,7 +264,15 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
   previous.textContent=existingValues?'Zurück zum Werkstatt-Talk':'Zurück zur Auswahl';
   for(const control of review.querySelectorAll('input,button'))control.disabled=working;
   const accept=review.querySelector('button');
-  if(accept&&!working)accept.disabled=!review.querySelector('input:checked');
+  if(accept&&!working){
+   const checked=new Set([...review.querySelectorAll('input:checked')].map(input=>input.value));
+   const connection=result?.proposals.find(item=>item.key==='shelfConnection');
+   const pending=checked.has('shelfConnection')&&connection&&Object.entries(connection.requirements).some(
+    ([key,measure])=>!checked.has(key)&&Number(String(existingValues?.[key]??'').replace(',','.'))!==measure);
+   accept.disabled=!checked.size||!!pending;
+   const hint=review.querySelector('[data-reference-required]');
+   if(hint)hint.hidden=!pending;
+  }
  }
  function setWorking(value,message){working=value;status.textContent=message;refresh();}
  function drawReview(){
@@ -233,19 +291,26 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
     const input=node('input','',{type:'checkbox',value:proposal.key});
     const content=node('span');
     const before=existingValues?.[proposal.key];
-    const field=referenceConstructions[kind].fields[proposal.key];
+    const field=referenceConstructions[kind].fields[proposal.key]??{choices:{[FRAME_SHELF_SLIDING_LAP]:FRAME_SHELF_SLIDING_LABEL}};
     const current=before==null||before===''||typeof before==='number'&&!Number.isFinite(before)?'offen':
      field.choices?.[before]??String(before)+(field.choices?'':' mm');
-    content.append(node('strong',proposal.label+' · '+(existingValues?current+' → ':'')+proposal.display),
-     node('small',proposal.source+' · '+proposal.evidence));
+    content.append(node('strong',proposal.label+' · '+(existingValues?current+' → ':'')+proposal.display));
+    for(const {source,evidence} of proposal.sources??[proposal])content.append(node('small',source+' · '+evidence));
     row.append(input,content);
     input.onchange=refresh;
     review.append(row);
+    if(proposal.preview){
+     const preview=node('figure');
+     preview.append(node('img','',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(proposal.preview),
+      alt:'Schnittvorschau · Rahmenfries und Ablage mit Ausklinkung über die volle Brettdicke'}),node('figcaption','Schnittvorschau aus den erkannten Maßen'));
+     review.append(preview,node('p','Wähle auch die erkannte Rahmendicke und Brettdicke aus, sofern sie im Entwurf noch abweichen.',
+      {class:'hint','data-reference-required':'',hidden:''}));
+    }
    }
    const accept=node('button','Auswahl in den Entwurf übernehmen',{type:'button',class:'primary'});
    accept.onclick=()=>{
     const checked=new Set([...review.querySelectorAll('input:checked')].map(input=>input.value));
-    if(checked.size)return continueWith(result.proposals.filter(proposal=>checked.has(proposal.key)));
+    if(!accept.disabled&&checked.size)return continueWith(result.proposals.filter(proposal=>checked.has(proposal.key)));
    };
    review.append(accept);
   }else review.append(node('p',existingValues
