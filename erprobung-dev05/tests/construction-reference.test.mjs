@@ -69,6 +69,37 @@ test('Detailvergrößerung liefert Pfeil und Ausklinkung mit der Nummer der Orig
  assert.match(proposal.preview,/Einschubtiefe 20 mm/);
 });
 
+test('Bemaßte Seitenansicht bestimmt die Brettdicke trotz widersprüchlichem Explosionsmaß',async()=>{
+ for(const sources of [media,[media[0],media[2],media[1]]]){
+  for(const withSideMeasure of [true,false]){
+   const analysis=await analyzeReference('frame',sources,async(items,knowledge)=>{
+    if(items.length===3)return {recognized:[evidence[0]]};
+    if(items.length===2)return {recognized:[5,6].map(i=>evidence[i].replace('Skizze 3','Skizze 2'))};
+    if(items[0]===media[2])return {recognized:[
+     'ANGABE shelfThickness = 20 mm | Skizze 1: Angeblich das Maß an der senkrechten Ablagekante.'
+    ]};
+    if(!knowledge.includes('sideFrameThickness'))return {recognized:[]};
+    return {recognized:[
+     'ANGABE sideFrameThickness = 40 mm | Skizze 1: waagerechtes Gesamtmaß zwischen den Außenkanten in der Seitenansicht.',
+     ...(withSideMeasure?['ANGABE sideShelfThickness = 30 mm | Skizze 1: senkrechtes Maß zwischen Ober- und Unterkante in der Seitenansicht.']:[]),
+     'ANGABE sideLapSplit = depth-halves | Skizze 1: zwei Halbzeichen unter dem Fries.',
+     'ANGABE sideSlotHeight = full | Skizze 1: beide Begrenzungen folgen den Brettkanten.'
+    ]};
+   },false,{enlarge:async item=>item===media[2]?{...item,name:'Vergrößerung'}:null});
+   const output=referenceResult('frame',analysis,sources);
+   if(withSideMeasure){
+    const proposal=connection(output);
+    assert.deepEqual(proposal?.requirements,{thickness:40,shelfThickness:30});
+    assert.match(proposal.preview,/Einschubtiefe 20 mm · Ausnehmung 30 mm hoch/);
+    assert.equal(output.proposals.find(item=>item.key==='shelfThickness')?.source,'Skizze '+(sources.indexOf(media[1])+1));
+   }else{
+    assert.equal(connection(output),undefined);
+    assert.ok(!output.proposals.some(item=>item.key==='shelfThickness'));
+   }
+  }
+ }
+});
+
 test('Bemaßte Seitenansicht und Explosionsskizze liefern getrennte Quellen und eine Schnittvorschau',()=>{
  const proposal=connection(result());
  assert.deepEqual(proposal.requirements,{thickness:40,shelfThickness:30});
