@@ -96,6 +96,18 @@ function referenceRecord(line) {
 }
 
 const frameDetailKeys=new Set(['thickness','shelfThickness',...Object.keys(lapEvidenceFields)]);
+const sideFields={
+ sideFrameThickness:'thickness',sideShelfThickness:'shelfThickness',
+ sideLapSplit:'shelfLapSplit',sideSlotHeight:'shelfLapHeight'
+};
+const sideKeys=new Set(Object.keys(sideFields));
+const sideDimensionKeys=new Set(['thickness','shelfThickness']);
+const sideKnowledge=[
+ 'Lies diese eine Skizze als bemaßte Seitenansicht eines Ablageanschlusses. Die Aufgabe gilt nur für eine orthogonale Ansicht ohne räumlich nach hinten laufende Kanten, zum Beispiel mit der Beschriftung „Seitenansicht“, „Schnitt“ oder „Detail“. Vertikale Friesflächen und horizontale Ablagekanten müssen im selben Profil erkennbar sein. Bei einer räumlichen Explosionsdarstellung gib keine dieser Angaben aus.',
+ 'Lies die senkrechte Maßlinie, die mit zwei waagerechten Maßhilfslinien genau an der Ober- und Unterkante des Ablagebretts endet. Die Zahl unmittelbar an dieser Maßlinie ist sideShelfThickness. Lies die waagerechte Gesamtmaßlinie zwischen den beiden vertikalen Außenkanten des Frieses als sideFrameThickness. Gib die Zahlen als x mm aus. Ein waagerechtes Teilmaß, die halbe Friesdicke oder ein Maß an der Hinterkante ist keine Brettdicke. Rechne keine Brettdicke aus der Halbteilung.',
+ 'Wenn sich die waagerechte Friesdicke zwischen denselben beiden Außenkanten in zwei mit 1/2 gekennzeichnete Teilstrecken gliedert, melde sideLapSplit = depth-halves. Bei sichtbarer anderer Teilung melde other. Wenn die horizontalen Begrenzungen der Ausnehmung dieselbe obere und untere Bezugshöhe wie das Brett haben, melde sideSlotHeight = full. Bei einer sichtbaren halben Höhe melde half. Die Begrenzung kann im Bereich des Frieses gestrichelt sein.',
+ 'Gib jede gesicherte Beobachtung am Anfang von recognized als eigene Zeile aus: ANGABE feld = wert | Skizze 1: beschreibe die beiden Bezugskanten oder Teilungszeichen und nenne ausdrücklich die orthogonale Seitenansicht. Verwende nur die vier angegebenen Feldnamen und lies die Maßzahlen buchstabengetreu.'
+].join('\n');
 const frameDetailKnowledge=[
  'Lies ausschließlich die eine Werkstattskizze (Skizze 1) als technische Detailzeichnung. Die Skizze kann eine Seitenansicht oder eine räumliche Explosionszeichnung eines Ablageanschlusses zeigen. Gib keine Schätzmaße aus und ergänze keine Gesamtmaße oder Werkstoffangaben.',
  'Beginne mit abgelesenen Maßzahlen. Verfolge beide Hilfslinien bis zu den Kanten: thickness ist das waagerechte Gesamtmaß zwischen den Außenflächen des senkrechten Frieses in der Seitenansicht; shelfThickness ist das senkrechte Maß zwischen Ober- und Unterseite des waagerechten Bretts. Wenn die Hilfslinien die Bezüge zeigen, gib diese Zahlen auch bei fehlender Maßbeschriftung in Worten aus. Gib nur tatsächlich lesbare Zahlen mit Einheit mm aus.',
@@ -112,14 +124,21 @@ const junctionKnowledge=[
  'Gib ausschließlich belegte Angaben als eigene Einträge in recognized aus. Format: ANGABE feld = wert | Skizze 2: konkret sichtbare Spitze und Schaft oder obere und untere Kante der Ausklinkung. Antworte zuerst mit diesen Zeilen. Keine Maße und keine Schätzung.'
 ].join('\n');
 
-function sketchReadings(analysis,source,keys,allowCrop=false){
+function sketchReadings(analysis,source,keys,allowCrop=false,aliases={}){
  return observations(analysis?.recognized).flatMap(line=>line.split(/\r?\n/u)).flatMap(line=>{
   const record=referenceRecord(line);
   if(!record||!keys.has(record[1])||
     (allowCrop?!['1','2'].includes(record[4]):record[3]!=='Skizze 1'))return [];
-  const [,key,value,,,evidence]=record;
+  const [,field,value,,,evidence]=record;
+  const key=aliases[field]??field;
   return [{key,source,line:'ANGABE '+key+' = '+value+' | '+source+': '+evidence}];
  });
+}
+
+function mergeSketchReadings(broad,side,junction) {
+ const preferred=[...side,...junction];
+ const keys=new Set(preferred.map(read=>read.key));
+ return [...preferred,...broad.filter(read=>!keys.has(read.key))];
 }
 
 export async function analyzeReference(kind,media,request,existing=false,{enlarge=enlargeSketchDetail,signal}={}) {
@@ -128,20 +147,53 @@ export async function analyzeReference(kind,media,request,existing=false,{enlarg
  if(!sketches.length)return overview;
  const [analysis,details]=await Promise.all([overview,Promise.all(sketches.map(async({item,index})=>{
   const source=designation(item,index);
-  const broad=request([item],frameDetailKnowledge).then(result=>sketchReadings(result,source,frameDetailKeys));
-  const focused=Promise.resolve().then(()=>enlarge(item,signal)).then(async crop=>{
-   if(!crop||signal?.aborted)return [];
-   return sketchReadings(await request([item,crop],junctionKnowledge),source,junctionKeys,true);
-  });
-  return (await Promise.allSettled([broad,focused])).flatMap(result=>result.status==='fulfilled'?result.value:[]);
+  const crop=await Promise.resolve().then(()=>enlarge(item,signal)).catch(()=>null);
+  const broad=signal?.aborted?[]:request([item],frameDetailKnowledge).then(result=>sketchReadings(result,source,frameDetailKeys));
+  const side=crop||signal?.aborted?[]:request([item],sideKnowledge)
+   .then(result=>sketchReadings(result,source,sideKeys,false,sideFields));
+  const junction=crop&&!signal?.aborted?request([item,crop],junctionKnowledge)
+   .then(result=>sketchReadings(result,source,junctionKeys,true)):[];
+  const [baseRead,sideRead,junctionRead]=(await Promise.allSettled([broad,side,junction]))
+   .map(result=>result.status==='fulfilled'?result.value:[]);
+  return {baseRead,sideRead,junctionRead,item,crop,source};
  }))]);
- const reads=details.flat();
+ const profileAlternatives=details.some(detail=>!detail.crop);
+ const perspectiveSources=new Set(profileAlternatives?details.filter(detail=>detail.crop).map(detail=>detail.source):[]);
+ const base=details.flatMap(detail=>detail.baseRead).filter(read=>!perspectiveSources.has(read.source)||!sideDimensionKeys.has(read.key));
+ const side=details.flatMap(detail=>detail.sideRead),junction=details.flatMap(detail=>detail.junctionRead);
+ const reads=mergeSketchReadings(base,side,junction);
+ const merged=mergeReferenceOverview(analysis,reads,perspectiveSources);
+ const proposals=referenceResult('frame',merged,media).proposals;
+ if(signal?.aborted||!details.some(detail=>detail.crop)||proposals.some(p=>p.key==='shelfConnection'))return merged;
+ const missingSide=new Set([...sideKeys].filter(field=>!side.some(read=>read.key===sideFields[field])));
+ const missingJunction=new Set([...junctionKeys].filter(key=>!junction.some(read=>read.key===key)));
+ const followups=await Promise.allSettled(details.map(async({item,crop,source})=>{
+  if(crop&&missingJunction.size){
+   const focus='Beantworte nur die offenen Merkmale '+[...missingJunction].join(' und ')+'.\n'+junctionKnowledge;
+   const result=await request([crop,item],focus.replace('zuerst die Gesamtansicht (Skizze 1), danach eine Vergrößerung daraus (Skizze 2)','zuerst der Ausschnitt (Skizze 1), danach die Gesamtansicht (Skizze 2)'));
+   return {junction:sketchReadings(result,source,missingJunction,true)};
+  }
+  if(!crop&&missingSide.size){
+   const result=await request([item],'Prüfe nur die offenen Angaben '+[...missingSide].join(' und ')+'.\n'+sideKnowledge);
+   return {side:sketchReadings(result,source,missingSide,false,sideFields)};
+  }
+  return {};
+ }));
+ const reruns=followups.flatMap(result=>result.status==='fulfilled'?[result.value]:[]);
+ return mergeReferenceOverview(analysis,mergeSketchReadings(base,
+  [...side,...reruns.flatMap(result=>result.side??[])],[...junction,...reruns.flatMap(result=>result.junction??[])]),perspectiveSources);
+}
+
+function mergeReferenceOverview(analysis,reads,perspectiveSources) {
  if(!reads.length)return analysis;
  const verifiedKeys=new Set(reads.map(read=>read.key));
  const detailSources=new Set(reads.filter(read=>read.key==='thickness'||Object.hasOwn(lapEvidenceFields,read.key)).map(read=>read.source));
  const overviewLines=observations(analysis?.recognized).flatMap(line=>line.split(/\r?\n/u)).filter(line=>{
   const record=referenceRecord(line);
-  return !record||(!verifiedKeys.has(record[1])&&!(record[1]==='shelfDepth'&&detailSources.has(record[3])));
+  if(!record)return true;
+  const [,key,,source]=record;
+  return !verifiedKeys.has(key)&&!(key==='shelfDepth'&&detailSources.has(source))&&
+   !(sideDimensionKeys.has(key)&&perspectiveSources.has(source));
  });
  return {...analysis,recognized:[...reads.map(read=>read.line),...overviewLines]};
 }
