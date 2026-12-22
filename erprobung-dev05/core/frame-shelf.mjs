@@ -123,23 +123,27 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  const frameOutline=`<path class="wood" d="M${n(frameLeft)} ${n(y)}H${n(frameLeft+v)}V${n(upper)}
   H${n(frameLeft+frameWidth-v)}V${n(y)}H${n(frameLeft+frameWidth)}V${n(bottom)}H${n(frameLeft+frameWidth-v)}
   V${n(lower)}H${n(frameLeft+v)}V${n(bottom)}H${n(frameLeft)}Z"/>`;
- return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Rahmen mit Ablagebrett" data-frame-shelf="true">
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Rahmen mit Ablagebrett" data-frame-shelf="true" data-arrange-area="8 27 289 165">
  <style>text{font-family:Arial,sans-serif;font-size:3px;fill:#25372e}.title{font-size:4px;font-weight:bold}.small{font-size:2.6px}
  rect,path{fill:none;stroke:#25372e;stroke-width:.22}.wood{fill:#f4efe4}.shelf{fill:#eadcc0}
  .dim{stroke:#5e6b63;stroke-width:.13}.measure{font-size:2.65px;paint-order:stroke;stroke:white;stroke-width:.5px}
  .cut{stroke-width:.35;stroke-dasharray:3 1 .5 1}.hidden{stroke-width:.14;stroke-dasharray:1.6 1}</style>
  <rect width="297" height="210" style="fill:white;stroke:none"/>${rect(7,6,283,198)}
  ${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,'Anbauteil · Ablagebrett')}${line(7,26,290,26)}
- ${text(x,36,'Vorderansicht')}${text(side,36,'Ansicht von rechts · Vorderseite rechts')}
+ <g data-arrange-id="shelf-front" data-arrange-label="Vorderansicht">
+ ${text(x,36,'Vorderansicht')}
  ${frameOutline}${rect(frameLeft+v,upper+b,frameWidth-2*v,lower-upper-2*b)}
  ${rect(x,top,shelf.width*s,thickness,'shelf')}
- ${rect(side,y,frame.thickness*s,frame.height*s,'wood')}${rect(rear,top,(shelf.stockDepth??shelf.depth)*s,thickness,'shelf')}
- ${shelf.lap?line(seam,top,seam,top+thickness,'hidden')+line(front,top,front,top+thickness,'hidden')+
-  line(frameLeft+v/2,top-5,frameLeft+v/2,top+thickness+6,'cut')+
+ ${shelf.lap?line(frameLeft+v/2,top-5,frameLeft+v/2,top+thickness+6,'cut')+
   text(frameLeft+v/2,top-7,'E','measure','middle')+text(frameLeft+v/2,top+thickness+10,'E','measure','middle'):''}
  ${dv(top,bottom,26,x,'OK '+format(shelf.top))}
  ${dh(x,x+shelf.width*s,bottom+12,bottom,'Ablagebreite '+format(shelf.width))}
+ </g><g data-arrange-id="shelf-side" data-arrange-label="Ansicht von rechts">
+ ${text(side,36,'Ansicht von rechts · Vorderseite rechts')}
+ ${rect(side,y,frame.thickness*s,frame.height*s,'wood')}${rect(rear,top,(shelf.stockDepth??shelf.depth)*s,thickness,'shelf')}
+ ${shelf.lap?line(seam,top,seam,top+thickness,'hidden')+line(front,top,front,top+thickness,'hidden'):''}
  ${dh(front,front+shelf.depth*s,bottom+12,bottom,'Tiefe '+format(shelf.depth))}
+ </g>
  ${text(12,169,'Ablagebrett · '+format(shelf.width)+' × '+format(shelf.stockDepth??shelf.depth)+' × '+format(shelf.thickness)+' mm · '+material)}
  ${text(12,176,'Oberkante ab Rahmenunterkante '+format(shelf.top)+' mm · Überstand links und rechts je '+format(shelf.overhang)+' mm.')}
  ${text(12,182,'Anschluss Ablagebrett: '+(shelf.lap?FRAME_SHELF_SLIDING_LABEL+' · Schnitt E–E':note(shelf.fixing)),'small')}
@@ -263,19 +267,19 @@ export function frameShelfLapSheet(frame,shelf,{title,status,page,total}) {
  }).join('')+poly(outline.map(p=>boardAt(p,T)),'board top');
  const from=iso(0,shoulder+gap,T/2),to=iso(0,D,T/2);
  const arrow='<line x1="'+n(from[0])+'" y1="'+n(from[1])+'" x2="'+n(to[0])+'" y2="'+n(to[1])+'" class="arrow" marker-end="url(#insertion-arrow)"/>';
- return '<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Einschub-Überplattung mit Explosionsansicht und Schnitt E–E" data-frame-shelf-lap="true">'+
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Einschub-Überplattung mit Explosionsansicht und Schnitt E–E" data-frame-shelf-lap="true" data-arrange-area="8 27 289 171">'+
  '<defs><marker id="insertion-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#225f7a"/></marker>'+
  '<pattern id="stile-hatch" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#f3ead6"/><path d="M-1 1L1 -1M0 3L3 0M2 4L4 2" stroke="#725632" stroke-width=".15"/></pattern>'+
  '<pattern id="board-hatch" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#f0dcc1"/><path d="M-1 3L1 5M0 0L4 4M3 -1L5 1" stroke="#725632" stroke-width=".15"/></pattern></defs>'+
  '<style>text{font:3px Arial,sans-serif;fill:#25372e}.title{font:bold 4px Arial,sans-serif}.small,.measure{font-size:2.6px}.measure{paint-order:stroke;stroke:white;stroke-width:.7}.frame,polygon,line{stroke:#25372e;stroke-width:.23}.dim{stroke-width:.15}.arrow{stroke:#225f7a;stroke-width:.68}.stile{fill:#e2c99e}.board{fill:#efdabc}.stile.front{fill:#cdb07f}.board.front{fill:#d7b584}.stile.top{fill:#efdfbf}.board.top{fill:#f4e3c8}.cut-stile{fill:url(#stile-hatch)}.cut-board{fill:url(#board-hatch)}.break-mask{fill:white;stroke:none}</style>'+
  '<rect width="297" height="210" fill="white"/><rect x="7" y="6" width="283" height="198" class="frame" fill="none"/>'+
  text(12,14,'look, talk ’n build · '+title,'title')+text(12,21,FRAME_SHELF_SLIDING_LABEL)+line(7,26,290,26)+
- text(13,36,'Explosionsansicht · Anschluss eines Rahmenfrieses','title')+
- text(156,36,'Schnitt E–E · mittig durch den Rahmenfries','title')+
- '<g data-view="exploded">'+stileFace+boardFaces+arrow+'</g>'+
+ '<g data-view="exploded" data-arrange-id="shelf-exploded" data-arrange-label="Explosionsansicht">'+
+ text(13,36,'Explosionsansicht · Anschluss eines Rahmenfrieses','title')+stileFace+boardFaces+arrow+
  text(14,150,'Rahmenfries zur Wand')+text(82,150,'Ablage · Vorderseite')+
- text(14,158,'Einschub von vorne zur Wand hin.','small')+
- '<g data-view="section">'+poly(stile.map(sectionPoint),'cut-stile')+poly(board.map(sectionPoint),'cut-board')+brokenBoard+
+ text(14,158,'Einschub von vorne zur Wand hin.','small')+'</g>'+
+ '<g data-view="section" data-arrange-id="shelf-section" data-arrange-label="Schnitt E–E">'+
+ text(156,36,'Schnitt E–E · mittig durch den Rahmenfries','title')+poly(stile.map(sectionPoint),'cut-stile')+poly(board.map(sectionPoint),'cut-board')+brokenBoard+
  dimX(sx(0),sx(D),separator+12,sy(bottom),sy(bottom),'D = '+format(D))+
  dimX(sx(0),sx(shoulder),separator,sy(bottom),sy(0),'Rest '+format(D-a))+
  dimX(sx(shoulder),sx(D),separator,sy(0),sy(0),'a = '+format(a))+
