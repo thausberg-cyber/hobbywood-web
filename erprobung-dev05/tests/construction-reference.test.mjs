@@ -109,6 +109,24 @@ test('Bemaßte Seitenansicht und Explosionsskizze liefern getrennte Quellen und 
  assert.match(referenceKnowledge('frame',media),/sichtbaren Rahmenvorderseite zur Wandseite/);
 });
 
+test('Erkannter Anschluss räumt widersprüchliche Hinweise unter Offen auf',()=>{
+ const unknown=[
+  'shelfLapCut ist offen: Eine durchgehende Ausklinkung ist nicht sicher erkennbar.',
+  'Der Einschubpfeil ist unklar. Der Werkstoff ist nicht angegeben.',
+  'Einschubrichtung und Wandbefestigung sind nicht sicher ablesbar.',
+  'Die Außenmaße fehlen.'
+ ];
+ const complete=referenceResult('frame',{recognized:evidence,unknown},media);
+ assert.ok(connection(complete));
+ assert.ok(complete.unknown.every(line=>!/shelfLapCut|Ausklinkung|Einschubpfeil|Einschubrichtung/u.test(line)));
+ for(const line of ['Der Werkstoff ist nicht angegeben.','Wandbefestigung bleibt offen.','Die Außenmaße fehlen.'])
+  assert.ok(complete.unknown.includes(line));
+ const incomplete=referenceResult('frame',{recognized:evidence.slice(0,-1),unknown},media);
+ assert.ok(!connection(incomplete));
+ assert.ok(incomplete.unknown.includes(unknown[1]));
+ assert.ok(incomplete.unknown.some(line=>line.includes('Zeigt der Einschubpfeil')));
+});
+
 test('Foto allein lässt verdeckten Anschluss offen',()=>{
  const output=result(evidence.map(line=>line.replace(/Skizze [23]/g,'Foto 1')),media.slice(0,1));
  assert.equal(connection(output),undefined);
