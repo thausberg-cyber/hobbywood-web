@@ -30,16 +30,21 @@ function frameSectionConnectorDimensions(m,which,{ax,ay,bx,by,q,ext,layout:L}){
  const axes=type==='loose-tenon'?[Math.hypot(V,B)/2]:type==='biscuit'?[p.biscuitCenter]:d.axes;
  const positions=axes.map(v=>def.mitre?v/Math.SQRT2:v);
  const seesAxes=def.mitre||which===1&&p.through==='vertical'||which===2&&p.through==='horizontal';
+ const staggerDowelDimensions=type==='dowel'&&L.id!=='tall';
  if(seesAxes){
-  const chain=[[0,positions[0],'a = '+f(positions[0])]];
+  const chain=[[0,positions[0],(staggerDowelDimensions?'':'a = ')+f(positions[0])]];
   if(positions.length>1)chain.push([positions[0],positions.at(-1),(positions.length>2?(positions.length-1)+' × ':'')+f(positions[1]-positions[0])]);
-  for(const [lo,hi,label]of chain)a+=which===1?dv(ay+lo*q,ay+hi*q,ax-5,ax,label):dh(bx+(V-hi)*q,bx+(V-lo)*q,by+D*q+7,by+D*q,label);
+  for(const [index,[lo,hi,label]]of chain.entries()){
+   const stagger=staggerDowelDimensions?index*5:0;
+   a+=which===1?dv(ay+lo*q,ay+hi*q,ax-5-stagger,ax,label):dh(bx+(V-hi)*q,bx+(V-lo)*q,by+D*q+7+stagger,by+D*q,label);
+  }
  }
  const center=seesAxes?positions[0]:which===1?B:V;
  const thickness=type==='biscuit'?4:type==='loose-tenon'?item.thickness:item.diameter;
  const row=rows[0],lo=row-thickness/2,hi=row+thickness/2;
  const label=type==='dowel'||type==='angle'?'Ø '+f(thickness):'t = '+f(thickness);
- a+=which===1?dh(ax+lo*q,ax+hi*q,ay+center*q+5,ay+center*q,label):dv(by+lo*q,by+hi*q,bx+(V-center)*q+6,bx+(V-center)*q,label);
+ if(which===1||!staggerDowelDimensions)
+  a+=which===1?dh(ax+lo*q,ax+hi*q,ay+center*q+5,ay+center*q,label):dv(by+lo*q,by+hi*q,bx+(V-center)*q+6,bx+(V-center)*q,label);
  // The straight legs are parallel to these two views: true leg dimensions.
  if(type==='angle'){
   const length=which===1?item.legVertical:item.legHorizontal;
@@ -47,11 +52,18 @@ function frameSectionConnectorDimensions(m,which,{ax,ay,bx,by,q,ext,layout:L}){
  }
  // A leader points into the existing projected connector contour. All oblique
  // connector / tool sizes are explicit true-size callouts at that same cut.
+ const compactDowel=L.id==='compact'&&type==='dowel';
+ const wideDowelSection=L.id==='wide'&&type==='dowel'&&which===2;
+ const nearDowelCallout=compactDowel||wideDowelSection;
  const notes=type==='dowel'?(which===1?['Dübel Ø '+f(item.diameter)+' × '+f(item.length),data.count+' je Ecke']:['Bohrtiefe '+f(data.depth)+' je Teil','Einstecktiefe '+f(data.insertion)+' · Luft '+f(data.air)]):type==='biscuit'?(which===1?['Lamelle '+p.biscuitSize+': '+f(item.length)+' × '+f(item.width)+' × 4']:['Fräsung '+f(p.biscuitSlotLength)+' × 4','Tiefe '+f(data.depth)+' · Einsteckung '+f(data.insertion),'Luft '+f(data.air)+' je Teil']):type==='loose-tenon'?(which===1?['Falscher Zapfen: t = '+f(item.thickness),'Katheten '+f(item.side)+' / '+f(item.side),'Hypotenuse '+f(item.hypotenuse)]:['Einstecktiefe '+f(data.depth)+' je Teil','rechtwinklig zur Gehrung']):(which===1?['Winkeldübel Ø '+f(item.diameter),'Achsradius R '+f(item.radius)]:['Bohrtiefe S + '+f(p.glueAir),'Luft '+f(p.glueAir)+' je Ende']);
- const box=L.id==='tall'?(which===1?{x:157,y:ay+B*q+ext+23,w:45}:{x:110,y:L.data.y+frameWrappedRows(frameSheetRows(p,def,d),L.data.w).length*L.data.step+6,w:87}):L.id==='wide'?(which===1?{x:254,y:72,w:32}:{x:254,y:112,w:32}):(which===1?{x:184,y:88,w:101}:{x:185,y:171,w:100});
- const wrapped=frameWrappedRows(notes,box.w);
+ const noteX=ax+D*q+7;
+ const box=nearDowelCallout?(which===1?{x:noteX,y:ay+8,w:286-noteX}:{x:bx-ext,y:by+D*q+24,w:286-bx+ext}):
+  L.id==='tall'?(which===1?{x:157,y:ay+B*q+ext+23,w:45}:{x:110,y:L.data.y+frameWrappedRows(frameSheetRows(p,def,d),L.data.w).length*L.data.step+6,w:87}):L.id==='wide'?(which===1?{x:254,y:72,w:32}:{x:254,y:112,w:32}):(which===1?{x:184,y:88,w:101}:{x:185,y:171,w:100});
+ const wrapped=frameWrappedRows(compactDowel&&which===1?[notes.join(' · ')]:notes,box.w);
+ const ruleLength=nearDowelCallout?Math.min(box.w,Math.max(...wrapped.map(note=>note.length))*1.12):box.w;
  const px=which===1?ax+row*q:bx+(V-center)*q,py=which===1?ay+center*q:by+row*q;
- a+=`<g data-connector-size-callout="${type}" data-true-size="true">`+(which===1?line(px,py,ax+D*q+2,py)+line(ax+D*q+2,py,ax+D*q+2,box.y-2):line(px,py,px,by+D*q+2)+line(px,by+D*q+2,box.x-2,box.y-2))+line(box.x-2,box.y-2,box.x+box.w,box.y-2);
+ const noteBaseline=box.y-(nearDowelCallout?3.5:2);
+ a+=`<g data-connector-size-callout="${type}" data-true-size="true">`+(which===1?line(px,py,ax+D*q+2,py)+line(ax+D*q+2,py,ax+D*q+2,noteBaseline)+(compactDowel?line(ax+D*q+2,noteBaseline,box.x-2,noteBaseline):''):line(px,py,px,by+D*q+2)+line(px,by+D*q+2,box.x-2,noteBaseline))+line(box.x-2,noteBaseline,box.x+ruleLength,noteBaseline);
  wrapped.forEach((note,i)=>{a+=`<text x="${n(box.x)}" y="${n(box.y+i*3.2)}" class="connector-note">${e(note)}</text>`;});
  return a+'</g></g>';
 }
@@ -395,13 +407,20 @@ function frameDrawingLayout(p,def,d){
  const scales=p.viewScale==='auto'?[1,.5,.2,.1,.05,.02,.01]:[1/Number(p.viewScale)],rows=frameSheetRows(p,def,d);
  for(const s of scales){
   // Prefer the established landscape arrangement at equal overview scale.
-  if((W+D)*s+13<=134&&(H+D)*s+20<=145&&frameWrappedRows(rows,115).length*4.4<=45)return {id:'compact',width:297,height:210,scale:s,x:24,y:44,sideGap:13,topGap:13,ax:155,ay:94,bx:204,by:121,ext:16,detailLimits:[30,61,61],data:{x:171,y:36,w:115,h:45,step:4.4},legend:{x:217,y:165},inset:{x:230,y:88,titleX:220,titleY:82,w:50,h:18},footer:194};
+  if((W+D)*s+13<=134&&(H+D)*s+20<=145&&frameWrappedRows(rows,115).length*4.4<=45){
+   const dowels=def?.connector==='dowel'&&!d.filling?.ok;
+   const beside=dowels&&(W+D)*s<=75&&D>30&&D<=50&&Math.max(V,B)<=48;
+   return {id:'compact',width:297,height:210,scale:s,x:24,y:44,sideGap:13,topGap:13,
+    ax:beside?125:155,ay:dowels?70:94,bx:beside?227:204,by:beside?90:121,ext:16,detailLimits:[30,61,61],
+    data:beside?{x:24,y:44+(H+D)*s+25,w:83,h:45,step:4.4}:{x:171,y:36,w:115,h:45,step:4.4},
+    legend:{x:217,y:165},inset:{x:230,y:88,titleX:220,titleY:82,w:50,h:18},footer:194};
+  }
   // Stacked details free the left two thirds of a landscape sheet.
   if((W+D)*s+10<=178&&(H+D)*s+14<=146){
    const inner={x:20+V*s+5,y:44+B*s+15,w:(W-2*V)*s-10,h:(H-2*B)*s-20,step:3.6};
    const below={x:20,y:44+(H+D)*s+21,w:177,h:190-(44+(H+D)*s+21),step:3.6};
    const data=[below,inner].find(box=>box.w>=35&&box.h>=frameWrappedRows(rows,box.w).length*box.step+2);
-   if(data)return {id:'wide',width:297,height:210,scale:s,x:20,y:44,sideGap:10,topGap:9,ax:217,ay:44,bx:212,by:142,ext:10,detailLimits:[30,61,61],data,legend:{x:254,y:94},inset:{x:255,y:58,titleX:254,titleY:52,w:27,h:18},footer:194};
+   if(data)return {id:'wide',width:297,height:210,scale:s,x:20,y:44,sideGap:10,topGap:9,ax:217,ay:44,bx:212,by:def?.connector==='dowel'?134:142,ext:10,detailLimits:[30,61,61],data,legend:{x:254,y:94},inset:{x:255,y:58,titleX:254,titleY:52,w:27,h:18},footer:194};
   }
   // A tall frame keeps its orientation. One detail is beside it, one below.
   if((W+D)*s+10<=141&&(H+D)*s+14<=184){
@@ -788,7 +807,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
  }
  a+=`<g data-cut-source="1-1" data-cut-x="${n(cutX)}" data-clear-stock="true">`+line(x+cutX*s,upperY-2,x+cutX*s,upperY+b+2,'section-axis')+arrow(x+cutX*s,upperY-1,-1,0)+arrow(x+cutX*s,upperY+b+1,-1,0)+text(x+cutX*s+2,upperY+b+6,'1–1','bold')+'</g>';
  a+=`<g data-cut-source="2-2" data-cut-y="${n(H-cutY)}" data-clear-stock="true">`+line(x+w-v-3,y+h-cutY*s,x+w+3,y+h-cutY*s,'section-axis')+arrow(x+w-v-2,y+h-cutY*s,0,1)+arrow(x+w+2,y+h-cutY*s,0,1)+text(L.id==='compact'?x+w+6:x+w-v-10,y+h-cutY*s+1,'2–2','bold')+'</g>';
- const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(data,box.w);
+ const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(L.id==='compact'&&def.connector==='dowel'?['Werkstoff · '+p.material,...data.slice(3)]:data,box.w);
  let dataY=box.y;for(const row of wrapped){a+=text(box.x,dataY,row,'tiny');dataY+=box.step;}
  const [limitD,maxB,maxV]=L.detailLimits,maxD=d.filling?.ok?Math.min(limitD,L.width-7-L.ax-6):limitD,q=[1,.5,.2,.1,.05,.02,.01].find(q=>Math.max(D,d.filling?.beadBack||0)*q<=maxD&&V*q<=maxV&&B*q<=maxB)||.005;
  const {ax,ay,bx,by,ext}=L,Z=D*q,Y=B*q,X=V*q;
