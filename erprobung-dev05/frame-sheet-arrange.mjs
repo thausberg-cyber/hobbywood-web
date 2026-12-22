@@ -94,9 +94,13 @@ function findPosition(bounds,area,occupied){
  return positions.find(position=>occupied.every(other=>intersection(moved(bounds,position),other)<.01));
 }
 
-export function openFrameSheetArrangement(pages,positions,save){
- const editable=pages.map((source,index)=>({source,index})).filter(sheet=>sheet.source.includes('data-arrange-area='));
- if(!editable.length)return;
+const extraSheetLimit=100;
+export const extraFrameSheetCount=count=>Number.isInteger(count)?Math.max(0,Math.min(count,extraSheetLimit)):0;
+
+export function openFrameSheetArrangement(buildPages,{positions,extraSheets:storedCount},save){
+ let extraSheets=extraFrameSheetCount(storedCount);
+ let pages=buildPages(extraSheets);
+ if(!pages.some(source=>source.includes('data-arrange-area=')))return;
  const draft={...positions};
  const sheets=new Map(),blocks=[];
  const dialog=el('dialog',{class:'frame-sheet-arrange','aria-label':'Blatt anordnen'});
@@ -107,38 +111,52 @@ export function openFrameSheetArrangement(pages,positions,save){
   .frame-sheet-arrange h2{flex:1;margin:0;font-size:1.25rem}
   .frame-sheet-arrange label,.frame-sheet-arrange button,.frame-sheet-arrange select{width:auto;margin:0}
   .frame-sheet-arrange p{margin:8px 0}
+  .frame-sheet-arrange [hidden]{display:none}
   .frame-sheet-arrange .frame-arrange-status{min-height:1.4em}
   .frame-sheet-arrange .frame-arrange-preview{overflow:auto;max-height:58vh;border:1px solid #aeb8af;background:#e8ebe6}
  `});
  const option=(value,text)=>el('option',{value,text});
- const select=el('select',{'aria-label':'Blatt'},editable.map(({index})=>option(index,'Blatt '+(index+1))));
+ const select=el('select',{'aria-label':'Blatt'});
+ const addSheet=el('button',{type:'button',text:'Leeres A4-Blatt hinzufügen'});
+ const removeSheet=el('button',{type:'button',text:'Leeres Blatt entfernen'});
  const item=el('select',{'aria-label':'Zeichnungselement'});
  const target=el('select',{'aria-label':'Zielblatt'});
  const transfer=el('button',{type:'button',text:'Auf anderes Blatt verschieben'});
+ const transferRow=el('div',{class:'frame-arrange-transfer'},[item,target,transfer]);
  const preview=el('div',{class:'frame-arrange-preview'});
  const shadow=preview.attachShadow({mode:'open'});
  const message=el('p',{class:'frame-arrange-status',role:'status'});
  const reset=el('button',{type:'button',text:'Automatisch anordnen'});
  const cancel=el('button',{type:'button',text:'Abbrechen'});
  const apply=el('button',{type:'button',class:'primary',text:'Anordnung übernehmen'});
- dialog.append(style,el('header',{},[el('h2',{text:'Blatt anordnen'}),select]),
+ dialog.append(style,el('header',{},[el('h2',{text:'Blatt anordnen'}),select,addSheet,removeSheet]),
   el('p',{text:'Ansichten und Bohrbilder ziehen oder mit den Pfeiltasten verschieben. Die Bemaßung bewegt sich mit.'}),
-  ...(editable.length>1?[el('div',{class:'frame-arrange-transfer'},[item,target,transfer])]:[]),
+  transferRow,
   preview,message,el('footer',{},[reset,cancel,apply]));
  document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.addEventListener('cancel',event=>{if(apply.disabled)event.preventDefault();});
  dialog.showModal();
- for(const {source,index} of editable){
-  const svg=parseSvg(source);
-  shadow.replaceChildren(svg);
-  sheets.set(index,{area:svg.dataset.arrangeArea.split(' ').map(Number),
-   fixed:Array.from(svg.children).filter(element=>element.localName==='text').map(bbox)});
-  for(const element of svg.querySelectorAll(selector))blocks.push({
-   id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,bounds:bbox(element),origin:index
-  });
- }
+ readSheets();
  render();
+
+ function readSheets(selected){
+  sheets.clear();
+  blocks.length=0;
+  for(const [index,source] of pages.entries()){
+   if(!source.includes('data-arrange-area='))continue;
+   const svg=parseSvg(source);
+   shadow.replaceChildren(svg);
+   sheets.set(index,{area:svg.dataset.arrangeArea.split(' ').map(Number),
+    fixed:Array.from(svg.children).filter(element=>element.localName==='text').map(bbox)});
+   for(const element of svg.querySelectorAll(selector))blocks.push({
+    id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,bounds:bbox(element),origin:index
+   });
+  }
+  select.replaceChildren(...Array.from(sheets.keys(),index=>option(index,'Blatt '+(index+1))));
+  if(sheets.has(selected))select.value=String(selected);
+  transferRow.hidden=sheets.size<2;
+ }
 
  function positionOf(block){return positionFor(draft,block.id,block.origin,sheets);}
  function onSheet(index){return blocks.filter(block=>positionOf(block).sheet===index);}
@@ -166,12 +184,36 @@ export function openFrameSheetArrangement(pages,positions,save){
  function populateControls(index,selected){
   item.replaceChildren(option('','Zeichnungselement wählen'),...onSheet(index).map(block=>option(block.id,block.label)));
   item.value=onSheet(index).some(block=>block.id===selected)?selected:'';
-  target.replaceChildren(option('','Zielblatt wählen'),...editable.filter(sheet=>sheet.index!==index).map(({index})=>option(index,'Blatt '+(index+1))));
+  target.replaceChildren(option('','Zielblatt wählen'),...Array.from(sheets.keys()).filter(sheet=>sheet!==index).map(sheet=>option(sheet,'Blatt '+(sheet+1))));
   updateTransfer();
+  addSheet.disabled=apply.disabled||extraSheets>=extraSheetLimit;
+  removeSheet.hidden=index<pages.length-extraSheets||onSheet(index).length>0;
+  removeSheet.disabled=apply.disabled;
  }
  select.onchange=()=>render();
  item.onchange=target.onchange=updateTransfer;
  cancel.onclick=()=>dialog.close();
+ addSheet.onclick=()=>{
+  const origin=Number(select.value),selected=item.value;
+  pages=buildPages(++extraSheets);
+  readSheets(selected?origin:pages.length-1);
+  render(selected);
+  if(selected)target.value=String(pages.length-1);
+  updateTransfer();
+  message.textContent='Leeres A4-Blatt als Blatt '+pages.length+' hinzugefügt.';
+  (selected?transfer:select).focus();
+ };
+ removeSheet.onclick=()=>{
+  const index=Number(select.value);
+  if(index<pages.length-extraSheets||onSheet(index).length)return;
+  for(const [id,value] of Object.entries(draft))
+   if(value?.sheet>index)draft[id]={...value,sheet:value.sheet-1};
+  pages=buildPages(--extraSheets);
+  readSheets(Math.min(index,pages.length-1));
+  render();
+  message.textContent='Leeres Blatt entfernt.';
+  select.focus();
+ };
  reset.onclick=()=>{
   const index=Number(select.value);
   for(const block of blocks)if(block.origin===index||positionOf(block).sheet===index)delete draft[block.id];
@@ -192,7 +234,7 @@ export function openFrameSheetArrangement(pages,positions,save){
   if(!message.textContent)message.textContent=block.label+' auf Blatt '+(sheet+1)+' verschoben.';
  };
  apply.onclick=async()=>{
-  [select,item,target,transfer,reset,cancel,apply].forEach(control=>control.disabled=true);
+  [select,item,target,transfer,addSheet,removeSheet,reset,cancel,apply].forEach(control=>control.disabled=true);
   try{
    for(const [index] of sheets){
     const issue=collision(index);
@@ -204,11 +246,13 @@ export function openFrameSheetArrangement(pages,positions,save){
      if(source!==pages[index]&&!layout.fit(source))throw Error('Auf Blatt '+(index+1)+' ist „'+layout.problem+'“ an dieser Position nicht lesbar.');
     });
    }finally{layout.close();}
-   await save(draft);
+   await save({positions:draft,extraSheets});
    dialog.close();
   }catch(error){message.textContent=error.message;}
   finally{
    [select,item,target,reset,cancel,apply].forEach(control=>control.disabled=false);
+   addSheet.disabled=extraSheets>=extraSheetLimit;
+   removeSheet.disabled=false;
    updateTransfer();
   }
  };
