@@ -133,7 +133,7 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
  if(savedMedia.length){
   const list=node('ul','',{class:'reference-media'});
   savedMedia.forEach((entry,index)=>{
-   const label=designation(entry,index);
+   const label=designation({...entry,sketch:entry.sketch||entry.name?.startsWith('Skizze: ')},index);
    const item=node('li');
    item.append(node('img','',{src:entry.dataUrl,alt:label,loading:'lazy'}),node('span',label));
    list.append(item);

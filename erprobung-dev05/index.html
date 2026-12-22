@@ -552,13 +552,13 @@ function dataUrlToBlob(dataUrl){const [meta,b64]=String(dataUrl||'').split(',');
 function blobToDataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error||new Error('Foto konnte nicht geladen werden.'));r.readAsDataURL(blob)})}
 async function projectForStorage(project){
   const copy=typeof structuredClone==='function'?structuredClone(project):JSON.parse(JSON.stringify(project));
-  copy.photos=await Promise.all((project.photos||[]).map(async p=>({id:p.id,name:p.name,addedAt:p.addedAt,blob:p.blob instanceof Blob?p.blob:dataUrlToBlob(p.dataUrl)})));
+  copy.photos=await Promise.all((project.photos||[]).map(async p=>({id:p.id,name:p.name,addedAt:p.addedAt,...(p.sketch===true?{sketch:true}:{}),...(p.referenceOnly===true?{referenceOnly:true}:{}),blob:p.blob instanceof Blob?p.blob:dataUrlToBlob(p.dataUrl)})));
   copy.sketches=await Promise.all((project.sketches||[]).map(async s=>({id:s.id,name:s.name,addedAt:s.addedAt,confirmedAt:s.confirmedAt,analysis:s.analysis,drawing:s.drawing,blob:s.blob instanceof Blob?s.blob:dataUrlToBlob(s.dataUrl)})));
   return copy
 }
 async function projectForUi(project){
   const copy=project;
-  copy.photos=await Promise.all((copy.photos||[]).map(async p=>({id:p.id,name:p.name,addedAt:p.addedAt,dataUrl:p.dataUrl||await blobToDataUrl(p.blob)})));
+  copy.photos=await Promise.all((copy.photos||[]).map(async p=>({id:p.id,name:p.name,addedAt:p.addedAt,...(p.sketch===true?{sketch:true}:{}),...(p.referenceOnly===true?{referenceOnly:true}:{}),dataUrl:p.dataUrl||await blobToDataUrl(p.blob)})));
   copy.sketches=await Promise.all((copy.sketches||[]).map(async s=>({id:s.id,name:s.name,addedAt:s.addedAt,confirmedAt:s.confirmedAt,analysis:s.analysis,drawing:s.drawing,dataUrl:s.dataUrl||await blobToDataUrl(s.blob)})));
   copy.chat=copy.chat||[];copy.round=copy.round||0;return copy
 }
@@ -877,7 +877,7 @@ function safeProjectFilename(title='Projekt'){
 }
 async function projectToPortable(project){
   const copy=typeof structuredClone==='function'?structuredClone(project):JSON.parse(JSON.stringify(project));
-  copy.photos=await Promise.all((project.photos||[]).map(async p=>({id:p.id,name:p.name,addedAt:p.addedAt,dataUrl:p.dataUrl||(p.blob instanceof Blob?await blobToDataUrl(p.blob):'')})));
+  copy.photos=await Promise.all((project.photos||[]).map(async p=>({id:p.id,name:p.name,addedAt:p.addedAt,...(p.sketch===true?{sketch:true}:{}),...(p.referenceOnly===true?{referenceOnly:true}:{}),dataUrl:p.dataUrl||(p.blob instanceof Blob?await blobToDataUrl(p.blob):'')})));
   copy.sketches=await Promise.all((project.sketches||[]).map(async s=>({id:s.id,name:s.name,addedAt:s.addedAt,confirmedAt:s.confirmedAt,analysis:s.analysis,drawing:s.drawing,dataUrl:s.dataUrl||(s.blob instanceof Blob?await blobToDataUrl(s.blob):'')})));
   return JSON.parse(JSON.stringify(copy));
 }
@@ -3631,7 +3631,7 @@ function trayBoardPages(m,{title='Schneidebrett mit Auffangschale',status='Entwu
 const DRAWING_DEFAULTS=Object.freeze({width:386,height:160,depth:90,thickness:18,frontSetback:5,bottomOffset:5,railHeight:70,railTopOffset:20,count:6,pocketDiameter:45,pocketDepth:5,gap:10,minEndMargin:15,dowelDiameter:6,dowelLength:30,dowelEdge:20,faceDepth:12,glueAllowance:2,cordDiameter:6,cordHeight:85,cordFront:12});
 const DRAWING_FIELDS=[['width','Gesamtbreite'],['height','Gesamthöhe'],['depth','Gesamttiefe'],['thickness','Materialdicke'],['frontSetback','Boden: Rücksprung vorn'],['bottomOffset','Boden: Abstand unten'],['railHeight','Rücksteg: Höhe'],['railTopOffset','Rücksteg: Abstand oben'],['count','Anzahl Gläser / Sacklöcher'],['pocketDiameter','Sackloch: Durchmesser'],['pocketDepth','Sackloch: Tiefe'],['gap','Freier Abstand der Sacklöcher'],['minEndMargin','Mindestens freier Endrand'],['dowelDiameter','Dübel: Durchmesser'],['dowelLength','Dübel: Länge'],['dowelEdge','Dübelachse: Abstand zur Bauteilkante'],['faceDepth','Flächenbohrung: Tiefe'],['glueAllowance','Kantenbohrung: Leimzugabe'],['cordDiameter','Stropp: Durchmesser'],['cordHeight','Stroppachse: Höhe ab unten'],['cordFront','Stroppachse: Abstand von vorn']];
 function drawingNumber(x){return typeof x==='number'?x:typeof x==='string'&&x.trim()?Number(x.replace(',','.')):NaN;}
-function drawingSource(project={}){return JSON.stringify({analysis:project.analysis||null,reconstruction:project.reconstruction||null,knowledge:project.knowledge||'',description:project.customDescription||'',photos:(project.photos||[]).map(p=>p.id),sketches:(project.sketches||[]).map(s=>({id:s.id,analysis:s.analysis})),chat:project.chat||[]});}
+function drawingSource(project={}){return JSON.stringify({analysis:project.analysis||null,reconstruction:project.reconstruction||null,knowledge:project.knowledge||'',description:project.customDescription||'',photos:(project.photos||[]).filter(p=>!p.referenceOnly).map(p=>p.id),sketches:(project.sketches||[]).map(s=>({id:s.id,analysis:s.analysis})),chat:project.chat||[]});}
 function drawingStatus(project){const d=project.woodDrawing;if(!d)return 'missing';if(d.source!==drawingSource(project))return 'stale';return d.confirmed?'checked':'draft';}
 function buildDrawing(input){
  if(isTrayBoard(input))return buildTrayBoard(input,{drawingNumber,drawingFormat});
@@ -6187,7 +6187,7 @@ function mergeCabinetReference(input,values){
 }
 
 async function saveConstructionReferenceUpdate(kind,project,source,proposals,media,active){
- const next={...project,photos:[...(project.photos??[]),...media],updatedAt:new Date().toISOString()};
+ const next={...project,photos:[...(project.photos??[]),...media.map(entry=>({...entry,referenceOnly:true}))],updatedAt:new Date().toISOString()};
  if(proposals.length){
   const latest=constructionReferenceValues(kind,constructionReferenceInput(kind,project));
   const before=constructionReferenceValues(kind,source);
