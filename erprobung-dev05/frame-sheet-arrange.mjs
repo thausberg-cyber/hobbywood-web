@@ -3,56 +3,118 @@ import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout
 
 const selector='[data-arrange-id]';
 const svgNamespace='http://www.w3.org/2000/svg';
+const parseSvg=source=>new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
 
-function translate(block,position){
- const [x,y]=position;
+function translate(block,x,y){
  if(x||y)block.setAttribute('transform',`translate(${x} ${y})`);
  else block.removeAttribute('transform');
 }
 
+function positionFor(positions,id,origin,targets){
+ const value=positions?.[id];
+ const {sheet=origin,x=0,y=0}=Array.isArray(value)?{x:value[0],y:value[1]}:value??{};
+ return targets.has(sheet)&&[x,y].every(v=>Number.isFinite(v)&&Math.abs(v)<=297)
+  ?{sheet,x,y}:{sheet:origin,x:0,y:0};
+}
+
+function scopeRules(css,scope,filter=''){
+ return css.replace(/([^{}]+)\{([^{}]*)\}/g,(_,selectors,rules)=>
+  selectors.split(',').map(selector=>scope+selector.trim()+filter).join(',')+'{'+rules+'}');
+}
+
 export function arrangeFramePages(pages,positions){
  if(!Object.keys(positions??{}).length)return pages;
- return pages.map(source=>{
-  if(!source.includes(' data-arrange-id='))return source;
-  const svg=new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
-  let changed=false;
-  for(const block of svg.querySelectorAll(selector)){
-   const position=positions[block.dataset.arrangeId];
-   if(Array.isArray(position)&&position.length===2&&position.some(Boolean)&&position.every(value=>Number.isFinite(value)&&Math.abs(value)<=297)){
-    translate(block,position);
-    changed=true;
+ const sheets=new Map();
+ for(const [index,source] of pages.entries()){
+  if(!source.includes('data-arrange-area='))continue;
+  const svg=parseSvg(source);
+  const defs=svg.querySelector(':scope > defs');
+  const styles=Array.from(svg.querySelectorAll(':scope > style'));
+  sheets.set(index,{svg,defs,styles,css:styles.map(style=>style.textContent).join('\n'),
+   blocks:Array.from(svg.querySelectorAll(selector)),changed:false,incoming:false});
+ }
+ for(const [origin,source] of sheets){
+  for(const block of source.blocks){
+   const id=block.dataset.arrangeId;
+   const {sheet,x,y}=positionFor(positions,id,origin,sheets);
+   if(origin===sheet&&!x&&!y)continue;
+   translate(block,x,y);
+   source.changed=true;
+   if(origin===sheet)continue;
+   const target=sheets.get(sheet);
+   const prefix='arranged-'+id+'-';
+   const css=document.createElementNS(svgNamespace,'style');
+   // The receiving sheet's drawing classes can have different line and text styles.
+   const renameReferences=value=>value.replace(/url\(#([^)]*)\)/g,(_,ref)=>'url(#'+prefix+ref+')');
+   css.textContent=scopeRules(renameReferences(source.css),`:where([data-arrange-from="${id}"]) `);
+   block.setAttribute('data-arrange-from',id);
+   if(source.defs){
+    const defs=source.defs.cloneNode(true);
+    for(const element of defs.querySelectorAll('[id]'))element.id=prefix+element.id;
+    block.prepend(defs);
    }
+   for(const node of block.querySelectorAll('*')){
+    for(const attr of node.attributes){
+     if(attr.value.includes('url(#'))node.setAttribute(attr.name,renameReferences(attr.value));
+    }
+   }
+   block.prepend(css);
+   target.svg.append(block);
+   target.incoming=target.changed=true;
   }
-  return changed?new XMLSerializer().serializeToString(svg):source;
- });
+ }
+ for(const {styles,incoming} of sheets.values()){
+  if(incoming)for(const style of styles)
+   style.textContent=scopeRules(style.textContent,'',':where(:not([data-arrange-from] *))');
+ }
+ const serializer=new XMLSerializer();
+ return pages.map((source,index)=>sheets.get(index)?.changed?serializer.serializeToString(sheets.get(index).svg):source);
 }
 
 const bbox=element=>{
  const {x,y,width,height}=element.getBBox();
  return [x,y,x+width,y+height];
 };
-const moved=([left,top,right,bottom],[x,y])=>[left+x,top+y,right+x,bottom+y];
+const moved=([l,t,r,b],{x,y})=>[l+x,t+y,r+x,b+y];
 const intersection=([l,t,r,b],[L,T,R,B])=>
  Math.max(0,Math.min(r,R)-Math.max(l,L))*Math.max(0,Math.min(b,B)-Math.max(t,T));
 
+function limits([l,t,r,b],[left,top,right,bottom]){
+ return [left+.5-l,top+.5-t,right-.5-r,bottom-.5-b];
+}
+
+function findPosition(bounds,area,occupied){
+ const [l,t,r,b]=bounds;
+ const [minX,minY,maxX,maxY]=limits(bounds,area);
+ const candidates=(min,max,values)=>[min,max,0,...values]
+  .map(value=>Math.round(value*100)/100).filter(value=>value>=min-.005&&value<=max+.005);
+ const xs=candidates(minX,maxX,occupied.flatMap(([L,,R])=>[L-r-1,R-l+1]));
+ const ys=candidates(minY,maxY,occupied.flatMap(([,T,,B])=>[T-b-1,B-t+1]));
+ const positions=ys.flatMap(y=>xs.map(x=>({x,y}))).sort((a,b)=>a.y-b.y||a.x-b.x);
+ return positions.find(position=>occupied.every(other=>intersection(moved(bounds,position),other)<.01));
+}
+
 export function openFrameSheetArrangement(pages,positions,save){
- const editable=pages.map((source,index)=>({source,index})).filter(sheet=>sheet.source.includes(' data-arrange-id='));
+ const editable=pages.map((source,index)=>({source,index})).filter(sheet=>sheet.source.includes('data-arrange-area='));
  if(!editable.length)return;
  const draft={...positions};
- const issues=new Map();
- let updateCollision;
+ const sheets=new Map(),blocks=[];
  const dialog=el('dialog',{class:'frame-sheet-arrange','aria-label':'Blatt anordnen'});
  const style=el('style',{text:`
   .frame-sheet-arrange{width:min(96vw,1120px);max-width:96vw;max-height:92vh;padding:14px;background:#faf9f5;border:1px solid #8a938b;border-radius:12px}
   .frame-sheet-arrange::backdrop{background:#10241db3}
-  .frame-sheet-arrange header,.frame-sheet-arrange footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .frame-sheet-arrange header,.frame-sheet-arrange footer,.frame-arrange-transfer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .frame-sheet-arrange h2{flex:1;margin:0;font-size:1.25rem}
   .frame-sheet-arrange label,.frame-sheet-arrange button,.frame-sheet-arrange select{width:auto;margin:0}
   .frame-sheet-arrange p{margin:8px 0}
   .frame-sheet-arrange .frame-arrange-status{min-height:1.4em}
-  .frame-sheet-arrange .frame-arrange-preview{overflow:auto;max-height:62vh;border:1px solid #aeb8af;background:#e8ebe6}
+  .frame-sheet-arrange .frame-arrange-preview{overflow:auto;max-height:58vh;border:1px solid #aeb8af;background:#e8ebe6}
  `});
- const select=el('select',{'aria-label':'Blatt'},editable.map(({index})=>el('option',{value:index,text:'Blatt '+(index+1)})));
+ const option=(value,text)=>el('option',{value,text});
+ const select=el('select',{'aria-label':'Blatt'},editable.map(({index})=>option(index,'Blatt '+(index+1))));
+ const item=el('select',{'aria-label':'Zeichnungselement'});
+ const target=el('select',{'aria-label':'Zielblatt'});
+ const transfer=el('button',{type:'button',text:'Auf anderes Blatt verschieben'});
  const preview=el('div',{class:'frame-arrange-preview'});
  const shadow=preview.attachShadow({mode:'open'});
  const message=el('p',{class:'frame-arrange-status',role:'status'});
@@ -61,23 +123,82 @@ export function openFrameSheetArrangement(pages,positions,save){
  const apply=el('button',{type:'button',class:'primary',text:'Anordnung übernehmen'});
  dialog.append(style,el('header',{},[el('h2',{text:'Blatt anordnen'}),select]),
   el('p',{text:'Ansichten und Bohrbilder ziehen oder mit den Pfeiltasten verschieben. Die Bemaßung bewegt sich mit.'}),
+  ...(editable.length>1?[el('div',{class:'frame-arrange-transfer'},[item,target,transfer])]:[]),
   preview,message,el('footer',{},[reset,cancel,apply]));
  document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ dialog.addEventListener('cancel',event=>{if(apply.disabled)event.preventDefault();});
+ dialog.showModal();
+ for(const {source,index} of editable){
+  const svg=parseSvg(source);
+  shadow.replaceChildren(svg);
+  sheets.set(index,{area:svg.dataset.arrangeArea.split(' ').map(Number),
+   fixed:Array.from(svg.children).filter(element=>element.localName==='text').map(bbox)});
+  for(const element of svg.querySelectorAll(selector))blocks.push({
+   id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,bounds:bbox(element),origin:index
+  });
+ }
+ render();
+
+ function positionOf(block){return positionFor(draft,block.id,block.origin,sheets);}
+ function onSheet(index){return blocks.filter(block=>positionOf(block).sheet===index);}
+ function updatePosition(block,position){
+  const {sheet,x,y}=position;
+  if(sheet!==block.origin)draft[block.id]=position;
+  else if(x||y)draft[block.id]=[x,y];
+  else delete draft[block.id];
+ }
+ function collision(index){
+  const otherBlocks=onSheet(index),{fixed}=sheets.get(index);
+  for(const [i,block] of otherBlocks.entries()){
+   const current=moved(block.bounds,positionOf(block));
+   for(const other of otherBlocks.slice(i+1)){
+    const prior=block.origin===index&&other.origin===index?intersection(block.bounds,other.bounds):0;
+    if(intersection(current,moved(other.bounds,positionOf(other)))>prior+.1)
+     return block.label+' und '+other.label+' überlappen sich.';
+   }
+   if(fixed.some(bounds=>intersection(current,bounds)>(block.origin===index?intersection(block.bounds,bounds):0)+.1))
+    return block.label+' überdeckt einen Blatthinweis.';
+  }
+  return '';
+ }
+ function updateTransfer(){transfer.disabled=apply.disabled||!item.value||!target.value;}
+ function populateControls(index,selected){
+  item.replaceChildren(option('','Zeichnungselement wählen'),...onSheet(index).map(block=>option(block.id,block.label)));
+  item.value=onSheet(index).some(block=>block.id===selected)?selected:'';
+  target.replaceChildren(option('','Zielblatt wählen'),...editable.filter(sheet=>sheet.index!==index).map(({index})=>option(index,'Blatt '+(index+1))));
+  updateTransfer();
+ }
+ select.onchange=()=>render();
+ item.onchange=target.onchange=updateTransfer;
  cancel.onclick=()=>dialog.close();
- select.onchange=render;
  reset.onclick=()=>{
-  const svg=shadow.querySelector('svg');
-  for(const block of svg.querySelectorAll(selector))delete draft[block.dataset.arrangeId];
+  const index=Number(select.value);
+  for(const block of blocks)if(block.origin===index||positionOf(block).sheet===index)delete draft[block.id];
   render();
  };
+ transfer.onclick=()=>{
+  const block=blocks.find(block=>block.id===item.value),sheet=Number(target.value);
+  const {area,fixed}=sheets.get(sheet);
+  const occupied=fixed.concat(onSheet(sheet).map(other=>moved(other.bounds,positionOf(other))));
+  const position=findPosition(block.bounds,area,occupied);
+  if(!position){
+   message.textContent='Auf Blatt '+(sheet+1)+' ist bei diesem Maßstab kein freier Platz für „'+block.label+'“.';
+   return;
+  }
+  updatePosition(block,{sheet,...position});
+  select.value=String(sheet);
+  render(block.id);
+  if(!message.textContent)message.textContent=block.label+' auf Blatt '+(sheet+1)+' verschoben.';
+ };
  apply.onclick=async()=>{
-  [select,reset,cancel,apply].forEach(control=>control.disabled=true);
+  [select,item,target,transfer,reset,cancel,apply].forEach(control=>control.disabled=true);
   try{
-   const issue=issues.entries().next().value;
-   if(issue)throw Error('Blatt '+(issue[0]+1)+' · '+issue[1]);
-   const arranged=arrangeFramePages(pages,draft);
-   const layout=createDrawingSheetLayout(document);
+   for(const [index] of sheets){
+    const issue=collision(index);
+    if(issue)throw Error('Blatt '+(index+1)+' · '+issue);
+   }
+   const arranged=arrangeFramePages(pages,draft),layout=createDrawingSheetLayout(document);
    try{
     arranged.forEach((source,index)=>{
      if(source!==pages[index]&&!layout.fit(source))throw Error('Auf Blatt '+(index+1)+' ist „'+layout.problem+'“ an dieser Position nicht lesbar.');
@@ -86,22 +207,14 @@ export function openFrameSheetArrangement(pages,positions,save){
    await save(draft);
    dialog.close();
   }catch(error){message.textContent=error.message;}
-  finally{[select,reset,cancel,apply].forEach(control=>control.disabled=false);}
+  finally{
+   [select,item,target,reset,cancel,apply].forEach(control=>control.disabled=false);
+   updateTransfer();
+  }
  };
- dialog.addEventListener('cancel',event=>{if(apply.disabled)event.preventDefault();});
- dialog.showModal();
- render();
 
- function report(index){
-  const issue=updateCollision();
-  if(issue)issues.set(index,issue);
-  else issues.delete(index);
-  message.textContent=issue;
- }
-
- function render(){
-  const index=Number(select.value),source=pages[index];
-  const svg=new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
+ function render(selected){
+  const index=Number(select.value),svg=parseSvg(arrangeFramePages(pages,draft)[index]);
   const styles=el('style',{text:`
    svg{display:block;width:100%;height:auto;margin:auto;min-width:340px;max-width:${svg.viewBox.baseVal.width===210?'680px':'none'}}
    .arrange-handle{cursor:grab;touch-action:none;fill:#286f4410;stroke:#286f44;stroke-width:.4;stroke-dasharray:1.1 .7}
@@ -109,44 +222,12 @@ export function openFrameSheetArrangement(pages,positions,save){
    .arrange-handle:active{cursor:grabbing}
   `});
   shadow.replaceChildren(styles,svg);
-  const area=svg.dataset.arrangeArea.split(' ').map(Number);
-  const fixed=Array.from(svg.children).filter(element=>element.localName==='text').map(bbox);
-  const blocks=Array.from(svg.querySelectorAll(selector),element=>({
-   element,id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,bounds:bbox(element)
-  }));
-  const overlays=document.createElementNS(svgNamespace,'g');
-  const paint=(block,position)=>{
-   translate(block.element,position);
-   translate(block.handle,position);
-  };
-  const positionOf=block=>draft[block.id]??[0,0];
-  const move=(block,x,y)=>{
-   if(apply.disabled)return;
-   const clamp=(v,min,max)=>Math.min(Math.max(0,Math.floor(max*2)/2),Math.max(Math.min(0,Math.ceil(min*2)/2),Math.round(v*2)/2));
-   const [l,t,r,b]=block.bounds;
-   const position=[clamp(x,area[0]+.5-l,area[2]-.5-r),clamp(y,area[1]+.5-t,area[3]-.5-b)];
-   if(position.some(Boolean))draft[block.id]=position;
-   else delete draft[block.id];
-   paint(block,position);
-   report(index);
-  };
-  updateCollision=()=>{
-   for(const [index,block] of blocks.entries()){
-    const current=moved(block.bounds,positionOf(block));
-    for(const other of blocks.slice(index+1)){
-     const prior=intersection(block.bounds,other.bounds);
-     if(intersection(current,moved(other.bounds,positionOf(other)))>prior+.1)
-      return block.label+' und '+other.label+' überlappen sich.';
-    }
-    if(fixed.some(bounds=>intersection(current,bounds)>intersection(block.bounds,bounds)+.1))
-     return block.label+' überdeckt einen Blatthinweis.';
-   }
-   return '';
-  };
+  const area=sheets.get(index).area,overlays=document.createElementNS(svgNamespace,'g');
   const point=event=>new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
-  for(const block of blocks){
+  populateControls(index,selected);
+  for(const element of svg.querySelectorAll(selector)){
+   const block=blocks.find(item=>item.id===element.dataset.arrangeId);
    const handle=document.createElementNS(svgNamespace,'rect');
-   block.handle=handle;
    const [left,top,right,bottom]=block.bounds;
    for(const [key,value] of Object.entries({x:left-.45,y:top-.45,width:right-left+.9,height:bottom-top+.9,
     class:'arrange-handle',tabindex:'0',role:'button','aria-label':block.label+' verschieben'}))
@@ -155,15 +236,34 @@ export function openFrameSheetArrangement(pages,positions,save){
    title.textContent=block.label;
    handle.append(title);
    overlays.append(handle);
-   paint(block,positionOf(block));
+   const paint=({x,y})=>{
+    translate(element,x,y);
+    translate(handle,x,y);
+   };
+   paint(positionOf(block));
+   const move=(x,y)=>{
+    if(apply.disabled)return;
+    const clamp=(v,min,max)=>Math.min(max,Math.max(min,Math.round(v*2)/2));
+    let [minX,minY,maxX,maxY]=limits(block.bounds,area);
+    // Keep an existing native position available for drawings laid out close to the frame.
+    if(block.origin===index){
+     minX=Math.min(0,minX);minY=Math.min(0,minY);
+     maxX=Math.max(0,maxX);maxY=Math.max(0,maxY);
+    }
+    const position={sheet:index,x:clamp(x,minX,maxX),y:clamp(y,minY,maxY)};
+    updatePosition(block,position);
+    paint(position);
+    message.textContent=collision(index);
+   };
+   handle.addEventListener('focus',()=>{item.value=block.id;updateTransfer();});
    handle.addEventListener('pointerdown',event=>{
     if(event.button!==0||apply.disabled)return;
-    const origin=point(event),[x,y]=positionOf(block);
+    const origin=point(event),{x,y}=positionOf(block);
     handle.focus();
     handle.setPointerCapture(event.pointerId);
     handle.onpointermove=next=>{
      const destination=point(next);
-     move(block,x+destination.x-origin.x,y+destination.y-origin.y);
+     move(x+destination.x-origin.x,y+destination.y-origin.y);
     };
    });
    handle.addEventListener('lostpointercapture',()=>{handle.onpointermove=null;});
@@ -171,11 +271,11 @@ export function openFrameSheetArrangement(pages,positions,save){
     const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
     if(!direction)return;
     event.preventDefault();
-    const [x,y]=positionOf(block),step=event.shiftKey?5:1;
-    move(block,x+direction[0]*step,y+direction[1]*step);
+    const {x,y}=positionOf(block),step=event.shiftKey?5:1;
+    move(x+direction[0]*step,y+direction[1]*step);
    });
   }
   svg.append(overlays);
-  report(index);
+  message.textContent=collision(index);
  }
 }
