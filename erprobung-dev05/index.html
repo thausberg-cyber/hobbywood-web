@@ -2055,9 +2055,9 @@ const C_PATHS={
  base:['shape','shapeA','shapeB','shapeC','shapeD','shapeAngle','shapeHeight','shapeOffset','shapeAlignment','length','width','thickness','material','grain','grainReference','grainEdge','stock','positioning','lamellaCount','positionerDiameter','positionerLength','positionerSize'],
  part:['name','material','type','cross','height','runLength','edge','edgeDistance','endInset','entrySide','mount','direction','span','joint','tenonWidth','wedgeMode','dowelLength','panelInsertion','biscuitSize','endShape','endSize','endPlane'],
  operation:['cutMode','along','normalOffset','edgeRef','target','type','treatment','value','face','diameter','depth','width','offset','u','v','positions','count','run','datum'],
- accessory:['name','length','width','height','longAxis','insertionAxis','leadingEdge','fullyInside','rimThickness','clearance','floorDatum','targetIds','centered','centerX','centerY','topBelow']
+ accessory:['name','length','width','height','longAxis','insertionAxis','leadingEdge','fullyInside','rimThickness','rimWidth','clearance','floorDatum','targetIds','centered','centerX','centerY','topBelow']
 };
-const C_NUMBER_FIELDS=new Set(['along','normalOffset','shapeA','shapeB','shapeC','shapeD','shapeAngle','shapeHeight','shapeOffset','length','width','thickness','lamellaCount','positionerDiameter','positionerLength','positionerSize','cross','height','runLength','edgeDistance','endInset','tenonWidth','dowelLength','panelInsertion','endSize','value','diameter','depth','offset','u','v','count','rimThickness','clearance','centerX','centerY','topBelow']);
+const C_NUMBER_FIELDS=new Set(['along','normalOffset','shapeA','shapeB','shapeC','shapeD','shapeAngle','shapeHeight','shapeOffset','length','width','thickness','lamellaCount','positionerDiameter','positionerLength','positionerSize','cross','height','runLength','edgeDistance','endInset','tenonWidth','dowelLength','panelInsertion','endSize','value','diameter','depth','offset','u','v','count','rimThickness','rimWidth','clearance','centerX','centerY','topBelow']);
 const C_ENUMS={grainReference:['axis','parallel','perpendicular'],grainEdge:['A','B','C','D'],shapeAlignment:['centered','offset'],shape:['rectangle','square','triangle','rhombus','trapezoid'],edgeRef:['A','B','C','D'],grain:['length','width'],stock:['single','laminated'],positioning:['plain','round','biscuit','domino'],cutMode:['edge','inside'],type:['circular_cut','juice_groove','sliding_batten','end_strip','stop_strip','edge','bore','groove','end'],edge:['left','right','front','back'],entrySide:['start','end'],mount:['surface','edge'],direction:['above','below'],span:['body','overall'],joint:['sliding-batten-v1','breadboard-end-v1','glue','round-6','biscuit'],wedgeMode:['side','sawn','plain'],endShape:['none','chamfer','round'],endPlane:['plan','elevation'],treatment:['none','break','chamfer','round'],face:['top','bottom','inner','outer'],run:['through'],datum:['shoulder','part-top'],longAxis:['x','y'],insertionAxis:['x','y'],leadingEdge:['short','long'],floorDatum:['support-bottom']};
 function cClean(key,value){
  if(C_NUMBER_FIELDS.has(key)){const n=cNum(value);if(n!==null&&(!Number.isFinite(n)||(['shapeOffset','normalOffset'].includes(key)?n < -10000:n<0)||n>10000))throw Error('Ungültiges Maß: '+key);return n;}
@@ -2436,6 +2436,12 @@ function constructionSummary(input){const o=constructionCompute(input),c=o.const
 function constructionAnalysis(input){const o=constructionCompute(input);return {object:input.title||CONSTRUCTION_FAMILIES[input.family],summary:constructionSummary(input),recognized:o.notes,assumptions:[],unknown:[...o.errors,...o.questions.filter(q=>!(input.deferred||[]).includes(q.id)).map(q=>q.text)],safety_notes:o.warnings,stateVersion:2,deferralVersion:1,deferred:o.questions.filter(q=>(input.deferred||[]).includes(q.id)).map(q=>({question:q.text,reason:'Wird später geklärt.',aliases:[]})),revision:input.revision,enough_information:o.ready,next_request:{type:o.ready?'done':'question',prompt:o.errors[0]||o.questions[0]?.text||''}};}
 function constructionPlan(input){const o=constructionCompute(input);return {title:input.title||'Meine Brettkonstruktion',summary:constructionSummary(input),construction:constructionSummary(input)+'\n'+o.notes.join('\n'),materials:o.parts.map(p=>({item:p.name,quantity:p.quantity+' Stück',spec:p.material})),cutlist:o.parts.map(p=>({part:p.name,qty:p.quantity,length_mm:p.length,width_mm:p.width,thickness_mm:p.thickness,material:p.material,direction_basis:'fiber',note:p.note||''})),tools:o.juiceGroove?["Handoberfräse","Halbrundfräser R "+drawingFormat(o.juiceGroove.radius)+" mm"]:[],steps:o.steps,open_points:[...o.errors,...o.questions.map(q=>q.text)],safety_notes:o.warnings,decision_support:[],main_dimensions:[boardResolvedBase(o.construction).length,boardResolvedBase(o.construction).width,o.construction.base.thickness].map(cShort),planSchemaVersion:2,sourceRevision:input.revision,constructionRevision:input.revision};}
 function constructionKnowledge(input){const o=constructionCompute(input);return 'VERBINDLICHER KONSTRUKTIONSSTAND '+input.revision+'\n'+constructionSummary(input)+'\n'+o.notes.join('\n')+'\nOFFEN:\n'+[...o.errors,...o.questions.map(q=>q.text)].join('\n')+'\nFrühere Freitexte sind historische Gesprächsbeiträge, keine zweite Geometrie. Maßänderungen nur durch geprüfte Änderungsaufträge. Werkzeugfragen betreffen die Fertigung, nicht die geometrische Existenz der Konstruktion.';}
+// The old editor recorded this exact measurement in the accessory name.
+function trayRimWidth(accessory){
+ if(cKnown(accessory.rimWidth))return accessory.rimWidth;
+ const recorded=accessory.name?.match(/ · Hutrandbreite (\d+(?:[.,]\d+)?) mm$/u);
+ return recorded?Number(recorded[1].replace(',','.')):null;
+}
 function constructionDrawingModel(input){
  const o=constructionCompute(input);let m=o.model;
  if(!assemblyCanOutput(m)){
@@ -3294,6 +3300,72 @@ function assemblyOverviewScale(m){
  const H=Math.max(p.thickness,...known.map(c=>c.z+c.thickness))-Math.min(0,...known.map(c=>c.z));
  return drawingOverviewScale(p.viewScale,Math.min(176/(W+H),126/(T+H)));
 }
+function trayGuideSections(m){
+ return (m.canonicalAccessories||[]).flatMap(tray=>{
+  const rimWidth=trayRimWidth(tray),targets=tray.targetIds||[];
+  if(!cKnown(rimWidth)||!cKnown(tray.rimThickness)||(!Number.isFinite(tray.topBelow)||tray.topBelow<0)||targets.length!==2||
+    tray.insertionAxis!=='y'||rimWidth*2>=tray.x||tray.rimThickness>=tray.height)return [];
+  const matches=targets.map(id=>m.canonicalOperations.filter(op=>op.target===id&&op.g.kind==='sliding_batten'&&
+    op.type==='groove'&&op.axis==='y'&&op.face==='inner'&&op.run==='through'));
+  if(matches.some(ops=>ops.length!==1))return [];
+  const [left,right]=matches.map(ops=>ops[0]).sort((a,b)=>a.g.x-b.g.x);
+  const xLeft=left.g.x+left.g.length,xRight=right.g.x,xEnd=tray.x0+tray.x;
+  const overlaps=[xLeft-tray.x0,xEnd-xRight];
+  const y0=Math.max(tray.y0,left.g.y,right.g.y);
+  const y1=Math.min(tray.y0+tray.y,left.g.y+left.g.width,right.g.y+right.g.width);
+  if(xRight<=xLeft||y1<=y0||overlaps.some((value,i)=>value<=0||value>rimWidth||value>[left,right][i].depth+1e-6)||
+    [left,right].some(op=>tray.topBelow<op.offset-1e-6||tray.topBelow+tray.rimThickness>op.offset+op.width+1e-6))return [];
+  return [{tray,rimWidth,left,right,xLeft,xRight,overlaps,cutY:(y0+y1)/2}];
+ });
+}
+
+function trayGuideSectionSvg(section,id,tools){
+ const {tray,rimWidth,left,right,xLeft,xRight,overlaps}=section;
+ const {n,f,text,line,dh,dv}=tools;
+ const rails=[left,right],faces=[xLeft,xRight],edges=[tray.x0,tray.x0+tray.x];
+ const deckZ=Math.max(left.g.z*-1,right.g.z*-1,tray.topBelow+tray.height);
+ const start=left.g.x,end=right.g.x+right.g.length;
+ const denominator=assemblyScaleDenominator(Math.min(1,212/(end-start),57/(deckZ+10)));
+ const scale=1/denominator,X=x=>148.5+(x-(start+end)/2)*scale,Z=z=>65+z*scale;
+ const polygon=(points,fill)=>'<polygon points="'+points.map(([x,y])=>n(x)+','+n(y)).join(' ')+'" fill="'+fill+'" stroke="#111" stroke-width=".25"/>';
+ const metal='#dae5e9',wood='url(#tray-guide-hatch)';
+ // Crop the two enlarged timber samples at the rims and show the actual notch shape.
+ const guide=(x,z,face,op,direction,top,bottom,span)=>polygon([
+  [face-direction*span,top],[face,top],[face,op.offset],[face-direction*op.depth,op.offset],
+  [face-direction*op.depth,op.offset+op.width],[face,op.offset+op.width],[face,bottom],[face-direction*span,bottom]
+ ].map(([u,v])=>[x(u),z(v)]),wood);
+ const rim=(x,z,edge,direction)=>polygon([
+  [edge,tray.topBelow],[edge+direction*rimWidth,tray.topBelow],
+  [edge+direction*rimWidth,tray.topBelow+tray.rimThickness],[edge,tray.topBelow+tray.rimThickness]
+ ].map(([u,v])=>[x(u),z(v)]),metal);
+ let out='<defs><pattern id="tray-guide-hatch" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0,2.5 L2.5,0" stroke="#777" stroke-width=".15"/></pattern></defs>';
+ out+='<g data-section-detail="'+id+'-'+id+'">'+text(24,52,'SCHNITT '+id+'–'+id+' · WANNENFÜHRUNG · M 1:'+denominator,'bold');
+ out+=line(X(start),Z(0),X(end),Z(0));
+ rails.forEach((op,i)=>{
+  const direction=i?-1:1;
+  out+=guide(X,Z,faces[i],op,direction,0,-op.g.z,op.g.length);
+  out+=rim(X,Z,edges[i],direction);
+ });
+ const bodyLeft=edges[0]+rimWidth,bodyRight=edges[1]-rimWidth,zTop=tray.topBelow+tray.rimThickness,zBottom=tray.topBelow+tray.height;
+ out+=line(X(bodyLeft),Z(zTop),X(bodyLeft),Z(zBottom));
+ out+=line(X(bodyLeft),Z(zBottom),X(bodyRight),Z(zBottom));
+ out+=line(X(bodyRight),Z(zBottom),X(bodyRight),Z(zTop));
+ out+=dh(X(xLeft),X(xRight),Z(deckZ),Z(deckZ)+8,f(xRight-xLeft));
+ out+=text(148.5,Z(deckZ)+14,'Lichte Weite zwischen den Gratleisten · Wannenkörper schematisch','small','middle');
+ for(const [i,op] of rails.entries()){
+  const direction=i?-1:1,face=faces[i],edge=edges[i],center=i?218:79,zoom=2;
+  const x=u=>center+(u-face)*zoom,z=v=>156+(v-op.offset)*zoom;
+  out+='<g data-tray-rim-detail="'+(i?'right':'left')+'">'+text(center,137,(i?'RECHTS':'LINKS')+' · M 2:1','bold','middle');
+  out+=guide(x,z,face,op,direction,op.offset-3,op.offset+op.width+3,op.depth+5)+rim(x,z,edge,direction);
+  const rimBounds=[x(edge),x(edge+direction*rimWidth)].sort((a,b)=>a-b);
+  out+=dh(...rimBounds,z(tray.topBelow),143,f(rimWidth));
+  const inner=x(edge+direction*rimWidth);
+  out+=dv(z(tray.topBelow),z(tray.topBelow+tray.rimThickness),inner,inner+direction*12,f(tray.rimThickness));
+  out+=text(center,181,'Nut '+f(op.width)+' × '+f(op.depth)+' · Eingriff '+f(overlaps[i])+' mm','small','middle')+'</g>';
+ }
+ return out+'</g>';
+}
+
 function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgTools}){
  if(!assemblyCanOutput(m))throw Error('Bauteile zuordnen, Maße und Verbindungen ergänzen und Aufbau mit Skizze abgleichen.');
  const {f,e,n,line,text,rect,dh,dv}=svgTools(),p=m.p;
@@ -3422,6 +3494,12 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
    body+='<g data-detail-source="'+g.label+'"><circle class="detail-source" cx="'+n(X(cx))+'" cy="'+n(Y(cy))+'" r="'+n(radius)+'"/>'+text(a.edge==='right'?X(cx)-radius-23:X(cx)+radius+2,Y(cy)-radius,g.label+' · Blatt 2','small')+'</g>';
   }));
  }
+ const guideSections=trayGuideSections(m);
+ guideSections.forEach((section,i)=>{
+  const id=guideSections.length===1?'W':'W'+(i+1),y=Y(section.cutY);
+  body+=drawingSectionMark(svgTools(),{id,x1:X(section.left.g.x)-4,y1:y,x2:X(section.right.g.x+section.right.g.length)+4,y2:y,
+   direction:'down',flexible:true});
+ });
  const pages=[];
  pages.push(frame(body,'Gesamtaufbau aus '+m.components.length+' Bauteilen',(m.connections.length||m.battenConnections.length||p.edgeChamfer>0&&p.attachments.length>0||p.attachments.some(a=>a.endShape!=='none'))?'1/2':'1/1'));
  if(m.connections.some(c=>c.wedge?.mode&&c.wedge.mode!=='plain')){
@@ -3443,6 +3521,12 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
  }
  if(!m.connections.length&&m.battenConnections.length)pages.push(frame(assemblyBattenDetails(m,svgTools)+assemblyFinishingDetail(m,svgTools,{compactY:165}),'Gratleisten und zugeordnete Details','2/2'));
  if(!m.connections.length&&!m.battenConnections.length&&(p.edgeChamfer>0&&p.attachments.length>0||p.attachments.some(a=>a.endShape!=='none')))pages.push(frame(text(24,48,'KANTENBEARBEITUNG','bold')+(m.finishingNotes||[]).map((v,i)=>text(24,65+i*8,v,'small')).join('')+assemblyFinishingDetail(m,svgTools),'Kanten und Leistenenden','2/2'));
+ const basePageCount=pages.length;
+ guideSections.forEach((section,i)=>{
+  const id=guideSections.length===1?'W':'W'+(i+1);
+  const page=(basePageCount+i+1)+'/'+(basePageCount+guideSections.length);
+  pages.push(frame(trayGuideSectionSvg(section,id,svgTools()),'Wannenführung · Schnitt '+id+'–'+id,page));
+ });
  return pages;
 }
 
@@ -5308,7 +5392,7 @@ function cTrayDerivationHtml(a,c){
   '</details>';
 }
 
-function cAccessoryHtml(a,c){const f=(k,l,opts={})=>cInput(k,l,a[k],{accessory:a.id,...opts});return '<section class="card"><h4>Zubehör · '+esc(a.name||'noch benennen')+'</h4><div class="wdFields">'+f('name','Bezeichnung')+f('length','Längere Abmessung (mm)')+f('width','Kürzere Abmessung (mm)')+f('height','Höhe (mm)')+f('longAxis','Längere Seite liegt entlang',{options:{x:'X · Brettlänge',y:'Y · Brettbreite'}})+f('insertionAxis','Bewegungsrichtung',{options:{x:'X · Brettlänge',y:'Y · Brettbreite'}})+f('leadingEdge','Vordere Kante beim Einschieben',{options:{short:'Kurze Kante vorn',long:'Lange Kante vorn'}})+f('fullyInside','Soll vollständig unter die Brettfläche passen?',{options:{true:'Ja',false:'Überstand ist vorgesehen'}})+f('centered','Position unter dem Brett',{options:{true:'Mittig',false:'Über Mittelpunktsmaße festlegen'}})+(a.centered===false?f('centerX','Mittelpunkt X (mm)')+f('centerY','Mittelpunkt Y (mm)'):'')+f('topBelow','Oberkante unter Brettunterseite (mm)')+f('rimThickness','Randdicke in den Führungsnuten (mm)')+f('clearance','Spiel je Nutgrund (mm)')+'</div><p class="hint">Trage die bekannten Maße der Schale ein. Die Randdicke wird an der Stelle gemessen, die in der Nut läuft. Das Spiel ist der Abstand zwischen Schalenrand und Nutgrund auf jeder Seite.</p>'+cTrayDerivationHtml(a,c)+'<button class="ghost" data-c-remove-accessory="'+a.id+'">Zubehör entfernen</button></section>';}
+function cAccessoryHtml(a,c){const f=(k,l,opts={})=>cInput(k,l,a[k],{accessory:a.id,...opts});return '<section class="card"><h4>Zubehör · '+esc(a.name||'noch benennen')+'</h4><div class="wdFields">'+f('name','Bezeichnung')+f('length','Längere Abmessung (mm)')+f('width','Kürzere Abmessung (mm)')+f('height','Höhe (mm)')+f('longAxis','Längere Seite liegt entlang',{options:{x:'X · Brettlänge',y:'Y · Brettbreite'}})+f('insertionAxis','Bewegungsrichtung',{options:{x:'X · Brettlänge',y:'Y · Brettbreite'}})+f('leadingEdge','Vordere Kante beim Einschieben',{options:{short:'Kurze Kante vorn',long:'Lange Kante vorn'}})+f('fullyInside','Soll vollständig unter die Brettfläche passen?',{options:{true:'Ja',false:'Überstand ist vorgesehen'}})+f('centered','Position unter dem Brett',{options:{true:'Mittig',false:'Über Mittelpunktsmaße festlegen'}})+(a.centered===false?f('centerX','Mittelpunkt X (mm)')+f('centerY','Mittelpunkt Y (mm)'):'')+f('topBelow','Oberkante unter Brettunterseite (mm)')+f('rimThickness','Randdicke in den Führungsnuten (mm)')+cInput('rimWidth','Hutrandbreite (mm)',trayRimWidth(a),{accessory:a.id})+f('clearance','Spiel je Nutgrund (mm)')+'</div><p class="hint">Trage die bekannten Maße der Schale ein. Die Randdicke wird an der Stelle gemessen, die in der Nut läuft. Das Spiel ist der Abstand zwischen Schalenrand und Nutgrund auf jeder Seite.</p>'+cTrayDerivationHtml(a,c)+'<button class="ghost" data-c-remove-accessory="'+a.id+'">Zubehör entfernen</button></section>';}
 async function cDownloadPdf(){const project=current,c=project.construction,revision=c.revision;if(!constructionCompute(c).ready||c.confirmedRevision!==revision)return;const pages=constructionPages(c);if(!pages.length)return;
  try{const model={ok:true,canonicalPages:pages};const blob=await drawingPdfBlob(model,{title:c.title||'Brettkonstruktion',status:'Stand '+revision});if(current!==project||project.construction.revision!==revision)throw Error('Stand wurde geändert. PDF bitte neu erzeugen.');const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=safeProjectFilename(c.title||'Brettkonstruktion')+'-Stand-'+revision+'-A4.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),300000);}catch(e){$('#cStatus').textContent='PDF konnte nicht erstellt werden: '+e.message;}}
 function cAfterRecord(){
