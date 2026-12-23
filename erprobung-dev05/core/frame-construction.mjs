@@ -1,5 +1,5 @@
 import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=leiter-oberboden';
-import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=ablagehinweise';
+import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=ablage-befestigung';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
@@ -593,7 +593,9 @@ function buildFrameConstruction(input){
    parts.push(frameShelfPart(d.shelf));
    notes.push('Ablagebrett: Oberkante '+ff(d.shelf.top)+' mm ab Rahmenunterkante, Überstand je Seite '+ff(d.shelf.overhang)+' mm. '+
     (lap?'Von vorne zur Wand hin einschieben. Ausnehmung im Fries über die volle Brettdicke. Beide Ausklinkungen vor der Montage trocken einpassen.':'Hinterkante an der Rahmenvorderfläche.'));
-   notes.push('Anschluss Ablagebrett: '+(lap?FRAME_SHELF_SLIDING_LABEL:d.shelf.fixing||'offen')+'. Wandbefestigung Rahmen: '+(d.shelf.wallFixing||'offen')+'.');
+   if(lap)notes.push('Anschluss Ablagebrett: '+FRAME_SHELF_SLIDING_LABEL+'.');
+   notes.push('Befestigung Ablagebrett: '+(d.shelf.fixing||'offen'));
+   notes.push('Wandbefestigung Rahmen: '+(d.shelf.wallFixing||'offen'));
   }
  }
  if(d.filling?.ok&&d.filling.enabled&&!d.splitFilling){
