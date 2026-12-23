@@ -124,7 +124,7 @@ function valueText(v){
 export function proposalSummary(p){
  return (p.affected||[]).map(c=>({name:partName(c.name),before:valueText(c.before),after:valueText(c.after)}));
 }
-export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,download,initial,initialInput,references,backLabel='Zurück zur App',title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
+export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,download,initial,initialInput,references,backLabel='Zurück zur App',formatSheets=pages=>pages,title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
  const el=workshopElement;
  let state=load()||null,dirty=!!(state&&initialInput),proposal=null,busy=false,history=historyLoad().slice(-20);const session=Symbol();root.__cabinetSession=session;const isActive=()=>active()&&root.__cabinetSession===session;
  const form=el('div',{class:'card'}), status=el('div',{class:'notice',role:'status'}),output=el('div'),fields={},rows=[];
@@ -284,13 +284,20 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }
   return input;
  }
+ let refreshDrawingSheets=()=>[];
  function present(result){
   output.replaceChildren();output.hidden=false;materialPane.replaceChildren();materialPane.hidden=false;
   const card=el('div',{class:'card'},[el('h3',{text:'Werkzeichnung · Planungsentwurf'}),el('p',{text:'Keine Fertigungsfreigabe. Bearbeitungen, Einschubwege und Passung prüfen.'})]);
   const select=el('select',{'aria-label':'Blickrichtung der räumlichen Ansicht'});for(const [v,n] of [['cabinetFront','Schräg von vorne'],['front','Gerade von vorne'],['side','Rechts'],['top','Oben'],['back','Hinten'],['left','Links'],['bottom','Unten']])select.append(el('option',{value:v,text:n}));
   const canvas=el('canvas',{width:'760',height:'520',style:'width:100%;height:auto;max-width:760px'});
   const draw=()=>{const image=render(result,{width:760,height:520,view:select.value});canvas.getContext('2d').putImageData(new ImageData(image.pixels,760,520),0,0);};select.onchange=draw;
-  const svg=(data,alt)=>el('img',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data),alt,style:'width:100%'});
+  const images=new Map();
+  const svgUrl=data=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data);
+  const svg=(data,alt)=>{
+   const image=el('img',{src:svgUrl(data),alt,style:'width:100%'});
+   images.set(data,image);
+   return image;
+  };
   const plinth=cabinetPlinth(state.input),doors=result.doors,door=result.door,drawer=result.drawer,heading=state.title||title();
   const pages=cabinetDrawingPages(state.input,result,heading,plinth);
   card.append(svg(pages[0],door?'Korpus mit Drehtür · Vorderansicht, Seitenansicht und Draufsicht':'Korpus · technische Vorderansicht und Seitenansicht'));
@@ -339,9 +346,18 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    templates.forEach((sheet,i)=>card.append(svg(sheet,'Bohrschablone 1:1 · '+result.handles[i].name)));
    pages.push(...templates);
   }
+  refreshDrawingSheets=()=>{
+   const sheets=formatSheets(pages,heading);
+   sheets.forEach((sheet,index)=>{
+    const image=images.get(pages[index]),src=svgUrl(sheet);
+    if(image.src!==src)image.src=src;
+   });
+   return sheets;
+  };
+  refreshDrawingSheets();
   if(download){
    const pdf=el('button',{class:'secondary',type:'button',text:doors.length>1?'Korpus mit '+doors.length+' Drehtüren als A4-PDF':drawer?'Korpus mit Schubkasten als A4-PDF':door?'Korpus mit Drehtür als A4-PDF':plinth?'Korpus und Sockel als A4-PDF':'Korpuszeichnung als A4-PDF'});
-   pdf.onclick=async()=>{pdf.disabled=true;try{await download(pages);}catch(e){setStatus('PDF: '+e.message);}finally{pdf.disabled=false;}};
+   pdf.onclick=async()=>{pdf.disabled=true;try{await download(refreshDrawingSheets());}catch(e){setStatus('PDF: '+e.message);}finally{pdf.disabled=false;}};
    card.append(pdf);
   }
   const preview=el('details',{},[el('summary',{text:'Räumliche Ansicht'}),select,canvas]);
@@ -398,7 +414,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const next=acceptCabinetProposal(state,proposal);next.state.title=title();await save(next.state,next.result);state=next.state;proposal=null;
    await record('assistant','Änderung übernommen. Bestätigte Revision '+state.revision+'.');
    if(!isActive())return;
-   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,download,title,onStatus,references});
+   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,download,formatSheets,title,onStatus,references});
   }catch(e){setStatus('Übernahme: '+e.message);}finally{busy=false;yes.disabled=no.disabled=send.disabled=update.disabled=false;}};
   proposalBox.append(yes,no);
  }
@@ -758,7 +774,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }
  }
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,edgingDetails,attachments,update);
- const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,references,available:()=>({talk:!!talk,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:initial??(state?'talk':'project'),onSelect:key=>{if(key==='talk')paintHistory();}});
+ const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,references,available:()=>({talk:!!talk,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:initial??(state?'talk':'project'),onSelect:key=>{if(key==='talk')paintHistory();if(key==='drawing')refreshDrawingSheets();}});
  function refreshTabs(){shell.refresh();}
  refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();renderEdgingFields();
  root.readReferenceDraft=()=>{if(busy)throw Error('Bitte die laufende Korpusanfrage abschließen.');return read();};
