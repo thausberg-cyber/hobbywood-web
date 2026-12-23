@@ -101,7 +101,7 @@ export function frameShelfCutFries(parts, lap, frameDepth) {
  }
 }
 
-export function frameShelfSheet(frame,shelf,{title,status,page,total,filled=false}) {
+export function frameShelfSheet(frame,shelf,{title,page,total,filled=false}) {
  const wrap=value=>{
   const rows=[];
   let line='';
@@ -161,7 +161,7 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total,filled=fals
  .dim{stroke:#5e6b63;stroke-width:.13}.measure{font-size:2.65px;paint-order:stroke;stroke:white;stroke-width:.5px}
  .cut{stroke-width:.35;stroke-dasharray:3 1 .5 1}.hidden{stroke-width:.14;stroke-dasharray:1.6 1}</style>
  <rect width="297" height="210" style="fill:white;stroke:none"/>${rect(7,6,283,198)}
- ${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,'Anbauteil · Ablagebrett')}${line(7,26,290,26)}
+ ${text(12,14,'look, talk ’n build · '+title,'title')}${text(285,14,page+'/'+total,'small','end')}${line(7,26,290,26)}
  <g data-arrange-id="shelf-front" data-arrange-label="Vorderansicht">
  ${text(x,36,'Vorderansicht · M 1:'+format(scale))}
  ${frameOutline}${filled?rect(insideLeft,insideTop,insideRight-insideLeft,insideBottom-insideTop):''}
@@ -179,8 +179,7 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total,filled=fals
  <g data-arrange-id="shelf-notes" data-arrange-label="Hinweise zum Ablagebrett">
  ${rows.map((row,index)=>text(12,notesTop+index*5.5,row.text,row.style)).join('')}
  </g>
- ${line(7,192,290,192)}${text(12,198,'Maße in mm · Druck 100 %','small')}
- ${text(284,198,status+' · '+page+'/'+total,'small','end')}</svg>`;
+ </svg>`;
 }
 
 function shelfLapProfiles(depth,thickness,insertion,length,margin){
@@ -228,8 +227,8 @@ export function frameShelfLapDetail(params,{title}) {
   '<marker id="richtung" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#225f7a"/></marker></defs>'+
   '<style>'+technicalLineStyles+'text{font:3.2px Arial,sans-serif;fill:#181818}.title{font:bold 4.3px Arial,sans-serif}.measure{paint-order:stroke;stroke:white;stroke-width:.7}.fries{fill:url(#fries)}.ablage{fill:url(#ablage)}line{fill:none;stroke:#181818;stroke-width:.2}.arrow{stroke:#225f7a;stroke-width:.6;marker-end:url(#richtung)}</style>'+
   '<rect width="297" height="210" fill="white"/><rect x="7" y="6" width="283" height="198" fill="none" stroke="#181818" stroke-width=".25"/>'+
-  text(12,15,'look, talk ’n build · '+title,'title')+text(12,23,FRAME_SHELF_SLIDING_LABEL)+line(7,28,290,28)+
-  text(12,38,'Schnitt E–E · mittig durch den Rahmenfries','title')+
+  text(12,15,'look, talk ’n build · '+title,'title')+text(276,15,'1/1')+line(7,28,290,28)+
+  text(12,38,'Schnitt E–E · mittig durch den Rahmenfries','title')+text(12,44,'M '+scaleText)+
   outline(stile,[0,6],'fries')+outline(board,[1],'ablage')+
   dim(x(0),shoulder,bottom+8,bottom,lower,format(D-a))+
   dim(shoulder,front,bottom+18,lower,bottom,format(a))+
@@ -239,11 +238,10 @@ export function frameShelfLapDetail(params,{title}) {
   text(measureX-10,(upper+lower)/2+1,format(T))+
   text(front+7,upper-17,'Einschub von vorne zur Wand')+
   `<line class="arrow" x1="${front+26}" y1="${upper-10}" x2="${front+5}" y2="${upper-10}"/>`+
-  line(7,186,290,186)+text(12,193,'Anschlussdetail · Gesamtmaße des Rahmens und der Ablage offen')+
-  text(12,199,'Maße in mm · Schnitt '+scaleText+' · Druck 100 %')+'</svg>';
+  '</svg>';
 }
 
-export function frameShelfLapSheet(frame,shelf,{title,status,page,total}) {
+export function frameShelfLapSheet(frame,shelf,{title,page,total}) {
  const {insertion:a,friesWidth:v}=shelf.lap;
  const D=frame.thickness, T=shelf.thickness, shoulder=D-a;
  const length=Math.min(shelf.depth,Math.max(D,T)*1.25);
@@ -308,7 +306,7 @@ export function frameShelfLapSheet(frame,shelf,{title,status,page,total}) {
  '<pattern id="board-hatch" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#f0dcc1"/><path d="M-1 3L1 5M0 0L4 4M3 -1L5 1" stroke="#725632" stroke-width=".15"/></pattern></defs>'+
  '<style>text{font:3px Arial,sans-serif;fill:#25372e}.title{font:bold 4px Arial,sans-serif}.small,.measure{font-size:2.6px}.measure{paint-order:stroke;stroke:white;stroke-width:.7}.frame,polygon,line{stroke:#25372e;stroke-width:.23}.dim{stroke-width:.15}.arrow{stroke:#225f7a;stroke-width:.68}.stile{fill:#e2c99e}.board{fill:#efdabc}.stile.front{fill:#cdb07f}.board.front{fill:#d7b584}.stile.top{fill:#efdfbf}.board.top{fill:#f4e3c8}.cut-stile{fill:url(#stile-hatch)}.cut-board{fill:url(#board-hatch)}.break-mask{fill:white;stroke:none}</style>'+
  '<rect width="297" height="210" fill="white"/><rect x="7" y="6" width="283" height="198" class="frame" fill="none"/>'+
- text(12,14,'look, talk ’n build · '+title,'title')+text(12,21,FRAME_SHELF_SLIDING_LABEL)+line(7,26,290,26)+
+ text(12,14,'look, talk ’n build · '+title,'title')+text(285,14,page+'/'+total,'small','end')+line(7,26,290,26)+
  '<g data-view="exploded" data-arrange-id="shelf-exploded" data-arrange-label="Explosionsansicht">'+
  text(13,36,'Explosionsansicht · Anschluss eines Rahmenfrieses','title')+stileFace+boardFaces+arrow+
  text(14,150,'Rahmenfries zur Wand')+text(82,150,'Ablage · Vorderseite')+
@@ -323,7 +321,5 @@ export function frameShelfLapSheet(frame,shelf,{title,status,page,total}) {
  dimY(sy(T),sy(0),endX+5,endX,format(T),true)+'</g>'+
  text(14,175,'Fries links und rechts: Ausnehmung von vorne bis zur halben Rahmendicke, über die volle Brettdicke.')+
  text(14,182,'Ablage: zwei durchgehende Ausklinkungen an der Hinterkante, je '+format(v)+' mm breit und '+format(a)+' mm tief; Beginn je '+format(shelf.overhang)+' mm von außen.')+
- text(14,188,'Ablagenhinterkante außerhalb der Ausklinkungen bündig mit der Rahmenrückseite. Maße in mm.')+
- line(7,192,290,192)+text(12,198,'Maße in mm · Druck 100 %','small')+
- text(284,198,status+' · '+page+'/'+total,'small','end')+'</svg>';
+ text(14,188,'Ablagenhinterkante außerhalb der Ausklinkungen bündig mit der Rahmenrückseite. Maße in mm.')+'</svg>';
 }
