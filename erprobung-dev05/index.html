@@ -2473,14 +2473,14 @@ function constructionDrawingModel(input){
  return {...o,renderModel:m};
 }
 let boardSheetEditor=null;
-const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=brett-blattanordnung');
+const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=leere-originalblaetter');
 function constructionPages(input,options={}){
  const project=options.project||current;
  const raw=rawConstructionPages(input,options);
  const saved=project.boardSheetArrangement;
  if(!boardSheetEditor||saved?.revision!==input.revision)return projectDrawingSheets(raw,project,options.title||input.title);
  const pages=boardSheetEditor.prepareBoardArrangementPages(raw,boardSheetEditor.extraFrameSheetCount(saved.extraSheets));
- return boardSheetEditor.arrangeFramePages(projectDrawingSheets(pages,project,options.title||input.title),saved.positions);
+ return boardSheetEditor.arrangeFramePages(projectDrawingSheets(pages,project,options.title||input.title),saved.positions,{hiddenSheets:saved.hiddenSheets});
 }
 async function openBoardSheetEditor(project){
  const input=project.construction,editor=await loadBoardSheetEditor();
@@ -2491,7 +2491,7 @@ async function openBoardSheetEditor(project){
  editor.openFrameSheetArrangement(build,saved,async arrangement=>{
   if(project!==current||project.construction.revision!==input.revision)throw Error('Das Projekt wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
   const previous=project.boardSheetArrangement;
-  const next=arrangement.extraSheets||Object.keys(arrangement.positions).length?{...arrangement,revision:input.revision}:null;
+  const next=arrangement.extraSheets||arrangement.hiddenSheets.length||Object.keys(arrangement.positions).length?{...arrangement,revision:input.revision}:null;
   project.boardSheetArrangement=next;
   if(!await cPersist(project)){
    if(project.boardSheetArrangement===next)project.boardSheetArrangement=previous;
@@ -6260,7 +6260,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=korpus-blattanordnung');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=leere-originalblaetter');}
 async function duplicateSavedAssembly(source,changes={}){
  const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=duplizieren-nur-uebersicht');
  const projects=await dbGetProjects();
@@ -6385,7 +6385,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=rahmen-werkstattbogen').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=leere-originalblaetter').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);

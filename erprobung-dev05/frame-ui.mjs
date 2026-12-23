@@ -1,4 +1,4 @@
-import {arrangeFramePages,extraFrameSheetCount,openFrameSheetArrangement} from './frame-sheet-arrange.mjs?v=werkzeichnungsstandard';
+import {arrangeFramePages,extraFrameSheetCount,openFrameSheetArrangement} from './frame-sheet-arrange.mjs?v=leere-originalblaetter';
 import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
@@ -444,10 +444,10 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   const signature=frameSignature(state.params);
   const arrangement=currentArrangement();
   const cornerOnSeparateSheet=separateCornerFor(arrangement);
-  openFrameSheetArrangement(count=>basePages(count,cornerOnSeparateSheet),arrangement,async ({positions,extraSheets})=>{
+  openFrameSheetArrangement(count=>basePages(count,cornerOnSeparateSheet),arrangement,async ({positions,extraSheets,hiddenSheets})=>{
    if(frameSignature(load().params)!==signature)throw Error('Das Projekt wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-   await saveArrangement(extraSheets||Object.keys(positions).length?{
-    signature,positions,extraSheets,cornerLayout:true,cornerOnSeparateSheet,fixingSheetIndex:fixingIndex(cornerOnSeparateSheet)
+   await saveArrangement(extraSheets||hiddenSheets.length||Object.keys(positions).length?{
+    signature,positions,extraSheets,hiddenSheets,cornerLayout:true,cornerOnSeparateSheet,fixingSheetIndex:fixingIndex(cornerOnSeparateSheet)
    }:null);
    printStatus.textContent='';
    refresh();
@@ -614,7 +614,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
     return [[id,{...value,sheet}]];
    }));
   }
-  return {...arrangement,positions};
+  return {...arrangement,positions,hiddenSheets:oldIndex===newIndex?arrangement.hiddenSheets:[]};
  }
  const hangerFeedback=el('p',{class:'hint',role:'status'});
  function hangerPositionEditor(hanger) {
@@ -657,7 +657,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  }
  function pages(){
   const arrangement=currentArrangement();
-  return arrangeFramePages(basePages(extraFrameSheetCount(arrangement.extraSheets),separateCornerFor(arrangement)),arrangement.positions);
+  return arrangeFramePages(basePages(extraFrameSheetCount(arrangement.extraSheets),separateCornerFor(arrangement)),arrangement.positions,{hiddenSheets:arrangement.hiddenSheets});
  }
  let plannedPurchases=[];
  function renderPurchases() {

@@ -22,8 +22,8 @@ function scopeRules(css,scope,filter=''){
   selectors.split(',').map(selector=>scope+selector.trim()+filter).join(',')+'{'+rules+'}');
 }
 
-export function arrangeFramePages(pages,positions){
- if(!Object.keys(positions??{}).length)return pages;
+export function arrangeFramePages(pages,positions,{hiddenSheets=[],keepHidden=false}={}){
+ if(!Object.keys(positions??{}).length&&!hiddenSheets.length)return pages;
  const sheets=new Map();
  for(const [index,source] of pages.entries()){
   if(!source.includes('data-arrange-area='))continue;
@@ -65,6 +65,15 @@ export function arrangeFramePages(pages,positions){
   if(incoming)for(const style of styles)
    style.textContent=scopeRules(style.textContent,'',':where(:not([data-arrange-from] *))');
  }
+ // Keep original sheet indices as placement targets. Number only the pages that are exported.
+ const retired=new Set(hiddenSheets.filter(index=>sheets.has(index)&&!sheets.get(index).svg.querySelector(selector)));
+ const order=new Map(pages.map((_,index)=>index).filter(index=>!retired.has(index)).map((index,number)=>[index,number+1]));
+ for(const [index,sheet] of sheets){
+  const number=sheet.svg.querySelector('[data-sheet-number]');
+  if(!number||!order.has(index))continue;
+  const label=order.get(index)+'/'+order.size;
+  if(number.textContent!==label){number.textContent=label;sheet.changed=true;}
+ }
  const sectionLocations=new Map(),detailLocations=new Map();
  for(const [index,{svg}] of sheets){
   if(!svg.hasAttribute('data-board-sheet'))continue;
@@ -77,13 +86,22 @@ export function arrangeFramePages(pages,positions){
    const index=group.dataset.sectionSource?detailLocations.get(group.dataset.sectionSource):sectionLocations.get(group.dataset.sectionDetail);
    if(index===undefined)continue;
    for(const label of group.querySelectorAll('text')){
-    const next=label.textContent.replace(/\bBlatt \d+\b/u,'Blatt '+(index+1));
+    const next=label.textContent.replace(/\bBlatt \d+\b/u,'Blatt '+order.get(index));
     if(next!==label.textContent){label.textContent=next;sheet.changed=true;}
    }
   }
  }
  const serializer=new XMLSerializer();
- return pages.map((source,index)=>sheets.get(index)?.changed?serializer.serializeToString(sheets.get(index).svg):source);
+ const arranged=pages.map((source,index)=>{
+  const sheet=sheets.get(index);
+  if(sheet)return sheet.changed?serializer.serializeToString(sheet.svg):source;
+  if(!retired.size)return source;
+  const svg=parseSvg(source),label=svg.querySelector('[data-sheet-number]');
+  if(!label)return source;
+  label.textContent=order.get(index)+'/'+order.size;
+  return serializer.serializeToString(svg);
+ });
+ return keepHidden?arranged:arranged.filter((_,index)=>!retired.has(index));
 }
 
 const bbox=element=>{
@@ -112,13 +130,16 @@ function findPosition(bounds,area,occupied){
 const extraSheetLimit=100;
 export const extraFrameSheetCount=count=>Number.isInteger(count)?Math.max(0,Math.min(count,extraSheetLimit)):0;
 
-export function openFrameSheetArrangement(buildPages,{positions,extraSheets:storedCount,extraFormats:storedFormats},save,{chooseFormat=false}={}){
+export function openFrameSheetArrangement(buildPages,{positions,extraSheets:storedCount,extraFormats:storedFormats,hiddenSheets=[]},save,{chooseFormat=false}={}){
  let extraSheets=extraFrameSheetCount(storedCount);
  const extraFormats=Array.from({length:extraSheets},(_,i)=>storedFormats?.[i]==='portrait'?'portrait':'landscape');
  let pages=buildPages(extraSheets,extraFormats);
  if(!pages.some(source=>source.includes('data-arrange-area=')))return;
  const draft={...positions};
+ const hidden=new Set(hiddenSheets.filter(index=>Number.isInteger(index)&&index>=0&&index<pages.length-extraSheets));
  const sheets=new Map(),blocks=[];
+ const visible=()=>Array.from(sheets.keys()).filter(index=>!hidden.has(index));
+ const number=index=>index+1-[...hidden].filter(sheet=>sheet<index).length;
  const dialog=el('dialog',{class:'frame-sheet-arrange','aria-label':'Blatt anordnen'});
  const style=el('style',{text:`
   .frame-sheet-arrange{width:min(96vw,1120px);max-width:96vw;max-height:92vh;padding:14px;background:#faf9f5;border:1px solid #8a938b;border-radius:12px}
@@ -135,6 +156,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  const select=el('select',{'aria-label':'Blatt'});
  const addSheet=el('button',{type:'button',text:'Leeres A4-Blatt hinzufügen'});
  const removeSheet=el('button',{type:'button',text:'Leeres Blatt entfernen'});
+ const restoreSheets=el('button',{type:'button',text:'Entfernte Blätter wieder anzeigen'});
  const format=el('select',{'aria-label':'Format für neues A4-Blatt'},[option('landscape','A4 quer'),option('portrait','A4 hoch')]);
  format.hidden=!chooseFormat;
  const item=el('select',{'aria-label':'Zeichnungselement'});
@@ -150,7 +172,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  dialog.append(style,el('header',{},[el('h2',{text:'Blatt anordnen'}),select,format,addSheet,removeSheet]),
   el('p',{text:'Ansichten, Schnitte und Bohrbilder ziehen oder mit den Pfeiltasten verschieben. Die Bemaßung bewegt sich mit.'}),
   transferRow,
-  preview,message,el('footer',{},[reset,cancel,apply]));
+  preview,message,el('footer',{},[reset,restoreSheets,cancel,apply]));
  document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.addEventListener('cancel',event=>{if(apply.disabled)event.preventDefault();});
@@ -165,15 +187,28 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
    if(!source.includes('data-arrange-area='))continue;
    const svg=parseSvg(source);
    shadow.replaceChildren(svg);
-   sheets.set(index,{area:svg.dataset.arrangeArea.split(' ').map(Number),
-    fixed:Array.from(svg.children).filter(element=>element.localName==='text'||element.hasAttribute('data-arrange-fixed')).map(bbox)});
+   const area=svg.dataset.arrangeArea.split(' ').map(Number);
+   const children=Array.from(svg.children);
+   const fixed=children.filter(element=>element.localName==='text'||element.hasAttribute('data-arrange-fixed')).map(bbox);
+   const retained=children.some(node=>{
+    if(typeof node.getBBox!=='function'||node.matches('defs,style,title,desc,[data-project-sheet-header],[data-arrange-id],[data-arrange-fixed]'))return false;
+    const [left,top,right,bottom]=bbox(node);
+    if(right<=area[0]||left>=area[2]||bottom<=area[1])return false;
+    if(node.matches('rect')&&right-left>=area[2]-area[0]&&bottom-top>=area[3]-area[1])return false;
+    if(/^(?:Kontrollmaß|Kontrolle:|\d+ mm Kontrollmaß|Verdeckte Kanten|Maße in mm|Alle Maße in mm|A4 ·|Planungsentwurf|A–A durch Band B1|Bandachsen eingezeichnet|Bandpositionen und Bohrmaße unter Anbauteile|Sockelansichten M 1:)/u.test(node.textContent.trim()))return false;
+    if(top>=area[3]||node.matches('line,path')&&bottom-top<.1&&
+     (right-left>=area[2]-area[0]||top>=area[3]-10))return false;
+    return true;
+   });
+   sheets.set(index,{area,fixed,retained});
    for(const element of svg.querySelectorAll(selector))blocks.push({
     id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,bounds:bbox(element),origin:index
    });
   }
-  select.replaceChildren(...Array.from(sheets.keys(),index=>option(index,'Blatt '+(index+1))));
-  if(sheets.has(selected))select.value=String(selected);
-  transferRow.hidden=sheets.size<2;
+  for(const index of hidden)if(!sheets.has(index)||onSheet(index).length)hidden.delete(index);
+  select.replaceChildren(...visible().map(index=>option(index,'Blatt '+number(index))));
+  if(visible().includes(selected))select.value=String(selected);
+  transferRow.hidden=visible().length<2;
  }
 
  function positionOf(block){return positionFor(draft,block.id,block.origin,sheets);}
@@ -202,11 +237,13 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  function populateControls(index,selected){
   item.replaceChildren(option('','Zeichnungselement wählen'),...onSheet(index).map(block=>option(block.id,block.label)));
   item.value=onSheet(index).some(block=>block.id===selected)?selected:'';
-  target.replaceChildren(option('','Zielblatt wählen'),...Array.from(sheets.keys()).filter(sheet=>sheet!==index).map(sheet=>option(sheet,'Blatt '+(sheet+1))));
+  target.replaceChildren(option('','Zielblatt wählen'),...visible().filter(sheet=>sheet!==index).map(sheet=>option(sheet,'Blatt '+number(sheet))));
   updateTransfer();
   addSheet.disabled=apply.disabled||extraSheets>=extraSheetLimit;
-  removeSheet.hidden=index<pages.length-extraSheets||onSheet(index).length>0;
-  removeSheet.disabled=apply.disabled;
+  removeSheet.hidden=visible().length<=1||onSheet(index).length>0;
+  removeSheet.disabled=apply.disabled||sheets.get(index).retained;
+  restoreSheets.hidden=!hidden.size;
+  restoreSheets.disabled=apply.disabled;
  }
  select.onchange=()=>render();
  item.onchange=target.onchange=updateTransfer;
@@ -219,24 +256,41 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
   render(selected);
   if(selected)target.value=String(pages.length-1);
   updateTransfer();
-  message.textContent='Leeres A4-Blatt als Blatt '+pages.length+' hinzugefügt.';
+  message.textContent='Leeres A4-Blatt als Blatt '+number(pages.length-1)+' hinzugefügt.';
   (selected?transfer:select).focus();
  };
  removeSheet.onclick=()=>{
   const index=Number(select.value);
-  if(index<pages.length-extraSheets||onSheet(index).length)return;
-  for(const [id,value] of Object.entries(draft))
-   if(value?.sheet>index)draft[id]={...value,sheet:value.sheet-1};
-  extraFormats.splice(index-(pages.length-extraSheets),1);
-  pages=buildPages(--extraSheets,extraFormats);
-  readSheets(Math.min(index,pages.length-1));
+  if(visible().length<=1||onSheet(index).length||sheets.get(index).retained)return;
+  const next=visible().find(sheet=>sheet>index)??visible().filter(sheet=>sheet<index).at(-1);
+  if(index<pages.length-extraSheets){
+   hidden.add(index);
+   readSheets(next);
+  }else{
+   for(const [id,value] of Object.entries(draft))
+    if(value?.sheet>index)draft[id]={...value,sheet:value.sheet-1};
+   extraFormats.splice(index-(pages.length-extraSheets),1);
+   pages=buildPages(--extraSheets,extraFormats);
+   readSheets(next>index?next-1:next);
+  }
   render();
   message.textContent='Leeres Blatt entfernt.';
   select.focus();
  };
+ restoreSheets.onclick=()=>{
+  const index=Number(select.value);
+  hidden.clear();
+  readSheets(index);
+  render();
+  message.textContent='Originalblätter wieder angezeigt.';
+ };
  reset.onclick=()=>{
   const index=Number(select.value);
-  for(const block of blocks)if(block.origin===index||positionOf(block).sheet===index)delete draft[block.id];
+  for(const block of blocks)if(block.origin===index||positionOf(block).sheet===index){
+   hidden.delete(block.origin);
+   delete draft[block.id];
+  }
+  readSheets(index);
   render();
  };
  transfer.onclick=()=>{
@@ -245,40 +299,40 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
   const occupied=fixed.concat(onSheet(sheet).map(other=>moved(other.bounds,positionOf(other))));
   const position=findPosition(block.bounds,area,occupied);
   if(!position){
-   message.textContent='Auf Blatt '+(sheet+1)+' ist bei diesem Maßstab kein freier Platz für „'+block.label+'“.';
+   message.textContent='Auf Blatt '+number(sheet)+' ist bei diesem Maßstab kein freier Platz für „'+block.label+'“.';
    return;
   }
   updatePosition(block,{sheet,...position});
   select.value=String(sheet);
   render(block.id);
-  if(!message.textContent)message.textContent=block.label+' auf Blatt '+(sheet+1)+' verschoben.';
+  if(!message.textContent)message.textContent=block.label+' auf Blatt '+number(sheet)+' verschoben.';
  };
  apply.onclick=async()=>{
-  [select,item,target,transfer,addSheet,removeSheet,reset,cancel,apply].forEach(control=>control.disabled=true);
+  [select,item,target,transfer,addSheet,removeSheet,restoreSheets,reset,cancel,apply].forEach(control=>control.disabled=true);
   try{
-   for(const [index] of sheets){
+   for(const index of visible()){
     const issue=collision(index);
-    if(issue)throw Error('Blatt '+(index+1)+' · '+issue);
+    if(issue)throw Error('Blatt '+number(index)+' · '+issue);
    }
-   const arranged=arrangeFramePages(pages,draft),layout=createDrawingSheetLayout(document);
+   const hiddenSheets=[...hidden].sort((a,b)=>a-b);
+   const arranged=arrangeFramePages(pages,draft,{hiddenSheets,keepHidden:true}),layout=createDrawingSheetLayout(document);
    try{
     arranged.forEach((source,index)=>{
-     if(source!==pages[index]&&!layout.fit(source))throw Error('Auf Blatt '+(index+1)+' ist „'+layout.problem+'“ an dieser Position nicht lesbar.');
+     if(!hidden.has(index)&&source!==pages[index]&&!layout.fit(source))throw Error('Auf Blatt '+number(index)+' ist „'+layout.problem+'“ an dieser Position nicht lesbar.');
     });
    }finally{layout.close();}
-   await save({positions:draft,extraSheets,...(chooseFormat?{extraFormats:[...extraFormats]}:{})});
+   await save({positions:draft,extraSheets,hiddenSheets,...(chooseFormat?{extraFormats:[...extraFormats]}:{})});
    dialog.close();
   }catch(error){message.textContent=error.message;}
   finally{
-   [select,item,target,reset,cancel,apply].forEach(control=>control.disabled=false);
+   [select,item,target,restoreSheets,reset,cancel,apply].forEach(control=>control.disabled=false);
    addSheet.disabled=extraSheets>=extraSheetLimit;
-   removeSheet.disabled=false;
-   updateTransfer();
+   populateControls(Number(select.value),item.value);
   }
  };
 
  function render(selected){
-  const index=Number(select.value),svg=parseSvg(arrangeFramePages(pages,draft)[index]);
+  const index=Number(select.value),svg=parseSvg(arrangeFramePages(pages,draft,{hiddenSheets:[...hidden],keepHidden:true})[index]);
   const styles=el('style',{text:`
    svg{display:block;width:100%;height:auto;margin:auto;min-width:340px;max-width:${svg.viewBox.baseVal.width===210?'680px':'none'}}
    .arrange-handle{cursor:grab;touch-action:none;fill:#286f4410;stroke:#286f44;stroke-width:.4;stroke-dasharray:1.1 .7}
@@ -340,7 +394,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
    });
   }
   svg.append(overlays);
-  message.textContent=collision(index);
+  message.textContent=collision(index)||(!onSheet(index).length&&sheets.get(index).retained?'Dieses Blatt enthält noch fest platzierte Zeichnungsangaben.':'');
  }
 }
 

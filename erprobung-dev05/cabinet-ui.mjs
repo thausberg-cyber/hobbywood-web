@@ -1,4 +1,4 @@
-import {arrangeFramePages,openFrameSheetArrangement,prepareCabinetArrangementPages} from './frame-sheet-arrange.mjs?v=korpus-blattanordnung';
+import {arrangeFramePages,openFrameSheetArrangement,prepareCabinetArrangementPages} from './frame-sheet-arrange.mjs?v=leere-originalblaetter';
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=weitere-vorlagen';
@@ -355,17 +355,23 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const alternatives=originalImages.map(image=>image.alt);
   card.append(extraPages);
   refreshDrawingSheets=()=>{
-   const saved=arrangement(),hasLayout=!!(saved.extraSheets||Object.keys(saved.positions??{}).length);
-   const sheets=hasLayout?arrangeFramePages(buildSheets(saved.extraSheets,saved.extraFormats),saved.positions):formatSheets(pages,heading);
+   const saved=arrangement(),hiddenSheets=saved.hiddenSheets??[];
+   const hasLayout=!!(saved.extraSheets||hiddenSheets.length||Object.keys(saved.positions??{}).length);
+   const sheets=hasLayout?arrangeFramePages(buildSheets(saved.extraSheets,saved.extraFormats),saved.positions,{hiddenSheets,keepHidden:true}):formatSheets(pages,heading);
+   const visible=[];
    originalImages.forEach((image,index)=>{
+    image.hidden=hiddenSheets.includes(index);
+    if(image.hidden)return;
     const src=svgUrl(sheets[index]);
     if(image.getAttribute('src')!==src)image.src=src;
-    image.alt=hasLayout?'Werkzeichnung · Blatt '+(index+1):alternatives[index];
+    visible.push(sheets[index]);
+    image.alt=hasLayout?'Werkzeichnung · Blatt '+visible.length:alternatives[index];
    });
-   extraPages.replaceChildren(...sheets.slice(pages.length).map((sheet,index)=>el('img',{
-    src:svgUrl(sheet),alt:'Werkzeichnung · Blatt '+(pages.length+index+1),style:'width:100%'
-   })));
-   return sheets;
+   extraPages.replaceChildren(...sheets.slice(pages.length).map(sheet=>{
+    visible.push(sheet);
+    return el('img',{src:svgUrl(sheet),alt:'Werkzeichnung · Blatt '+visible.length,style:'width:100%'});
+   }));
+   return visible;
   };
   refreshDrawingSheets();
   if(saveArrangement){
@@ -376,7 +382,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
      openFrameSheetArrangement(buildSheets,arrangement(),async next=>{
       if(dirty||!isActive()||load()?.revision!==drawingRevision)
        throw Error('Der Korpusstand wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-      await saveArrangement(next.extraSheets||Object.keys(next.positions).length?{...next,revision:drawingRevision}:null);
+      await saveArrangement(next.extraSheets||next.hiddenSheets.length||Object.keys(next.positions).length?{...next,revision:drawingRevision}:null);
       refreshDrawingSheets();
       arrangeStatus.textContent='Blattanordnung gespeichert.';
      },{chooseFormat:true});
