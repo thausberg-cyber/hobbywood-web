@@ -93,8 +93,28 @@ export function frameShelfCutFries(parts, lap, frameDepth) {
 }
 
 export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
+ const wrap=value=>{
+  const rows=[];
+  let line='';
+  for(const word of value.split(/\s+/).flatMap(word=>word.match(/.{1,96}/gu)||[])){
+   if(line&&line.length+word.length+1>96){rows.push(line);line='';}
+   line+=(line?' ':'')+word;
+  }
+  if(line)rows.push(line);
+  return rows;
+ };
+ const material=shelf.material.length>72?shelf.material.slice(0,69)+'…':shelf.material;
+ const specs=[
+  ['Ablagebrett · '+format(shelf.width)+' × '+format(shelf.stockDepth??shelf.depth)+' × '+format(shelf.thickness)+' mm · '+material,''],
+  ['Oberkante ab Rahmenunterkante '+format(shelf.top)+' mm · Überstand links und rechts je '+format(shelf.overhang)+' mm.',''],
+  ...(shelf.lap?[['Anschluss Ablagebrett: '+FRAME_SHELF_SLIDING_LABEL+' · Schnitt E–E','small']]:[]),
+  ...(!shelf.lap||shelf.fixing?[['Befestigung Ablagebrett: '+(shelf.fixing||'offen'),'small']]:[]),
+  ['Wandbefestigung Rahmen: '+(shelf.wallFixing||'offen'),'small']
+ ];
+ const rows=specs.flatMap(([value,style])=>wrap(value).map(text=>({text,style})));
+ const notesTop=188-(rows.length-1)*5.5;
  const scale=[1,2,2.5,5,10,15,20,25,30,40,50,100,200,500].find(
-  denominator=>shelf.width/denominator<=104&&frame.height/denominator<=94&&
+  denominator=>shelf.width/denominator<=104&&frame.height/denominator<=Math.min(94,notesTop-69)&&
    (frame.thickness+shelf.depth)/denominator<=86
  );
  const s=1/scale;
@@ -105,8 +125,6 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  const side=183,front=side+frame.thickness*s,thickness=shelf.thickness*s;
  const rear=shelf.lap?side:front;
  const seam=side+(frame.thickness-(shelf.lap?.insertion??0))*s;
- const material=shelf.material.length>72?shelf.material.slice(0,69)+'…':shelf.material;
- const note=value=>value.length>125?value.slice(0,122)+'…':value||'offen';
  const n=v=>Number(v.toFixed(5));
  const rect=(x,y,w,h,cls='')=>`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" class="${cls}"/>`;
  const line=(x,y,X,Y,cls='')=>`<path d="M${n(x)} ${n(y)}L${n(X)} ${n(Y)}" class="${cls}"/>`;
@@ -145,10 +163,7 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  ${dh(front,front+shelf.depth*s,bottom+12,bottom,'Tiefe '+format(shelf.depth))}
  </g>
  <g data-arrange-id="shelf-notes" data-arrange-label="Hinweise zum Ablagebrett">
- ${text(12,169,'Ablagebrett · '+format(shelf.width)+' × '+format(shelf.stockDepth??shelf.depth)+' × '+format(shelf.thickness)+' mm · '+material)}
- ${text(12,176,'Oberkante ab Rahmenunterkante '+format(shelf.top)+' mm · Überstand links und rechts je '+format(shelf.overhang)+' mm.')}
- ${text(12,182,'Anschluss Ablagebrett: '+(shelf.lap?FRAME_SHELF_SLIDING_LABEL+' · Schnitt E–E':note(shelf.fixing)),'small')}
- ${text(12,188,'Wandbefestigung Rahmen: '+note(shelf.wallFixing),'small')}
+ ${rows.map((row,index)=>text(12,notesTop+index*5.5,row.text,row.style)).join('')}
  </g>
  ${line(7,192,290,192)}${text(12,198,'Maße in mm · Druck 100 %','small')}
  ${text(284,198,status+' · '+page+'/'+total,'small','end')}</svg>`;
