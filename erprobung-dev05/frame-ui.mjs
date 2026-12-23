@@ -7,9 +7,9 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=werkzeichnungsstandard';
+} from './core/frame-construction.mjs?v=blattkopf';
 import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
- FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=masszahlen';
+ FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=blattkopf';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
 import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
 import {frameFieldSolids} from './core/frame-fields.mjs';
@@ -429,7 +429,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   return arrangement.cornerOnSeparateSheet??(!arrangement.cornerLayout&&Object.keys(arrangement.positions??{}).length>0);
  }
  function basePages(extraSheets,cornerOnSeparateSheet) {
-  return model.ok?frameConstructionPages(model,{title:title(),status:currentStatus(),extraSheets,cornerOnSeparateSheet}):detailDrawing?[detailDrawing]:[];
+  return model.ok?frameConstructionPages(model,{title:title(),extraSheets,cornerOnSeparateSheet}):detailDrawing?[detailDrawing]:[];
  }
  function currentArrangement(){
   const arrangement=state.arrangement;
