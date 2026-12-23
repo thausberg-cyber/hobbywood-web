@@ -22,7 +22,7 @@ export function plinthStatusImage(model){
  return canvas.toDataURL('image/png');
 }
 
-export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatus,references,initial='project'}){
+export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatus,references,formatSheets=pages=>pages,initial='project'}){
  const summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'});
  const form=el('div',{class:'card'}),output=el('div'),materials=el('div',{class:'card'});
  const purchase=el('div',{class:'card'}),guide=el('div',{class:'card'});
@@ -43,7 +43,7 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
  },'primary');
  const pdf=button('A4-PDF herunterladen',async()=>{
   pdf.disabled=true;
-  try{await download(sockelPages(model,{title:title(),status:stateText()}));pdfStatus.textContent='PDF erstellt.';}
+  try{await download(formatSheets(sockelPages(model,{title:title(),status:stateText()})));pdfStatus.textContent='PDF erstellt.';}
   catch(error){pdfStatus.textContent=error.message;}
   finally{pdf.disabled=false;}
  });
@@ -57,7 +57,7 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
   issues.replaceChildren(...(model.errors.length||model.warnings.length?[list([...model.errors,...model.warnings])]:[]));
   apply.disabled=pending||!model.ok;
   if(model.ok){
-   output.replaceChildren(...sockelPages(model,{title:title(),status:label}).map((svg,index)=>
+   output.replaceChildren(...formatSheets(sockelPages(model,{title:title(),status:label})).map((svg,index)=>
     el('div',{class:'wdSheet'},[el('img',{class:'wdDrawingImage',alt:'Plattensockel · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})])),
     pdf,pdfStatus);
    const plan=sockelPlan(model);
