@@ -13,6 +13,7 @@ import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FI
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
 import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
 import {frameFieldSolids} from './core/frame-fields.mjs';
+import {frameHangers,frameHangerCatalog,frameFixings,frameFixingSheet} from './core/frame-fixing-drawing.mjs?v=rahmenbefestigung';
 
 export {frameNew, buildFrameConstruction, FRAME_SHELF_LAP_VERSION};
 
@@ -254,13 +255,6 @@ function arrangementGeometrySignature(signature){
  }catch{return signature;}
 }
 
-const frameHangerCatalog='https://www.haefele.de/de/produkt/aufhaenger-zum-einbohren-schluesselloch-form/P-00900425/';
-
-const frameHangers=[
- {supplier:'Häfele',product:'290.51.720',diameter:20},
- {supplier:'Häfele',product:'290.51.730',diameter:30}
-];
-
 function frameHangerSearch(text,params) {
  const search=/\b(?:such\w*|find\w*|recherchier\w*|empf(?:iehl|ehl)\w*|vorschl\w*|(?:be)?kauf\w*)\b/i.test(text);
  const hanger=/aufh(?:ä|ae|a)ng|wandbefestig|wandmontage|wandbeschlag|wandbeschläge/i.test(text);
@@ -379,7 +373,9 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   const cornerOnSeparateSheet=separateCornerFor(arrangement);
   openFrameSheetArrangement(count=>basePages(count,cornerOnSeparateSheet),arrangement,async ({positions,extraSheets})=>{
    if(frameSignature(load().params)!==signature)throw Error('Das Projekt wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-   await saveArrangement(extraSheets||Object.keys(positions).length?{signature,positions,extraSheets,cornerLayout:true,cornerOnSeparateSheet}:null);
+   await saveArrangement(extraSheets||Object.keys(positions).length?{
+    signature,positions,extraSheets,cornerLayout:true,cornerOnSeparateSheet,fixingSheetIndex:fixingIndex(cornerOnSeparateSheet)
+   }:null);
    printStatus.textContent='';
    refresh();
   });
@@ -414,8 +410,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    try{
     await savePurchasedPart({item:'Schlüsselloch-Aufhänger zum Einbohren',supplier:hanger.supplier,product:hanger.product,
      quantity:count+' Stück',dimensions:'Ø '+hanger.diameter+' mm',use:'Wandaufhängung',link:frameHangerCatalog});
-    renderPurchases();
-    shell?.refresh();
+    refresh();
     feedback.textContent=count+' Stück · '+hanger.supplier+' '+hanger.product+' in Zukaufteile übernommen.';
    }catch(error){feedback.textContent=error.message||'Zukaufteil konnte nicht gespeichert werden.';}
    finally{savingHanger=false;submit.disabled=select.disabled=quantity.disabled=false;}
@@ -505,23 +500,46 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  function separateCornerFor(arrangement){
   return arrangement.cornerOnSeparateSheet??(!arrangement.cornerLayout&&Object.keys(arrangement.positions??{}).length>0);
  }
- function basePages(extraSheets,cornerOnSeparateSheet) {
-  return formatSheets(model.ok?frameConstructionPages(model,{title:title(),extraSheets,cornerOnSeparateSheet}):detailDrawing?[detailDrawing]:[]);
+ function rawPages(extraSheets,cornerOnSeparateSheet) {
+  return model.ok?frameConstructionPages(model,{title:title(),extraSheets,cornerOnSeparateSheet}):detailDrawing?[detailDrawing]:[];
+ }
+ let fixings,fixingSheet=null;
+ function fixingIndex(cornerOnSeparateSheet){
+  return fixingSheet?rawPages(0,cornerOnSeparateSheet).length:null;
+ }
+ function basePages(extraSheets=0,cornerOnSeparateSheet) {
+  const sheets=rawPages(extraSheets,cornerOnSeparateSheet);
+  if(fixingSheet)sheets.splice(sheets.length-extraSheets,0,fixingSheet);
+  return formatSheets(sheets);
  }
  function currentArrangement(){
   const arrangement=state.arrangement;
   if(arrangementGeometrySignature(arrangement?.signature)!==arrangementGeometrySignature(frameSignature(state.params)))return {};
+  const cornerOnSeparateSheet=separateCornerFor(arrangement);
+  let positions=arrangement.positions??{};
   if(model.ok&&model.p.joint==='dowel_mitre'&&arrangement.extraSheets&&!arrangement.cornerLayout){
-   const sheets=basePages(0,separateCornerFor(arrangement));
+   const sheets=rawPages(0,cornerOnSeparateSheet);
    if(sheets.at(-1)?.includes('data-frame-layout="mitre-corner"')){
     // The automatic corner sheet is inserted before previously added blank sheets.
     const extraStart=sheets.length-1;
-    const positions=Object.fromEntries(Object.entries(arrangement.positions??{}).map(([id,value])=>
+    positions=Object.fromEntries(Object.entries(positions).map(([id,value])=>
      [id,value?.sheet>=extraStart?{...value,sheet:value.sheet+1}:value]));
-    return {...arrangement,positions};
    }
   }
-  return arrangement;
+  const oldIndex=arrangement.fixingSheetIndex??null,newIndex=fixingIndex(cornerOnSeparateSheet);
+  if(oldIndex!==newIndex){
+   positions=Object.fromEntries(Object.entries(positions).flatMap(([id,value])=>{
+    if(value?.sheet==null)return [[id,value]];
+    let sheet=value.sheet;
+    if(oldIndex!==null&&sheet===oldIndex){
+     return newIndex===null?[]:[[id,{...value,sheet:newIndex}]];
+    }
+    if(oldIndex!==null&&sheet>oldIndex)sheet--;
+    if(newIndex!==null&&sheet>=newIndex)sheet++;
+    return [[id,{...value,sheet}]];
+   }));
+  }
+  return {...arrangement,positions};
  }
  function pages(){
   const arrangement=currentArrangement();
@@ -540,6 +558,8 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  function refresh() {
   state = load();
   model = buildFrameConstruction(state.params);
+  fixings=model.ok?frameFixings(model,state.purchasedParts,state.frameHangerProduct):null;
+  fixingSheet=fixings?frameFixingSheet(model.p,model.d.shelf,fixings):null;
   if(shelfSummary&&model.d.shelf){
    const {width,depth,thickness,lap,stockDepth}=model.d.shelf;
    shelfSummary.textContent=[width,depth,thickness].every(n=>Number.isFinite(n)&&n>0)
@@ -569,13 +589,14 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   approved.disabled = !model.confirmable;
   apply.disabled = confirming || !model.ok;
   const drawingKey = JSON.stringify([design,title(),label]);
-  const previewKey=JSON.stringify([drawingKey,description(),currentArrangement()]);
+  const previewKey=JSON.stringify([drawingKey,description(),fixings,currentArrangement()]);
   if (previewKey!==lastOutput) {
    lastOutput = previewKey;
    detailDrawing = model.ok?'':frameShelfLapDetail(state.params,{title:title()});
    const sheets=pages();
    const arrangementControls=sheets.some(svg=>svg.includes(' data-arrange-id='))?[arrange]:[];
-   output.replaceChildren(...arrangementControls,...sheets.map((svg,index)=>el('div',{class:'wdSheet'},[
+   const fixingNotes=[fixings?.hangerNote,fixings?.screwNote].filter(Boolean).map(text=>el('p',{class:'hint',text}));
+   output.replaceChildren(...arrangementControls,...fixingNotes,...sheets.map((svg,index)=>el('div',{class:'wdSheet'},[
     el('img',{class:'wdDrawingImage',alt:detailDrawing?'Rahmen · Werkzeichnung Anschlussdetail':'Rahmen · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})
    ])),...(sheets.length?[print,printStatus]:[]));
   }
