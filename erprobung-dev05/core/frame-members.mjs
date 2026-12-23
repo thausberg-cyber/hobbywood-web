@@ -252,7 +252,7 @@ export function frameMemberSolids(members,frameThickness) {
  });
 }
 
-export function frameMemberSheets(members,{title,status,page,total,crossing}) {
+export function frameMemberSheets(members,{title,page,total,crossing}) {
  const groups=new Map();
  for(const piece of members.flatMap(frameMemberPieces)){
   const notches=piece.notches.map(({start,width})=>[start,width]).sort((a,b)=>a[0]-b[0]);
@@ -292,6 +292,6 @@ export function frameMemberSheets(members,{title,status,page,total,crossing}) {
    line(273,[[12,'Bohrung mittig in der Überdeckung · Tiefe je Teil '+mm(roundDowel(crossing).depth)+' mm.']]);
   const axes=members.map(member=>member.mark+' '+mm(member.axis)+(member.horizontal?' (u)':' (l)'));
   const axisRows=[axes.slice(0,4),axes.slice(4)].filter(values=>values.length).map((values,index)=>line(47+index*5,[[12,values.join(' · ')]] )).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-label="Rahmenerweiterungen mit Lage und gemeinsamen Bauteildetails"><style>text{font:2.7px Arial,sans-serif;fill:#25372e}path,rect{fill:none;stroke:#56655c;stroke-width:.2}</style><rect x="7" y="6" width="196" height="285"/>${line(15,[[12,title]])}${line(23,[[12,'Rahmenerweiterungen · Maße in mm']])}${line(36,[[12,'Achslage ab lichter Innenkante · u = unten, l = links · Kennzeichen in der Vorderansicht']])}${axisRows}${line(67,[[12,'Stellvertreter'],[62,'Zuschnitt L × B × D'],[118,'Zugehörige Teile']])}${body}${line(282,[[12,status+' · '+(page+i)+'/'+(total+pages-1)]])}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-label="Rahmenerweiterungen mit Lage und gemeinsamen Bauteildetails"><style>text{font:2.7px Arial,sans-serif;fill:#25372e}path,rect{fill:none;stroke:#56655c;stroke-width:.2}</style><rect x="7" y="6" width="196" height="285"/>${line(15,[[12,title]])}<text x="198" y="15" text-anchor="end">${page+i}/${total+pages-1}</text>${line(36,[[12,'Achslage ab lichter Innenkante · u = unten, l = links · Kennzeichen in der Vorderansicht']])}${axisRows}${line(67,[[12,'Stellvertreter'],[62,'Zuschnitt L × B × D'],[118,'Zugehörige Teile']])}${body}</svg>`;
  });
 }
