@@ -6038,7 +6038,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=beschlag-zukaufteile').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=rahmenbefestigung').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -6081,7 +6081,7 @@ async function openFrameWorkshop(project=null,initial='project'){
  frameWorkshop=mountFrame(root,{
   formatSheets:pages=>projectDrawingSheets(pages,project,title()),description:()=>project.customDescription,
   title,initial,back:goStart,references:()=>startConstructionReference('frame',project),
-  load:()=>({params:frameParams(project),saved:project.woodDrawing,revision:revision(),history:project.frameTalkHistory||project.chat||[],purchasedParts:project.purchasedParts,arrangement:project.frameSheetArrangement}),
+  load:()=>({params:frameParams(project),saved:project.woodDrawing,revision:revision(),history:project.frameTalkHistory||project.chat||[],purchasedParts:project.purchasedParts,frameHangerProduct:project.frameHangerProduct,arrangement:project.frameSheetArrangement}),
   onStatus:(status,image,imageNote)=>{
    if(current!==project)return;
    frameView={status,image,imageNote};
@@ -6130,10 +6130,14 @@ async function openFrameWorkshop(project=null,initial='project'){
    if(existing<0)purchasedParts.push(part);
    else purchasedParts[existing]={...purchasedParts[existing],...part,id:purchasedParts[existing].id||part.id};
    const removedPurchasedParts=(previousRemoved||[]).filter(entry=>!matches(entry)&&!purchasedPartsMatch(entry,part));
-   const pending=write({purchasedParts,removedPurchasedParts}),updatedAt=project.updatedAt;
+   const previousHanger=project.frameHangerProduct;
+   const pending=write({purchasedParts,removedPurchasedParts,frameHangerProduct:part.product}),updatedAt=project.updatedAt;
    try{await pending;}
    catch{
-    if(project.purchasedParts===purchasedParts)project.purchasedParts=previous;
+    if(project.purchasedParts===purchasedParts){
+     project.purchasedParts=previous;
+     project.frameHangerProduct=previousHanger;
+    }
     if(project.removedPurchasedParts===removedPurchasedParts)project.removedPurchasedParts=previousRemoved;
     if(project.updatedAt===updatedAt)project.updatedAt=previousUpdatedAt;
     throw Error('Zukaufteil konnte nicht gespeichert werden. Bitte erneut versuchen.');
