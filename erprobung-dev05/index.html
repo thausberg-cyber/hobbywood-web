@@ -2983,8 +2983,8 @@ function assemblyBattenPlan(m,tools,{X,Y}){
  for(const {c,sectionId} of assemblyBattenSectionGroups(m)){
   const g=m.components.find(v=>v.id===c.child),a=m.p.attachments.find(v=>v.id===c.child),low=['left','front'].includes(a.edge),G=c.gratWidth/2;
   const lo=c.center-(low?G+c.edgeDistance+5:G+15),hi=c.center+(low?G+15:G+c.edgeDistance+5);
-  if(c.lengthwise){const yy=assemblyBattenCutPosition(m,c);out+=drawingSectionMark(tools,{id:sectionId,x1:X(lo),y1:Y(yy),x2:X(hi),y2:Y(yy),direction:low?'down':'up',flexible:!!m.juiceGroove});}
-  else{const xx=assemblyBattenCutPosition(m,c);out+=drawingSectionMark(tools,{id:sectionId,x1:X(xx),y1:Y(lo),x2:X(xx),y2:Y(hi),direction:low?'right':'left',flexible:!!m.juiceGroove});}
+  if(c.lengthwise){const yy=assemblyBattenCutPosition(m,c);out+=drawingSectionMark(tools,{id:sectionId,x1:X(lo),y1:Y(yy),x2:X(hi),y2:Y(yy),direction:low?'down':'up',flexible:!!(m.juiceGroove||c.canonicalGroove)});}
+  else{const xx=assemblyBattenCutPosition(m,c);out+=drawingSectionMark(tools,{id:sectionId,x1:X(xx),y1:Y(lo),x2:X(xx),y2:Y(hi),direction:low?'right':'left',flexible:!!(m.juiceGroove||c.canonicalGroove)});}
  }
  return out;
 }
@@ -3312,7 +3312,12 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
  body+=dh(X(b.x),X(b.x+b.length),Y(b.y+b.width),Y(b.y+b.width)-6,f(m.geometryReady?b.length:p.length))+dv(Y(b.y+b.width),Y(b.y),X(b.x),X(b.x)-(m.connections.some(c=>c.wedge?.mode&&c.wedge.mode!=='plain')?16:8),f(m.geometryReady?b.width:p.width));
  m.components.slice(1).forEach((g,i)=>{
   if(m.geometryReady&&!g.unresolved){
-   body+=(p.attachments.find(a=>a.id===g.id)?.endShape!=='none'&&p.attachments.find(a=>a.id===g.id)?.endPlane==='plan'?assemblyComponentPlanPath(m,g,{...svgTools(),X,Y},0,(g.kind==='sliding_batten'||g.mount==='surface'&&p.attachments.find(a=>a.id===g.id)?.direction==='below')?'hidden':''):rect(X(g.x),Y(g.y+g.width),g.length*scale,g.width*scale,(g.kind==='sliding_batten'||g.mount==='surface'&&p.attachments.find(a=>a.id===g.id)?.direction==='below')?'hidden':''))+text(X(g.x)+1,Y(g.y+g.width)+3,String(i+2),'small');
+   body+=(p.attachments.find(a=>a.id===g.id)?.endShape!=='none'&&p.attachments.find(a=>a.id===g.id)?.endPlane==='plan'?assemblyComponentPlanPath(m,g,{...svgTools(),X,Y},0,(g.kind==='sliding_batten'||g.mount==='surface'&&p.attachments.find(a=>a.id===g.id)?.direction==='below')?'hidden':''):rect(X(g.x),Y(g.y+g.width),g.length*scale,g.width*scale,(g.kind==='sliding_batten'||g.mount==='surface'&&p.attachments.find(a=>a.id===g.id)?.direction==='below')?'hidden':''));
+   // Gratleisten liegen unter der Platte. Ihre Nummer steht zwischen den
+   // verdeckten Gratkanten, mit Abstand zu den Maßlinien am Leistenende.
+   body+=g.kind==='sliding_batten'
+    ?text(X(g.x+g.length/2),Y(g.y+g.width/2)+.8,String(i+2),'small','middle')
+    :text(X(g.x)+1,Y(g.y+g.width)+3,String(i+2),'small');
   }else{
    const edge=g.edge,width=p.length*scale,height=p.width*scale,x=X(b.x),y=Y(b.y+b.width);
    if(edge==='left')body+=rect(x-7,y,5,height,'open')+text(x-6,y+4,String(i+2),'small');
