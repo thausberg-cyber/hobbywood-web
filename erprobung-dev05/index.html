@@ -5423,18 +5423,29 @@ function boardGuideGrooveReply(text,c,chat=[]){
  const innerNut=/(?:innenseit|innenliegend|innenfläch|innennut|\binnen\b)/iu;
  const explicit=value=>bilateral.test(value)&&/gratleisten/iu.test(value)&&/nut(?:en)?\b/iu.test(value)&&innerNut.test(value);
  const drawOnly=/^(?:bitte\s+)?(?:die\s+)?(?:(?:beide|beidseitige)\s+)?(?:innenliegende\s+nuten|innennuten)\s+(?:einzeichnen|darstellen|ergänzen)\.?$/iu.test(text);
+ const unsafe=value=>/\?|\b(?:nicht|keine?|falls|angenommen|außerdem|ausprobieren)\b/iu.test(value);
+ if(unsafe(text))return null;
+ const recent=chat.slice(-10).reverse();
+ const previous=recent.find(entry=>entry.role==='user'&&typeof entry.text==='string'&&explicit(entry.text)&&!unsafe(entry.text))?.text||'';
  const nextQuestion=chat.at(-1)?.role==='assistant'&&chat.at(-1).text?.includes('Für die Zeichnung der beiden Führungsnuten');
- const heightAnswer=/^(?:(?:beide\s+)?nutoberkanten?\s*(?:liegen\s+)?(?:bei\s+)?)?\d+(?:[.,]\d+)?\s*mm\s+(?:unter|ab)\s+(?:der\s+)?gratschulter(?:\s*[,.;]?\s*(?:beide\s+)?durchgehend)?\.?$/iu.test(text);
- const followUp=nextQuestion&&(heightAnswer||/^(?:beide\s+)?durchgehend\.?$/iu.test(text));
- if((!drawOnly&&!explicit(text)&&!followUp)||/\?|\b(?:nicht|keine?|falls|angenommen|außerdem|ausprobieren)\b/iu.test(text))return null;
- const previous=chat.findLast(entry=>entry.role==='user')?.text||'';
- const sizingText=drawOnly&&explicit(previous)?previous:followUp?'':text;
- const matches=(...patterns)=>[...new Set(patterns.flatMap(pattern=>
-  Array.from(sizingText.matchAll(pattern),match=>Number(match[1].replace(',','.')))))];
- const widths=matches(/(?:\bnutbreite|\bbreite)\s*(?:von\s+|beträgt\s+|[:=]\s*)?(\d+(?:[.,]\d+)?)\s*mm\b/giu,
-  /(\d+(?:[.,]\d+)?)\s*mm\s+breit\b/giu);
- const depths=matches(/(?:\bnuttiefe|\btiefe)\s*(?:von\s+|beträgt\s+|[:=]\s*)?(\d+(?:[.,]\d+)?)\s*mm\b/giu,
-  /(\d+(?:[.,]\d+)?)\s*mm\s+tief\b/giu);
+ const heightAnswer=/^(?:(beide\s+)?nutoberkanten?\s+(?:liegen\s+)?(?:bei\s+)?)?\d+(?:[.,]\d+)?\s*mm\s+(?:unter|ab)\s+(?:der\s+)?gratschulter(?:\s*[,.;]?\s*(?:beide\s+)?durchgehend)?\.?$/iu.exec(text);
+ const shortThrough=/^(?:beide\s+)?durchgehend\.?$/iu.test(text);
+ const followUp=!!heightAnswer?.[1]||((nextQuestion||!!previous)&&(!!heightAnswer||shortThrough));
+ const compactBoth=/\bbeide\s+(?:innen|führungs)?nuten\b/iu.test(text)&&innerNut.test(text);
+ if(!drawOnly&&!explicit(text)&&!followUp&&!compactBoth)return null;
+ const size=value=>{
+  const matches=(...patterns)=>[...new Set(patterns.flatMap(pattern=>
+   Array.from(value.matchAll(pattern),match=>Number(match[1].replace(',','.')))))];
+  const compact=[...value.matchAll(/\b(\d+(?:[.,]\d+)?)\s*[×x]\s*(\d+(?:[.,]\d+)?)\s*mm\b/giu)];
+  const width=matches(/(?:\bnutbreite|\bbreite)\s*(?:von\s+|beträgt\s+|[:=]\s*)?(\d+(?:[.,]\d+)?)\s*mm\b/giu,
+   /(\d+(?:[.,]\d+)?)\s*mm\s+breit\b/giu);
+  const depth=matches(/(?:\bnuttiefe|\btiefe)\s*(?:von\s+|beträgt\s+|[:=]\s*)?(\d+(?:[.,]\d+)?)\s*mm\b/giu,
+   /(\d+(?:[.,]\d+)?)\s*mm\s+tief\b/giu);
+  return {width:[...new Set([...width,...compact.map(match=>Number(match[1].replace(',','.')))])],
+   depth:[...new Set([...depth,...compact.map(match=>Number(match[2].replace(',','.')))])]};
+ };
+ const {width:widths,depth:depths}=size(text);
+ const previousSize=previous?size(previous):{width:[],depth:[]};
  const rails=c.parts.filter(part=>part.type==='sliding_batten');
  const byId=new Map(rails.map(rail=>[rail.id,rail]));
  const pairs=new Map();
@@ -5451,10 +5462,11 @@ function boardGuideGrooveReply(text,c,chat=[]){
   return {answer:'An mindestens einer Gratleiste ist die Innennut nicht eindeutig. Prüfe unter „Bearbeitungen und Zubehör“, welche Nut zur Wannenführung gehört.'};
  const existingWidth=[...new Set(inner.flat().map(op=>op.width).filter(cKnown))];
  const existingDepth=[...new Set(inner.flat().map(op=>op.depth).filter(cKnown))];
- const [width]=widths.length?widths:existingWidth,[depth]=depths.length?depths:existingDepth;
- if(widths.length>1||depths.length>1||!widths.length&&existingWidth.length>1||!depths.length&&existingDepth.length>1||
-   ![width,depth].every(value=>cKnown(value)&&value<=2000))
-  return {answer:'Welche Nutbreite und Nuttiefe gelten für beide Innennuten? Gib bitte je ein Maß in Millimetern an.'};
+ const chosenWidth=widths.length?widths:existingWidth.length?existingWidth:previousSize.width;
+ const chosenDepth=depths.length?depths:existingDepth.length?existingDepth:previousSize.depth;
+ const [width]=chosenWidth,[depth]=chosenDepth;
+ if(chosenWidth.length!==1||chosenDepth.length!==1||![width,depth].every(value=>cKnown(value)&&value<=2000))
+  return {answer:'Welche Nutbreite und Nuttiefe gelten für beide Innennuten? Du kannst Maße, Höhenlage und Verlauf zusammen angeben.'};
  if(guides.some(rail=>cKnown(rail.cross)&&depth>=rail.cross))
   return {answer:'Die Nuttiefe muss kleiner als die Breite beider Führungsleisten sein. Bitte korrigiere die Nuttiefe.'};
  const height=text.match(/(\d+(?:[.,]\d+)?)\s*mm\s+(?:unter|ab)\s+(?:der\s+)?gratschulter/iu);
@@ -5467,7 +5479,8 @@ function boardGuideGrooveReply(text,c,chat=[]){
    ?{action:'update_operation',id:existing.id,values}
    :{action:'add_operation',id:newId(),values:{type:'groove',target:rail.id,face:'inner',run:null,datum:'shoulder',offset:null,...values}};
  });
- return {commands,answer:'Beide Führungsnuten innen an den Gratleisten: '+cShort(width)+' mm breit und '+cShort(depth)+' mm tief.'};
+ return {commands,answer:'Beide Führungsnuten innen an den Gratleisten: '+cShort(width)+' mm breit und '+cShort(depth)+' mm tief'+
+  (offset===null?'':', Oberkante '+cShort(offset)+' mm unter der Gratschulter')+(through?', durchgehend':'')+'.'};
 }
 
 async function cTalk({openAnswers=[],message=null,reopenQuestion=null}={}){
