@@ -55,7 +55,7 @@ export function frameFieldSolids(fields,filling,thickness) {
  }));
 }
 
-export function frameFieldsSheet(fields,filling,{title,status,page,total}) {
+export function frameFieldsSheet(fields,filling,{title,page,total}) {
  const text=(x,y,value)=>`<text x="${x}" y="${y}">${escape(value)}</text>`;
  const line=(y,cells)=>cells.map(([x,value])=>text(x,y,value)).join('');
  const rows=fields.map((field,i)=>{
@@ -65,5 +65,5 @@ export function frameFieldsSheet(fields,filling,{title,status,page,total}) {
    +`<path d="M12 ${y+2}H198"/>`;
  }).join('');
  const p=filling.p;
- return `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-label="Füllungsfelder mit lichten Maßen und Zuschnittmaßen"><style>text{font:3mm Arial,sans-serif;fill:#25372e}path,rect{fill:none;stroke:#56655c;stroke-width:.2}</style><rect x="7" y="6" width="196" height="285"/>${text(12,15,title)}${text(12,23,'Füllungsfelder · Maße in mm')}${text(12,31,'Breite × Höhe wie in der Vorderansicht. Die Feldnummern beginnen oben links.')}${line(45,[[12,'Feld'],[28,'Lichte Öffnung'],[75,'Zuschnitt Füllung'],[126,'Leiste waagerecht'],[163,'Leiste senkrecht']])}${rows}${text(12,238,'Gemeinsames Profil je Feld')}${text(12,246,'Falz rückseitig: '+mm(p.rebateWidth)+' breit × '+mm(filling.rebateDepth)+' tief; Innenhölzer an beiden Längskanten.')}${text(12,253,'Füllungsdicke '+mm(p.mirrorThickness)+'; Randspiel '+mm(p.sideClearance)+' je Kante; Einlage vorn '+mm(p.frontPadding)+', hinten '+mm(p.backPadding)+'.')}${text(12,260,'Halteleisten '+mm(p.beadWidth)+' × '+mm(p.beadInnerThickness)+'; Längen an der langen Außenkante, Enden 45°.')}${text(12,267,'Vor Zuschnitt Falzmaße am montierten Rahmen nachmessen.')}${text(12,282,status+' · '+page+'/'+total)}</svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-label="Füllungsfelder mit lichten Maßen und Zuschnittmaßen"><style>text{font:3mm Arial,sans-serif;fill:#25372e}path,rect{fill:none;stroke:#56655c;stroke-width:.2}</style><rect x="7" y="6" width="196" height="285"/>${text(12,15,title)}<text x="198" y="15" font-size="2.7px" text-anchor="end">${page}/${total}</text>${text(12,31,'Breite × Höhe wie in der Vorderansicht. Die Feldnummern beginnen oben links.')}${line(45,[[12,'Feld'],[28,'Lichte Öffnung'],[75,'Zuschnitt Füllung'],[126,'Leiste waagerecht'],[163,'Leiste senkrecht']])}${rows}${text(12,238,'Gemeinsames Profil je Feld')}${text(12,246,'Falz rückseitig: '+mm(p.rebateWidth)+' breit × '+mm(filling.rebateDepth)+' tief; Innenhölzer an beiden Längskanten.')}${text(12,253,'Füllungsdicke '+mm(p.mirrorThickness)+'; Randspiel '+mm(p.sideClearance)+' je Kante; Einlage vorn '+mm(p.frontPadding)+', hinten '+mm(p.backPadding)+'.')}${text(12,260,'Halteleisten '+mm(p.beadWidth)+' × '+mm(p.beadInnerThickness)+'; Längen an der langen Außenkante, Enden 45°.')}${text(12,267,'Vor Zuschnitt Falzmaße am montierten Rahmen nachmessen.')}</svg>`;
 }
