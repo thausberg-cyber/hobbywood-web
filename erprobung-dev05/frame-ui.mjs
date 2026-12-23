@@ -254,6 +254,35 @@ function arrangementGeometrySignature(signature){
  }catch{return signature;}
 }
 
+const frameHangerCatalog='https://www.haefele.de/de/produkt/aufhaenger-zum-einbohren-schluesselloch-form/P-00900425/';
+
+function frameHangerSearch(text,params) {
+ const search=/\b(?:such\w*|find\w*|recherchier\w*|empf(?:iehl|ehl)\w*|vorschl\w*|(?:be)?kauf\w*)\b/i.test(text);
+ const hanger=/aufh(?:ä|ae|a)ng|wandbefestig|wandmontage|wandbeschlag|wandbeschläge/i.test(text);
+ const generic=/(?:^|\s)passende[nr]?\s+beschl(?:ä|ae)ge\b/i.test(text);
+ const otherMount=/ablage|bordbrett|regalbrett|eckbeschlag|eckbeschläge|scharniere|griff|auszug/i.test(text);
+ if(!search||(!hanger&&(!generic||otherMount)))return null;
+ const widths=[params.verticalWidth,params.horizontalWidth].map(Number).filter(n=>n>0);
+ const width=widths.length?Math.min(...widths):0;
+ const candidates=width>30?'Häfele 290.51.720 (Ø 20 mm) und 290.51.730 (Ø 30 mm)':
+  width>20?'Häfele 290.51.720 (Ø 20 mm)':'Einbohr-Aufhänger nach den verfügbaren Einbaumaßen';
+ const choice=width>20?'Als Kandidaten zum Prüfen kommen Schlüsselloch-Aufhänger zum Einbohren infrage, etwa '+candidates+'. Prüfe Einbautiefe, Randabstand und die Lage der Eckverbindung.':
+  'Vergleiche Aufhängebeschläge anhand der verfügbaren Friesbreite und Rahmendicke.';
+ const purpose=params.shelf?' Gesamtgewicht bitte mit gefülltem Pflanztopf beziehungsweise der vorgesehenen Beladung angeben. Bei einer Ablage zählt auch deren Ausladung.':' Gesamtgewicht bitte einschließlich eventueller Anbauteile angeben.';
+ return 'Für die Wandaufhängung deines Rahmens: '+choice+
+  ' Aus welchem Material besteht die Wand, und wie schwer wird der Rahmen insgesamt?'+purpose+
+  ' Damit lassen sich die Eignung des Beschlags und die Wandbefestigung anhand der Herstellerangaben prüfen.';
+}
+
+function frameHangerLinks() {
+ const link=(text,href)=>el('a',{text,href,target:'_blank',rel:'noopener noreferrer'});
+ const query='Möbelaufhänger Holzrahmen Schlüsselloch Aufhängebeschlag Einbohren technische Daten';
+ return el('ul',{},[
+  el('li',{},[link('Häfele · Schlüsselloch-Aufhänger im Katalog',frameHangerCatalog)]),
+  el('li',{},[link('Weitere Aufhängebeschläge im Web suchen','https://duckduckgo.com/?q='+encodeURIComponent(query))])
+ ]);
+}
+
 function frameShelfTalk(text, shelf, pendingFixing) {
  const mentionsShelf = /\b(?:ablage\w*|bordbrett|regalbrett)\b/i.test(text);
  const mounting = /schraub|befestig|verbind|verbund|anschluss|montier|häng|haeng|ausklink|ausgeklink|einsch(?:ieb|ub)|überplatt/i.test(text);
@@ -350,7 +379,8 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  const renderMessages = () => {
   const history = load().history;
   transcript.replaceChildren(...history.map(entry=>el('div',{class:'kc-message'+(entry.role==='user'?' kc-user':'')},[
-   el('strong',{text:entry.role==='user'?'Du':'Werkstatt-Talk'}),el('p',{text:entry.text})
+   el('strong',{text:entry.role==='user'?'Du':'Werkstatt-Talk'}),el('p',{text:entry.text}),
+   ...(entry.role==='assistant'&&entry.frameHangerSearch===true?[frameHangerLinks()]:[])
   ])));
   transcript.scrollTop = transcript.scrollHeight;
  };
@@ -395,14 +425,15 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   const text = question.value.trim();
   if (!text) return;
   const {params,history} = load();
-  const shelfReply = frameShelfTalk(text,params.shelf,pendingFixing);
-  const answer = shelfReply?.answer || frameTalkKnownAnswer(text,params)
+  const hangerReply = frameHangerSearch(text,params);
+  const shelfReply = hangerReply?null:frameShelfTalk(text,params.shelf,pendingFixing);
+  const answer = hangerReply || shelfReply?.answer || frameTalkKnownAnswer(text,params)
    || (/überplattung/i.test(text)&&params.joint==='lap'&&model.ok
     ? 'Die Überplattung ist bei '+f(model.p.thickness)+' mm Rahmendicke '+f(model.d.layer)+' mm tief, jeweils an der Gegenseite.'
     : frameTalkFallback);
   send.disabled = true;
   try {
-   await saveChat([...history,{role:'user',text},{role:'assistant',text:answer}]);
+   await saveChat([...history,{role:'user',text},{role:'assistant',text:answer,...(hangerReply?{frameHangerSearch:true}:{})}]);
    if (question.value.trim()===text) question.value='';
    renderMessages();
    talkStatus.textContent='';
