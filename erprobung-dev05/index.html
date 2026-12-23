@@ -2461,11 +2461,14 @@ function constructionDrawingModel(input){
  }
  return {...o,renderModel:m};
 }
-function constructionPages(input,{title=input.title||'Brettkonstruktion'}={}){
+function constructionPages(input,options={}){
+ return projectDrawingSheets(rawConstructionPages(input,options),current,options.title||input.title);
+}
+function rawConstructionPages(input,{title=input.title||'Brettkonstruktion'}={}){
  if(boardUsesContour(input)){const o=constructionCompute(input),status='Stand '+input.revision+' · '+(o.ready?(input.confirmedRevision===input.revision?'Maße bestätigt':'Entwurf · Maße noch bestätigen'):'Entwurf · offene Angaben; Zusatzteile nicht dargestellt');const pages=boardContourPages(input,o.outline,{title,status,juiceGroove:o.juiceGroove},svgTools());return appendBoardJuiceSection(pages,o.juiceGroove,title);}
  const o=constructionDrawingModel(input);if(!o.renderModel)return [];
  const status='Stand '+input.revision+' · '+(o.ready?(input.confirmedRevision===input.revision?'Maße bestätigt':'Entwurf · Maße noch bestätigen'):'Entwurf · offene Bauteile und Bearbeitungen fehlen in der Darstellung');
- const pages=drawingPages(o.renderModel,{title,status});
+ const pages=rawDrawingPages(o.renderModel,{title,status});
  const {text,line,rect,n,f}=svgTools();
  // Standalone bore detail on a free second sheet; joint sections are reused for bores in battens.
  const extra=o.operations.filter(op=>op.type==='bore'&&op.g&&op.positions?.length&&op.target==='base'&&op.diameter>0&&op.depth>0);
@@ -3701,8 +3704,106 @@ function svgTools(){
  const warn=(x,y)=>`<path d="M ${x-2.5} ${y+2} L ${x+2.5} ${y+2} L ${x} ${y-2.5} Z" class="white"/>`+text(x,y+1,'!','bold','middle');
  return {f,e,n,line,text,rect,circle,cross,dh,dv,warn};
 }
-function drawingPages(model,{title='Werkzeichnung',status='Entwurf - Maße noch bestätigen'}={}){
- if(model.canonicalPages)return model.canonicalPages;
+// Compose the same A4 sheet furniture after each drawing family has generated its views.
+function projectDrawingSheets(pages,project={},fallbackTitle='Werkzeichnung'){
+ const title=[project.customTitle,project.title,fallbackTitle].map(value=>String(value||'').trim()).find(Boolean)||'Werkzeichnung';
+ const description=String(project.customDescription||'').trim().replace(/\s+/g,' ');
+ const parser=new DOMParser(),serializer=new XMLSerializer();
+ const canvas=document.createElement('canvas').getContext('2d');
+ function fit(value,font,width){
+  canvas.font=font;
+  const length=canvas.measureText(value).width;
+  if(length<=width)return [value,length];
+  const letters=Array.from(value);
+  let low=0,high=letters.length;
+  while(low<high){
+   const middle=Math.ceil((low+high)/2);
+   if(canvas.measureText(letters.slice(0,middle).join('')+'…').width<=width)low=middle;
+   else high=middle-1;
+  }
+  const clipped=letters.slice(0,low).join('').trimEnd()+'…';
+  return [clipped,canvas.measureText(clipped).width];
+ }
+ return pages.map((page,index)=>{
+  const svg=parser.parseFromString(page,'image/svg+xml').documentElement;
+  const size=(svg.getAttribute('viewBox')||'').split(/\s+/).map(Number);
+  const [, ,width,height]=size;
+  if(svg.localName!=='svg'||!((width===297&&height===210)||(width===210&&height===297)))return page;
+  const old=svg.querySelector(':scope > [data-project-sheet-header]');
+  const technical=[];
+  if(old){
+   technical.push(old.getAttribute('data-sheet-caption')||'');
+   old.remove();
+  }else{
+   // Legacy sheets reserve the first 25 mm for their title block. Some group these
+   // labels in an untransformed band. Transformed views and their labels stay intact.
+   const groups=Array.from(svg.children).filter(node=>node.matches('g[data-label-area]:not([transform])'));
+   const labels=[svg,...groups].flatMap(node=>Array.from(node.children).filter(item=>item.localName==='text'&&item.hasAttribute('y')&&!item.hasAttribute('transform')));
+   const normalize=value=>value.trim().replace(/\s+/g,' ');
+   const names=[title,fallbackTitle,project.title,project.customTitle].filter(Boolean).map(normalize);
+   const projectName=value=>names.includes(value)||value.endsWith('…')&&names.some(name=>name.startsWith(value.slice(0,-1)));
+   const boilerplate=/^(?:fachlich bestätigt|planungsentwurf|entwurf|vorläufig|stand \d+|revision \d+|maße bestätigt)(?:$|[ ·:-])/i;
+   const pageNumber=/^(?:(?:A4(?: quer)?\s*·\s*)?Blatt\s*)?\d+\s*\/\s*\d+$/i;
+   const footer=/^(?:(?:alle )?maße (?:in )?mm(?:\s*·|$)|(?:A4(?: quer)?\s*·\s*)?dru(?:ck|cken)\b|DIN[- ]?919-Abgleich offen|A4\s*·\s*(?:Tatsächliche Größe|Blatt)|Werkzeichnung\s*·\s*Druck|Sockeldetail\s*·\s*Maße|Entwurf\s*·\s*DIN[- ]?919|(?:mm\s*·\s*)?Druck\b)/i;
+   for(const label of labels){
+    const y=Number(label.getAttribute('y')),value=normalize(label.textContent);
+    if(y>=9&&y<=25&&!label.matches('.measure,.dim,[data-label-placement]')){
+     const detail=value.replace(/^look,\s*talk\s*[’']n\s*build(?:\s*·\s*)?/i,'');
+     if(detail&&!pageNumber.test(detail)&&!projectName(detail)&&!boilerplate.test(detail)){
+      const prefix=names.find(name=>detail.startsWith(name+' · '));
+      technical.push(prefix?detail.slice(prefix.length+3):detail);
+     }
+     label.remove();
+    }else if(y>25&&y<=42&&(projectName(value)||boilerplate.test(value)&&!/\b(?:prüfen|Schnitt|mm|offen|fehlen|fehlt|dargestellt)\b|1:/i.test(value))){
+     label.remove();
+    }else if(y>=height-22){
+     const onlyScale=/^(?:Planungsentwurf\s*·\s*)?(Maßstab\s+1\s*:\s*[\d.,]+)\s*·\s*Maße in mm$/i.exec(value);
+     if(onlyScale)technical.push(onlyScale[1]);
+     if(onlyScale||pageNumber.test(value)||footer.test(value)||/^Planungsentwurf\s*·\s*Maße in mm$/i.test(value))label.remove();
+    }
+   }
+   for(const group of groups)if(!group.children.length)group.remove();
+  }
+  const children=Array.from(svg.children);
+  const frameLine=(node,start,end)=>node.localName==='line'&&
+   Number(node.getAttribute('x1'))<=8&&Number(node.getAttribute('x2'))>=width-8&&
+   node.getAttribute('y1')===node.getAttribute('y2')&&
+   Number(node.getAttribute('y1'))>=start&&Number(node.getAttribute('y1'))<=end;
+  for(const node of children)if(frameLine(node,height-25,height-7))node.remove();
+  const header=svg.ownerDocument.createElementNS(svg.namespaceURI,'g');
+  const caption=[...new Set(technical.filter(Boolean))].join(' · ');
+  header.setAttribute('data-project-sheet-header','');
+  header.setAttribute('data-sheet-caption',caption);
+  function node(tag,attributes){
+   const element=svg.ownerDocument.createElementNS(svg.namespaceURI,tag);
+   for(const [name,value] of Object.entries(attributes))element.setAttribute(name,value);
+   header.append(element);
+   return element;
+  }
+  function label(x,y,anchor,value,font,field){
+   const text=node('text',{x,y,'text-anchor':anchor,style:'font:'+font+';fill:#181818;stroke:none',
+    'data-label-placement':'fixed', [field]:''});
+   text.textContent=value;
+  }
+  const left=12,right=width-12,widthAvailable=right-left;
+  const titleFont='bold 4px Arial',smallFont='2.7px Arial';
+  label(left,14,'start',fit(title,titleFont,widthAvailable-22)[0],titleFont,'data-sheet-title');
+  label(right,14,'end',(index+1)+'/'+pages.length,smallFont,'data-sheet-number');
+  const [detail,detailWidth]=fit(caption,smallFont,description?widthAvailable*.46:widthAvailable);
+  if(description)label(left,21,'start',fit(description,smallFont,widthAvailable-(detail?detailWidth+6:0))[0],smallFont,'data-sheet-description');
+  if(detail)label(right,21,'end',detail,smallFont,'data-sheet-caption-label');
+  if(!children.some(element=>frameLine(element,23,30))){
+   node('line',{x1:7,y1:26,x2:width-7,y2:26,style:'stroke:#181818;stroke-width:.2'});
+  }
+  svg.append(header);
+  return serializer.serializeToString(svg);
+ });
+}
+
+function drawingPages(model,options={}){
+ return model.canonicalPages||projectDrawingSheets(rawDrawingPages(model,options),options.project||current,options.title);
+}
+function rawDrawingPages(model,{title='Werkzeichnung',status='Entwurf - Maße noch bestätigen'}={}){
  if(isTrayBoard(model))return trayBoardPages(model,{title,status},{svgTools});
  if(isBoardAssembly(model))return boardAssemblyPages(model,{title,status},{svgTools});
  if(isSolidJoint(model))return solidJointPages(model,{title,status},{svgTools});
@@ -5403,7 +5504,7 @@ async function createProjectDrawing(){
 function renderProjectGeometryPreview(project,box){
  const v=project.projectDrawingPreview,model=rackGeometry(v.params);
  const stale=!currentPreview(project);
- box.innerHTML='<h3>Werkzeichnung · '+esc(drawingTitle(project))+'</h3><div class="notice"><strong>'+(stale?'Aktualisierung erforderlich · bisherige Grundgeometrie':'Vorläufige Grundgeometrie · keine Fertigungsfreigabe')+'</strong><p>Die bestätigten Bauteilmaße und Bohrungspositionen sind übernommen. Nicht vollständig geklärte Verbindungsdetails werden nicht erfunden.</p><ul>'+v.notes.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>'+(model.ok?'<div class="wdPreview">'+drawingPages(model,{title:drawingTitle(project),status:'Vorläufig · Verbindung und Montage offen'}).map((svg,i)=>'<div><img alt="Vorläufige Werkzeichnung Blatt '+(i+1)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>').join('')+'</div>':'<p>Gespeicherte Grundgeometrie nicht darstellbar.</p>')+'<button class="secondary" type="button" data-return-talk>Im Werkstatt-Talk weiter klären</button>';
+ box.innerHTML='<h3>Werkzeichnung · '+esc(drawingTitle(project))+'</h3><div class="notice"><strong>'+(stale?'Aktualisierung erforderlich · bisherige Grundgeometrie':'Vorläufige Grundgeometrie · keine Fertigungsfreigabe')+'</strong><p>Die bestätigten Bauteilmaße und Bohrungspositionen sind übernommen. Nicht vollständig geklärte Verbindungsdetails werden nicht erfunden.</p><ul>'+v.notes.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>'+(model.ok?'<div class="wdPreview">'+drawingPages(model,{project,title:drawingTitle(project),status:'Vorläufig · Verbindung und Montage offen'}).map((svg,i)=>'<div><img alt="Vorläufige Werkzeichnung Blatt '+(i+1)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>').join('')+'</div>':'<p>Gespeicherte Grundgeometrie nicht darstellbar.</p>')+'<button class="secondary" type="button" data-return-talk>Im Werkstatt-Talk weiter klären</button>';
  if(stale)box.innerHTML+='<button class="primary" type="button" data-refresh-project-drawing>Werkzeichnung aktualisieren</button>';
 }
 
@@ -5819,7 +5920,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=weitere-vorlagen');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=projekt-blattkopf');}
 async function duplicateSavedAssembly(source,changes={}){
  const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=duplizieren-nur-uebersicht');
  const projects=await dbGetProjects();
@@ -5839,8 +5940,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=duplizieren-nur-uebersicht'):Promise.all([
-   import('./assembly-ui.mjs?v=ohne-draufsicht-20261215'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=projekt-blattkopf'):Promise.all([
+   import('./assembly-ui.mjs?v=projekt-blattkopf'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -5856,6 +5957,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
     project.statusImage?{...project.statusImage,revision}:null};
   await dbPutProject(next);Object.assign(project,next);await updateSaved();
  };
+ const formatSheets=(pages,title)=>projectDrawingSheets(pages,{...project,customTitle:title},title);
  const download=async(pages,title)=>{
   const pdf=await drawingPagesPdfBlob(pages);
   const url=URL.createObjectURL(pdf),a=document.createElement('a');
@@ -5867,10 +5969,10 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   const sources=sourceProjects.filter(isFrameProject).map(p=>({
    id:p.id,title:p.customTitle||p.title||'Rahmen',input:frameParams(p)
   }));
-  editor.mountLadderAssembly(root,{project,sources,save,download,back:goStart,savedImage:statusImageForProject(project)});
+  editor.mountLadderAssembly(root,{project,sources,save,download,formatSheets,back:goStart,savedImage:statusImageForProject(project)});
  }else{
   const [{mountAssembly},{confirmCabinet,mountCabinet,cabinetEdgeList}]=editor;
-  mountAssembly(root,{project,sources:sourceProjects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back:goStart,savedImage:statusImageForProject(project)});
+  mountAssembly(root,{project,sources:sourceProjects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,download,formatSheets,back:goStart,savedImage:statusImageForProject(project)});
  }
  choice.hidden=true;
  show('assemblyScreen');
@@ -5895,6 +5997,7 @@ async function openClassicalCabinet(project=null){
  if(current!==project)return;
  renderRecord();show('record');
  mountCabinet($('#classicalCabinet'),{
+  formatSheets:(pages,title)=>projectDrawingSheets(pages,project,title),
   load:()=>project.classicalCabinet||null,
   initialInput:project.cabinetReferenceDraft,
   initial:project.cabinetReferenceDraft?'talk':undefined,
@@ -5935,7 +6038,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=blattkopf').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=projekt-blattkopf').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -5976,6 +6079,7 @@ async function openFrameWorkshop(project=null,initial='project'){
  const root=$('#frameWorkshop');
  renderRecord();show('record');
  frameWorkshop=mountFrame(root,{
+  formatSheets:pages=>projectDrawingSheets(pages,project,title()),description:()=>project.customDescription,
   title,initial,back:goStart,references:()=>startConstructionReference('frame',project),
   load:()=>({params:frameParams(project),saved:project.woodDrawing,revision:revision(),history:project.frameTalkHistory||project.chat||[],arrangement:project.frameSheetArrangement}),
   onStatus:(status,image,imageNote)=>{
@@ -6047,7 +6151,7 @@ function plinthProjectSummary(project){
 }
 function plinthError(error){alert('Plattensockel: '+error.message);}
 function plinthModule(){
- return plinthModulePromise??=import('./plinth-ui.mjs?v=weitere-vorlagen').catch(error=>{plinthModulePromise=null;throw error;});
+ return plinthModulePromise??=import('./plinth-ui.mjs?v=projekt-blattkopf').catch(error=>{plinthModulePromise=null;throw error;});
 }
 function restorePlinthWorkshop(){
  const root=$('#plinthWorkshop');
@@ -6074,6 +6178,7 @@ async function openPlinthWorkshop(project=null,initial='project'){
  const root=$('#plinthWorkshop');
  renderRecord();show('record');
  plinthWorkshop=mountPlinth(root,{
+  formatSheets:pages=>projectDrawingSheets(pages,project,title()),
   title,initial,back:goStart,references:()=>startConstructionReference('plinth',project),
   load:()=>({params:project.woodDrawingDraft??project.woodDrawing?.params,saved:project.woodDrawing?.confirmed?project.woodDrawing.params:null,revision:project.plinthRevision||1,history:project.plinthTalkHistory||project.chat||[]}),
   onStatus:(status,image)=>{
