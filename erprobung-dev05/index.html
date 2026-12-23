@@ -6331,7 +6331,7 @@ async function startConstructionReference(kind,existing=null){
   if(existing&&(busy||reconstructionBusy||sketchBusy))throw Error('Bitte die laufende Projektanfrage abschließen.');
   if(existing&&!await cpFlushDraft(existing))throw Error('Der Entwurf konnte nicht gespeichert werden.');
   if(existing&&cSaveQueues.has(existing.id))await cSaveQueues.get(existing.id);
-  const {mountConstructionReference,analyzeReference,queueReferenceRequests}=await import('./construction-reference.mjs?v=analyse-wiederholung');
+  const {mountConstructionReference,analyzeReference,queueReferenceRequests}=await import('./construction-reference.mjs?v=wanne-zubehoer');
   if($('.screen.active')?.id!==screen||current!==previous)return;
   const source=existing?constructionReferenceInput(kind,existing):null;
   const existingValues=existing?constructionReferenceValues(kind,source):null;
@@ -6418,6 +6418,17 @@ function mergeCabinetReference(input,values){
  return {...input,...patch};
 }
 
+function mergeBoardReference(construction,values,text){
+ const {trayAccessory,...base}=values;
+ const actions=Object.keys(base).length?[{action:'set_base',values:base}]:[];
+ if(trayAccessory&&!construction.accessories.some(item=>String(item.name).trim().toLowerCase()==='edelstahlwanne'&&
+  ['length','width','height'].every(key=>Number(item[key])===trayAccessory[key]))){
+  actions.push({action:'add_accessory',id:newId(),values:{...trayAccessory,longAxis:null,insertionAxis:null,
+   leadingEdge:null,fullyInside:null,centered:null,topBelow:null}});
+ }
+ return actions.length?constructionApply(construction,actions,{source:'reference',text}).construction:construction;
+}
+
 async function saveConstructionReferenceUpdate(kind,project,source,proposals,media,active){
  const next={...project,photos:[...(project.photos??[]),...media.map(entry=>({...entry,referenceOnly:true}))],updatedAt:new Date().toISOString()};
  if(proposals.length){
@@ -6429,8 +6440,7 @@ async function saveConstructionReferenceUpdate(kind,project,source,proposals,med
   if(kind==='frame')next.woodDrawingDraft=mergeFrameReference(wdParams(project),values);
   else if(kind==='cabinet')next.cabinetReferenceDraft=mergeCabinetReference(latest,values);
   else if(kind==='board'){
-   next.construction=constructionApply(project.construction,[{action:'set_base',values}],
-    {source:'reference',text:'Ausgewählte nachgereichte Vorlagenangaben übernommen.'}).construction;
+   next.construction=mergeBoardReference(project.construction,values,'Ausgewählte nachgereichte Vorlagenangaben übernommen.');
    cSync(next);
   }else next.woodDrawingDraft={...latest,...values};
   if(kind==='frame'||kind==='plinth')next.statusImage=null;
@@ -6443,6 +6453,7 @@ async function saveConstructionReferenceUpdate(kind,project,source,proposals,med
  if(proposals.length&&kind==='plinth'){restorePlinthWorkshop();return openPlinthWorkshop(project,'talk');}
  if(proposals.length&&kind==='cabinet'){cabinetProject=null;return openClassicalCabinet(project);}
  renderRecord();
+ if(kind==='board'&&proposals.some(({key})=>key==='trayAccessory'))boardShell?.select('project');
  if(kind==='bread')switchTab('talkPane');
 }
 
@@ -6457,9 +6468,7 @@ async function newConstructionReferenceDraft(kind,proposals,media,projectId){
  if(kind==='board'){
   const construction=constructionNew();
   construction.title='Meine Brettkonstruktion';
-  project.construction=proposals.length
-   ?constructionApply(construction,[{action:'set_base',values}],{source:'reference',text:'Ausgewählte Vorlagenangaben übernommen.'}).construction
-   :construction;
+  project.construction=mergeBoardReference(construction,values,'Ausgewählte Vorlagenangaben übernommen.');
  }else if(kind==='frame'){
   const {frameNew}=await frameModule();
   project.woodDrawingDraft=mergeFrameReference(frameNew(),values);
