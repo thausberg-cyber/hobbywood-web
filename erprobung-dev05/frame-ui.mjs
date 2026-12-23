@@ -292,7 +292,7 @@ function frameShelfTalk(text, shelf, pendingFixing) {
  return {answer:'Die Verbindung zwischen Ablagebrett und Rahmen ist noch offen. Soll das Brett in die seitlichen Rahmenfriese eingreifen, etwa mit Ausklinkungen an beiden Teilen, oder möchtest du eine andere Verbindung festlegen?'};
 }
 
-export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement,download,back,title,onStatus,references,initial='project'}) {
+export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement,download,back,title,onStatus,references,formatSheets=pages=>pages,description=()=>'',initial='project'}) {
  const summary = el('p',{class:'kc-summary'}), status = el('div',{class:'notice',role:'status'});
  const transcript = el('div');
  let updateJointMeasures=null;
@@ -429,7 +429,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   return arrangement.cornerOnSeparateSheet??(!arrangement.cornerLayout&&Object.keys(arrangement.positions??{}).length>0);
  }
  function basePages(extraSheets,cornerOnSeparateSheet) {
-  return model.ok?frameConstructionPages(model,{title:title(),extraSheets,cornerOnSeparateSheet}):detailDrawing?[detailDrawing]:[];
+  return formatSheets(model.ok?frameConstructionPages(model,{title:title(),extraSheets,cornerOnSeparateSheet}):detailDrawing?[detailDrawing]:[]);
  }
  function currentArrangement(){
   const arrangement=state.arrangement;
@@ -482,7 +482,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   approved.disabled = !model.confirmable;
   apply.disabled = confirming || !model.ok;
   const drawingKey = JSON.stringify([design,title(),label]);
-  const previewKey=JSON.stringify([drawingKey,currentArrangement()]);
+  const previewKey=JSON.stringify([drawingKey,description(),currentArrangement()]);
   if (previewKey!==lastOutput) {
    lastOutput = previewKey;
    detailDrawing = model.ok?'':frameShelfLapDetail(state.params,{title:title()});
