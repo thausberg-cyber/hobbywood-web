@@ -1,7 +1,7 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=duplizieren-nur-uebersicht';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=leiterregal-layoutpruefung';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=baugruppe-sockel-anordnen';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=baugruppe-sockel-anordnen';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=duplizieren-nur-uebersicht';
 import {groupCuts} from './core/cut-list.mjs';
@@ -64,8 +64,8 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
   drawShelves();drawBraces();preview();
   shelfRows.lastElementChild.querySelector('select').focus();
  },'secondary');
- const keep=button('Baugruppe speichern',async()=>{
-  if(!latest||busy)return;
+ async function persist(arrangement){
+  if(!latest||busy)throw Error('Der aktuelle Baugruppenstand kann noch nicht gespeichert werden.');
   const title=name.value.trim()||'Neues Leiterregal',assembly=structuredClone(draft),result=latest;
   const count=assembly.frames.length;
   const shelfCount=result.cuts.length;
@@ -73,12 +73,15 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
   try{
    const thumb=el('canvas');
    paintAssembly(thumb,result,360,260,'axonometric');
-   await save({title,assembly,thumbnail:thumb.toDataURL('image/png'),
+   await save({title,assembly,thumbnail:thumb.toDataURL('image/png'),arrangement,
     summary:'Leiterregal · '+count+' Rahmen · '+shelfCount+
      (shelfCount===1?' Fachboden · ':' Fachböden · ')+size(result.dimensions)+' (B × H × T)'});
    saveStatus.textContent='Baugruppe gespeichert.';
-  }catch(error){saveStatus.textContent='Speichern: '+error.message;}
-  finally{busy=false;keep.disabled=!latest;}
+  }finally{busy=false;keep.disabled=!latest;}
+ }
+ const keep=button('Baugruppe speichern',async()=>{
+  try{await persist(workspace.arrangement());}
+  catch(error){saveStatus.textContent='Speichern: '+error.message;}
  },'primary');
 
  const title=()=>name.value.trim()||'Neues Leiterregal';
@@ -89,7 +92,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
  name.oninput=updateSummary;
  function drawingPages(result,name){
   const layout=createDrawingSheetLayout(document);
-  try{return formatSheets(ladderDrawingPages(result,frames,name,layout),name);}
+  try{return ladderDrawingPages(result,frames,name,layout);}
   finally{layout.close();}
  }
 
@@ -304,7 +307,8 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
    el('p',{class:'hint',text:'Die Zeichnung gibt Achsmaße für die Planung an. Beschläge, Befestigung und Tragfähigkeit sind gesondert festzulegen.'})]),
   view);
  const workspace=assemblyWorkspace(root,{
-  type:'Leiterregal',title,summary,status,saveStatus,keep,back,projectPane,materialPane,drawingPages,download,savedImage
+  type:'Leiterregal',title,summary,status,saveStatus,keep,back,projectPane,materialPane,drawingPages,formatSheets,
+  arrangementSignature:()=>JSON.stringify(draft),loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,savedImage
  });
  update();
 }

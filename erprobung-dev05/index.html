@@ -6280,8 +6280,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=projekt-blattkopf'):Promise.all([
-   import('./assembly-ui.mjs?v=projekt-blattkopf'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppe-sockel-anordnen'):Promise.all([
+   import('./assembly-ui.mjs?v=baugruppe-sockel-anordnen'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -6289,10 +6289,10 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  if(!project){resetProject('Baugruppe');project=current;if(collectionId)project.collectionId=collectionId;}
  current=project;
  const sourceProjects=collectionId?projects.filter(p=>p.collectionId===collectionId):projects;
- const save=async({title,assembly,thumbnail,summary})=>{
+ const save=async({title,assembly,thumbnail,summary,arrangement})=>{
   const revision=(project.assemblyRevision??0)+1;
   const next={...project,title,customTitle:title,mode:'Baugruppe',assembly,assemblySummary:summary,
-   assemblyRevision:revision,updatedAt:new Date().toISOString(),
+   assemblyRevision:revision,assemblySheetArrangement:arrangement,updatedAt:new Date().toISOString(),
    statusImage:thumbnail?{revision,dataUrl:thumbnail,view:'assembly-front'}:
     project.statusImage?{...project.statusImage,revision}:null};
   await dbPutProject(next);Object.assign(project,next);await updateSaved();
@@ -6531,7 +6531,7 @@ function plinthProjectSummary(project){
 }
 function plinthError(error){alert('Plattensockel: '+error.message);}
 function plinthModule(){
- return plinthModulePromise??=import('./plinth-ui.mjs?v=projekt-blattkopf').catch(error=>{plinthModulePromise=null;throw error;});
+ return plinthModulePromise??=import('./plinth-ui.mjs?v=baugruppe-sockel-anordnen').catch(error=>{plinthModulePromise=null;throw error;});
 }
 function restorePlinthWorkshop(){
  const root=$('#plinthWorkshop');
@@ -6584,6 +6584,12 @@ async function openPlinthWorkshop(project=null,initial='project'){
     }
     throw Error('Sockelstand konnte nicht gespeichert werden.');
    }
+  },
+  loadArrangement:()=>project.plinthSheetArrangement,
+  saveArrangement:async arrangement=>{
+   if(current!==project)throw Error('Das Projekt wurde gewechselt.');
+   const next={...project,plinthSheetArrangement:arrangement,updatedAt:new Date().toISOString()};
+   await dbPutProject(next);Object.assign(project,next);
   },
   saveChat:async history=>update({plinthTalkHistory:history}),
   download:async pages=>{

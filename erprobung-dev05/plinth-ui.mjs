@@ -1,6 +1,7 @@
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=baugruppe-sockel-anordnen';
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {render} from './core/renderer.mjs';
-import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=linienregeln';
+import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=baugruppe-sockel-anordnen';
 
 export {sockelNew,sockelModel};
 const sample={width:580,depth:409,height:100,thickness:19,material:'Eiche',rearInset:20,blockWidth:45,blockDepth:35,blockHeight:20,blockChamfer:3,clearance:0.5,blockMaterial:'Buche',frontCount:1,rearCount:1,frontSize:'10',rearSize:'20'};
@@ -22,7 +23,7 @@ export function plinthStatusImage(model){
  return canvas.toDataURL('image/png');
 }
 
-export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatus,references,formatSheets=pages=>pages,initial='project'}){
+export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatus,references,formatSheets=pages=>pages,loadArrangement=()=>null,saveArrangement,initial='project'}){
  const summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'});
  const form=el('div',{class:'card'}),output=el('div'),materials=el('div',{class:'card'});
  const purchase=el('div',{class:'card'}),guide=el('div',{class:'card'});
@@ -41,11 +42,19 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
   catch(error){activity.textContent=error.message;}
   finally{pending=false;apply.disabled=!model.ok;}
  },'primary');
- const pdf=button('A4-PDF herunterladen',async()=>{
-  pdf.disabled=true;
-  try{await download(formatSheets(sockelPages(model,{title:title(),status:stateText()})));pdfStatus.textContent='PDF erstellt.';}
+ const arrangement=createProjectSheetArrangement({
+  rawPages:()=>sockelPages(model,{title:title(),status:stateText()}),formatSheets,
+  signature:()=>JSON.stringify(model.p),load:loadArrangement,save:saveArrangement
+ });
+ const arrange=button('Blatt anordnen',()=>{
+  try{arrangement.open(()=>{refresh();pdfStatus.textContent='Blattanordnung gespeichert.';});}
   catch(error){pdfStatus.textContent=error.message;}
-  finally{pdf.disabled=false;}
+ });
+ const pdf=button('A4-PDF herunterladen',async()=>{
+  pdf.disabled=arrange.disabled=true;
+  try{await download(arrangement.pages());pdfStatus.textContent='PDF erstellt.';}
+  catch(error){pdfStatus.textContent=error.message;}
+  finally{pdf.disabled=arrange.disabled=false;}
  });
  function refresh(){
   model=sockelModel(currentParams());
@@ -57,9 +66,9 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
   issues.replaceChildren(...(model.errors.length||model.warnings.length?[list([...model.errors,...model.warnings])]:[]));
   apply.disabled=pending||!model.ok;
   if(model.ok){
-   output.replaceChildren(...formatSheets(sockelPages(model,{title:title(),status:label})).map((svg,index)=>
-    el('div',{class:'wdSheet'},[el('img',{class:'wdDrawingImage',alt:'Plattensockel · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})])),
-    pdf,pdfStatus);
+   output.replaceChildren(el('div',{class:'composerActions'},[...(saveArrangement?[arrange]:[]),pdf]),pdfStatus,
+    ...arrangement.pages().map((svg,index)=>
+    el('div',{class:'wdSheet'},[el('img',{class:'wdDrawingImage',alt:'Plattensockel · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})])));
    const plan=sockelPlan(model);
    materials.replaceChildren(el('h3',{text:'Stückliste'}),list(plan.cutlist.map(p=>p.qty+' × '+p.part+' · '+
     [p.length_mm,p.width_mm,p.thickness_mm].map(format).join(' × ')+' mm · '+p.material+' · '+p.note)));

@@ -192,6 +192,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
    const fixed=children.filter(element=>element.localName==='text'||element.hasAttribute('data-arrange-fixed')).map(bbox);
    const retained=children.some(node=>{
     if(typeof node.getBBox!=='function'||node.matches('defs,style,title,desc,[data-project-sheet-header],[data-arrange-id],[data-arrange-fixed]'))return false;
+    if(node.matches('g[data-label-area]')&&[...node.querySelectorAll('text,path,line,rect,polygon,circle')].every(child=>child.closest('[data-arrange-fixed]')))return false;
     const [left,top,right,bottom]=bbox(node);
     if(right<=area[0]||left>=area[2]||bottom<=area[1])return false;
     if(node.matches('rect')&&right-left>=area[2]-area[0]&&bottom-top>=area[3]-area[1])return false;
@@ -462,10 +463,27 @@ export function prepareCabinetArrangementPages(rawPages,extraSheets,extraFormats
   if(!((w===297&&h===210)||(w===210&&h===297)))return source;
   svg.setAttribute('data-arrange-area',`8 27 ${w-8} ${h-10}`);
   const nodes=Array.from(svg.children);
-  for(const node of nodes.filter(child=>child.hasAttribute('data-drawing-block'))){
-   node.setAttribute('data-arrange-id','cabinet-'+(index+1)+'-'+node.dataset.drawingBlock);
-   node.setAttribute('data-arrange-label',node.dataset.drawingBlockLabel);
+  const ids=new Map();
+  for(const node of svg.querySelectorAll('[data-drawing-block]')){
+   const wrapper=doc.createElementNS(svgNamespace,'g');
+   const key=node.dataset.drawingBlock;
+   const ordinal=(ids.get(key)??0)+1;
+   ids.set(key,ordinal);
+   wrapper.setAttribute('data-arrange-id','cabinet-'+(index+1)+'-'+key+(ordinal>1?'-'+ordinal:''));
+   wrapper.setAttribute('data-arrange-label',node.dataset.drawingBlockLabel);
+   const transforms=[];
+   for(let parent=node.parentElement;parent!==svg;parent=parent.parentElement)
+    if(parent.hasAttribute('transform'))transforms.unshift(parent.getAttribute('transform'));
+   if(transforms.length){
+    const geometry=doc.createElementNS(svgNamespace,'g');
+    geometry.setAttribute('transform',transforms.join(' '));
+    geometry.append(node);
+    wrapper.append(geometry);
+   }else wrapper.append(node);
+   svg.append(wrapper);
   }
+  for(const group of Array.from(svg.querySelectorAll('g[data-label-area]')).reverse())
+   if(!group.children.length)group.remove();
   // Existing detail pages that consist of one view keep their geometry and callouts together.
   if(!svg.querySelector(selector)){
    const content=nodes.filter(node=>{
@@ -492,4 +510,25 @@ export function prepareCabinetArrangementPages(rawPages,extraSheets,extraFormats
   return `<svg xmlns="${svgNamespace}" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}" data-arrange-area="8 27 ${w-8} ${h-10}"><rect x="6" y="6" width="${w-12}" height="${h-12}" fill="white" stroke="#111" stroke-width=".3"/></svg>`;
  };
  return [...pages,...Array.from({length:extraFrameSheetCount(extraSheets)},(_,i)=>blank(extraFormats[i]))];
+}
+
+export function createProjectSheetArrangement({rawPages,formatSheets,signature,load,save}){
+ const stored=()=>{const value=load();return value?.signature===signature()?value:null;};
+ const build=(count,formats)=>formatSheets(prepareCabinetArrangementPages(rawPages(),count,formats));
+ const pages=()=>{
+  const value=stored();
+  return value?arrangeFramePages(build(value.extraSheets,value.extraFormats),value.positions,{hiddenSheets:value.hiddenSheets}):formatSheets(rawPages());
+ };
+ const open=changed=>{
+  const key=signature();
+  const raw=rawPages();
+  const buildDraft=(count,formats)=>formatSheets(prepareCabinetArrangementPages(raw,count,formats));
+  openFrameSheetArrangement(buildDraft,stored()??{},async draft=>{
+   if(key!==signature())throw Error('Die Konstruktion wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
+   const next=draft.extraSheets||draft.hiddenSheets.length||Object.keys(draft.positions).length?{...draft,signature:key}:null;
+   await save(next);
+   changed();
+  },{chooseFormat:true});
+ };
+ return {pages,open,stored};
 }

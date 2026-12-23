@@ -72,12 +72,12 @@ export function sockelPages(m,{title='Sockel aus Plattenmaterial',status='Entwur
  // DIN-style front, left side on right, plan below; front of plan at bottom.
  const scale=v=>[1,.5,.2,.1,.05,.02,.01,.005,.002].find(a=>a<=v)||.001;const s=scale((compact?Math.min(1,100/(W+T),47/T,26/H):Math.min(1,174/W,72/T,40/H,85/T))),x=compact?16:22,y=34,X=v=>x+v*s,Y=v=>y+v*s,py=y+H*s+27,planY=v=>py+(T-v)*s;
  const project=cabinetProjection(plinthPreviewParts(m));
- const front=t(x,y-4,'Vorderansicht')+project('front',(u,z)=>[X(u),Y(H+z)])
+ const front=t(x,y-4,'Vorderansicht · M 1:'+fmt(1/s))+project('front',(u,z)=>[X(u),Y(H+z)])
   +dim(x,y+H*s+6,X(W),y+H*s+6,fmt(W))+dim(x-5,y,x-5,Y(H),fmt(H));
  const sideX=compact?X(W)+12:210;
- const side=t(sideX,y-4,'Seitenansicht von links')+project('left',(u,z)=>[sideX+(T+u)*s,Y(H+z)])
+ const side=t(sideX,y-4,'Seitenansicht von links · M 1:'+fmt(1/s))+project('left',(u,z)=>[sideX+(T+u)*s,Y(H+z)])
   +dim(sideX,y+H*s+6,sideX+T*s,y+H*s+6,fmt(T));
- const plan=t(x,py-5,'Draufsicht · Lage der Steckklötze')+project('plinthTop',(u,v)=>[X(u),py+v*s])
+ const plan=t(x,py-5,'Draufsicht · M 1:'+fmt(1/s)+' · Steckklötze')+project('plinthTop',(u,v)=>[X(u),py+v*s])
   +dim(X(0),planY(0)+5,X(W),planY(0)+5,fmt(W))+dim(X(W)+6,planY(T),X(W)+6,planY(0),fmt(T))
   +t(X(0)-5,planY(0)-3,'A')+t(X(0)-5,planY(T-R)+3,'B');
  const noteX=compact?x:210,noteY=compact?planY(0)+18:py+5;
@@ -106,11 +106,11 @@ export function sockelPages(m,{title='Sockel aus Plattenmaterial',status='Entwur
   +drawingBlock('plinth-section-b','Sockeldetail B · Hintere Ecke',detail('rear',compact?223:112,v));
  const bx=compact?152:209,by=compact?131:39,cs=compact?scale(Math.min(ds,20/K)):ds;const block=t(bx,by-12,'C · Steckklotz · Teilschnitt')+line(bx-6,by,bx+65,by)+t(bx,by-5,'Korpusboden (Unterseite)')+rect(bx,by,D*cs,Math.max(K*cs+8,12),'cut')+poly([[bx+(D+m.p.clearance)*cs,by],[bx+(D+m.p.clearance+B)*cs,by],[bx+(D+m.p.clearance+B)*cs,by+(K-F)*cs],[bx+(D+m.p.clearance+B-F)*cs,by+K*cs],[bx+(D+m.p.clearance+F)*cs,by+K*cs],[bx+(D+m.p.clearance)*cs,by+(K-F)*cs]],'cut')+t(bx,by+K*cs+15,fmt(B)+' × '+fmt(L)+' × '+fmt(K))+t(bx,by+K*cs+20,'Fase '+fmt(F)+' × 45° · Spiel '+fmt(m.p.clearance));
  const notesX=compact?152:11,notesY=compact?174:146;
- b+=drawingBlock('plinth-section-c','Sockeldetail C · Steckklotz',block)+t(notesX,notesY,'Gestrichelt: Bohr- oder Fräshülle.')
+ b+=drawingBlock('plinth-section-c','Sockeldetail C · Steckklotz',block)+drawingBlock('plinth-detail-notes','Hinweise zu Sockeldetails',t(notesX,notesY,'Gestrichelt: Bohr- oder Fräshülle.')
   +t(notesX,notesY+6,'Flachdübel längs in Sockelhöhe.')
   +t(notesX,notesY+12,'Klötze unter dem Korpusboden verleimen. Sockel bleibt abnehmbar.')
-  +t(notesX,notesY+18,'Eckdetails M 1:'+fmt(1/ds)+' · Steckklotz M 1:'+fmt(1/cs)+'.');
- return compact?[sheet(a+line(143,25,143,194,'dim')+b,1,'Ansichten, Eckdetails und Steckklötze')]:[sheet(a,1,'Gesamtansichten'),sheet(b,2,'Eckdetails und Steckklotz')];
+  +t(notesX,notesY+18,'Eckdetails M 1:'+fmt(1/ds)+' · Steckklotz M 1:'+fmt(1/cs)+'.'));
+ return compact?[sheet(a+'<g data-arrange-fixed="">'+line(143,25,143,194,'dim')+'</g>'+b,1,'Ansichten, Eckdetails und Steckklötze')]:[sheet(a,1,'Gesamtansichten'),sheet(b,2,'Eckdetails und Steckklotz')];
 }
 
 export function plinthPreviewParts(model){

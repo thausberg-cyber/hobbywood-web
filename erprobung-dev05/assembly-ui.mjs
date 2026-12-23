@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=grundriss-tab';
-import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=haengeschrank-oberkante';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=baugruppe-sockel-anordnen';
+import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=baugruppe-sockel-anordnen';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haenger-wand-v2';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
@@ -354,8 +354,8 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   updateSummary();
   workspace.refresh(latest,canvas,'cabinetFront');
  }
- keep.onclick=async()=>{
-  if(busy)return;
+ async function persist(arrangement){
+  if(busy)throw Error('Die Baugruppe wird gerade gespeichert.');
   const savedTitle=title(),snapshot=structuredClone(draft),result=latest;
   busy=true;keep.disabled=true;
   try{
@@ -367,12 +367,15 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
      thumbnail=thumb.toDataURL('image/png');
     }catch(error){status.textContent='Statusbild: '+error.message;}
    }
-   await save({title:savedTitle,assembly:snapshot,thumbnail,
+   await save({title:savedTitle,assembly:snapshot,thumbnail,arrangement,
     summary:result?result.modules.length+' Korpusse · '+size([result.extentWidth,result.height,result.extentDepth])+' (B × H × T)':
      snapshot.units.length+' Korpusse · Entwurf mit offenen Eingaben'});
    saveStatus.textContent=result?'Baugruppe gespeichert.':'Baugruppe als Entwurf gespeichert. Offene Eingaben bleiben erhalten.';
-  }catch(error){saveStatus.textContent='Speichern: '+error.message;}
-  finally{busy=false;keep.disabled=false;}
+  }finally{busy=false;keep.disabled=false;}
+ }
+ keep.onclick=async()=>{
+  try{await persist(workspace.arrangement());}
+  catch(error){saveStatus.textContent='Speichern: '+error.message;}
  };
  projectPane.append(field('Name der Baugruppe',name),quickEdit,
   el('div',{class:'card'},[el('h2',{text:'Korpusse'}),field('Korpus aus „Meine Projekte“',source),add,
@@ -381,7 +384,8 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   attachmentBox,bulkBox);
  const workspace=assemblyWorkspace(root,{
   type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
-  drawingPages:(result,name)=>formatSheets(cabinetAssemblyDrawingPages(result,name),name),download,editor,savedImage
+  drawingPages:cabinetAssemblyDrawingPages,formatSheets,arrangementSignature:()=>JSON.stringify(draft),
+  loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,editor,savedImage
  });
  drawRows();preview();
 }

@@ -1,9 +1,10 @@
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=grundriss-tab';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=baugruppe-sockel-anordnen';
 import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 
 export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,planPane=null,materialPane,
- drawingPages,download,editor=null,savedImage=''}){
+ drawingPages,formatSheets,arrangementSignature,loadArrangement,saveArrangement,download,editor=null,savedImage=''}){
  const heading=el('h1'),view=el('figure',{class:'assemblyStatusImage',hidden:''});
  const caption=el('figcaption',{class:'hint',text:'Statusbild · Planungsentwurf'});
  const overview=el('div'),area=el('div',{class:'workshopArea assemblyWorkArea'},[overview]);
@@ -18,14 +19,24 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
  const output=el('div',{class:'card'});
  const sheets=el('div'),drawingStatus=el('p',{class:'hint',role:'status'});
  const exportButton=el('button',{class:'secondary',type:'button',text:'Werkzeichnung als PDF laden'});
- output.append(sheets,exportButton,drawingStatus);
+ const arrangeButton=el('button',{class:'secondary',type:'button',text:'Blatt anordnen'});
+ output.append(el('div',{class:'composerActions'},[arrangeButton,exportButton]),drawingStatus,sheets);
  const exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});
  exit.onclick=back;
  let result=null,checked=null,downloading=false,selectedTab=null,previewAvailable=false;
+ const arrangement=createProjectSheetArrangement({
+  rawPages:()=>drawingPages(result,title()),formatSheets:pages=>formatSheets(pages,title()),
+  signature:arrangementSignature,load:loadArrangement,save:saveArrangement
+ });
+ arrangeButton.onclick=()=>{
+  if(!result||downloading)return;
+  try{arrangement.open(()=>{checked=null;renderDrawing();drawingStatus.textContent='Blattanordnung gespeichert.';});}
+  catch(error){drawingStatus.textContent=error.message;}
+ };
  function checkedPages(){
   const name=title();
   if(checked?.result!==result||checked.name!==name){
-   checked={result,name,pages:prepareDrawingPages(document,drawingPages(result,name))};
+   checked={result,name,pages:prepareDrawingPages(document,arrangement.pages())};
   }
   return checked.pages;
  }
@@ -41,16 +52,17 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
    }
    exportButton.disabled=downloading;
   }catch(error){drawingStatus.textContent=error.message;exportButton.disabled=true;}
+  arrangeButton.disabled=!result||downloading;
  }
  exportButton.onclick=async()=>{
   if(!result||downloading)return;
-  downloading=true;exportButton.disabled=true;
+  downloading=true;exportButton.disabled=arrangeButton.disabled=true;
   try{
    drawingStatus.textContent='PDF wird erstellt …';
    await download(checkedPages(),title());
    drawingStatus.textContent='';
   }catch(error){drawingStatus.textContent=error.message;}
-  finally{downloading=false;exportButton.disabled=!result;}
+  finally{downloading=false;exportButton.disabled=arrangeButton.disabled=!result;}
  };
  const shell=workshopShell(overview,{
   version:'0.10.0-dev05 · '+type,projectPane,planPane,materialPane,output,exit,initial:'project',
@@ -62,6 +74,7 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   }
  });
  return {
+  arrangement:()=>arrangement.stored(),
   updateTitle(){heading.textContent=title();},
   refresh(next,canvas,angle){
    result=next;
