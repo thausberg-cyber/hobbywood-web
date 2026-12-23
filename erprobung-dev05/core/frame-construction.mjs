@@ -815,7 +815,9 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   const u=m.x+(m.horizontal?position:m.w/2), z=m.y+(m.horizontal?m.h/2:position);
   a+=text(x+u*s,y+(H-z)*s,m.mark,'measure','middle');
  }
- side+=viewTitle(sideX,viewTitleY,'Ansicht von rechts')+text(sideX,viewTitleY+6,'Vorderseite links','small');
+ // Model depth is measured from the front. Draw it from right to left on the sheet.
+ const sideGeometry=`<g transform="translate(${n(2*sideX+t)} 0) scale(-1 1)">${side}</g>`;
+ side=viewTitle(sideX,viewTitleY,'Ansicht von rechts')+text(sideX,viewTitleY+6,'Vorderseite rechts','small')+sideGeometry;
  top+=viewTitle(x,belowY-4,'Draufsicht');
  const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(L.id==='compact'&&def.connector==='dowel'?[mitreBores?'D = '+f(D)+' mm · '+p.material:'Werkstoff · '+p.material,...data.slice(3)]:data,box.w);
  let notes='';
