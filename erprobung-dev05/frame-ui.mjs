@@ -256,6 +256,11 @@ function arrangementGeometrySignature(signature){
 
 const frameHangerCatalog='https://www.haefele.de/de/produkt/aufhaenger-zum-einbohren-schluesselloch-form/P-00900425/';
 
+const frameHangers=[
+ {supplier:'Häfele',product:'290.51.720',diameter:20},
+ {supplier:'Häfele',product:'290.51.730',diameter:30}
+];
+
 function frameHangerSearch(text,params) {
  const search=/\b(?:such\w*|find\w*|recherchier\w*|empf(?:iehl|ehl)\w*|vorschl\w*|(?:be)?kauf\w*)\b/i.test(text);
  const hanger=/aufh(?:ä|ae|a)ng|wandbefestig|wandmontage|wandbeschlag|wandbeschläge/i.test(text);
@@ -264,14 +269,17 @@ function frameHangerSearch(text,params) {
  if(!search||(!hanger&&(!generic||otherMount)))return null;
  const widths=[params.verticalWidth,params.horizontalWidth].map(Number).filter(n=>n>0);
  const width=widths.length?Math.min(...widths):0;
- const candidates=width>30?'Häfele 290.51.720 (Ø 20 mm) und 290.51.730 (Ø 30 mm)':
-  width>20?'Häfele 290.51.720 (Ø 20 mm)':'Einbohr-Aufhänger nach den verfügbaren Einbaumaßen';
- const choice=width>20?'Als Kandidaten zum Prüfen kommen Schlüsselloch-Aufhänger zum Einbohren infrage, etwa '+candidates+'. Prüfe Einbautiefe, Randabstand und die Lage der Eckverbindung.':
+ const candidates=frameHangers.filter(hanger=>width>hanger.diameter);
+ const options=candidates.map(({supplier,product,diameter})=>supplier+' '+product+' (Ø '+diameter+' mm)').join(' oder ');
+ const choice=options?'Als Kandidaten zum Prüfen kommen Schlüsselloch-Aufhänger zum Einbohren infrage, etwa '+options+'. Prüfe Einbautiefe, Randabstand und die Lage der Eckverbindung.':
   'Vergleiche Aufhängebeschläge anhand der verfügbaren Friesbreite und Rahmendicke.';
  const purpose=params.shelf?' Gesamtgewicht bitte mit gefülltem Pflanztopf beziehungsweise der vorgesehenen Beladung angeben. Bei einer Ablage zählt auch deren Ausladung.':' Gesamtgewicht bitte einschließlich eventueller Anbauteile angeben.';
- return 'Für die Wandaufhängung deines Rahmens: '+choice+
-  ' Aus welchem Material besteht die Wand, und wie schwer wird der Rahmen insgesamt?'+purpose+
-  ' Damit lassen sich die Eignung des Beschlags und die Wandbefestigung anhand der Herstellerangaben prüfen.';
+ return {
+  answer:'Für die Wandaufhängung deines Rahmens: '+choice+
+   ' Aus welchem Material besteht die Wand, und wie schwer wird der Rahmen insgesamt?'+purpose+
+   ' Damit lassen sich die Eignung des Beschlags und die Wandbefestigung anhand der Herstellerangaben prüfen.',
+  products:candidates.map(hanger=>hanger.product)
+ };
 }
 
 function frameHangerLinks() {
@@ -321,7 +329,7 @@ function frameShelfTalk(text, shelf, pendingFixing) {
  return {answer:'Die Verbindung zwischen Ablagebrett und Rahmen ist noch offen. Soll das Brett in die seitlichen Rahmenfriese eingreifen, etwa mit Ausklinkungen an beiden Teilen, oder möchtest du eine andere Verbindung festlegen?'};
 }
 
-export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement,download,back,title,onStatus,references,formatSheets=pages=>pages,description=()=>'',initial='project'}) {
+export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement,savePurchasedPart,download,back,title,onStatus,references,formatSheets=pages=>pages,description=()=>'',initial='project'}) {
  const summary = el('p',{class:'kc-summary'}), status = el('div',{class:'notice',role:'status'});
  const transcript = el('div');
  let updateJointMeasures=null;
@@ -376,11 +384,49 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    refresh();
   });
  },'secondary');
+ let savingHanger=false;
+ function hangerPurchaseForm(entry) {
+  // Older search replies persisted only the article numbers in the message text.
+  const products=entry.frameHangerProducts??frameHangers.filter(hanger=>entry.text.includes(hanger.product)).map(hanger=>hanger.product);
+  const candidates=frameHangers.filter(hanger=>products.includes(hanger.product));
+  if(!candidates.length||!savePurchasedPart)return [];
+  const select=el('select',{'aria-label':'Aufhängebeschlag'},candidates.map(hanger=>
+   el('option',{value:hanger.product,text: hanger.supplier+' '+hanger.product+' · Ø '+hanger.diameter+' mm'})));
+  const quantity=el('input',{type:'number',inputmode:'numeric',min:'1',step:'1',required:'',value:'1','aria-label':'Stückzahl'});
+  const submit=el('button',{type:'submit',class:'secondary',text:'In Zukaufteile übernehmen'});
+  const feedback=el('p',{class:'hint',role:'status'});
+  const controls=el('form',{},[
+   el('label',{class:'wdField'},[el('span',{text:'Aufhängebeschlag'}),select]),
+   el('label',{class:'wdField'},[el('span',{text:'Stückzahl'}),quantity]),
+   submit,feedback
+  ]);
+  controls.onsubmit=async event=>{
+   event.preventDefault();
+   const hanger=candidates.find(item=>item.product===select.value),count=quantity.valueAsNumber;
+   if(!hanger||!Number.isSafeInteger(count)||count<=0){
+    feedback.textContent='Bitte eine ganze Stückzahl größer als null eingeben.';
+    return;
+   }
+   if(savingHanger)return;
+   savingHanger=true;
+   submit.disabled=select.disabled=quantity.disabled=true;
+   feedback.textContent='';
+   try{
+    await savePurchasedPart({item:'Schlüsselloch-Aufhänger zum Einbohren',supplier:hanger.supplier,product:hanger.product,
+     quantity:count+' Stück',dimensions:'Ø '+hanger.diameter+' mm',use:'Wandaufhängung',link:frameHangerCatalog});
+    renderPurchases();
+    shell?.refresh();
+    feedback.textContent=count+' Stück · '+hanger.supplier+' '+hanger.product+' in Zukaufteile übernommen.';
+   }catch(error){feedback.textContent=error.message||'Zukaufteil konnte nicht gespeichert werden.';}
+   finally{savingHanger=false;submit.disabled=select.disabled=quantity.disabled=false;}
+  };
+  return [controls];
+ }
  const renderMessages = () => {
   const history = load().history;
   transcript.replaceChildren(...history.map(entry=>el('div',{class:'kc-message'+(entry.role==='user'?' kc-user':'')},[
    el('strong',{text:entry.role==='user'?'Du':'Werkstatt-Talk'}),el('p',{text:entry.text}),
-   ...(entry.role==='assistant'&&entry.frameHangerSearch===true?[frameHangerLinks()]:[])
+   ...(entry.role==='assistant'&&entry.frameHangerSearch===true?[frameHangerLinks(),...hangerPurchaseForm(entry)]:[])
   ])));
   transcript.scrollTop = transcript.scrollHeight;
  };
@@ -427,13 +473,13 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   const {params,history} = load();
   const hangerReply = frameHangerSearch(text,params);
   const shelfReply = hangerReply?null:frameShelfTalk(text,params.shelf,pendingFixing);
-  const answer = hangerReply || shelfReply?.answer || frameTalkKnownAnswer(text,params)
+  const answer = hangerReply?.answer || shelfReply?.answer || frameTalkKnownAnswer(text,params)
    || (/überplattung/i.test(text)&&params.joint==='lap'&&model.ok
     ? 'Die Überplattung ist bei '+f(model.p.thickness)+' mm Rahmendicke '+f(model.d.layer)+' mm tief, jeweils an der Gegenseite.'
     : frameTalkFallback);
   send.disabled = true;
   try {
-   await saveChat([...history,{role:'user',text},{role:'assistant',text:answer,...(hangerReply?{frameHangerSearch:true}:{})}]);
+   await saveChat([...history,{role:'user',text},{role:'assistant',text:answer,...(hangerReply?{frameHangerSearch:true,frameHangerProducts:hangerReply.products}:{})}]);
    if (question.value.trim()===text) question.value='';
    renderMessages();
    talkStatus.textContent='';
@@ -444,7 +490,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  const talkStatus = el('p',{class:'hint',role:'status'});
  let detailDrawing='';
  const tabsAvailable = () => ({
-  talk:true,project:true,drawing:model.ok||!!detailDrawing,material:model.ok,purchase:model.ok,guide:model.ok
+  talk:true,project:true,drawing:model.ok||!!detailDrawing,material:model.ok,purchase:model.ok||Boolean(load().purchasedParts?.length),guide:model.ok
  });
  function currentStatus() {
   const saved = state.saved;
@@ -480,6 +526,16 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  function pages(){
   const arrangement=currentArrangement();
   return arrangeFramePages(basePages(extraFrameSheetCount(arrangement.extraSheets),separateCornerFor(arrangement)),arrangement.positions);
+ }
+ let plannedPurchases=[];
+ function renderPurchases() {
+  const saved=load().purchasedParts??[];
+  const items=saved.map(part=>[part.quantity,part.item,part.supplier,
+   part.product?'Art.-Nr. '+part.product:'',part.dimensions].filter(Boolean).join(' · '));
+  if(model.ok)items.push(...plannedPurchases);
+  purchase.replaceChildren(el('h3',{text:'Zukaufteile'}),items.length
+   ? el('ul',{},items.map(text=>el('li',{text})))
+   : el('p',{text:'Für die gewählte Eckverbindung sind keine Verbinder erforderlich.'}));
  }
  function refresh() {
   state = load();
@@ -531,11 +587,10 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    ];
    material.replaceChildren(...itemList('Stückliste',plan.cutlist.map(p=>p.qty+' × '+p.part+' · '+
     [p.length_mm,p.width_mm,p.thickness_mm].map(f).join(' × ')+' mm · '+(p.material||'Material offen')+' · '+p.note)));
-   purchase.replaceChildren(...(plan.materials.length
-    ? itemList('Zukaufteile',plan.materials.map(p=>p.quantity+' × '+p.item+' · '+p.spec))
-    : [el('h3',{text:'Zukaufteile'}),el('p',{text:'Für die gewählte Eckverbindung sind keine Verbinder erforderlich.'})]));
+   plannedPurchases=plan.materials.map(p=>p.quantity+' × '+p.item+' · '+p.spec);
    guide.replaceChildren(...itemList('Bauanleitung',plan.steps,true));
   }
+  renderPurchases();
   shell?.refresh();
  }
  function draft(params, rebuild) {
