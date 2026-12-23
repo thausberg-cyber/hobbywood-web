@@ -1,4 +1,4 @@
-import {arrangeFramePages,extraFrameSheetCount,openFrameSheetArrangement} from './frame-sheet-arrange.mjs?v=leere-originalblaetter';
+import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
 import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
@@ -396,7 +396,7 @@ function frameShelfTalk(text, shelf, pendingFixing) {
  return {answer:'Die Verbindung zwischen Ablagebrett und Rahmen ist noch offen. Soll das Brett in die seitlichen Rahmenfriese eingreifen, etwa mit Ausklinkungen an beiden Teilen, oder möchtest du eine andere Verbindung festlegen?'};
 }
 
-export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement,savePurchasedPart,saveHangerPosition,download,back,title,onStatus,references,formatSheets=pages=>pages,description=()=>'',initial='project'}) {
+export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement,rememberArrangement=()=>{},savePurchasedPart,saveHangerPosition,download,back,title,onStatus,references,formatSheets=pages=>pages,description=()=>'',initial='project'}) {
  const summary = el('p',{class:'kc-summary'}), status = el('div',{class:'notice',role:'status'});
  const transcript = el('div');
  let updateJointMeasures=null;
@@ -435,23 +435,17 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  const print = button('A4-PDF herunterladen',async()=>{
   print.disabled = true;
   printStatus.textContent='';
-  try { await download(pages()); }
-  catch(error) { printStatus.textContent = error.message; }
-  finally { print.disabled = false; }
+  try {
+   const drawing=sheetArrangement.pages();
+   if(drawing.issue)throw Error(drawing.issue);
+   await download(drawing.pages);
+  }catch(error){printStatus.textContent=error.message;}
+  finally{print.disabled=!!sheetArrangement.pages().issue;}
  },'secondary');
  const printStatus = el('p',{class:'hint',role:'status'});
  const arrange = button('Blatt anordnen',()=>{
-  const signature=frameSignature(state.params);
-  const arrangement=currentArrangement();
-  const cornerOnSeparateSheet=separateCornerFor(arrangement);
-  openFrameSheetArrangement(count=>basePages(count,cornerOnSeparateSheet),arrangement,async ({positions,extraSheets,hiddenSheets})=>{
-   if(frameSignature(load().params)!==signature)throw Error('Das Projekt wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-   await saveArrangement(extraSheets||hiddenSheets.length||Object.keys(positions).length?{
-    signature,positions,extraSheets,hiddenSheets,cornerLayout:true,cornerOnSeparateSheet,fixingSheetIndex:fixingIndex(cornerOnSeparateSheet)
-   }:null);
-   printStatus.textContent='';
-   refresh();
-  });
+  try{sheetArrangement.open(()=>{refresh();printStatus.textContent='Blattanordnung gespeichert.';});}
+  catch(error){printStatus.textContent=error.message;}
  },'secondary');
  let savingHanger=false;
  function hangerPurchaseForm(entry) {
@@ -582,14 +576,14 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  function fixingIndex(cornerOnSeparateSheet){
   return fixingSheet?rawPages(0,cornerOnSeparateSheet).length:null;
  }
- function basePages(extraSheets=0,cornerOnSeparateSheet) {
-  const sheets=rawPages(extraSheets,cornerOnSeparateSheet);
-  if(fixingSheet)sheets.splice(sheets.length-extraSheets,0,fixingSheet);
-  return formatSheets(sheets);
+ function framePages(){
+  const sheets=rawPages(0,separateCornerFor(state.arrangement??{}));
+  if(fixingSheet)sheets.push(fixingSheet);
+  return sheets;
  }
  function currentArrangement(){
   const arrangement=state.arrangement;
-  if(arrangementGeometrySignature(arrangement?.signature)!==arrangementGeometrySignature(frameSignature(state.params)))return {};
+  if(!arrangement||arrangement.anchors||arrangementGeometrySignature(arrangement.signature)!==arrangementGeometrySignature(frameSignature(state.params)))return arrangement;
   const cornerOnSeparateSheet=separateCornerFor(arrangement);
   let positions=arrangement.positions??{};
   if(model.ok&&model.p.joint==='dowel_mitre'&&arrangement.extraSheets&&!arrangement.cornerLayout){
@@ -655,10 +649,20 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    save,reset,hangerFeedback
   ]);
  }
- function pages(){
-  const arrangement=currentArrangement();
-  return arrangeFramePages(basePages(extraFrameSheetCount(arrangement.extraSheets),separateCornerFor(arrangement)),arrangement.positions,{hiddenSheets:arrangement.hiddenSheets});
- }
+ const sheetArrangement=createProjectSheetArrangement({
+  rawPages:framePages,formatSheets,preparePages:prepareFrameArrangementPages,chooseFormat:false,
+  signature:()=>arrangementGeometrySignature(frameSignature(load().params)),
+  legacySignature:value=>arrangementGeometrySignature(value.signature),
+  load:currentArrangement,
+  onRemember:remembered=>{
+   const previous=state.arrangement;
+   state.arrangement=remembered;rememberArrangement(remembered,previous);
+  },
+  save:async next=>{
+   const cornerOnSeparateSheet=separateCornerFor(state.arrangement??{});
+   await saveArrangement(next?{...next,cornerLayout:true,cornerOnSeparateSheet,fixingSheetIndex:fixingIndex(cornerOnSeparateSheet)}:null);
+  }
+ });
  let plannedPurchases=[];
  function renderPurchases() {
   const saved=load().purchasedParts??[];
@@ -707,7 +711,10 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   if (previewKey!==lastOutput) {
    lastOutput = previewKey;
    detailDrawing = model.ok?'':frameShelfLapDetail(state.params,{title:title()});
-   const sheets=pages();
+   if(model.ok)try{sheetArrangement.remember();}catch(error){console.warn('Gespeicherte Blattanordnung:',error);}
+   const drawing=sheetArrangement.pages(),sheets=drawing.pages;
+   print.disabled=!!drawing.issue;
+   printStatus.textContent=drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':'';
    const arrangementControls=sheets.some(svg=>svg.includes(' data-arrange-id='))?[arrange]:[];
    const fixingNotes=[fixings?.hangerNote,fixings?.screwNote].filter(Boolean).map(text=>el('p',{class:'hint',text}));
    const fixingControls=fixings?.hanger&&saveHangerPosition?[hangerPositionEditor(fixings.hanger)]:[];

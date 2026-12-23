@@ -2473,32 +2473,44 @@ function constructionDrawingModel(input){
  return {...o,renderModel:m};
 }
 let boardSheetEditor=null;
-const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=leere-originalblaetter');
-function constructionPages(input,options={}){
- const project=options.project||current;
- const raw=rawConstructionPages(input,options);
- const saved=project.boardSheetArrangement;
- if(!boardSheetEditor||saved?.revision!==input.revision)return projectDrawingSheets(raw,project,options.title||input.title);
- const pages=boardSheetEditor.prepareBoardArrangementPages(raw,boardSheetEditor.extraFrameSheetCount(saved.extraSheets));
- return boardSheetEditor.arrangeFramePages(projectDrawingSheets(pages,project,options.title||input.title),saved.positions,{hiddenSheets:saved.hiddenSheets});
+const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen');
+const boardArrangements=new WeakMap();
+function boardArrangement(project){
+ if(!boardSheetEditor)return null;
+ if(!boardArrangements.has(project))boardArrangements.set(project,boardSheetEditor.createProjectSheetArrangement({
+  rawPages:()=>rawConstructionPages(project.construction),
+  formatSheets:pages=>projectDrawingSheets(pages,project,project.construction.title),
+  preparePages:boardSheetEditor.prepareBoardArrangementPages,chooseFormat:false,
+  signature:()=>String(project.construction.revision),
+  legacySignature:value=>value.signature??String(value.revision),
+  load:()=>project.boardSheetArrangement,
+  onRemember:(next,previous)=>{if(project.boardSheetArrangement===previous)project.boardSheetArrangement=next;},
+  save:async next=>{
+   if(project!==current)throw Error('Das Projekt wurde gewechselt.');
+   const previous=project.boardSheetArrangement;
+   project.boardSheetArrangement=next;
+   if(!await cPersist(project)){
+    if(project.boardSheetArrangement===next)project.boardSheetArrangement=previous;
+    throw Error('Die Blattanordnung konnte nicht gespeichert werden.');
+   }
+  }
+ }));
+ return boardArrangements.get(project);
+}
+function boardDrawing(project=current){
+ const arrangement=boardArrangement(project);
+ if(arrangement){
+  try{arrangement.remember();}catch(error){console.warn('Gespeicherte Blattanordnung:',error);}
+  return arrangement.pages();
+ }
+ const input=project.construction;
+ return {pages:projectDrawingSheets(rawConstructionPages(input),project,input.title),issue:''};
 }
 async function openBoardSheetEditor(project){
- const input=project.construction,editor=await loadBoardSheetEditor();
- if(project!==current||project.construction.revision!==input.revision)return;
- const raw=rawConstructionPages(input);
- const saved=project.boardSheetArrangement?.revision===input.revision?project.boardSheetArrangement:{};
- const build=count=>projectDrawingSheets(editor.prepareBoardArrangementPages(raw,count),project,input.title);
- editor.openFrameSheetArrangement(build,saved,async arrangement=>{
-  if(project!==current||project.construction.revision!==input.revision)throw Error('Das Projekt wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-  const previous=project.boardSheetArrangement;
-  const next=arrangement.extraSheets||arrangement.hiddenSheets.length||Object.keys(arrangement.positions).length?{...arrangement,revision:input.revision}:null;
-  project.boardSheetArrangement=next;
-  if(!await cPersist(project)){
-   if(project.boardSheetArrangement===next)project.boardSheetArrangement=previous;
-   throw Error('Die Blattanordnung konnte nicht gespeichert werden.');
-  }
-  if(project===current){renderRecord();switchTab('woodDrawingPane');}
- });
+ const revision=project.construction.revision;
+ await loadBoardSheetEditor();
+ if(project!==current||project.construction.revision!==revision)return;
+ boardArrangement(project).open(()=>{if(project===current){renderRecord();switchTab('woodDrawingPane');}});
 }
 function rawConstructionPages(input,{title=input.title||'Brettkonstruktion'}={}){
  if(boardUsesContour(input)){const o=constructionCompute(input),status='Stand '+input.revision+' · '+(o.ready?(input.confirmedRevision===input.revision?'Maße bestätigt':'Entwurf · Maße noch bestätigen'):'Entwurf · offene Angaben; Zusatzteile nicht dargestellt');const pages=boardContourPages(input,o.outline,{title,status,juiceGroove:o.juiceGroove},svgTools());return appendBoardJuiceSection(pages,o.juiceGroove,title);}
@@ -5264,7 +5276,10 @@ function cRender(){
   const action=el.dataset.cPart?'update_part':el.dataset.cOperation?'update_operation':el.dataset.cAccessory?'update_accessory':'set_base';
   cCommit([{action,id:el.dataset.cPart||el.dataset.cOperation||el.dataset.cAccessory,values:{[key]:value}}],{afterInput:true});
  });
- const pages=constructionPages(c);$('#cPreview').innerHTML=pages.length?pages.map((svg,i)=>'<div class="wdSheet"><img class="wdDrawingImage" alt="Konstruktionsstand '+c.revision+', Blatt '+(i+1)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>').join(''):'<p class="notice">Die Vorschau entsteht, sobald Länge, Breite und Dicke bekannt sind. Fehlende Maße werden nicht geschätzt.</p>';
+ const {pages,issue}=boardDrawing();
+ $('#cPreview').dataset.layoutIssue=issue;
+ $('#cPdf').disabled||=!!issue;
+ $('#cPreview').innerHTML=pages.length?pages.map((svg,i)=>'<div class="wdSheet"><img class="wdDrawingImage" alt="Konstruktionsstand '+c.revision+', Blatt '+(i+1)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>').join(''):'<p class="notice">Die Vorschau entsteht, sobald Länge, Breite und Dicke bekannt sind. Fehlende Maße werden nicht geschätzt.</p>';
  $('#cScale').onchange=()=>cCommit([{action:'set_view',value:$('#cScale').value}],{afterInput:true});
  $('#cConfirm').onclick=async()=>{if(!constructionCompute(current.construction).ready)return;current.construction.confirmedRevision=current.construction.revision;cSync();renderRecord();await cPersist();};
  $('#cPdf').onclick=cDownloadPdf;
@@ -5422,8 +5437,8 @@ function cTrayDerivationHtml(a,c){
 }
 
 function cAccessoryHtml(a,c){const f=(k,l,opts={})=>cInput(k,l,a[k],{accessory:a.id,...opts});return '<section class="card"><h4>Zubehör · '+esc(a.name||'noch benennen')+'</h4><div class="wdFields">'+f('name','Bezeichnung')+f('length','Längere Abmessung (mm)')+f('width','Kürzere Abmessung (mm)')+f('height','Höhe (mm)')+f('longAxis','Längere Seite liegt entlang',{options:{x:'X · Brettlänge',y:'Y · Brettbreite'}})+f('insertionAxis','Bewegungsrichtung',{options:{x:'X · Brettlänge',y:'Y · Brettbreite'}})+f('leadingEdge','Vordere Kante beim Einschieben',{options:{short:'Kurze Kante vorn',long:'Lange Kante vorn'}})+f('fullyInside','Soll vollständig unter die Brettfläche passen?',{options:{true:'Ja',false:'Überstand ist vorgesehen'}})+f('centered','Position unter dem Brett',{options:{true:'Mittig',false:'Über Mittelpunktsmaße festlegen'}})+(a.centered===false?f('centerX','Mittelpunkt X (mm)')+f('centerY','Mittelpunkt Y (mm)'):'')+f('topBelow','Oberkante unter Brettunterseite (mm)')+f('rimThickness','Randdicke in den Führungsnuten (mm)')+cInput('rimWidth','Hutrandbreite (mm)',trayRimWidth(a),{accessory:a.id})+f('clearance','Spiel je Nutgrund (mm)')+'</div><p class="hint">Trage die bekannten Maße der Schale ein. Die Randdicke wird an der Stelle gemessen, die in der Nut läuft. Das Spiel ist der Abstand zwischen Schalenrand und Nutgrund auf jeder Seite.</p>'+cTrayDerivationHtml(a,c)+'<button class="ghost" data-c-remove-accessory="'+a.id+'">Zubehör entfernen</button></section>';}
-async function cDownloadPdf(){const project=current,c=project.construction,revision=c.revision;if(!constructionCompute(c).ready||c.confirmedRevision!==revision)return;const pages=constructionPages(c);if(!pages.length)return;
- try{const model={ok:true,canonicalPages:pages};const blob=await drawingPdfBlob(model,{title:c.title||'Brettkonstruktion',status:'Stand '+revision});if(current!==project||project.construction.revision!==revision)throw Error('Stand wurde geändert. PDF bitte neu erzeugen.');const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=safeProjectFilename(c.title||'Brettkonstruktion')+'-Stand-'+revision+'-A4.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),300000);}catch(e){$('#cStatus').textContent='PDF konnte nicht erstellt werden: '+e.message;}}
+async function cDownloadPdf(){const project=current,c=project.construction,revision=c.revision;if(!constructionCompute(c).ready||c.confirmedRevision!==revision)return;
+ try{if(project.boardSheetArrangement)await loadBoardSheetEditor();const {pages,issue}=boardDrawing(project);if(issue)throw Error(issue);if(!pages.length)return;const model={ok:true,canonicalPages:pages};const blob=await drawingPdfBlob(model,{title:c.title||'Brettkonstruktion',status:'Stand '+revision});if(current!==project||project.construction.revision!==revision)throw Error('Stand wurde geändert. PDF bitte neu erzeugen.');const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=safeProjectFilename(c.title||'Brettkonstruktion')+'-Stand-'+revision+'-A4.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),300000);}catch(e){$('#cStatus').textContent='PDF konnte nicht erstellt werden: '+e.message;}}
 function cAfterRecord(){
  const active=cHas();for(const key of ['addPurchasedPart']){const el=$('#'+key);if(el)el.hidden=false;}const form=document.querySelector('#purchased .purchaseForm');if(form)form.hidden=false;
  if($('#cAccessoryLink'))$('#cAccessoryLink').hidden=!active;
@@ -6198,6 +6213,11 @@ function refreshBoardShell(){
  p.summary.textContent=(c.title||'Brettkonstruktion')+' · '+constructionSummary(c)+' · Revision '+c.revision;
  p.status.textContent=current.constructionSaveError||(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:o.errors.length?'Konstruktive Widersprüche prüfen.':'Entwurf · '+o.questions.length+' offene Angaben');
  const source=$('#cPreview');p.output.replaceChildren();
+ const issue=source?.dataset.layoutIssue||'';
+ if(issue){
+  const warning=document.createElement('p');warning.className='notice';warning.setAttribute('role','status');
+  warning.textContent=issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.';p.output.append(warning);
+ }
  if(source){const copy=source.cloneNode(true);copy.removeAttribute('id');copy.hidden=false;p.output.append(copy);}
  const actions=document.createElement('div');actions.className='composerActions';
  if(source?.querySelector('.wdDrawingImage')){
@@ -6205,7 +6225,7 @@ function refreshBoardShell(){
   arrange.onclick=()=>openBoardSheetEditor(current).catch(error=>{p.status.textContent=error.message;});
   actions.append(arrange);
  }
- const pdf=document.createElement('button');pdf.textContent='A4-PDF herunterladen';pdf.className='secondary';pdf.disabled=!o.ready||c.confirmedRevision!==c.revision;pdf.onclick=cDownloadPdf;actions.append(pdf);p.output.append(actions);
+ const pdf=document.createElement('button');pdf.textContent='A4-PDF herunterladen';pdf.className='secondary';pdf.disabled=!o.ready||c.confirmedRevision!==c.revision||!!issue;pdf.onclick=cDownloadPdf;actions.append(pdf);p.output.append(actions);
  if(p.previewRevision!==c.revision){
   const project=current;
   Object.assign(p,{previewRevision:c.revision,previewImage:'',insertionImage:'',showInsertion:false,hasInsertion:false,loadingInsertion:false,imageNote:''});
@@ -6260,7 +6280,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=leere-originalblaetter');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=anordnung-alle-werkzeichnungen');}
 async function duplicateSavedAssembly(source,changes={}){
  const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=duplizieren-nur-uebersicht');
  const projects=await dbGetProjects();
@@ -6357,10 +6377,10 @@ async function openClassicalCabinet(project=null){
   },
   title:()=>project.customTitle||project.title||'Neuer Korpus',
   onStatus:text=>{if(current===project){cabinetStatusText=text;$('#projectStatus').textContent=text;}},
-  save:async (state,result)=>{
+  save:async (state,result,arrangement)=>{
    const now=new Date().toISOString();
    if(current!==project)throw Error('Projekt wurde gewechselt.');
-   const draft={...project,classicalCabinet:state,cabinetReferenceDraft:undefined,title:state.title,customTitle:state.title,mode:'Korpus',updatedAt:now};
+   const draft={...project,...(arrangement?{cabinetSheetArrangement:arrangement}:{}),classicalCabinet:state,cabinetReferenceDraft:undefined,title:state.title,customTitle:state.title,mode:'Korpus',updatedAt:now};
    try{const dataUrl=cabinetStatusImage(result);if(validStatusImage(dataUrl))draft.statusImage={revision:state.revision,dataUrl,view:CABINET_STATUS_VIEW};}catch(e){console.warn('Korpus-Statusbild:',e);}
    await dbPutProject(draft);Object.assign(project,draft);if(current===project)renderRecord();await updateSaved();
   },
@@ -6385,7 +6405,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=leere-originalblaetter').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=anordnung-alle-werkzeichnungen').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -6499,6 +6519,9 @@ async function openFrameWorkshop(project=null,initial='project'){
     if(project.updatedAt===updatedAt)project.updatedAt=previousUpdatedAt;
     throw Error('Aufhängerposition konnte nicht gespeichert werden.');
    }
+  },
+  rememberArrangement:(remembered,previous)=>{
+   if(project.frameSheetArrangement===previous)project.frameSheetArrangement=remembered;
   },
   saveArrangement:async arrangement=>{
    const previous=project.frameSheetArrangement,previousUpdatedAt=project.updatedAt;

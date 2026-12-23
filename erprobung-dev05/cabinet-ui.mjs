@@ -1,4 +1,4 @@
-import {arrangeFramePages,openFrameSheetArrangement,prepareCabinetArrangementPages} from './frame-sheet-arrange.mjs?v=leere-originalblaetter';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=weitere-vorlagen';
@@ -285,7 +285,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }
   return input;
  }
- let refreshDrawingSheets=()=>[];
+ let refreshDrawingSheets=()=>[],drawingArrangement=null;
  function present(result){
   output.replaceChildren();output.hidden=false;materialPane.replaceChildren();materialPane.hidden=false;
   const card=el('div',{class:'card'},[el('h3',{text:'Werkzeichnung · Planungsentwurf'}),el('p',{text:'Keine Fertigungsfreigabe. Bearbeitungen, Einschubwege und Passung prüfen.'})]);
@@ -349,15 +349,27 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }
   const extraPages=el('div'),arrangeStatus=el('p',{class:'hint',role:'status'});
   const drawingRevision=state.revision;
-  const arrangement=()=>{const saved=loadArrangement();return saved?.revision===drawingRevision?saved:{};};
-  const buildSheets=(count,formats)=>formatSheets(prepareCabinetArrangementPages(pages,count,formats),heading);
+  const arrangement=createProjectSheetArrangement({
+   rawPages:()=>pages,formatSheets:source=>formatSheets(source,heading),
+   signature:()=>String(state.revision),legacySignature:value=>value.signature??String(value.revision),
+   load:loadArrangement,save:async next=>{
+    if(dirty||!isActive()||load()?.revision!==drawingRevision)
+     throw Error('Der Korpusstand wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
+    await saveArrangement(next);
+   }
+  });
+  drawingArrangement=arrangement;
+  try{arrangement.remember();}catch(error){console.warn('Gespeicherte Blattanordnung:',error);}
+  let printIssue='';
   const originalImages=pages.map(data=>images.get(data));
   const alternatives=originalImages.map(image=>image.alt);
   card.append(extraPages);
   refreshDrawingSheets=()=>{
-   const saved=arrangement(),hiddenSheets=saved.hiddenSheets??[];
-   const hasLayout=!!(saved.extraSheets||hiddenSheets.length||Object.keys(saved.positions??{}).length);
-   const sheets=hasLayout?arrangeFramePages(buildSheets(saved.extraSheets,saved.extraFormats),saved.positions,{hiddenSheets,keepHidden:true}):formatSheets(pages,heading);
+   const drawing=arrangement.pages({keepHidden:true}),{pages:sheets,hiddenSheets}=drawing;
+   const hasLayout=!!arrangement.stored();
+   printIssue=drawing.issue;
+   arrangeStatus.textContent=printIssue?printIssue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':'';
+   if(pdf)pdf.disabled=!!printIssue;
    const visible=[];
    originalImages.forEach((image,index)=>{
     image.hidden=hiddenSheets.includes(index);
@@ -373,26 +385,26 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    }));
    return visible;
   };
+  let pdf=null;
   refreshDrawingSheets();
   if(saveArrangement){
    const arrange=el('button',{class:'secondary',type:'button',text:'Blatt anordnen'});
    arrange.onclick=()=>{
     try{
      if(dirty||!isActive())return;
-     openFrameSheetArrangement(buildSheets,arrangement(),async next=>{
-      if(dirty||!isActive()||load()?.revision!==drawingRevision)
-       throw Error('Der Korpusstand wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-      await saveArrangement(next.extraSheets||next.hiddenSheets.length||Object.keys(next.positions).length?{...next,revision:drawingRevision}:null);
-      refreshDrawingSheets();
-      arrangeStatus.textContent='Blattanordnung gespeichert.';
-     },{chooseFormat:true});
+     arrangement.open(()=>{refreshDrawingSheets();arrangeStatus.textContent='Blattanordnung gespeichert.';});
     }catch(error){arrangeStatus.textContent=error.message;}
    };
    card.children[1].after(el('div',{class:'composerActions'},[arrange]),arrangeStatus);
   }
   if(download){
-   const pdf=el('button',{class:'secondary',type:'button',text:doors.length>1?'Korpus mit '+doors.length+' Drehtüren als A4-PDF':drawer?'Korpus mit Schubkasten als A4-PDF':door?'Korpus mit Drehtür als A4-PDF':plinth?'Korpus und Sockel als A4-PDF':'Korpuszeichnung als A4-PDF'});
-   pdf.onclick=async()=>{pdf.disabled=true;try{await download(refreshDrawingSheets());}catch(e){setStatus('PDF: '+e.message);}finally{pdf.disabled=false;}};
+   pdf=el('button',{class:'secondary',type:'button',text:doors.length>1?'Korpus mit '+doors.length+' Drehtüren als A4-PDF':drawer?'Korpus mit Schubkasten als A4-PDF':door?'Korpus mit Drehtür als A4-PDF':plinth?'Korpus und Sockel als A4-PDF':'Korpuszeichnung als A4-PDF'});
+   pdf.disabled=!!printIssue;
+   pdf.onclick=async()=>{
+    pdf.disabled=true;
+    try{const output=refreshDrawingSheets();if(printIssue)throw Error(printIssue);await download(output);}
+    catch(e){setStatus('PDF: '+e.message);}finally{pdf.disabled=!!printIssue;}
+   };
    card.append(pdf);
   }
   const preview=el('details',{},[el('summary',{text:'Räumliche Ansicht'}),select,canvas]);
@@ -429,7 +441,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  fields.materialKind.onchange=()=>{refresh();changed();};fields.layout.onchange=()=>{if(fields.layout.value==='KO-04')fields.corner.value='Gehrung';else if(fields.corner.value==='Gehrung')fields.corner.value='Runddübel';changed();};
  const ap=el('button',{class:'secondary',type:'button',text:'Mittelwand / Stummelseite hinzufügen'}),as=el('button',{class:'secondary',type:'button',text:'Fachboden hinzufügen'});ap.onclick=()=>{addRow('partition');renderEdgingFields();refresh();changed();};as.onclick=()=>{addRow('shelf');renderEdgingFields();refresh();changed();};interiors.append(partitionList,ap,shelfList,as);
  const update=el('button',{class:'primary',type:'button',text:'Konstruktion prüfen und übernehmen'}),exit=el('button',{class:'ghost',type:'button',text:backLabel});exit.onclick=()=>{if(!dirty||confirm('Nicht übernommene Änderungen verwerfen?'))back();};
- update.onclick=async()=>{if(busy||!isActive())return;proposal=null;proposalBox.replaceChildren();busy=true;update.disabled=true;try{const next=confirmCabinet(read(),state);next.state.title=title();await save(next.state,next.result);state=next.state;dirty=false;if(!isActive())return;shell.select(talk?'talk':'project');present(next.result);setStatus('Bestätigte Revision '+state.revision+' · Planungsentwurf.');}catch(e){output.hidden=true;setStatus('Prüfung / Darstellung: '+e.message);}finally{busy=false;update.disabled=false;}};
+ update.onclick=async()=>{if(busy||!isActive())return;proposal=null;proposalBox.replaceChildren();busy=true;update.disabled=true;try{const next=confirmCabinet(read(),state);next.state.title=title();await save(next.state,next.result,drawingArrangement?.stored());state=next.state;dirty=false;if(!isActive())return;shell.select(talk?'talk':'project');present(next.result);setStatus('Bestätigte Revision '+state.revision+' · Planungsentwurf.');}catch(e){output.hidden=true;setStatus('Prüfung / Darstellung: '+e.message);}finally{busy=false;update.disabled=false;}};
  const talkBox=el('div',{class:'card'}), transcript=el('div'), proposalBox=el('div'), question=el('textarea',{rows:'3',placeholder:'Was möchtest du ändern oder besprechen?'}), send=el('button',{class:'primary',type:'button',text:'Fachsimpeln'});
  const paintHistory=()=>{transcript.replaceChildren(...history.map(h=>el('div',{class:'kc-message '+(h.role==='user'?'kc-user':'kc-assistant')},[el('strong',{text:h.role==='user'?'Du':'Werkstatt-Talk'}),el('p',{text:h.text})])));transcript.scrollTop=transcript.scrollHeight;};
  const record=async(role,text)=>{history=[...history,{role,text}].slice(-20);paintHistory();await historySave(history);};
@@ -446,7 +458,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const yes=el('button',{class:'primary',type:'button',text:'Änderung übernehmen'}),no=el('button',{class:'secondary',type:'button',text:'Verwerfen'});
   no.onclick=async()=>{proposal=null;proposalBox.replaceChildren();await record('assistant','Vorschlag verworfen. Bestätigter Stand unverändert.');};
   yes.onclick=async()=>{if(busy||dirty||!isActive())return;busy=true;yes.disabled=no.disabled=send.disabled=update.disabled=true;try{
-   const next=acceptCabinetProposal(state,proposal);next.state.title=title();await save(next.state,next.result);state=next.state;proposal=null;
+   const next=acceptCabinetProposal(state,proposal);next.state.title=title();await save(next.state,next.result,drawingArrangement?.stored());state=next.state;proposal=null;
    await record('assistant','Änderung übernommen. Bestätigte Revision '+state.revision+'.');
    if(!isActive())return;
    mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,download,formatSheets,loadArrangement,saveArrangement,title,onStatus,references});

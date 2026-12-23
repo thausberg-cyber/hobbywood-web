@@ -132,7 +132,7 @@ export const extraFrameSheetCount=count=>Number.isInteger(count)?Math.max(0,Math
 
 export function openFrameSheetArrangement(buildPages,{positions,extraSheets:storedCount,extraFormats:storedFormats,hiddenSheets=[]},save,{chooseFormat=false,checkBounds=false}={}){
  let extraSheets=extraFrameSheetCount(storedCount);
- const extraFormats=Array.from({length:extraSheets},(_,i)=>storedFormats?.[i]==='portrait'?'portrait':'landscape');
+ const extraFormats=Array.from({length:extraSheets},(_,i)=>storedFormats?.[i]);
  let pages=buildPages(extraSheets,extraFormats);
  if(!pages.some(source=>source.includes('data-arrange-area=')))return;
  const draft={...positions};
@@ -203,7 +203,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
    });
    sheets.set(index,{area,fixed,retained});
    for(const element of svg.querySelectorAll(selector))blocks.push({
-    id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,key:element.dataset.arrangeKey,bounds:bbox(element),origin:index
+    id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,key:element.dataset.arrangeKey||element.dataset.arrangeId,bounds:bbox(element),origin:index
    });
   }
   for(const index of hidden)if(!sheets.has(index)||onSheet(index).length)hidden.delete(index);
@@ -253,7 +253,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  cancel.onclick=()=>dialog.close();
  addSheet.onclick=()=>{
   const origin=Number(select.value),selected=item.value;
-  extraFormats.push(format.value==='portrait'?'portrait':'landscape');
+  extraFormats.push(chooseFormat?format.value:undefined);
   pages=buildPages(++extraSheets,extraFormats);
   readSheets(selected?origin:pages.length-1);
   render(selected);
@@ -325,7 +325,8 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
     });
    }finally{layout.close();}
    const placement=checkBounds?snapshotPlacement(blocks,sheets,draft,pages.length-extraSheets):{};
-   await save({positions:draft,extraSheets,hiddenSheets,...placement,...(chooseFormat?{extraFormats:[...extraFormats]}:{})});
+   const formats=checkBounds||chooseFormat?{extraFormats:sheetFormats(pages.slice(pages.length-extraSheets))}:{};
+   await save({positions:draft,extraSheets,hiddenSheets,...placement,...formats});
    dialog.close();
   }catch(error){message.textContent=error.message;}
   finally{
@@ -406,7 +407,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
 const boardViews={plan:'Draufsicht',front:'Vorderansicht',side:'Seitenansicht'};
 
 export function prepareBoardArrangementPages(rawPages,extraSheets){
- const serializer=new XMLSerializer();
+ const serializer=new XMLSerializer(),keys=new Map();
  const pages=rawPages.map((source,index)=>{
   const svg=parseSvg(source),doc=svg.ownerDocument;
   if(svg.localName!=='svg')return source;
@@ -422,6 +423,10 @@ export function prepareBoardArrangementPages(rawPages,extraSheets){
    if(!nodes.length)return;
    const group=doc.createElementNS(svgNamespace,'g');
    group.setAttribute('data-arrange-id','board-'+(index+1)+'-'+key);
+   const name=nodes[0].dataset.sectionDetail?'section/'+nodes[0].dataset.sectionDetail:key;
+   const ordinal=(keys.get(name)??0)+1;
+   keys.set(name,ordinal);
+   group.setAttribute('data-arrange-key',name+'/'+ordinal);
    group.setAttribute('data-arrange-label',label);
    nodes[0].before(group);
    group.append(...nodes);
@@ -541,6 +546,10 @@ function snapshotPlacement(blocks,sheets,positions,originalCount){
  }))};
 }
 
+function sheetFormats(pages){
+ return pages.map(source=>{const {w,h}=sheetSize(parseSvg(source));return w<h?'portrait':'landscape';});
+}
+
 function measureArrangement(pages){
  const host=el('div',{'aria-hidden':'true',style:'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none'});
  const shadow=host.attachShadow({mode:'closed'}),sheets=new Map(),blocks=[];
@@ -553,7 +562,7 @@ function measureArrangement(pages){
    sheets.set(origin,{area:svg.dataset.arrangeArea.split(' ').map(Number),
     fixed:Array.from(svg.children).filter(node=>node.localName==='text'||node.hasAttribute('data-arrange-fixed')).map(bbox)});
    for(const node of svg.querySelectorAll(selector))blocks.push({
-    origin,id:node.dataset.arrangeId,key:node.dataset.arrangeKey,label:node.dataset.arrangeLabel,bounds:bbox(node)
+    origin,id:node.dataset.arrangeId,key:node.dataset.arrangeKey||node.dataset.arrangeId,label:node.dataset.arrangeLabel,bounds:bbox(node)
    });
   });
   return {sheets,blocks};
@@ -572,7 +581,8 @@ function adaptArrangement(value,pages,originalCount){
    issues.push(anchor?'„'+anchor.label+'“ ist in der aktuellen Werkzeichnung nicht mehr vorhanden.':'Eine gespeicherte Ansicht lässt sich der aktuellen Werkzeichnung nicht mehr zuordnen.');
    continue;
   }
-  const former=Number(id.split('-')[1])-1;
+  const numberedOrigin=Number(/^(?:cabinet|board)-(\d+)-/u.exec(id)?.[1])-1;
+  const former=Number.isInteger(numberedOrigin)?numberedOrigin:block.origin;
   const sourceSheet=anchor?.sheet??(Array.isArray(delta)?former:delta?.sheet);
   if(!Number.isInteger(sourceSheet)||sourceSheet<0)continue;
   const sheet=sourceSheet>=previousCount?originalCount+sourceSheet-previousCount:sourceSheet;
@@ -607,34 +617,51 @@ function adaptArrangement(value,pages,originalCount){
  return {positions,hiddenSheets,issue:[...new Set(issues)].join(' ')};
 }
 
-export function createProjectSheetArrangement({rawPages,formatSheets,signature,load,save}){
+export function createProjectSheetArrangement({
+ rawPages,formatSheets,signature,load,save,preparePages=prepareCabinetArrangementPages,
+ legacySignature=value=>value.signature,onRemember=()=>{},chooseFormat=true
+}){
  let legacy=null;
- const build=(raw,count,formats)=>formatSheets(prepareCabinetArrangementPages(raw,count,formats));
+ const build=(raw,count,formats)=>formatSheets(preparePages(raw,count,formats));
  const remember=()=>{
   const value=load();
-  if(!value||value.anchors||legacy?.source===value||value.signature!==signature())return;
+  if(!value||value.anchors||legacy?.source===value||legacySignature(value)!==signature())return;
   const raw=rawPages(),pages=build(raw,value.extraSheets,value.extraFormats);
   const {blocks,sheets}=measureArrangement(pages);
-  legacy={source:value,value:{...value,...snapshotPlacement(blocks,sheets,value.positions??{},raw.length)}};
+  legacy={source:value,value:{...value,signature:signature(),extraFormats:sheetFormats(pages.slice(raw.length)),
+   ...snapshotPlacement(blocks,sheets,value.positions??{},raw.length)}};
+  onRemember(legacy.value,value);
  };
  const stored=()=>{const value=load();return legacy&&legacy.source===value?legacy.value:value;};
- const resolve=(raw,value)=>{
-  if(!value)return {pages:formatSheets(raw),issue:''};
-  const pages=build(raw,value.extraSheets,value.extraFormats);
-  const layout=value.signature===signature()?value:adaptArrangement(value,pages,raw.length);
-  return {pages:arrangeFramePages(pages,layout.positions,{hiddenSheets:layout.hiddenSheets}),issue:layout.issue??''};
+ const pages=({keepHidden=false}={})=>{
+  const raw=rawPages(),value=stored();
+  if(!value)return {pages:formatSheets(raw),issue:'',hiddenSheets:[]};
+  const source=build(raw,value.extraSheets,value.extraFormats);
+  const layout=legacySignature(value)===signature()?value:adaptArrangement(value,source,raw.length);
+  const hiddenSheets=layout.hiddenSheets??[];
+  return {pages:arrangeFramePages(source,layout.positions,{hiddenSheets,keepHidden}),issue:layout.issue??'',hiddenSheets};
  };
- const pages=()=>resolve(rawPages(),stored());
  const open=changed=>{
   const key=signature(),raw=rawPages(),value=stored();
   const buildDraft=(count,formats)=>build(raw,count,formats);
-  const adapted=value&&value.signature!==key?adaptArrangement(value,buildDraft(value.extraSheets,value.extraFormats),raw.length):null;
+  const adapted=value&&legacySignature(value)!==key?adaptArrangement(value,buildDraft(value.extraSheets,value.extraFormats),raw.length):null;
   openFrameSheetArrangement(buildDraft,{...value,...adapted},async draft=>{
    if(key!==signature())throw Error('Die Konstruktion wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
    const next=draft.extraSheets||draft.hiddenSheets.length||Object.keys(draft.positions).length?{...draft,signature:key}:null;
    await save(next);
    changed();
-  },{chooseFormat:true,checkBounds:true});
+  },{chooseFormat,checkBounds:true});
  };
  return {pages,open,stored,remember};
+}
+
+
+export function prepareFrameArrangementPages(rawPages,extraSheets,extraFormats=[]){
+ if(!rawPages.length)return rawPages;
+ const native=sheetSize(parseSvg(rawPages[0]));
+ const blank=format=>{
+  const [w,h]=format==='portrait'?[210,297]:format==='landscape'?[297,210]:[native.w,native.h];
+  return `<svg xmlns="${svgNamespace}" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}" data-arrange-area="8 27 ${w-8} ${h-17}"><rect x="7" y="6" width="${w-14}" height="${h-12}" fill="white" stroke="#111" stroke-width=".25"/></svg>`;
+ };
+ return [...rawPages,...Array.from({length:extraFrameSheetCount(extraSheets)},(_,i)=>blank(extraFormats[i]))];
 }
