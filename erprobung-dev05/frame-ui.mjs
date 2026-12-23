@@ -1,4 +1,4 @@
-import {arrangeFramePages,extraFrameSheetCount,openFrameSheetArrangement} from './frame-sheet-arrange.mjs?v=leeres-a4-blatt';
+import {arrangeFramePages,extraFrameSheetCount,openFrameSheetArrangement} from './frame-sheet-arrange.mjs?v=werkzeichnungsstandard';
 import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
@@ -7,7 +7,7 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=ansichtstitel';
+} from './core/frame-construction.mjs?v=werkzeichnungsstandard';
 import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
  FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=masszahlen';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
