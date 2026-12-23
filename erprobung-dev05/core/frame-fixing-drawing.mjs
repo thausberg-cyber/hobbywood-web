@@ -12,7 +12,7 @@ const fmt=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
 const n=value=>Number(value.toFixed(5));
 const esc=value=>String(value).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-export function frameFixings(model, purchases=[], selectedProduct) {
+export function frameFixings(model, purchases=[], selectedProduct,position=null) {
  const {p,d}=model;
  const available=frameHangers.filter(hanger=>purchases.some(part=>
   part.supplier?.trim().toLowerCase()===hanger.supplier.toLowerCase()&&part.product?.trim()===hanger.product));
@@ -22,11 +22,19 @@ export function frameFixings(model, purchases=[], selectedProduct) {
  if(chosen.length>1)hangerNote='Mehrere Aufhänger im Projekt. Übernimm den gewünschten Artikel erneut im Werkstatt-Talk.';
  if(chosen.length===1){
   const part=chosen[0], radius=part.diameter/2;
-  const fromTop=Math.ceil(p.topRecess+p.horizontalWidth+p.connectorLength+d.boreDepth+radius+2);
+  const minTop=Math.ceil(p.topRecess+p.horizontalWidth+p.connectorLength+d.boreDepth+radius+2);
   const freeEnd=p.height-(d.shelf?.top??(p.bottomClearance+p.horizontalWidth));
   const freeBack=p.joint==='dowel_mitre'&&!d.profile&&!d.members?.length&&!p.hardwareMachining?.operations?.length;
-  if(freeBack&&p.verticalWidth>part.diameter&&p.thickness>part.depth&&freeEnd>fromTop+radius){
-   hanger={...part,fromTop};
+  const maxTop=Math.floor((freeEnd-radius)*100-1)/100;
+  const minEdge=Math.ceil((radius+.01)*100)/100;
+  const maxEdge=Math.floor((p.verticalWidth-radius)*100-1)/100;
+  if(freeBack&&minEdge<=maxEdge&&p.thickness>part.depth&&minTop<=maxTop){
+   const proposal={fromEdge:p.verticalWidth/2,fromTop:minTop};
+   const limits={minEdge,maxEdge,minTop,maxTop};
+   const coordinates=position??proposal;
+   const valid=validFrameHangerPosition(coordinates,limits);
+   hanger={...part,...coordinates,limits,proposal,placed:valid,manual:position!==null};
+   if(!valid)hangerNote='Gespeicherte Aufhängerposition liegt außerhalb des freien Frieszugs. Position ändern oder Vorschlag wiederherstellen.';
   }else hangerNote='Aufhänger gewählt. Die Lage der Bohrungen muss für diese Rahmengeometrie geprüft werden.';
  }
  const shelf=d.shelf, text=shelf?.fixing??'';
@@ -42,6 +50,12 @@ export function frameFixings(model, purchases=[], selectedProduct) {
   }else screwNote='Ablageschraube prüfen. Die angegebenen Maße passen nicht zum Schnitt durch Fries und Ablage.';
  }
  return {hanger,hangerNote,screw,screwNote};
+}
+
+export function validFrameHangerPosition(position,limits) {
+ const {fromEdge,fromTop}=position;
+ return Number.isFinite(fromEdge)&&fromEdge>=limits.minEdge&&fromEdge<=limits.maxEdge&&
+  Number.isFinite(fromTop)&&fromTop>=limits.minTop&&fromTop<=limits.maxTop;
 }
 
 const line=(x,y,X,Y,cls='')=>`<line x1="${n(x)}" y1="${n(y)}" x2="${n(X)}" y2="${n(Y)}" class="${cls}"/>`;
@@ -66,7 +80,7 @@ export function frameFixingSheet(frame,shelf,{hanger,screw}) {
  const scale=[1,2,2.5,5,10,20,25,50,100,200,500].find(k=>frame.width/k<=101&&frame.height/k<=108);
  const x=42,y=59,W=frame.width/scale,H=frame.height/scale,V=frame.verticalWidth/scale,B=frame.horizontalWidth/scale;
  const top=y+frame.topRecess/scale,bottom=y+H-frame.bottomClearance/scale;
- const axes=[x+V/2,x+W-V/2];
+ const screwAxes=[x+V/2,x+W-V/2];
  const x1=x+V,x2=x+W-V,x3=x+W,y3=y+H,y1=top+B,y2=bottom-B;
  const outline=path(`M${n(x)} ${n(y)}H${n(x1)}V${n(top)}H${n(x2)}V${n(y)}H${n(x3)}V${n(y3)}H${n(x2)}V${n(bottom)}H${n(x1)}V${n(y3)}H${n(x)}Z M${n(x1)} ${n(y1)}H${n(x2)}V${n(y2)}H${n(x1)}Z`,'wood');
  let rear=label(12,34,'Rückansicht · M 1:'+scale,'heading')+outline;
@@ -74,10 +88,11 @@ export function frameFixingSheet(frame,shelf,{hanger,screw}) {
   rear+=line(x,y,x1,y1)+line(x3,y,x2,y1)+line(x,y3,x1,y2)+line(x3,y3,x2,y2);
  }
  let levelX=30;
- if(hanger){
+ if(hanger?.placed){
+  const edge=hanger.fromEdge/scale,axes=[x+edge,x+W-edge];
   const at=y+hanger.fromTop/scale,r=hanger.diameter/(2*scale);
   rear+=axes.map(u=>circle(u,at,r,'fit')+cross(u,at,r+1.5)).join('');
-  rear+=hdim(axes[0],axes[1],43,at-r-1.5,fmt(frame.width-frame.verticalWidth));
+  rear+=hdim(axes[0],axes[1],43,at-r-1.5,fmt(frame.width-2*hanger.fromEdge));
   rear+=vdim(levelX,y,at,x,axes[0]-r-1.5,fmt(hanger.fromTop));
   levelX=21;
  }
@@ -86,11 +101,14 @@ export function frameFixingSheet(frame,shelf,{hanger,screw}) {
   const overhang=shelf.overhang/scale,boardTop=y+(frame.height-shelf.top)/scale;
   const rearBoard=[[x-overhang,x],[x+V,x+W-V],[x+W,x+W+overhang]];
   rear+=rearBoard.filter(([a,b])=>b>a).map(([a,b])=>rect(a,boardTop,b-a,underside-boardTop,'board')).join('');
-  rear+=axes.map(u=>circle(u,at,Math.max(1,screw.diameter/(2*scale)))+cross(u,at,2.6)).join('');
-  rear+=vdim(levelX,y,at,x,axes[0]-2.6,fmt(screw.fromTop));
+  rear+=screwAxes.map(u=>circle(u,at,Math.max(1,screw.diameter/(2*scale)))+cross(u,at,2.6)).join('');
+  rear+=vdim(levelX,y,at,x,screwAxes[0]-2.6,fmt(screw.fromTop));
  }
- rear+=label(12,177,'Achsen jeweils mittig im aufrechten Fries · '+fmt(frame.verticalWidth/2)+' ab Außenkante');
- if(hanger)rear+=label(12,183,'Aufhängerposition vorgeschlagen. Wandbefestigung und Last prüfen.');
+ if(hanger?.placed){
+  rear+=label(12,177,'Aufhängerachsen je '+fmt(hanger.fromEdge)+' ab äußerer Längskante');
+  rear+=label(12,183,hanger.manual?'Aufhängerposition manuell festgelegt.':'Aufhängerposition vorgeschlagen. Wandbefestigung und Last prüfen.');
+ }else if(hanger)rear+=label(12,177,'Aufhängerposition offen. Freie Lage vor dem Bohren festlegen.');
+ if(screw)rear+=label(12,189,'Ablageschrauben mittig im Fries · je '+fmt(frame.verticalWidth/2)+' ab Außenkante');
  const right=164;
  let details='';
  if(hanger){
