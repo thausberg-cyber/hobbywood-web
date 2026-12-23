@@ -7,9 +7,9 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=gehrungsecke';
+} from './core/frame-construction.mjs?v=ablage-befestigung';
 import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
- FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=ablagehinweise';
+ FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=ablage-befestigung';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
 import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
 import {frameFieldSolids} from './core/frame-fields.mjs';
@@ -241,22 +241,47 @@ export function frameStatusImage(model) {
 const shelfNotchNote = 'Seitliche Rahmenfriese und Ablagebrett halbseitig ausgeklinkt.';
 const shelfNotchDetail = 'Die Ablage wird von vorne zur Wand hin eingeschoben. Die Ausnehmung im Fries ist so hoch wie das Ablagebrett und halb so tief wie der Fries. Die Ablage ist an beiden Stellen über ihre volle Dicke ausgeklinkt.';
 
+const frameTalkFallback='Im Reiter „Projekt“ kannst du die Rahmendaten ändern. Im Werkstatt-Talk kannst du Maße, Eckverbindungen und Fachbegriffe zum aktuellen Stand abfragen.';
+
+function arrangementGeometrySignature(signature){
+ try{
+  const fields=JSON.parse(signature),shelf=fields.at(-1);
+  if(shelf&&typeof shelf==='object'&&Object.hasOwn(shelf,'top')&&Object.hasOwn(shelf,'depth')){
+   const {fixing,wallFixing,...geometry}=shelf;
+   fields[fields.length-1]=geometry;
+  }
+  return JSON.stringify(fields);
+ }catch{return signature;}
+}
+
 function frameShelfTalk(text, shelf, pendingFixing) {
  const mentionsShelf = /\b(?:ablage\w*|bordbrett|regalbrett)\b/i.test(text);
- const mounting = /befestig|verbind|verbund|anschluss|montier|häng|haeng|ausklink|ausgeklink|einsch(?:ieb|ub)|überplatt/i.test(text);
+ const mounting = /schraub|befestig|verbind|verbund|anschluss|montier|häng|haeng|ausklink|ausgeklink|einsch(?:ieb|ub)|überplatt/i.test(text);
  const wallMounting = /wandbefestig|aufhäng|aufhaeng|an der wand|an die wand/i.test(text);
  const isQuestion = text.includes('?') || /^(?:wie|welch\w*|kann|soll|geht)\s/i.test(text);
+ const fastening = /schraub|befestig|montier|aufhäng|aufhaeng/i.test(text);
+ const specified = /\b(?:wird|werden|soll|sollen)\b/i.test(text)||/^(?:befestige|verschraube|montiere|hänge)\s/i.test(text);
+ if (shelf && fastening && specified && !isQuestion && (mentionsShelf || wallMounting)) {
+  const key=mentionsShelf?'fixing':'wallFixing';
+  const label=mentionsShelf?'Befestigung des Ablagebretts':'Wandbefestigung';
+  if(text.length>240)return {answer:'Bitte beschreibe die '+label+' mit höchstens 240 Zeichen.'};
+  if(text===String(shelf[key]??'').trim())return {answer:'Der Hinweis steht bereits im Entwurf und erscheint in der Werkzeichnung.'};
+  return {answer:'Du kannst den Hinweis zur '+label+' in den Entwurf übernehmen.',
+   proposal:{label,detail:text,patch:{[key]:text}}};
+ }
  if (wallMounting && !mentionsShelf && mounting) {
   const saved = String(shelf?.wallFixing ?? '').trim();
   return {answer:saved?'Wandbefestigung laut Entwurf: '+saved:'Wie möchtest du den Rahmen an der Wand befestigen? Im Entwurf ist dafür noch keine Methode hinterlegt.'};
  }
  if (!mentionsShelf || !mounting) return null;
  if (!shelf) return {answer:'Im Entwurf ist noch kein Ablagebrett hinterlegt. Füge es unter „Projekt → Anbauteile · Ablagebrett“ hinzu, dann können wir den Anschluss festlegen.'};
+ if (isQuestion&&fastening&&String(shelf.fixing??'').trim())
+  return {answer:'Befestigung des Ablagebretts laut Entwurf: '+shelf.fixing};
  if (shelf.connection===FRAME_SHELF_SLIDING_LAP)
   return {answer:'Im Entwurf ist die '+FRAME_SHELF_SLIDING_LABEL+' gewählt. '+shelfNotchDetail+' Die Werkzeichnung zeigt den Anschluss im Schnitt E–E.'};
  if (/halbseitig.*(?:ausklink|ausgeklink)|(?:ausklink|ausgeklink).*halbseitig|einschub.*überplatt|überplatt.*einschub/i.test(text)) {
   return {
-   fixing:isQuestion?null:FRAME_SHELF_SLIDING_LAP,
+   proposal:isQuestion?null:{label:FRAME_SHELF_SLIDING_LABEL,detail:shelfNotchDetail,patch:{connection:FRAME_SHELF_SLIDING_LAP}},
    answer:'Du meinst eine Verbindung, bei der beide seitlichen Rahmenfriese und das Ablagebrett an den Kontaktstellen ausgeklinkt werden und ineinandergreifen. '+shelfNotchDetail+
     (isQuestion?'':' Du kannst die Anschlussart in den Entwurf übernehmen.')
   };
@@ -330,9 +355,9 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   transcript.scrollTop = transcript.scrollHeight;
  };
  let pendingFixing = null;
- function showFixingProposal(fixing, previousShelf) {
-  pendingFixing = fixing;
-  const accept = button('Einschub-Überplattung übernehmen',async()=>{
+ function showFixingProposal({label,detail,patch}, previousShelf) {
+  pendingFixing = patch.connection??null;
+  const accept = button(patch.connection?'Einschub-Überplattung übernehmen':'Befestigungshinweis übernehmen',async()=>{
    const params = load().params;
    if (params.shelf !== previousShelf) {
     pendingFixing = null;
@@ -342,13 +367,13 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    }
    accept.disabled = dismiss.disabled = send.disabled = true;
    try {
-    await saveDraft({...params,shelf:{...params.shelf,connection:fixing}});
+    await saveDraft({...params,shelf:{...params.shelf,...patch}});
     approved.checked = false;
     renderForm();
     refresh();
     pendingFixing = null;
     proposalBox.replaceChildren();
-    talkStatus.textContent = 'Einschub-Überplattung im Entwurf gespeichert.';
+    talkStatus.textContent = patch.connection?'Einschub-Überplattung im Entwurf gespeichert.':'Befestigungshinweis im Entwurf gespeichert und in die Werkzeichnung übernommen.';
    } catch (error) {
     talkStatus.textContent = error.message;
    } finally {
@@ -361,8 +386,8 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    talkStatus.textContent = 'Vorschlag verworfen.';
   });
   proposalBox.replaceChildren(el('div',{class:'card'},[
-   el('strong',{text:FRAME_SHELF_SLIDING_LABEL}),
-   el('p',{text:shelfNotchDetail}),
+   el('strong',{text:label}),
+   el('p',{text:detail}),
    accept,dismiss
   ]));
  }
@@ -374,14 +399,14 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   const answer = shelfReply?.answer || frameTalkKnownAnswer(text,params)
    || (/überplattung/i.test(text)&&params.joint==='lap'&&model.ok
     ? 'Die Überplattung ist bei '+f(model.p.thickness)+' mm Rahmendicke '+f(model.d.layer)+' mm tief, jeweils an der Gegenseite.'
-    : 'Im Reiter „Projekt“ kannst du die Rahmendaten ändern. Im Werkstatt-Talk kannst du Maße, Eckverbindungen und Fachbegriffe zum aktuellen Stand abfragen.');
+    : frameTalkFallback);
   send.disabled = true;
   try {
    await saveChat([...history,{role:'user',text},{role:'assistant',text:answer}]);
    if (question.value.trim()===text) question.value='';
    renderMessages();
    talkStatus.textContent='';
-   if (shelfReply?.fixing) showFixingProposal(shelfReply.fixing,params.shelf);
+   if (shelfReply?.proposal) showFixingProposal(shelfReply.proposal,params.shelf);
   } catch(error) { talkStatus.textContent=error.message; }
   finally { send.disabled = false; }
  },'primary');
@@ -408,7 +433,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  }
  function currentArrangement(){
   const arrangement=state.arrangement;
-  if(arrangement?.signature!==frameSignature(state.params))return {};
+  if(arrangementGeometrySignature(arrangement?.signature)!==arrangementGeometrySignature(frameSignature(state.params)))return {};
   if(model.ok&&model.p.joint==='dowel_mitre'&&arrangement.extraSheets&&!arrangement.cornerLayout){
    const sheets=basePages(0,separateCornerFor(arrangement));
    if(sheets.at(-1)?.includes('data-frame-layout="mitre-corner"')){
@@ -724,6 +749,12 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  renderForm();
  refresh();
  renderMessages();
+ const [lastUser,lastReply]=load().history.slice(-2);
+ if(lastUser?.role==='user'&&lastReply?.role==='assistant'&&lastReply.text===frameTalkFallback){
+  const shelf=load().params.shelf;
+  const recovered=frameShelfTalk(lastUser.text,shelf,null)?.proposal;
+  if(recovered&&!recovered.patch.connection)showFixingProposal(recovered,shelf);
+ }
  shell=workshopShell(root,{
   version:'0.10.0-dev05 · Rahmen',summary,status,talkBox:el('div',{class:'card'}),
   projectPane:form,output,materialPane:material,purchasePane:purchase,guidePane:guide,
