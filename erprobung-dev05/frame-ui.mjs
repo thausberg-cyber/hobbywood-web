@@ -13,7 +13,7 @@ import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FI
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
 import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
 import {frameFieldSolids} from './core/frame-fields.mjs';
-import {frameHangers,frameHangerCatalog,frameFixings,frameFixingSheet} from './core/frame-fixing-drawing.mjs?v=rahmenbefestigung';
+import {frameHangers,frameHangerCatalog,frameFixings,frameFixingSheet,validFrameHangerPosition} from './core/frame-fixing-drawing.mjs?v=aufhaengerposition';
 
 export {frameNew, buildFrameConstruction, FRAME_SHELF_LAP_VERSION};
 
@@ -323,7 +323,7 @@ function frameShelfTalk(text, shelf, pendingFixing) {
  return {answer:'Die Verbindung zwischen Ablagebrett und Rahmen ist noch offen. Soll das Brett in die seitlichen Rahmenfriese eingreifen, etwa mit Ausklinkungen an beiden Teilen, oder möchtest du eine andere Verbindung festlegen?'};
 }
 
-export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement,savePurchasedPart,download,back,title,onStatus,references,formatSheets=pages=>pages,description=()=>'',initial='project'}) {
+export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement,savePurchasedPart,saveHangerPosition,download,back,title,onStatus,references,formatSheets=pages=>pages,description=()=>'',initial='project'}) {
  const summary = el('p',{class:'kc-summary'}), status = el('div',{class:'notice',role:'status'});
  const transcript = el('div');
  let updateJointMeasures=null;
@@ -541,6 +541,45 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   }
   return {...arrangement,positions};
  }
+ const hangerFeedback=el('p',{class:'hint',role:'status'});
+ function hangerPositionEditor(hanger) {
+  const {limits,proposal}=hanger;
+  const field=(name,value)=>{
+   const input=el('input',{type:'text',inputmode:'decimal',value:f(value)});
+   return [el('label',{class:'wdField'},[el('span',{text:name}),input]),input];
+  };
+  const [topLabel,top]=field('Abstand der Bohrmitte von der Rahmenoberkante (mm)',hanger.fromTop);
+  const [edgeLabel,edge]=field('Abstand der Bohrmitte von der äußeren Längskante je Fries (mm)',hanger.fromEdge);
+  const parse=input=>input.value.trim()?Number(input.value.trim().replace(',','.')):NaN;
+  async function applyPosition(position){
+   save.disabled=reset.disabled=top.disabled=edge.disabled=true;
+   hangerFeedback.textContent='';
+   try{
+    await saveHangerPosition(position);
+    top.value=f((position??proposal).fromTop);
+    edge.value=f((position??proposal).fromEdge);
+    refresh();
+    hangerFeedback.textContent=position?'Aufhängerposition gespeichert.':'Vorgeschlagene Position wiederhergestellt.';
+   }catch(error){hangerFeedback.textContent=error.message;}
+   finally{save.disabled=reset.disabled=top.disabled=edge.disabled=false;}
+  }
+  const save=button('Aufhängerposition übernehmen',()=>{
+   const position={fromTop:parse(top),fromEdge:parse(edge)};
+   if(!validFrameHangerPosition(position,limits)){
+    hangerFeedback.textContent='Die Bohrung muss im angegebenen Bereich des freien Frieses liegen.';
+    return;
+   }
+   applyPosition(position);
+  },'secondary');
+  const reset=button('Vorschlag wiederherstellen',()=>applyPosition(null));
+  return el('details',{class:'card',open:''},[
+   el('summary',{text:'Aufhängerposition ändern'}),
+   el('p',{class:'hint',text:'Beide Bohrungen liegen auf gleicher Höhe. Vorschlag: '+f(proposal.fromTop)+' mm ab Oberkante und je '+f(proposal.fromEdge)+' mm ab Außenkante.'}),
+   grid([topLabel,edgeLabel]),
+   el('p',{class:'hint',text:'Bereich für diesen Rahmen: '+f(limits.minTop)+'–'+f(limits.maxTop)+' mm ab Oberkante, '+f(limits.minEdge)+'–'+f(limits.maxEdge)+' mm ab Außenkante.'}),
+   save,reset,hangerFeedback
+  ]);
+ }
  function pages(){
   const arrangement=currentArrangement();
   return arrangeFramePages(basePages(extraFrameSheetCount(arrangement.extraSheets),separateCornerFor(arrangement)),arrangement.positions);
@@ -558,7 +597,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  function refresh() {
   state = load();
   model = buildFrameConstruction(state.params);
-  fixings=model.ok?frameFixings(model,state.purchasedParts,state.frameHangerProduct):null;
+  fixings=model.ok?frameFixings(model,state.purchasedParts,state.frameHangerProduct,state.frameHangerPosition):null;
   fixingSheet=fixings?frameFixingSheet(model.p,model.d.shelf,fixings):null;
   if(shelfSummary&&model.d.shelf){
    const {width,depth,thickness,lap,stockDepth}=model.d.shelf;
@@ -596,7 +635,8 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    const sheets=pages();
    const arrangementControls=sheets.some(svg=>svg.includes(' data-arrange-id='))?[arrange]:[];
    const fixingNotes=[fixings?.hangerNote,fixings?.screwNote].filter(Boolean).map(text=>el('p',{class:'hint',text}));
-   output.replaceChildren(...arrangementControls,...fixingNotes,...sheets.map((svg,index)=>el('div',{class:'wdSheet'},[
+   const fixingControls=fixings?.hanger&&saveHangerPosition?[hangerPositionEditor(fixings.hanger)]:[];
+   output.replaceChildren(...arrangementControls,...fixingControls,...fixingNotes,...sheets.map((svg,index)=>el('div',{class:'wdSheet'},[
     el('img',{class:'wdDrawingImage',alt:detailDrawing?'Rahmen · Werkzeichnung Anschlussdetail':'Rahmen · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})
    ])),...(sheets.length?[print,printStatus]:[]));
   }
