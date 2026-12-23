@@ -255,6 +255,56 @@ function arrangementGeometrySignature(signature){
  }catch{return signature;}
 }
 
+function frameHangerSelection(text,purchasedParts=[]) {
+ if(!/(?:^|[\s(])(?:übernimm\w*|übernehm\w*|uebernimm\w*|uebernehm\w*|hinzufüg\w*|hinzufueg\w*)/i.test(text)||
+  /\b(?:nicht|kein\w*)\b/i.test(text))return null;
+ const numbers=text.match(/\b\d{3}[\s.-]*\d{2}[\s.-]*\d{3}\b/g)??[];
+ if(!numbers.length)return null;
+ const references=[...new Set(numbers.map(number=>number.replace(/\D/g,'')))];
+ if(references.length>1)return {answer:'Welchen Aufhängebeschlag möchtest du übernehmen? Nenne bitte eine Artikelnummer.'};
+ const hanger=frameHangers.find(item=>item.product.replace(/\D/g,'')===references[0]);
+ if(!hanger)return /h[äa]fele|haefele|aufh[aä]ng/i.test(text)
+  ?{answer:'Zu dieser Artikelnummer ist im Rahmen-Talk kein Aufhängebeschlag hinterlegt.'}:null;
+ const explicit=/\b(\d+)\s*(?:stück|stueck|stk)\b/i.exec(text)?.[1];
+ const previous=purchasedParts.find(part=>part.product===hanger.product)?.quantity?.match(/^\s*(\d+)/)?.[1];
+ const quantity=Number(explicit??previous??1);
+ return {
+  answer:hanger.supplier+' '+hanger.product+' (Ø '+hanger.diameter+' mm) ist ausgewählt. Prüfe unten die Stückzahl und tippe auf „In Zukaufteile übernehmen“.',
+  products:[hanger.product],
+  quantity:Number.isSafeInteger(quantity)&&quantity>0?quantity:1
+ };
+}
+
+function frameOpenQuestion(text) {
+ return /\boffen(?:e[nrsm]?)?\s+(?:fragen|punkte|angaben|maße)\b|\bwas\s+(?:fehlt|ist\s+(?:noch\s+)?offen|muss\s+(?:ich\s+)?noch\s+klären)\b|\b(?:noch\s+)?(?:etwas|was)\s+offen\b/i.test(text);
+}
+
+function frameMissedFixing(history,shelf) {
+ for(let i=history.length-2;i>=0;i--){
+  const [user,reply]=history.slice(i,i+2);
+  if(user?.role!=='user'||reply?.role!=='assistant')continue;
+  const result=frameShelfTalk(user.text,shelf,null);
+  if(result?.proposal&&!result.proposal.patch.connection)return reply.text===frameTalkFallback?result.proposal:null;
+  if(result?.answer.startsWith('Der Hinweis steht bereits'))return null;
+ }
+ return null;
+}
+
+function frameOpenAnswer(model,fixings,missedFixing) {
+ const open=[...model.errors,...model.pending];
+ const shelf=model.d.shelf;
+ if(missedFixing)open.push('Der Befestigungshinweis aus dem Gespräch wartet auf Übernahme.');
+ if(shelf&&!shelf.fixing&&!missedFixing)open.push('Befestigung des Ablagebretts am Rahmen festlegen.');
+ if(fixings?.screwNote)open.push(fixings.screwNote);
+ if(fixings?.hangerNote)open.push(fixings.hangerNote);
+ if(fixings?.hanger||/aufh(?:ä|ae|a)ng|wand/i.test(shelf?.wallFixing??'')){
+  if(!fixings?.hanger&&!fixings?.hangerNote)open.push('Aufhängebeschlag auswählen und in die Zukaufteile übernehmen.');
+  open.push('Für die Wandmontage Wandmaterial und Gesamtgewicht einschließlich Beladung klären und die Befestigung danach prüfen.');
+ }
+ return open.length?'Für diesen Rahmen sind noch Punkte offen:\n'+[...new Set(open)].map(item=>'• '+item).join('\n')
+  :'Im aktuellen Rahmenentwurf sind keine offenen Angaben hinterlegt.';
+}
+
 function frameHangerSearch(text,params) {
  const search=/\b(?:such\w*|find\w*|recherchier\w*|empf(?:iehl|ehl)\w*|vorschl\w*|(?:be)?kauf\w*)\b/i.test(text);
  const hanger=/aufh(?:ä|ae|a)ng|wandbefestig|wandmontage|wandbeschlag|wandbeschläge/i.test(text);
@@ -388,7 +438,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   if(!candidates.length||!savePurchasedPart)return [];
   const select=el('select',{'aria-label':'Aufhängebeschlag'},candidates.map(hanger=>
    el('option',{value:hanger.product,text: hanger.supplier+' '+hanger.product+' · Ø '+hanger.diameter+' mm'})));
-  const quantity=el('input',{type:'number',inputmode:'numeric',min:'1',step:'1',required:'',value:'1','aria-label':'Stückzahl'});
+  const quantity=el('input',{type:'number',inputmode:'numeric',min:'1',step:'1',required:'',value:String(entry.frameHangerQuantity??1),'aria-label':'Stückzahl'});
   const submit=el('button',{type:'submit',class:'secondary',text:'In Zukaufteile übernehmen'});
   const feedback=el('p',{class:'hint',role:'status'});
   const controls=el('form',{},[
@@ -421,7 +471,8 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   const history = load().history;
   transcript.replaceChildren(...history.map(entry=>el('div',{class:'kc-message'+(entry.role==='user'?' kc-user':'')},[
    el('strong',{text:entry.role==='user'?'Du':'Werkstatt-Talk'}),el('p',{text:entry.text}),
-   ...(entry.role==='assistant'&&entry.frameHangerSearch===true?[frameHangerLinks(),...hangerPurchaseForm(entry)]:[])
+   ...(entry.role==='assistant'&&entry.frameHangerSearch===true?[frameHangerLinks(),...hangerPurchaseForm(entry)]:[]),
+   ...(entry.role==='assistant'&&entry.frameHangerSelection===true?hangerPurchaseForm(entry):[])
   ])));
   transcript.scrollTop = transcript.scrollHeight;
  };
@@ -465,20 +516,28 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  const send = button('Fachsimpeln',async()=>{
   const text = question.value.trim();
   if (!text) return;
-  const {params,history} = load();
-  const hangerReply = frameHangerSearch(text,params);
-  const shelfReply = hangerReply?null:frameShelfTalk(text,params.shelf,pendingFixing);
-  const answer = hangerReply?.answer || shelfReply?.answer || frameTalkKnownAnswer(text,params)
+  const {params,history,purchasedParts} = load();
+  const askOpen=frameOpenQuestion(text);
+  const missedFixing=askOpen?frameMissedFixing(history,params.shelf):null;
+  const selection=askOpen?null:frameHangerSelection(text,purchasedParts);
+  const hangerReply=askOpen||selection?null:frameHangerSearch(text,params);
+  const shelfReply=askOpen||selection||hangerReply?null:frameShelfTalk(text,params.shelf,pendingFixing);
+  const openAnswer=askOpen?frameOpenAnswer(model,fixings,missedFixing):null;
+  const answer = openAnswer || selection?.answer || hangerReply?.answer || shelfReply?.answer || frameTalkKnownAnswer(text,params)
    || (/überplattung/i.test(text)&&params.joint==='lap'&&model.ok
     ? 'Die Überplattung ist bei '+f(model.p.thickness)+' mm Rahmendicke '+f(model.d.layer)+' mm tief, jeweils an der Gegenseite.'
     : frameTalkFallback);
   send.disabled = true;
   try {
-   await saveChat([...history,{role:'user',text},{role:'assistant',text:answer,...(hangerReply?{frameHangerSearch:true,frameHangerProducts:hangerReply.products}:{})}]);
+   const reply={role:'assistant',text:answer};
+   if(hangerReply)Object.assign(reply,{frameHangerSearch:true,frameHangerProducts:hangerReply.products});
+   if(selection?.products)Object.assign(reply,{frameHangerSelection:true,frameHangerProducts:selection.products,frameHangerQuantity:selection.quantity});
+   await saveChat([...history,{role:'user',text},reply]);
    if (question.value.trim()===text) question.value='';
    renderMessages();
    talkStatus.textContent='';
-   if (shelfReply?.proposal) showFixingProposal(shelfReply.proposal,params.shelf);
+   const proposal=shelfReply?.proposal??missedFixing;
+   if(proposal)showFixingProposal(proposal,params.shelf);
   } catch(error) { talkStatus.textContent=error.message; }
   finally { send.disabled = false; }
  },'primary');
