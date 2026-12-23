@@ -1,6 +1,6 @@
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=grundriss-tab';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=baugruppe-sockel-anordnen';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-behalten';
 import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 
 export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,planPane=null,materialPane,
@@ -36,21 +36,24 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
  function checkedPages(){
   const name=title();
   if(checked?.result!==result||checked.name!==name){
-   checked={result,name,pages:prepareDrawingPages(document,arrangement.pages())};
+   const {pages,issue}=arrangement.pages();
+   checked={result,name,issue,pages:issue?pages:prepareDrawingPages(document,pages)};
   }
-  return checked.pages;
+  return checked;
  }
  function renderDrawing(){
   sheets.replaceChildren();
   drawingStatus.textContent=downloading?'PDF wird erstellt …':'';
   try{
-   for(const [index,page] of checkedPages().entries()){
+   const drawing=checkedPages();
+   for(const [index,page] of drawing.pages.entries()){
     sheets.append(el('div',{class:'wdSheet'},[el('img',{
      class:'wdDrawingImage',src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(page),
      alt:'Werkzeichnung · Blatt '+(index+1),loading:'lazy',width:'1123',height:'794'
     })]));
    }
-   exportButton.disabled=downloading;
+   if(drawing.issue)drawingStatus.textContent=drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.';
+   exportButton.disabled=downloading||!!drawing.issue;
   }catch(error){drawingStatus.textContent=error.message;exportButton.disabled=true;}
   arrangeButton.disabled=!result||downloading;
  }
@@ -59,10 +62,12 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   downloading=true;exportButton.disabled=arrangeButton.disabled=true;
   try{
    drawingStatus.textContent='PDF wird erstellt …';
-   await download(checkedPages(),title());
+   const drawing=checkedPages();
+   if(drawing.issue)throw Error(drawing.issue);
+   await download(drawing.pages,title());
    drawingStatus.textContent='';
   }catch(error){drawingStatus.textContent=error.message;}
-  finally{downloading=false;exportButton.disabled=arrangeButton.disabled=!result;}
+  finally{downloading=false;exportButton.disabled=!result||!!checked?.issue;arrangeButton.disabled=!result;}
  };
  const shell=workshopShell(overview,{
   version:'0.10.0-dev05 · '+type,projectPane,planPane,materialPane,output,exit,initial:'project',
@@ -79,6 +84,8 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   refresh(next,canvas,angle){
    result=next;
    if(checked?.result!==next)checked=null;
+   if(next)try{arrangement.remember();}catch(error){console.warn('Gespeicherte Blattanordnung:',error);}
+   if(next&&selectedTab==='drawing')renderDrawing();
    view.hidden=false;
    if(next){
     previewAvailable=true;

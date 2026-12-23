@@ -6280,8 +6280,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppe-sockel-anordnen'):Promise.all([
-   import('./assembly-ui.mjs?v=baugruppe-sockel-anordnen'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=anordnung-behalten'):Promise.all([
+   import('./assembly-ui.mjs?v=anordnung-behalten'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -6531,7 +6531,7 @@ function plinthProjectSummary(project){
 }
 function plinthError(error){alert('Plattensockel: '+error.message);}
 function plinthModule(){
- return plinthModulePromise??=import('./plinth-ui.mjs?v=baugruppe-sockel-anordnen').catch(error=>{plinthModulePromise=null;throw error;});
+ return plinthModulePromise??=import('./plinth-ui.mjs?v=anordnung-behalten').catch(error=>{plinthModulePromise=null;throw error;});
 }
 function restorePlinthWorkshop(){
  const root=$('#plinthWorkshop');
@@ -6567,19 +6567,20 @@ async function openPlinthWorkshop(project=null,initial='project'){
    $('#projectStatus').textContent=status;$('#recordSummary').textContent=plinthProjectSummary(project);
    renderRecordStatusImage(project);
   },
-  save:async (params,image)=>{
-   if(!image){await update({woodDrawingDraft:params,statusImage:null});return;}
+  save:async (params,image,arrangement)=>{
+   const layout=arrangement?{plinthSheetArrangement:arrangement}:{};
+   if(!image){await update({woodDrawingDraft:params,statusImage:null,...layout});return;}
    const next=(project.plinthRevision||0)+1;
    const patch={
-    plinthRevision:next,
+    plinthRevision:next,...layout,
     woodDrawing:{type:PLINTH_DRAWING_KIND,schemaVersion:1,params,confirmed:true},
     woodDrawingDraft:params,statusImage:validStatusImage(image)?{revision:next,dataUrl:image,view:'plinth-assembly'}:null
    };
-   const before={plinthRevision:project.plinthRevision,woodDrawing:project.woodDrawing,woodDrawingDraft:project.woodDrawingDraft,statusImage:project.statusImage};
+   const before={plinthRevision:project.plinthRevision,plinthSheetArrangement:project.plinthSheetArrangement,woodDrawing:project.woodDrawing,woodDrawingDraft:project.woodDrawingDraft,statusImage:project.statusImage};
    try{await update(patch);}
    catch(error){
     if(project.woodDrawing===patch.woodDrawing){
-     project.plinthRevision=before.plinthRevision;project.woodDrawing=before.woodDrawing;
+     project.plinthRevision=before.plinthRevision;project.plinthSheetArrangement=before.plinthSheetArrangement;project.woodDrawing=before.woodDrawing;
      if(project.woodDrawingDraft===params){project.woodDrawingDraft=before.woodDrawingDraft;project.statusImage=before.statusImage;}
     }
     throw Error('Sockelstand konnte nicht gespeichert werden.');

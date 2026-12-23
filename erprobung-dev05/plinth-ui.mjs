@@ -1,4 +1,4 @@
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=baugruppe-sockel-anordnen';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-behalten';
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {render} from './core/renderer.mjs';
 import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=baugruppe-sockel-anordnen';
@@ -38,7 +38,7 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
  const apply=button('Konstruktion prüfen und übernehmen',async()=>{
   if(pending||!model.ok)return;
   pending=true;apply.disabled=true;
-  try{await save(currentParams(),image);activity.textContent='Sockel gespeichert.';refresh();}
+  try{await save(currentParams(),image,arrangement.stored());activity.textContent='Sockel gespeichert.';refresh();}
   catch(error){activity.textContent=error.message;}
   finally{pending=false;apply.disabled=!model.ok;}
  },'primary');
@@ -52,7 +52,11 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
  });
  const pdf=button('A4-PDF herunterladen',async()=>{
   pdf.disabled=arrange.disabled=true;
-  try{await download(arrangement.pages());pdfStatus.textContent='PDF erstellt.';}
+  try{
+   const drawing=arrangement.pages();
+   if(drawing.issue)throw Error(drawing.issue);
+   await download(drawing.pages);pdfStatus.textContent='PDF erstellt.';
+  }
   catch(error){pdfStatus.textContent=error.message;}
   finally{pdf.disabled=arrange.disabled=false;}
  });
@@ -66,8 +70,12 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
   issues.replaceChildren(...(model.errors.length||model.warnings.length?[list([...model.errors,...model.warnings])]:[]));
   apply.disabled=pending||!model.ok;
   if(model.ok){
+   try{arrangement.remember();}catch(error){console.warn('Gespeicherte Blattanordnung:',error);}
+   const drawing=arrangement.pages();
+   pdf.disabled=!!drawing.issue;
+   pdfStatus.textContent=drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':'';
    output.replaceChildren(el('div',{class:'composerActions'},[...(saveArrangement?[arrange]:[]),pdf]),pdfStatus,
-    ...arrangement.pages().map((svg,index)=>
+    ...drawing.pages.map((svg,index)=>
     el('div',{class:'wdSheet'},[el('img',{class:'wdDrawingImage',alt:'Plattensockel · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})])));
    const plan=sockelPlan(model);
    materials.replaceChildren(el('h3',{text:'Stückliste'}),list(plan.cutlist.map(p=>p.qty+' × '+p.part+' · '+
@@ -78,7 +86,7 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
   shell?.refresh();
  }
  function edit(params,rebuild){
-  save(params).then(()=>{activity.textContent='Entwurf gespeichert.';}).catch(error=>{activity.textContent=error.message;});
+  save(params,null,arrangement.stored()).then(()=>{activity.textContent='Entwurf gespeichert.';}).catch(error=>{activity.textContent=error.message;});
   if(rebuild)drawForm();
   refresh();
  }

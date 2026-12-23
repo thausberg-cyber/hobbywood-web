@@ -393,7 +393,10 @@ export function ladderDrawingPages(result,frames,title,layout){
   sheets.push([pending[0],pending[1]()]);
   pending=null;
  }
- function add(heading,full,compact){
+ const inContext=(draw,key)=>()=>'<g data-drawing-context="'+escape(key)+'">'+draw()+'</g>';
+ function add(heading,full,compact,key=heading){
+  full=inContext(full,key);
+  if(compact)compact=inContext(compact,key);
   if(!compact){
    flush();
    sheets.push([heading,full()]);
@@ -415,7 +418,7 @@ export function ladderDrawingPages(result,frames,title,layout){
   const bores=patterns.get(item);
   const fits=item.cuts.length<=4&&bores.length<=2&&item.levels.length<=8;
   add('L'+(index+1)+' · Leiter · '+positions.length+' Stück',()=>ladderDetail(item,bores),
-   fits?()=>ladderDetail(item,bores,true):null);
+   fits?()=>ladderDetail(item,bores,true):null,'leiter/'+frames[positions[0]].id);
  }
  for(const [index,{item:shelf,positions}] of shelves.entries()){
   const lengths=new Set(shelves.map(({item})=>item.length));
@@ -424,7 +427,7 @@ export function ladderDrawingPages(result,frames,title,layout){
   if(shelf.bearings.length<=3&&shelf.notches.length<=5){
    const sections=shelf.bearings.map((bearing,i)=>section(shelf,bearing,null,i,12+i*92,111,true)).join('');
    add(heading,()=>plan(shelf,true,true)+drawingBlock('shelf-sections','Auflagerschnitte und Ausklinkungen',compactNotchTable(shelf.notches)+txt(12,112,'Schnitt A–A · Auflager','heading')+sections),
-    shelf.notches.length<=3&&shelf.material.length<=28?()=>shelfColumn(shelf):null);
+    shelf.notches.length<=3&&shelf.material.length<=28?()=>shelfColumn(shelf):null,'fachboden/'+positions[0]);
    continue;
   }
   flush();
@@ -446,7 +449,7 @@ export function ladderDrawingPages(result,frames,title,layout){
  }
  for(const brace of result.bracing?.details??[]){
   add(brace.name+' · Leiter '+brace.left+'–'+brace.right,()=>braceDetail(brace,frames),
-   ()=>braceDetail(brace,frames,true));
+   ()=>braceDetail(brace,frames,true),'zugkreuz/'+brace.left+'/'+brace.right);
  }
  flush();
  if(!layout)return sheets.map(([subtitle,body],index)=>sheet(title,subtitle,body,index+1,sheets.length));
@@ -458,7 +461,7 @@ export function ladderDrawingPages(result,frames,title,layout){
   const pdf=checked(subtitle,body);
   if(pdf){pages.push(pdf);return;}
   if(subtitle===overviewHeading){
-   const overviewOnly=checked(subtitle,overview(result,frames,ladderNames,shelfNames,false,false));
+   const overviewOnly=checked(subtitle,inContext(()=>overview(result,frames,ladderNames,shelfNames,false,false),overviewHeading)());
    if(overviewOnly){
     pages.push(overviewOnly);
     overviewPositions(result,frames,ladderNames,shelfNames).forEach(([heading,table])=>fullPage(heading,table));

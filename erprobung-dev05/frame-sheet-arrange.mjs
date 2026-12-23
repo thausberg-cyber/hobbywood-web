@@ -130,7 +130,7 @@ function findPosition(bounds,area,occupied){
 const extraSheetLimit=100;
 export const extraFrameSheetCount=count=>Number.isInteger(count)?Math.max(0,Math.min(count,extraSheetLimit)):0;
 
-export function openFrameSheetArrangement(buildPages,{positions,extraSheets:storedCount,extraFormats:storedFormats,hiddenSheets=[]},save,{chooseFormat=false}={}){
+export function openFrameSheetArrangement(buildPages,{positions,extraSheets:storedCount,extraFormats:storedFormats,hiddenSheets=[]},save,{chooseFormat=false,checkBounds=false}={}){
  let extraSheets=extraFrameSheetCount(storedCount);
  const extraFormats=Array.from({length:extraSheets},(_,i)=>storedFormats?.[i]==='portrait'?'portrait':'landscape');
  let pages=buildPages(extraSheets,extraFormats);
@@ -203,7 +203,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
    });
    sheets.set(index,{area,fixed,retained});
    for(const element of svg.querySelectorAll(selector))blocks.push({
-    id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,bounds:bbox(element),origin:index
+    id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,key:element.dataset.arrangeKey,bounds:bbox(element),origin:index
    });
   }
   for(const index of hidden)if(!sheets.has(index)||onSheet(index).length)hidden.delete(index);
@@ -223,7 +223,9 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  function collision(index){
   const otherBlocks=onSheet(index),{fixed}=sheets.get(index);
   for(const [i,block] of otherBlocks.entries()){
-   const current=moved(block.bounds,positionOf(block));
+   const position=positionOf(block),current=moved(block.bounds,position);
+   if(checkBounds&&draft[block.id]&&!fitsOnSheet(block,position,sheets.get(index).area))
+    return '„'+block.label+'“ passt an dieser Position nicht auf das Blatt.';
    for(const other of otherBlocks.slice(i+1)){
     const prior=block.origin===index&&other.origin===index?intersection(block.bounds,other.bounds):0;
     if(intersection(current,moved(other.bounds,positionOf(other)))>prior+.1)
@@ -322,7 +324,8 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
      if(!hidden.has(index)&&source!==pages[index]&&!layout.fit(source))throw Error('Auf Blatt '+number(index)+' ist „'+layout.problem+'“ an dieser Position nicht lesbar.');
     });
    }finally{layout.close();}
-   await save({positions:draft,extraSheets,hiddenSheets,...(chooseFormat?{extraFormats:[...extraFormats]}:{})});
+   const placement=checkBounds?snapshotPlacement(blocks,sheets,draft,pages.length-extraSheets):{};
+   await save({positions:draft,extraSheets,hiddenSheets,...placement,...(chooseFormat?{extraFormats:[...extraFormats]}:{})});
    dialog.close();
   }catch(error){message.textContent=error.message;}
   finally{
@@ -455,7 +458,7 @@ function sheetSize(svg){
 
 
 export function prepareCabinetArrangementPages(rawPages,extraSheets,extraFormats=[]){
- const serializer=new XMLSerializer();
+ const serializer=new XMLSerializer(),keys=new Map();
  const pages=rawPages.map((source,index)=>{
   const svg=parseSvg(source),doc=svg.ownerDocument;
   if(svg.localName!=='svg')return source;
@@ -467,6 +470,11 @@ export function prepareCabinetArrangementPages(rawPages,extraSheets,extraFormats
   for(const node of svg.querySelectorAll('[data-drawing-block]')){
    const wrapper=doc.createElementNS(svgNamespace,'g');
    const key=node.dataset.drawingBlock;
+   const context=node.closest('[data-drawing-context]')?.getAttribute('data-drawing-context');
+   const stable=context?context+'/'+key:key;
+   const occurrence=(keys.get(stable)??0)+1;
+   keys.set(stable,occurrence);
+   wrapper.setAttribute('data-arrange-key',stable+'/'+occurrence);
    const ordinal=(ids.get(key)??0)+1;
    ids.set(key,ordinal);
    wrapper.setAttribute('data-arrange-id','cabinet-'+(index+1)+'-'+key+(ordinal>1?'-'+ordinal:''));
@@ -499,7 +507,11 @@ export function prepareCabinetArrangementPages(rawPages,extraSheets,extraFormats
    if(content.length){
     const block=doc.createElementNS(svgNamespace,'g');
     block.setAttribute('data-arrange-id','cabinet-'+(index+1)+'-detail');
-    block.setAttribute('data-arrange-label','Detailzeichnung');
+    const caption=svg.getAttribute('aria-label')||'Detailzeichnung';
+    const occurrence=(keys.get(caption)??0)+1;
+    keys.set(caption,occurrence);
+    block.setAttribute('data-arrange-key',caption+'/'+occurrence);
+    block.setAttribute('data-arrange-label',caption);
     content[0].before(block);block.append(...content);
    }
   }
@@ -512,23 +524,117 @@ export function prepareCabinetArrangementPages(rawPages,extraSheets,extraFormats
  return [...pages,...Array.from({length:extraFrameSheetCount(extraSheets)},(_,i)=>blank(extraFormats[i]))];
 }
 
+function fitsOnSheet(block,position,area){
+ const [left,top,right,bottom]=limits(block.bounds,area);
+ // A native view may have been laid out against the frame already.
+ const own=position.sheet===block.origin,tolerance=.1;
+ return position.x>= (own?Math.min(0,left):left)-tolerance
+  && position.y>= (own?Math.min(0,top):top)-tolerance
+  && position.x<= (own?Math.max(0,right):right)+tolerance
+  && position.y<= (own?Math.max(0,bottom):bottom)+tolerance;
+}
+
+function snapshotPlacement(blocks,sheets,positions,originalCount){
+ return {originalCount,anchors:Object.fromEntries(blocks.filter(block=>positions[block.id]&&block.key).map(block=>{
+  const {sheet,x,y}=positionFor(positions,block.id,block.origin,sheets);
+  return [block.id,{key:block.key,label:block.label,sheet,x:block.bounds[0]+x,y:block.bounds[1]+y}];
+ }))};
+}
+
+function measureArrangement(pages){
+ const host=el('div',{'aria-hidden':'true',style:'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none'});
+ const shadow=host.attachShadow({mode:'closed'}),sheets=new Map(),blocks=[];
+ document.body.append(host);
+ try{
+  pages.forEach((source,origin)=>{
+   const svg=parseSvg(source);
+   if(!svg.hasAttribute('data-arrange-area'))return;
+   shadow.replaceChildren(svg);
+   sheets.set(origin,{area:svg.dataset.arrangeArea.split(' ').map(Number),
+    fixed:Array.from(svg.children).filter(node=>node.localName==='text'||node.hasAttribute('data-arrange-fixed')).map(bbox)});
+   for(const node of svg.querySelectorAll(selector))blocks.push({
+    origin,id:node.dataset.arrangeId,key:node.dataset.arrangeKey,label:node.dataset.arrangeLabel,bounds:bbox(node)
+   });
+  });
+  return {sheets,blocks};
+ }finally{host.remove();}
+}
+
+function adaptArrangement(value,pages,originalCount){
+ const {sheets,blocks}=measureArrangement(pages);
+ const byKey=new Map(blocks.map(block=>[block.key,block])),byId=new Map(blocks.map(block=>[block.id,block]));
+ const previousCount=value.originalCount??originalCount;
+ const positions={},issues=[];
+ for(const [id,delta] of Object.entries(value.positions??{})){
+  const anchor=value.anchors?.[id];
+  const block=anchor?byKey.get(anchor.key):byId.get(id);
+  if(!block){
+   issues.push(anchor?'„'+anchor.label+'“ ist in der aktuellen Werkzeichnung nicht mehr vorhanden.':'Eine gespeicherte Ansicht lässt sich der aktuellen Werkzeichnung nicht mehr zuordnen.');
+   continue;
+  }
+  const former=Number(id.split('-')[1])-1;
+  const sourceSheet=anchor?.sheet??(Array.isArray(delta)?former:delta?.sheet);
+  if(!Number.isInteger(sourceSheet)||sourceSheet<0)continue;
+  const sheet=sourceSheet>=previousCount?originalCount+sourceSheet-previousCount:sourceSheet;
+  if(!sheets.has(sheet)||(sourceSheet<previousCount&&sheet>=originalCount)){
+   issues.push('Blatt '+(sourceSheet+1)+' für „'+block.label+'“ fehlt im neuen Zeichnungssatz.');
+   continue;
+  }
+  const x=anchor?anchor.x-block.bounds[0]:Array.isArray(delta)?delta[0]:delta.x;
+  const y=anchor?anchor.y-block.bounds[1]:Array.isArray(delta)?delta[1]:delta.y;
+  if([x,y].every(offset=>Number.isFinite(offset)&&Math.abs(offset)<=297))positions[block.id]={sheet,x,y};
+  else issues.push('Die gespeicherte Position von „'+block.label+'“ liegt außerhalb von Blatt '+(sheet+1)+'.');
+ }
+ const onSheet=index=>blocks.filter(block=>positionFor(positions,block.id,block.origin,sheets).sheet===index);
+ const hiddenSheets=(value.hiddenSheets??[]).filter(index=>index<originalCount&&sheets.has(index)&&!onSheet(index).length);
+ const sheetNumber=index=>index+1-hiddenSheets.filter(hidden=>hidden<index).length;
+ for(const block of blocks.filter(block=>positions[block.id])){
+  const pos=positions[block.id],sheet=sheets.get(pos.sheet),name='Blatt '+sheetNumber(pos.sheet)+' · „'+block.label+'“';
+  if(!fitsOnSheet(block,pos,sheet.area)){
+   issues.push(name+' passt an dieser Position nicht mehr auf das Blatt.');
+   continue;
+  }
+  const bounds=moved(block.bounds,pos);
+  const collided=onSheet(pos.sheet).find(other=>{
+   if(other===block)return false;
+   const native=block.origin===pos.sheet&&other.origin===pos.sheet?intersection(block.bounds,other.bounds):0;
+   return intersection(bounds,moved(other.bounds,positionFor(positions,other.id,other.origin,sheets)))>native+.1;
+  });
+  if(collided)issues.push(name+' überlappt „'+collided.label+'“.');
+  else if(sheet.fixed.some(fixed=>intersection(bounds,fixed)>(block.origin===pos.sheet?intersection(block.bounds,fixed):0)+.1))
+   issues.push(name+' überdeckt einen Blatthinweis.');
+ }
+ return {positions,hiddenSheets,issue:[...new Set(issues)].join(' ')};
+}
+
 export function createProjectSheetArrangement({rawPages,formatSheets,signature,load,save}){
- const stored=()=>{const value=load();return value?.signature===signature()?value:null;};
- const build=(count,formats)=>formatSheets(prepareCabinetArrangementPages(rawPages(),count,formats));
- const pages=()=>{
-  const value=stored();
-  return value?arrangeFramePages(build(value.extraSheets,value.extraFormats),value.positions,{hiddenSheets:value.hiddenSheets}):formatSheets(rawPages());
+ let legacy=null;
+ const build=(raw,count,formats)=>formatSheets(prepareCabinetArrangementPages(raw,count,formats));
+ const remember=()=>{
+  const value=load();
+  if(!value||value.anchors||legacy?.source===value||value.signature!==signature())return;
+  const raw=rawPages(),pages=build(raw,value.extraSheets,value.extraFormats);
+  const {blocks,sheets}=measureArrangement(pages);
+  legacy={source:value,value:{...value,...snapshotPlacement(blocks,sheets,value.positions??{},raw.length)}};
  };
+ const stored=()=>{const value=load();return legacy&&legacy.source===value?legacy.value:value;};
+ const resolve=(raw,value)=>{
+  if(!value)return {pages:formatSheets(raw),issue:''};
+  const pages=build(raw,value.extraSheets,value.extraFormats);
+  const layout=value.signature===signature()?value:adaptArrangement(value,pages,raw.length);
+  return {pages:arrangeFramePages(pages,layout.positions,{hiddenSheets:layout.hiddenSheets}),issue:layout.issue??''};
+ };
+ const pages=()=>resolve(rawPages(),stored());
  const open=changed=>{
-  const key=signature();
-  const raw=rawPages();
-  const buildDraft=(count,formats)=>formatSheets(prepareCabinetArrangementPages(raw,count,formats));
-  openFrameSheetArrangement(buildDraft,stored()??{},async draft=>{
+  const key=signature(),raw=rawPages(),value=stored();
+  const buildDraft=(count,formats)=>build(raw,count,formats);
+  const adapted=value&&value.signature!==key?adaptArrangement(value,buildDraft(value.extraSheets,value.extraFormats),raw.length):null;
+  openFrameSheetArrangement(buildDraft,{...value,...adapted},async draft=>{
    if(key!==signature())throw Error('Die Konstruktion wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
    const next=draft.extraSheets||draft.hiddenSheets.length||Object.keys(draft.positions).length?{...draft,signature:key}:null;
    await save(next);
    changed();
-  },{chooseFormat:true});
+  },{chooseFormat:true,checkBounds:true});
  };
- return {pages,open,stored};
+ return {pages,open,stored,remember};
 }

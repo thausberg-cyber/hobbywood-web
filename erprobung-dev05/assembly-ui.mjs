@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=baugruppe-sockel-anordnen';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=anordnung-behalten';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=baugruppe-sockel-anordnen';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haenger-wand-v2';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
