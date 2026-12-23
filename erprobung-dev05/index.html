@@ -6038,7 +6038,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=aufhaengebeschlaege').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=beschlag-zukaufteile').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -6081,7 +6081,7 @@ async function openFrameWorkshop(project=null,initial='project'){
  frameWorkshop=mountFrame(root,{
   formatSheets:pages=>projectDrawingSheets(pages,project,title()),description:()=>project.customDescription,
   title,initial,back:goStart,references:()=>startConstructionReference('frame',project),
-  load:()=>({params:frameParams(project),saved:project.woodDrawing,revision:revision(),history:project.frameTalkHistory||project.chat||[],arrangement:project.frameSheetArrangement}),
+  load:()=>({params:frameParams(project),saved:project.woodDrawing,revision:revision(),history:project.frameTalkHistory||project.chat||[],purchasedParts:project.purchasedParts,arrangement:project.frameSheetArrangement}),
   onStatus:(status,image,imageNote)=>{
    if(current!==project)return;
    frameView={status,image,imageNote};
@@ -6120,6 +6120,25 @@ async function openFrameWorkshop(project=null,initial='project'){
    }
   },
   saveChat:async history=>write({frameTalkHistory:history}),
+  savePurchasedPart:async raw=>{
+   const part=normalizePurchasedPart({...raw,source:'manual'});
+   const previous=project.purchasedParts,previousRemoved=project.removedPurchasedParts,previousUpdatedAt=project.updatedAt;
+   const matches=entry=>purchaseToken(entry.supplier)===purchaseToken(part.supplier)&&
+    purchaseToken(entry.product)===purchaseToken(part.product);
+   const purchasedParts=[...(previous||[])];
+   const existing=purchasedParts.findIndex(matches);
+   if(existing<0)purchasedParts.push(part);
+   else purchasedParts[existing]={...purchasedParts[existing],...part,id:purchasedParts[existing].id||part.id};
+   const removedPurchasedParts=(previousRemoved||[]).filter(entry=>!matches(entry)&&!purchasedPartsMatch(entry,part));
+   const pending=write({purchasedParts,removedPurchasedParts}),updatedAt=project.updatedAt;
+   try{await pending;}
+   catch{
+    if(project.purchasedParts===purchasedParts)project.purchasedParts=previous;
+    if(project.removedPurchasedParts===removedPurchasedParts)project.removedPurchasedParts=previousRemoved;
+    if(project.updatedAt===updatedAt)project.updatedAt=previousUpdatedAt;
+    throw Error('Zukaufteil konnte nicht gespeichert werden. Bitte erneut versuchen.');
+   }
+  },
   saveArrangement:async arrangement=>{
    const previous=project.frameSheetArrangement,previousUpdatedAt=project.updatedAt;
    const pending=write({frameSheetArrangement:arrangement}),updatedAt=project.updatedAt;
