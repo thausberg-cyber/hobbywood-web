@@ -1,6 +1,6 @@
-import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=leiter-oberboden';
-import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=masszahlen';
-import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
+import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=blattkopf';
+import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=blattkopf';
+import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs?v=blattkopf';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
 
@@ -208,12 +208,12 @@ function hwMachiningCheck(p){
  try{const c=hwContext({id:'geometry',title:'geometry',woodDrawingDraft:p});if(p.hardwareMachining.geometryKey!==hwGeometryKey(c))return ['Übernommene Beschlagbearbeitungen passen nicht mehr zum Rahmenstand. Erneut prüfen.'];return hwOperationsCheck(p.hardwareMachining.operations,c);}catch(e){return [e.message];}
 }
 
-function hwMachiningSvg(part,ops,{title='Beschlagbearbeitungen',status='Bestätigter Beschlagvorschlag',pageLabel='1/1'}={}){
+function hwMachiningSvg(part,ops,{title='Beschlagbearbeitungen',pageLabel='1/1'}={}){
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),n=v=>Number(v.toFixed(3));
  const s=[1,.5,.2,.1,.05,.02,.01,.005].find(s=>part.width*s<=90&&part.height*s<=215)||.005;
  const x=24,y=40,w=part.width*s,h=part.height*s;
  const tx=(x,y,t,size=2.6)=>'<text x="'+n(x)+'" y="'+n(y)+'" font-size="'+size+'">'+esc(t)+'</text>';
- let a='<rect x="7" y="6" width="196" height="285" fill="white" stroke="#25372e" stroke-width=".2"/>'+tx(12,15,'look, talk ’n build · '+String(title).slice(0,65),3.5)+tx(12,23,String(status).slice(0,100),2.5);
+ let a='<rect x="7" y="6" width="196" height="285" fill="white" stroke="#25372e" stroke-width=".2"/>'+tx(12,15,'look, talk ’n build · '+String(title).slice(0,65),3.5)+'<text x="198" y="15" font-size="2.7" text-anchor="end">'+esc(pageLabel)+'</text>';
  a+='<rect x="'+x+'" y="'+y+'" width="'+n(w)+'" height="'+n(h)+'" fill="#eee3d0" stroke="#25372e" stroke-width=".3"/>';
  for(const v of part.voids||[])a+='<rect x="'+n(x+v.x*s)+'" y="'+n(y+h-(v.y+v.height)*s)+'" width="'+n(v.width*s)+'" height="'+n(v.height*s)+'" fill="'+(v.z===0?'white':'none')+'" stroke="#758078" stroke-width=".15" '+(v.z>0?'stroke-dasharray="1 1"':'')+'/>';
  ops.forEach((o,i)=>{const xx=x+o.x*s,yy=y+h-o.y*s,attrs=' fill="none" stroke="#155f8e" stroke-width=".22"'+(o.face==='back'?' stroke-dasharray="1 .5"':'');
@@ -222,13 +222,14 @@ function hwMachiningSvg(part,ops,{title='Beschlagbearbeitungen',status='Bestäti
  });
  a+='<path d="M'+(x-7)+','+y+' V'+n(y+h)+' M'+x+','+n(y+h+7)+' H'+n(x+w)+'" fill="none" stroke="#758078" stroke-width=".15"/>';
  a+=tx(x,n(y+h+12),part.width+' mm')+'<text transform="translate('+(x-10)+' '+n(y+h/2)+') rotate(-90)" font-size="2.6">'+esc(part.height)+' mm</text>';
- a+=tx(118,40,'Bearbeitungsmaße in mm',3)+tx(118,46,'Nr. · Typ / Seite · x / y · Größe · Tiefe',2.2);
+ a+=tx(118,40,'Bearbeitungsmaße in mm',3)+tx(118,46,'Nr. · Typ / Seite · x / y · Größe · Tiefe',2.2)+
+  tx(24,33,'M 1:'+n(1/s)+' · Materialdicke '+part.thickness+' mm',2.4);
  ops.forEach((o,i)=>{
   const size=o.type==='bore'?'Ø '+n(o.diameter):n(o.width)+' × '+n(o.height);const yy=54+i*9;
   a+=tx(118,yy,(i+1)+'. '+({bore:'Bohrung',pocket:'Tasche',slot:'Nut',cutout:'Durchbruch'}[o.type])+' '+(o.face==='back'?'hinten':'vorn'),2.4);
   a+=tx(118,yy+3.6,'x '+n(o.x)+' / y '+n(o.y)+' · '+size+' · t '+n(o.depth),2.2);
  });
- a+=tx(12,268,'Ursprung: unten links, Blick von vorn. x nach rechts; y nach oben.',2.5)+tx(12,273,'Hintere Bearbeitungen gestrichelt; keine gespiegelte Rückseitenansicht.',2.5)+tx(12,278,'Rechteck: x/y = untere linke Ecke. Bohrung: x/y = Mittelpunkt.',2.4)+tx(12,285,'Maßstab 1:'+n(1/s)+' · Druck 100 % · Materialdicke '+part.thickness+' mm',2.4)+tx(192,285,pageLabel,2.4);
+ a+=tx(12,268,'Ursprung: unten links, Blick von vorn. x nach rechts; y nach oben.',2.5)+tx(12,273,'Hintere Bearbeitungen gestrichelt; keine gespiegelte Rückseitenansicht.',2.5)+tx(12,278,'Rechteck: x/y = untere linke Ecke. Bohrung: x/y = Mittelpunkt.',2.4);
  return '<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-label="Beschlagbearbeitungen mit Bezugskanten"><style>text{font-family:Arial;fill:#25372e}</style>'+a+'</svg>';
 }
 
@@ -640,7 +641,7 @@ function frameRuleNotes(p,def=FRAME_JOINTS[p.joint],d={}){
 
 function framePlan(m){return {title:'Rahmen · '+m.def?.name,summary:m.notes.join(' '),materials:m.purchased,cutlist:m.parts.map(p=>({part:p.name,qty:p.quantity,length_mm:p.length,width_mm:p.width,thickness_mm:p.thickness,material:p.material,direction_basis:p.id==='mirror'?(m.d.filling?.fillingType==='panel'?'unknown':'neutral'):p.id==='loose'?'unknown':'fiber',note:p.note})),steps:['Rahmenhölzer auf eingegebene Maße zuschneiden und Bezugsflächen kennzeichnen.',...m.notes,'Verbindungen zunächst trocken zusammenstecken und Rahmen auf Rechtwinkligkeit prüfen. Erst nach fachlicher Prüfung verleimen.'],open_points:[...m.errors,...m.pending]};}
 
-function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstruktionsentwurf',extraSheets=0,cornerOnSeparateSheet=false}={}){
+function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,cornerOnSeparateSheet=false}={}){
  if(!m.ok)return [];
  const {p,def,d}=m,{width:W,height:H,verticalWidth:V,horizontalWidth:B,thickness:D}=p,s=m.scale;
  const n=v=>Number(v.toFixed(4)),e=fe,f=ff,L=m.layout||frameDrawingLayout(p,def,d);
@@ -1038,32 +1039,31 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
   if(d.filling?.ok)notes+=rect(lx,ly+25,4,3,'filling-bead')+text(lx+7,ly+27.5,'Halteleiste','tiny');
 
  }
- const drawingSheet=({width,height,footer,layout,description,defs,body,foot,page,subtitle='Nr. '+def.number+' · '+def.name})=>`<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" role="img" data-frame-schema="${frameGeometryVersion(p)}" data-frame-layout="${layout}" data-arrange-area="8 27 ${width-8} ${footer-1}" aria-label="${description}"><defs><pattern id="frame-hatch" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M-1,1 L1,-1 M0,2 L2,0 M1,3 L3,1" class="hatchline"/></pattern><pattern id="frame-bead-hatch" width="1.8" height="1.8" patternUnits="userSpaceOnUse"><path d="M-1,.8 L.8,2.6 M0,0 L1.8,1.8 M1,-.8 L2.6,.8" class="hatchline"/></pattern>${defs}</defs><style>text{font-family:Arial,sans-serif;fill:#25372e}text.small{font-size:2.65px}.view-title{font-size:3px}.tiny{font-size:2.3px}.bold{font-size:3.15px;font-weight:bold}.title{font-size:4px;font-weight:bold}path,rect,circle,ellipse{stroke:#25372e;stroke-width:.22;fill:none}.wood{fill:#f3eee3}.white{fill:white}.hatched{fill:url(#frame-hatch)}.hatchline{stroke:#5e6b63;stroke-width:.12}.dim{stroke:#5e6b63;stroke-width:.13}.connector-note{font-size:2.25px;paint-order:stroke;stroke:white;stroke-width:.7px}.measure{font-size:2.5px;paint-order:stroke;stroke:white;stroke-width:.5px}.plan-edges .hidden{stroke-width:${n(.12/s)};stroke-dasharray:${n(1.3/s)} ${n(1/s)}}.plan-edges .axis{stroke-width:${n(.1/s)};stroke-dasharray:${n(3/s)} ${n(1/s)}}.axis{stroke-dasharray:4 1 .5 1;stroke-width:.12}.visible-edge{stroke-width:.22}.hidden{stroke-dasharray:1.3 1;stroke-width:.12}.section-axis{stroke-dasharray:3 1 .5 1}.cutmark{stroke-width:.35}.arrow{fill:#25372e;stroke:none}.break{stroke-width:.2}.connector{fill:#eef0e9;stroke-width:.18}.mirror-face{fill:#f9fcfd}.filling-glass{fill:#e1edf0;stroke-width:.25}.filling-panel{fill:#eadcc0;stroke-width:.25}.filling-padding{fill:#c5ccc7;stroke-width:.13}.filling-bead-mask{fill:white;stroke:none}.filling-bead{fill:url(#frame-bead-hatch);stroke-width:.3}.bead-projection{fill:#f3eee3;stroke-width:.22}</style><rect width="${width}" height="${height}" style="fill:white;stroke:none"/>${rect(7,6,width-14,height-12)}${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,subtitle)}${line(7,26,width-7,26)}${body}${line(7,footer,width-7,footer)}${text(12,footer+6,foot,'tiny')}${text(width-9,footer+6,status+' · '+page,'tiny','end')}</svg>`;
+ const drawingSheet=({width,height,footer,layout,description,defs,body,page})=>`<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" role="img" data-frame-schema="${frameGeometryVersion(p)}" data-frame-layout="${layout}" data-arrange-area="8 27 ${width-8} ${footer-1}" aria-label="${description}"><defs><pattern id="frame-hatch" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M-1,1 L1,-1 M0,2 L2,0 M1,3 L3,1" class="hatchline"/></pattern><pattern id="frame-bead-hatch" width="1.8" height="1.8" patternUnits="userSpaceOnUse"><path d="M-1,.8 L.8,2.6 M0,0 L1.8,1.8 M1,-.8 L2.6,.8" class="hatchline"/></pattern>${defs}</defs><style>text{font-family:Arial,sans-serif;fill:#25372e}text.small{font-size:2.65px}.view-title{font-size:3px}.tiny{font-size:2.3px}.bold{font-size:3.15px;font-weight:bold}.title{font-size:4px;font-weight:bold}path,rect,circle,ellipse{stroke:#25372e;stroke-width:.22;fill:none}.wood{fill:#f3eee3}.white{fill:white}.hatched{fill:url(#frame-hatch)}.hatchline{stroke:#5e6b63;stroke-width:.12}.dim{stroke:#5e6b63;stroke-width:.13}.connector-note{font-size:2.25px;paint-order:stroke;stroke:white;stroke-width:.7px}.measure{font-size:2.5px;paint-order:stroke;stroke:white;stroke-width:.5px}.plan-edges .hidden{stroke-width:${n(.12/s)};stroke-dasharray:${n(1.3/s)} ${n(1/s)}}.plan-edges .axis{stroke-width:${n(.1/s)};stroke-dasharray:${n(3/s)} ${n(1/s)}}.axis{stroke-dasharray:4 1 .5 1;stroke-width:.12}.visible-edge{stroke-width:.22}.hidden{stroke-dasharray:1.3 1;stroke-width:.12}.section-axis{stroke-dasharray:3 1 .5 1}.cutmark{stroke-width:.35}.arrow{fill:#25372e;stroke:none}.break{stroke-width:.2}.connector{fill:#eef0e9;stroke-width:.18}.mirror-face{fill:#f9fcfd}.filling-glass{fill:#e1edf0;stroke-width:.25}.filling-panel{fill:#eadcc0;stroke-width:.25}.filling-padding{fill:#c5ccc7;stroke-width:.13}.filling-bead-mask{fill:white;stroke:none}.filling-bead{fill:url(#frame-bead-hatch);stroke-width:.3}.bead-projection{fill:#f3eee3;stroke-width:.22}</style><rect width="${width}" height="${height}" style="fill:white;stroke:none"/>${rect(7,6,width-14,height-12)}${text(12,14,'look, talk ’n build · '+title,'title')}${text(width-12,14,page,'small','end')}${line(7,26,width-7,26)}${body}</svg>`;
  const machining=p.hardwareMachining?.operations?.length;
  const basePages=1+extraSheets+Number(separateCorner)+Number(separateBores)+Number(!!machining)+Number(!!fields.length)+Number(!!d.shelf)+Number(!!d.shelf?.lap);
- const memberPages=frameMemberSheets(members,{title,status,page:2+Number(separateBores)+Number(!!machining),total:basePages+1,crossing:d.memberCrossing});
+ const memberPages=frameMemberSheets(members,{title,page:2+Number(separateBores)+Number(!!machining),total:basePages+1,crossing:d.memberCrossing});
  const total=basePages+memberPages.length;
  const pages=[drawingSheet({...L,layout:L.id,description:showStockSections?'Rahmenzeichnung mit Schnitten im freien Rahmenholz':'Rahmenzeichnung · Übersichtsansichten',defs:detailDefs,
   body:drawingBlock('front','Vorderansicht',a)+drawingBlock('side','Ansicht von rechts',side)+drawingBlock('top','Draufsicht',top)+notes+details+(d.profile?text(L.id==='tall'?110:12,L.footer-2,'Nut/Falz: Brüstungen fachlich prüfen','tiny'):''),
-  foot:'mm · Druck 100 %',
   page:'1/'+total})];
  if(separateBores){
   pages.push(drawingSheet({width:297,height:210,footer:194,layout:'mitre-bore',description:'Bohrbild · Gehrungsfläche',defs:'',
-   body:mitreBoreDrawing(45,69,separateBoreScale)+(cornerBesideBores?mitreCornerDrawing(cornerBesideBores):''),foot:'mm · Druck 100 %',page:'2/'+total}));
+   body:mitreBoreDrawing(45,69,separateBoreScale)+(cornerBesideBores?mitreCornerDrawing(cornerBesideBores):''),page:'2/'+total}));
  }
- if(machining)pages.push(hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,status,pageLabel:pages.length+1+'/'+total}));
+ if(machining)pages.push(hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,pageLabel:pages.length+1+'/'+total}));
  pages.push(...memberPages);
- if(fields.length)pages.push(frameFieldsSheet(fields,d.filling,{title,status,page:pages.length+1,total}));
- if(d.shelf)pages.push(frameShelfSheet(p,d.shelf,{title,status,page:pages.length+1,total,filled:!!d.filling?.enabled}));
- if(d.shelf?.lap)pages.push(frameShelfLapSheet(p,d.shelf,{title,status,page:pages.length+1,total}));
+ if(fields.length)pages.push(frameFieldsSheet(fields,d.filling,{title,page:pages.length+1,total}));
+ if(d.shelf)pages.push(frameShelfSheet(p,d.shelf,{title,page:pages.length+1,total,filled:!!d.filling?.enabled}));
+ if(d.shelf?.lap)pages.push(frameShelfLapSheet(p,d.shelf,{title,page:pages.length+1,total}));
  if(separateCorner)pages.push(drawingSheet({
   width:297,height:210,footer:194,layout:'mitre-corner',description:'Rahmenecke · Gehrung',defs:'',
   body:mitreCornerDrawing(cornerPlacement([{left:32,top:54,right:286,bottom:191}])),
-  foot:'mm · Druck 100 %',page:(pages.length+1)+'/'+total
+  page:(pages.length+1)+'/'+total
  }));
  for(let i=0;i<extraSheets;i++)pages.push(drawingSheet({
   width:L.width,height:L.height,footer:L.footer,layout:'extra',description:'Ergänzungsblatt zur Rahmenzeichnung',
-  subtitle:'Ergänzungsblatt',defs:'',body:'',foot:'mm · Druck 100 %',page:(pages.length+1)+'/'+total
+  defs:'',body:'',page:(pages.length+1)+'/'+total
  }));
  return pages;
 }
