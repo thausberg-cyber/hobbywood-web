@@ -4355,7 +4355,7 @@ function drawingPdfBlob(model,options={}){
  return drawingPagesPdfBlob(drawingPages(model,options));
 }
 async function checkedDrawingSheets(pages){
- const {prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=layout-standard');
+ const {prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=werkzeichnungsstandard');
  return prepareDrawingPages(document,pages);
 }
 async function drawingPagesPdfBlob(pages){
@@ -5935,7 +5935,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=ansichtstitel').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=werkzeichnungsstandard').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
