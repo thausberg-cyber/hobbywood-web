@@ -972,10 +972,10 @@ function testerProfileHtml(source){
   const labels={have:'Habe ich',want:'Will ich anschaffen',none:'Habe ich nicht',removed:'Entfernt'};
   return `<p><strong>Selbsteinschätzung:</strong> ${esc(source.skill||'nicht angegeben')}</p><table><thead><tr><th>Werkstattausstattung</th><th>Status</th></tr></thead><tbody>${Object.entries(source.tools||{}).map(([name,status])=>`<tr><td>${esc(name)}</td><td>${esc(labels[status]||status)}</td></tr>`).join('')}</tbody></table>${Object.keys(source.tools||{}).length?'':'<p>Keine Werkstatt-Einträge mitgeliefert.</p>'}`;
 }
-function testerSheetHtml(payload){
+async function testerSheetHtml(payload){
   const project=payload.project,source=payload.workshopProfile||project.transferMeta?.sourceProfile;
-  const html=workshopSheetHtml(project);
-  const talk=(project.chat||[]).map(item=>`<p><strong>${item.role==='user'?'Tester':'Werkstatt-Talk'}:</strong><br>${esc(item.text||'').replace(/\n/g,'<br>')}</p>${item.calculation?calcView(item.calculation):''}`).join('');
+  const html=await workshopSheetHtml(project);
+  const talk=(project.frameTalkHistory||project.chat||[]).map(item=>`<p><strong>${item.role==='user'?'Tester':'Werkstatt-Talk'}:</strong><br>${esc(item.text||'').replace(/\n/g,'<br>')}</p>${item.calculation?calcView(item.calculation):''}`).join('');
   const sketches=(project.sketches||[]).map(item=>`<h3>${esc(item.name||'Skizze')}</h3><img style="width:100%;height:auto" src="${esc(item.dataUrl)}" alt="Testerskizze">`).join('');
   const photos=(project.photos||[]).map(item=>`<img style="max-width:100%;max-height:180mm;object-fit:contain" src="${esc(item.dataUrl)}" alt="Testerfoto">`).join('');
   const extra=`<section><h2>Testerprofil</h2><p>Tester: ${esc(payload.testerId||project.transferMeta?.testerId||'nicht angegeben')} · Quellversion: ${esc(payload.appVersion||'nicht angegeben')}</p>${testerProfileHtml(source)}</section><section><h2>Projektbeschreibung</h2><p>${esc(projectSummary(project)||'nicht angegeben').replace(/\n/g,'<br>')}</p></section><section><h2>Werkstatt-Talk</h2>${talk||'<p>Keine Beiträge mitgeliefert.</p>'}</section><section><h2>Skizzen</h2>${sketches||'<p>Keine Skizzen mitgeliefert.</p>'}</section><section><h2>Projektfotos</h2>${photos||'<p>Keine Fotos mitgeliefert.</p>'}</section>`;
@@ -983,14 +983,17 @@ function testerSheetHtml(payload){
 }
 document.addEventListener('click',async e=>{
   const button=e.target.closest?.('[data-tester-action]');if(!button)return;button.disabled=true;
-  try{const entry=await testerRequest('readonly',store=>store.get(button.dataset.id));if(!entry)return;const payload=parseImportPayload(entry.originalText);
+  const view=button.dataset.testerAction==='view';
+  const printWindow=view?openWorkshopPrintWindow():null;
+  try{if(view&&!printWindow)return;
+    const entry=await testerRequest('readonly',store=>store.get(button.dataset.id));if(!entry){printWindow?.close();return;}const payload=parseImportPayload(entry.originalText);
     switch(button.dataset.testerAction){
-      case 'view':openPrintableHtml(testerSheetHtml(payload));break;
+      case 'view':{const html=await testerSheetHtml(payload);if(!printWindow.closed)openPrintableHtml(html,printWindow);break;}
       case 'export':{const url=URL.createObjectURL(new Blob([entry.originalText],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=entry.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);break}
       case 'copy':{const p=JSON.parse(JSON.stringify(payload.project)),now=new Date().toISOString();delete p.collectionId;p.id=newId();p.createdAt=now;p.updatedAt=now;p.profileChoice='source';p.transferMeta={imported:true,testerId:payload.testerId||p.transferMeta?.testerId||'',sourceProfile:payload.workshopProfile||p.transferMeta?.sourceProfile||{},sourceAppVersion:payload.appVersion||'',sourceTesterArchiveId:entry.id,importedAt:now};await dbPutProject(p);await updateSaved();await renderProjects();alert('Eigene bearbeitbare Kopie angelegt. Das Tester-Original bleibt erhalten.');break}
       case 'delete':if(confirm('Dieses Tester-Original aus der Ablage löschen?')){await testerRequest('readwrite',store=>store.delete(entry.id));await renderTesterProjects()}break;
     }
-  }catch(error){alert('Tester-Projekt konnte nicht verarbeitet werden: '+error.message)}finally{button.disabled=false}
+  }catch(error){printWindow?.close();alert('Tester-Projekt konnte nicht verarbeitet werden: '+error.message)}finally{button.disabled=false}
 });
 
 async function loadProfile(){
@@ -1699,15 +1702,15 @@ function mergePurchasedParts(parts=[],project=current){
   for(const x of (parts||[]))if(!(project.removedPurchasedParts||[]).some(removed=>purchasedPartsMatch(removed,normalizePurchasedPart(x))))absorb(x);
   project.purchasedParts=merged;
 }
-function inventoryEntries(project=current){
+function inventoryEntries(project=current,materials=project.reconstruction?.materials||[]){
  const entries=[],seen=new Set();
  const add=(x)=>{const item=String(x.item||x.name||'').trim();if(!item||(project.removedPurchasedParts||[]).some(removed=>purchasedPartsMatch(removed,{...x,item})))return;const quantity=String(x.quantity||x.qty||'').trim(),spec=String(x.spec||x.details||x.dimensions||'').trim(),supplier=String(x.supplier||'').trim(),product=String(x.product||'').trim();
   const key=JSON.stringify([item,quantity,spec,supplier,product].map(purchaseToken));if(seen.has(key))return;seen.add(key);entries.push({item,quantity,spec,supplier,product,key,inStock:project.stockChecks?.[key]===true,stockStatus:project.stockChecks?.[key]===true?'have':project.stockChecks?.[key]==='buy'?'buy':'unchecked'});
  };
- (project.reconstruction?.materials||[]).forEach(add);(project.purchasedParts||[]).forEach(add);return entries;
+ materials.forEach(add);(project.purchasedParts||[]).forEach(add);return entries;
 }
-function inventoryShoppingHtml(project=current){
- const entries=inventoryEntries(project).filter(x=>!x.inStock);
+function inventoryShoppingHtml(project=current,materials){
+ const entries=inventoryEntries(project,materials).filter(x=>!x.inStock);
  if(!entries.length)return '<p>Alle eingetragenen Positionen sind im Bestand. Aktuell kein Einkauf aus dieser Liste nötig.</p>';
  const table=items=>`<table><thead><tr><th>Material / Zukaufteil</th><th>Menge</th><th>Angabe</th></tr></thead><tbody>${items.map(x=>`<tr><td>${esc(x.item)}${x.product?'<br>'+esc(x.product):''}</td><td>${esc(x.quantity)}</td><td>${escGerman([x.spec,x.supplier].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table>`;
  const buy=entries.filter(x=>x.stockStatus==='buy'),unchecked=entries.filter(x=>x.stockStatus==='unchecked');
@@ -5519,7 +5522,7 @@ function renderRecord(){if(boardShell&&boardShellProject!==current)restoreBoardS
   $('#frameWorkshop').hidden=!frameOpen;
   $('#plinthWorkshop').hidden=!plinthOpen;
   $('#workWindow').hidden=cabinetOpen||frameOpen||plinthOpen||!!boardShell;
-  $('#printWorkshopSheet').hidden=cabinetOpen||frameOpen||plinthOpen;
+  $('#printWorkshopSheet').hidden=cabinetOpen||plinthOpen;
   if(plinthOpen){
    renderWorkshopOverview(current,plinthProjectSummary(current),plinthView?.status||'', 'Neuer Plattensockel');
    plinthWorkshop?.refresh();
@@ -5743,22 +5746,32 @@ document.addEventListener('change',e=>{if(e.target?.classList.contains('toolStat
 $('#addTool').onclick=()=>{const n=$('#customTool').value.trim();if(!n)return;profile.tools=profile.tools||{};profile.tools[n]='want';$('#customTool').value='';renderToolsProfile();persistProfile()};
 
 $('#saveProfile').onclick=async()=>{if(await persistProfile()){alert('Werkstattprofil gespeichert.');show('start')}else{alert('Werkstattprofil konnte nicht gespeichert werden. Bitte erneut versuchen.')}};
-function workshopSheetHtml(project=current){
-  const r=project.woodDrawing?{...(project.reconstruction||{}),cutlist:wdCutlistForProject(project)}:project.reconstruction||{},a=project.analysis||{};
-  const title=esc(project.customTitle||r.title||a.object||project.title||'Projekt');
+async function workshopSheetHtml(project=current){
+  const frame=isFrameProject(project)?(await frameModule()).frameWorkshopSheetData({
+   params:frameParams(project),saved:project.woodDrawing,revision:project.frameRevision||0,
+   purchasedParts:project.purchasedParts,frameHangerProduct:project.frameHangerProduct,
+   frameHangerPosition:project.frameHangerPosition,history:project.frameTalkHistory||project.chat
+  }):null;
+  const r=frame?.plan||(project.woodDrawing?{...(project.reconstruction||{}),cutlist:wdCutlistForProject(project)}:project.reconstruction||{}),a=project.analysis||{};
+  const title=esc(project.customTitle||(frame&&project.title)||r.title||a.object||project.title||'Projekt');
   const desc=escGerman(projectSummary(project));
   const image=selectedProjectPhoto(project)?.dataUrl||'';
-  const state=sheetState(project);
-  const dims=project.woodDrawing?[]:state.dimensions.map(escGerman);
+  const state=frame?{current:frame.ready,open:frame.open,message:frame.status}:sheetState(project);
+  const dims=frame||project.woodDrawing?[]:state.dimensions.map(escGerman);
   let cut='';
   if(Array.isArray(r.cutlist)&&r.cutlist.length){cut=`<p><strong>Maßfolge L × B × D in mm.</strong> L bezeichnet die vereinbarte Faser- oder Materialrichtung. Unbekannte Maße bleiben offen.</p><table class="cutTable"><colgroup><col style="width:25%"><col style="width:10%"><col style="width:30%"><col style="width:35%"></colgroup><thead><tr><th>Bauteil</th><th>Anz.</th><th>L × B × D (mm)</th><th>Material</th></tr></thead>${r.cutlist.map(x=>`<tbody><tr><td>${esc(x.part||'')}</td><td>${esc(x.qty??'')}</td><td>${[x.length_mm,x.width_mm,x.thickness_mm].map(v=>esc(v??'offen')).join(' × ')}</td><td>${escGerman(x.material||'offen')}</td></tr><tr><td colspan="4"><strong>Richtung:</strong> ${esc(cutDirectionLabel(x.direction_basis))}${x.note?' · '+escGerman(x.note):''}</td></tr></tbody>`).join('')}</table>`}
+  else if(frame)cut='<p>Zuschnittliste verfügbar, sobald die offenen Konstruktionspunkte geklärt sind.</p>';
   else cut=`<table><thead><tr><th>Bauteil / Material</th><th>Menge</th><th>Angabe</th></tr></thead><tbody>${(r.materials||[]).map(x=>`<tr><td>${esc(x.item||x.name||'')}</td><td>${esc(x.quantity||'')}</td><td>${escGerman(x.spec||x.details||'')}</td></tr>`).join('')}</tbody></table>`;
-  const purchased=inventoryEntries(project).length?inventoryShoppingHtml(project):'';
+  const materials=frame?.plan.materials.map(item=>({...item,quantity:item.quantity+' Stück'}));
+  const purchased=inventoryEntries(project,materials).length?inventoryShoppingHtml(project,materials):'';
   const applicationPattern=/(servieren|anrichten|verzehr|essen|trinken|befüllen und nutzen|in betrieb nehmen|aufstellen und verwenden|spätere anwendung|pflege im gebrauch|nach dem gebrauch|geschenk übergeben|verschenken|dekorieren vor dem servieren)/i;
-  const workshopSteps=(state.current&&!state.open.length?(r.steps||[]):[]).filter(x=>!applicationPattern.test(String(x)));
+  const workshopSteps=frame?.plan.steps??(state.current&&!state.open.length?(r.steps||[]):[]).filter(x=>!applicationPattern.test(String(x)));
+  const stepsHeading=frame&&workshopSteps.length?(state.open.length?'Bauanleitung · offene Punkte beachten':'Bauanleitung'):
+   state.current&&!state.open.length?'Schritt für Schritt':'Vorbereitung der Bauanleitung';
+  const frameDrawing=frame?.ready?'<p>Ansichten, Maße und Bohrbilder siehe separate A4-Werkzeichnung.</p>':'';
   const steps=workshopSteps.map((x,i)=>`<li><span>${i+1}</span><div>${escGerman(x)}</div></li>`).join('')||'<li><div>Vor der Ausführung die offenen Punkte im Werkstatt-Talk klären und den Entwurf aktualisieren. Noch keine ausführbare Schrittfolge.</div></li>';
   const notes=(r.safety_notes||[]).map(x=>`<li>${escGerman(x)}</li>`).join('');
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} – Werkstattbogen</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#182019;font-size:11pt;margin:0;padding-top:17mm}.sheetActions{position:fixed;z-index:99;top:0;left:0;right:0;display:flex;gap:8px;justify-content:flex-end;padding:7px 12px;background:#f7f6f1;border-bottom:1px solid #dcdedb}.sheetActions button{width:auto;border:1px solid #dcdedb;border-radius:9px;padding:8px 12px;background:#fff;color:#182019;font-weight:700}.sheetActions .primary{background:#183327;color:#fff}h1{font-size:22pt;margin:0 0 4mm}h2{font-size:15pt;border-bottom:1px solid #bbb;padding-bottom:2mm;margin:8mm 0 4mm}p{line-height:1.4}.top{display:grid;grid-template-columns:1fr 52mm;gap:8mm;align-items:start}.top img{width:52mm;height:40mm;object-fit:cover;border:1px solid #ccc}.meta{font-size:9pt;color:#666}.dims{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm 6mm}.dim{padding:2mm 0;border-bottom:1px solid #ddd}table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border-bottom:1px solid #ccc;padding:2.2mm;text-align:left;vertical-align:top}th{background:#f0f2f0}ol{list-style:none;padding:0;margin:0}ol li{display:grid;grid-template-columns:9mm 1fr;gap:3mm;margin:0 0 4mm;page-break-inside:avoid}ol li span{width:8mm;height:8mm;border-radius:50%;background:#183327;color:#fff;display:grid;place-items:center;font-weight:bold;font-size:9pt}.section{page-break-inside:auto}@media print{html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#000!important}body{padding:0;width:auto}.sheetActions{display:none!important}.top{display:block}.top img{float:right;margin:0 0 4mm 6mm}h1,h2{break-after:avoid;page-break-after:avoid}h2+table{break-before:avoid}thead{break-after:avoid}ol li span{background:transparent!important;color:#000!important;border-radius:0!important}table{table-layout:auto}.cutTable{table-layout:fixed}.cutTable tbody{break-inside:avoid}th,td{overflow-wrap:break-word;word-break:normal}h2{margin-top:6mm}.section li{line-height:1.3}ol li{margin-bottom:2.5mm}thead{display:table-header-group}tr{break-inside:avoid}ol li{display:block;break-inside:avoid}ol li span{display:inline-block;text-align:center;line-height:8mm;float:left;margin-right:3mm}ol li div{margin-left:12mm}section{clear:both}}</style><\/head><body><div class="sheetActions"><button onclick="if(window.opener){window.close()}else{history.back()}">Zurück zur App</button><button class="primary" onclick="(async()=>{this.disabled=true;try{await Promise.all(Array.from(document.images,img=>img.decode?img.decode().catch(()=>{}):Promise.resolve()));if(document.fonts)await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));window.focus();window.print()}finally{this.disabled=false}})()">Drucken / PDF</button></div><div class="top"><div><div class="meta">look, talk ’n build · Werkstattbogen · ${esc(APP_VERSION)}</div><h1>${title}</h1>${project.woodDrawing?'<p><strong>Werkzeichnung: '+esc(wdStateText(project))+'</strong>. Geometrische Maße siehe separate A4-Werkzeichnung. Bauanleitung und Einkaufsliste auf Übereinstimmung prüfen.</p>':''}<p><strong>${esc(state.message)}</strong></p><p>${desc}</p>${dims.length?`<h2>Hauptmaße</h2><div class="dims">${dims.map(x=>`<div class="dim">${x}</div>`).join('')}</div>`:''}</div>${image?`<img src="${image}" alt="Projektfoto">`:''}</div>${wdSheetGeometry(project)}${wdSolidGlueNote(project)}<section class="section"><h2>Zuschnitt- / Materialliste</h2>${cut}</section>${purchased?`<section class="section"><h2>Bestand / Einkauf</h2>${purchased}</section>`:''}${deferredPanel(project,false)}${state.open.length?`<section class="section"><h2>Offene Punkte vor der Ausführung</h2><ul>${state.open.map(x=>`<li>${escGerman(x)}</li>`).join('')}</ul></section>`:''}<section class="section"><h2>${state.current&&!state.open.length?'Schritt für Schritt':'Vorbereitung der Bauanleitung'}</h2><ol>${steps}</ol></section>${notes?`<section class="section"><h2>Wichtige Hinweise</h2><ul>${notes}</ul></section>`:''}<\/body><\/html>`;
+  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} – Werkstattbogen</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#182019;font-size:11pt;margin:0;padding-top:17mm}.sheetActions{position:fixed;z-index:99;top:0;left:0;right:0;display:flex;gap:8px;justify-content:flex-end;padding:7px 12px;background:#f7f6f1;border-bottom:1px solid #dcdedb}.sheetActions button{width:auto;border:1px solid #dcdedb;border-radius:9px;padding:8px 12px;background:#fff;color:#182019;font-weight:700}.sheetActions .primary{background:#183327;color:#fff}h1{font-size:22pt;margin:0 0 4mm}h2{font-size:15pt;border-bottom:1px solid #bbb;padding-bottom:2mm;margin:8mm 0 4mm}p{line-height:1.4}.top{display:grid;grid-template-columns:1fr 52mm;gap:8mm;align-items:start}.top img{width:52mm;height:40mm;object-fit:cover;border:1px solid #ccc}.meta{font-size:9pt;color:#666}.dims{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm 6mm}.dim{padding:2mm 0;border-bottom:1px solid #ddd}table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border-bottom:1px solid #ccc;padding:2.2mm;text-align:left;vertical-align:top}th{background:#f0f2f0}ol{list-style:none;padding:0;margin:0}ol li{display:grid;grid-template-columns:9mm 1fr;gap:3mm;margin:0 0 4mm;page-break-inside:avoid}ol li span{width:8mm;height:8mm;border-radius:50%;background:#183327;color:#fff;display:grid;place-items:center;font-weight:bold;font-size:9pt}.section{page-break-inside:auto}@media print{html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#000!important}body{padding:0;width:auto}.sheetActions{display:none!important}.top{display:block}.top img{float:right;margin:0 0 4mm 6mm}.top.frameTop{display:grid}.top.frameTop img{float:none;margin:0;object-fit:contain}h1,h2{break-after:avoid;page-break-after:avoid}h2+table{break-before:avoid}thead{break-after:avoid}ol li span{background:transparent!important;color:#000!important;border-radius:0!important}table{table-layout:auto}.cutTable{table-layout:fixed}.cutTable tbody{break-inside:avoid}th,td{overflow-wrap:break-word;word-break:normal}h2{margin-top:6mm}.section li{line-height:1.3}ol li{margin-bottom:2.5mm}thead{display:table-header-group}tr{break-inside:avoid}ol li{display:block;break-inside:avoid}ol li span{display:inline-block;text-align:center;line-height:8mm;float:left;margin-right:3mm}ol li div{margin-left:12mm}section{clear:both}}</style><\/head><body><div class="sheetActions"><button onclick="if(window.opener){window.close()}else{history.back()}">Zurück zur App</button><button class="primary" onclick="(async()=>{this.disabled=true;try{await Promise.all(Array.from(document.images,img=>img.decode?img.decode().catch(()=>{}):Promise.resolve()));if(document.fonts)await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));window.focus();window.print()}finally{this.disabled=false}})()">Drucken / PDF</button></div><div class="top${frame&&image?' frameTop':''}"><div><div class="meta">look, talk ’n build · Werkstattbogen · ${esc(APP_VERSION)}</div><h1>${title}</h1>${frame?frameDrawing:project.woodDrawing?'<p><strong>Werkzeichnung: '+esc(wdStateText(project))+'</strong>. Geometrische Maße siehe separate A4-Werkzeichnung. Bauanleitung und Einkaufsliste auf Übereinstimmung prüfen.</p>':''}<p><strong>${esc(state.message)}</strong></p><p>${desc}</p>${dims.length?`<h2>Hauptmaße</h2><div class="dims">${dims.map(x=>`<div class="dim">${x}</div>`).join('')}</div>`:''}</div>${image?`<img src="${image}" alt="Projektfoto">`:''}</div>${frame?'':wdSheetGeometry(project)+wdSolidGlueNote(project)}<section class="section"><h2>Zuschnitt- / Materialliste</h2>${cut}</section>${purchased?`<section class="section"><h2>Bestand / Einkauf</h2>${purchased}</section>`:''}${frame?'':deferredPanel(project,false)}${state.open.length?`<section class="section"><h2>Offene Punkte vor der Ausführung</h2><ul>${state.open.map(x=>`<li>${escGerman(x)}</li>`).join('')}</ul></section>`:''}<section class="section"><h2>${stepsHeading}</h2><ol>${steps}</ol></section>${notes?`<section class="section"><h2>Wichtige Hinweise</h2><ul>${notes}</ul></section>`:''}<\/body><\/html>`;
 }
 function printActionsHtml(){return `<div class="printActions"><button onclick="window.close()">Zurück zur App</button> <button onclick="(async()=>{this.disabled=true;try{await Promise.all(Array.from(document.images,img=>img.decode?img.decode().catch(()=>{}):Promise.resolve()));if(document.fonts)await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));window.focus();window.print()}finally{this.disabled=false}})()">Drucken / PDF</button></div>`}
 function openDrawingPrint(model,options){
@@ -5775,8 +5788,18 @@ function openPrintableHtml(html,existingWindow=null){
   if(!w){URL.revokeObjectURL(url);alert('Die Druckseite konnte nicht geöffnet werden. Bitte Pop-ups für diese Seite erlauben.');return}
   const cleanup=setInterval(()=>{if(w.closed){clearInterval(cleanup);URL.revokeObjectURL(url)}},1000);
 }
-function printWorkshopSheet(){
-  try{openPrintableHtml(workshopSheetHtml())}catch(e){console.error('Werkstattbogen konnte nicht erstellt werden',e);alert('Der Werkstattbogen konnte nicht erstellt werden. Bitte das Projekt speichern und die Seite neu laden.')}
+function openWorkshopPrintWindow(){
+  const printWindow=window.open('','_blank');
+  if(!printWindow)alert('Die Druckseite konnte nicht geöffnet werden. Bitte Pop-ups für diese Seite erlauben.');
+  return printWindow;
+}
+async function printWorkshopSheet(){
+  const printWindow=openWorkshopPrintWindow();
+  if(!printWindow)return;
+  try{
+   const html=await workshopSheetHtml();
+   if(!printWindow.closed)openPrintableHtml(html,printWindow);
+  }catch(e){printWindow.close();console.error('Werkstattbogen konnte nicht erstellt werden',e);alert('Der Werkstattbogen konnte nicht erstellt werden. Bitte das Projekt speichern und die Seite neu laden.')}
 }
 $('#printWorkshopSheet').onclick=printWorkshopSheet;
 
@@ -6038,7 +6061,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=rahmen-talk-antworten').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=rahmen-werkstattbogen').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
