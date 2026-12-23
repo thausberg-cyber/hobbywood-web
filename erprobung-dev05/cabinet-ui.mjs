@@ -1,3 +1,4 @@
+import {arrangeFramePages,openFrameSheetArrangement,prepareCabinetArrangementPages} from './frame-sheet-arrange.mjs?v=korpus-blattanordnung';
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=weitere-vorlagen';
@@ -7,13 +8,13 @@ import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mj
 import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=oberflaechen-getrennt';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=untere-tuerhoehe';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=korpus-blattanordnung';
 import {cabinetDoor,cabinetDoors,doorStackLimit,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=untere-tuerhoehe';
-import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=griffposition-bohrblatt';
+import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=korpus-blattanordnung';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=frontwerkstoff';
-import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=kompakt';
-import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=griffposition-je-tuer';
+import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=korpus-blattanordnung';
+import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=korpus-blattanordnung';
 import {cabinetEdgeTypes,cabinetEdgeParts,cabinetDrawerEdgeParts,cabinetPlinthEdgeParts,cabinetDoorEdgeId,cabinetEdging,cabinetEdges,cabinetEdgeValue,cabinetStockParts} from './core/cabinet-edging.mjs?v=plattenkern';
 export const CABINET_STATUS_VIEW='cabinet-front-v3';
 export const VERSION='0.10.0-dev05 · Korpus';
@@ -124,7 +125,7 @@ function valueText(v){
 export function proposalSummary(p){
  return (p.affected||[]).map(c=>({name:partName(c.name),before:valueText(c.before),after:valueText(c.after)}));
 }
-export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,download,initial,initialInput,references,backLabel='Zurück zur App',formatSheets=pages=>pages,title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
+export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,download,initial,initialInput,references,backLabel='Zurück zur App',formatSheets=pages=>pages,loadArrangement=()=>null,saveArrangement,title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
  const el=workshopElement;
  let state=load()||null,dirty=!!(state&&initialInput),proposal=null,busy=false,history=historyLoad().slice(-20);const session=Symbol();root.__cabinetSession=session;const isActive=()=>active()&&root.__cabinetSession===session;
  const form=el('div',{class:'card'}), status=el('div',{class:'notice',role:'status'}),output=el('div'),fields={},rows=[];
@@ -346,15 +347,43 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    templates.forEach((sheet,i)=>card.append(svg(sheet,'Bohrschablone 1:1 · '+result.handles[i].name)));
    pages.push(...templates);
   }
+  const extraPages=el('div'),arrangeStatus=el('p',{class:'hint',role:'status'});
+  const drawingRevision=state.revision;
+  const arrangement=()=>{const saved=loadArrangement();return saved?.revision===drawingRevision?saved:{};};
+  const buildSheets=(count,formats)=>formatSheets(prepareCabinetArrangementPages(pages,count,formats),heading);
+  const originalImages=pages.map(data=>images.get(data));
+  const alternatives=originalImages.map(image=>image.alt);
+  card.append(extraPages);
   refreshDrawingSheets=()=>{
-   const sheets=formatSheets(pages,heading);
-   sheets.forEach((sheet,index)=>{
-    const image=images.get(pages[index]),src=svgUrl(sheet);
-    if(image.src!==src)image.src=src;
+   const saved=arrangement(),hasLayout=!!(saved.extraSheets||Object.keys(saved.positions??{}).length);
+   const sheets=hasLayout?arrangeFramePages(buildSheets(saved.extraSheets,saved.extraFormats),saved.positions):formatSheets(pages,heading);
+   originalImages.forEach((image,index)=>{
+    const src=svgUrl(sheets[index]);
+    if(image.getAttribute('src')!==src)image.src=src;
+    image.alt=hasLayout?'Werkzeichnung · Blatt '+(index+1):alternatives[index];
    });
+   extraPages.replaceChildren(...sheets.slice(pages.length).map((sheet,index)=>el('img',{
+    src:svgUrl(sheet),alt:'Werkzeichnung · Blatt '+(pages.length+index+1),style:'width:100%'
+   })));
    return sheets;
   };
   refreshDrawingSheets();
+  if(saveArrangement){
+   const arrange=el('button',{class:'secondary',type:'button',text:'Blatt anordnen'});
+   arrange.onclick=()=>{
+    try{
+     if(dirty||!isActive())return;
+     openFrameSheetArrangement(buildSheets,arrangement(),async next=>{
+      if(dirty||!isActive()||load()?.revision!==drawingRevision)
+       throw Error('Der Korpusstand wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
+      await saveArrangement(next.extraSheets||Object.keys(next.positions).length?{...next,revision:drawingRevision}:null);
+      refreshDrawingSheets();
+      arrangeStatus.textContent='Blattanordnung gespeichert.';
+     },{chooseFormat:true});
+    }catch(error){arrangeStatus.textContent=error.message;}
+   };
+   card.children[1].after(el('div',{class:'composerActions'},[arrange]),arrangeStatus);
+  }
   if(download){
    const pdf=el('button',{class:'secondary',type:'button',text:doors.length>1?'Korpus mit '+doors.length+' Drehtüren als A4-PDF':drawer?'Korpus mit Schubkasten als A4-PDF':door?'Korpus mit Drehtür als A4-PDF':plinth?'Korpus und Sockel als A4-PDF':'Korpuszeichnung als A4-PDF'});
    pdf.onclick=async()=>{pdf.disabled=true;try{await download(refreshDrawingSheets());}catch(e){setStatus('PDF: '+e.message);}finally{pdf.disabled=false;}};
@@ -414,7 +443,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const next=acceptCabinetProposal(state,proposal);next.state.title=title();await save(next.state,next.result);state=next.state;proposal=null;
    await record('assistant','Änderung übernommen. Bestätigte Revision '+state.revision+'.');
    if(!isActive())return;
-   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,download,formatSheets,title,onStatus,references});
+   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,download,formatSheets,loadArrangement,saveArrangement,title,onStatus,references});
   }catch(e){setStatus('Übernahme: '+e.message);}finally{busy=false;yes.disabled=no.disabled=send.disabled=update.disabled=false;}};
   proposalBox.append(yes,no);
  }

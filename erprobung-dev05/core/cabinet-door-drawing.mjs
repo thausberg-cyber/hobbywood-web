@@ -1,6 +1,7 @@
 import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
-import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
+import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs?v=blattanordnung';
+import {drawingBlock} from './drawing-lines.mjs?v=blattanordnung';
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
 const escape=value=>String(value).replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]));
@@ -96,24 +97,25 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
    +text(dimX+4,lower+1,(row?'UK innen':'Innenkante unten'))
    +text(dimX+4,upperBand+1,'B1')+text(dimX+4,lowerBand+1,'B'+b.zAxes.length);
  })();
- const body=text(front,top-5,'Vorderansicht')+text(side,top-5,'Seitenansicht von links')
-  +project('front',(x,z)=>[X(x),Y(-z)])+axes
+ const frontView=text(front,top-5,'Vorderansicht')+project('front',(x,z)=>[X(x),Y(-z)])+axes
   +(b.issue?'':cutMark(X(0)-9,X(input.width)+15,aY,'A'))
-  +project('left',(y,z)=>[P(-y),Y(-z)])+openingDatum
   +dimV(Y(input.height),Y(0),X(0)-17,X(0),X(0),de(input.height))
   +dimH(X(x0),X(x1),bottom+5,Y(z0),Y(z0),de(door.width))
-  +dimV(Y(z1),Y(z0),X(input.width)+23,X(x1),X(x1),de(door.height))
-  +text(planX,planTop-5,'Draufsicht')
+  +dimV(Y(z1),Y(z0),X(input.width)+23,X(x1),X(x1),de(door.height));
+ const sideView=text(side,top-5,'Seitenansicht von links')+project('left',(y,z)=>[P(-y),Y(-z)])+openingDatum;
+ const planView=text(planX,planTop-5,'Draufsicht')
   +project('top',(x,y)=>[planX+(x-left)*s,topY(-y)])
   +dimH(planX-left*s,planX+(input.width-left)*s,planBottom+7,planBottom,planBottom,de(input.width))
-  +dimV(topY(input.depth),topY(0),planX+(input.width-left)*s+9,planX+(input.width-left)*s,planX+(input.width-left)*s,de(input.depth))
-  +(b.issue?text(notes,142,'Vorgesehenes Topfband: '+door.hinge.id+' · '+door.hinge.angle+'°'):'')
+  +dimV(topY(input.depth),topY(0),planX+(input.width-left)*s+9,planX+(input.width-left)*s,planX+(input.width-left)*s,de(input.depth));
+ const notesBlock=(b.issue?text(notes,142,'Vorgesehenes Topfband: '+door.hinge.id+' · '+door.hinge.angle+'°'):'')
   +text(notes,150,'Türblatt B × H × D: '+[door.width,door.height,door.thickness].map(de).join(' × ')+' mm')
   +text(notes,158,(door.opening.upperDatum?'Türbereich: ':'Lichte Öffnung: ')+[door.opening.x1-door.opening.x0,door.opening.z1-door.opening.z0].map(de).join(' × ')+' mm')
   +text(notes,166,door.tongue?'Falztiefe '+de(door.settings.rabbetDepth)+' mm · Falzluft '+de(door.settings.gap)+' mm':'Fuge je Kante '+de(door.settings.gap)+' mm')
   +text(notes,174,'Korpus B × H × T: '+[input.width,input.height,input.depth].map(de).join(' × ')+' mm')
   +(worktop?text(notes,182,'Arbeitsplatte: '+[worktop.width,worktop.depth,worktop.thickness].map(de).join(' × ')+' mm (B × T × D)'):
    plinth?text(notes,182,'Gesamthöhe mit Sockel '+de(plinth.totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):'');
+ const body=drawingBlock('front','Vorderansicht',frontView)+drawingBlock('side','Seitenansicht von links',sideView)
+  +drawingBlock('plan','Draufsicht',planView)+drawingBlock('notes','Tür- und Korpusmaße',notesBlock);
  return page(title,'Korpus mit '+door.name+' · '+door.hand+(result.drawer?' · mit Schubkasten':'')+' · Gesamtzeichnung · A4 · M 1:'+n,body,
   text(12,196,b.issue?(b.zAxes?.length?'Bandachsen eingezeichnet · Bohrmaße unter Anbauteile ergänzen.':'Bandpositionen und Bohrmaße unter Anbauteile prüfen.'):'A–A durch Band B1 · Bohrblätter zeigen die Lage aller Bandachsen.')
   +text(12,201,'Maße in mm · Planungsentwurf · Schnittdarstellung an DIN 919-1 orientiert')
@@ -154,18 +156,20 @@ export function cabinetDoorHardwareSheet(door,title){
  const cupX=65.5,cupY=79,screwX=cupX-9.5,top=cupY-22.5,bottom=cupY+22.5;
  const plateX=55,plateY=143;
  const X=v=>202+v,Y=v=>55+v;
- const body=text(17,35,'Türseite · Topfbohrung und Schraubpunkte · M 1:1')
+ const cup=text(17,35,'Türseite · Topfbohrung und Schraubpunkte · M 1:1')
   +circle(cupX,cupY,17.5)+cross(cupX,cupY)+cross(screwX,top)+cross(screwX,bottom)
   +dimH(screwX,cupX,49,top,cupY,'9,5')
   +dimV(top,bottom,37,screwX,screwX,'45')
   +dimH(cupX-17.5,cupX+17.5,113,cupY,cupY,'Ø 35')
   +text(17,123,'Topfbohrtiefe '+de(door.hinge.cupDepth)+' mm')
-  +text(17,135,'Korpusseite · Schraubpunkte der Montageplatte · M 1:1')
+ ;
+ const plate=text(17,135,'Korpusseite · Schraubpunkte der Montageplatte · M 1:1')
   +cross(plateX,plateY)+cross(plateX,plateY+32)+line(plateX,plateY+3,plateX,plateY+29,'axis')
   +dimV(plateY,plateY+32,37,plateX,plateX,'32')
   +text(73,154,'Lochreihe ab Korpusvorderkante')
   +text(73,160,'nach gewähltem Falzanschlag')
-  +text(160,35,'Topfband mit Montageplatte · schematisch')
+ ;
+ const hardware=text(160,35,'Topfband mit Montageplatte · schematisch')
   +mountedHardwareSection(X,Y,{center:32,back:0,depth:door.hinge.cupDepth,face:2,plateLine:42,plateDistance:0})
   +line(X(35),Y(-7),254,45,'dim')+text(257,45,'Topf')
   +line(X(17),Y(25),248,82,'dim')+text(251,82,'Bandarm')
@@ -174,6 +178,8 @@ export function cabinetDoorHardwareSheet(door,title){
   +text(160,144,'• Topfmitte bezogen auf Band- bzw. Falzkante')
   +text(160,153,'• Lochreihe ab Korpusvorderkante')
   +text(160,162,'• Distanz der Montageplatte');
+ const body=drawingBlock('cup','Topfbohrung',cup)+drawingBlock('plate','Schraubpunkte der Montageplatte',plate)
+  +drawingBlock('hardware','Beschlagschnitt und Hinweise',hardware);
  return page(title,'Beschlag und Bohrbild · '+door.hinge.id+' · '+door.name,body,
   text(12,196,'Beschlagmaße in mm · Einbaumaße im projektbezogenen Bohrblatt.')
   +text(12,201,door.hinge.name+' · '+door.hinge.angle+'°')
@@ -218,19 +224,20 @@ export function cabinetDoorDrillSheets(input,door,title){
  }
  const tableX=162;
  const cols=[tableX,tableX+12,tableX+39,tableX+67,tableX+94];
- view+=text(tableX,39,'Bandachsen und Schraubpunkte ab fertiger Türkante')
+ let doorNotes=text(tableX,39,'Bandachsen und Schraubpunkte ab fertiger Türkante')
   +['Band','Topf ab oben','Topf ab unten','Schr. 1 ab oben','Schr. 2 ab oben'].map((v,i)=>text(cols[i],49,v)).join('')
   +line(tableX,52,280,52,'dim');
  b.fromTop.forEach((v,i)=>{
-  view+=['B'+(i+1),de(v),de(b.fromBottom[i]),de(v-b.spacing/2),de(v+b.spacing/2)].map((val,j)=>text(cols[j],59+i*6,val)).join('');
+  doorNotes+=['B'+(i+1),de(v),de(b.fromBottom[i]),de(v-b.spacing/2),de(v+b.spacing/2)].map((val,j)=>text(cols[j],59+i*6,val)).join('');
  });
- view+=text(tableX,114,'Topfmitte ab Bandkante '+de(b.cupCenter)+' mm')
+ doorNotes+=text(tableX,114,'Topfmitte ab Bandkante '+de(b.cupCenter)+' mm')
   +text(tableX,123,'Topf Ø 35 · Bohrtiefe '+de(door.hinge.cupDepth)+' mm · siehe A–A')
   +text(tableX,132,'K / TB = '+de(b.cupCenter-17.5-(b.topfReferenceOffset??0))+' mm ab '+(door.hinge.falzBlum?'Falzkante':'fertiger Bandkante'))
   +text(tableX,141,pilotLabel(b.doorPilot))
   +text(tableX,150,'Achsabstand der Bänder '+de(b.pitch)+' mm')
   +(b.zAxes.length>2?text(tableX,168,'Zwischenbänder nach Maßtabelle anreißen.'):'');
- const drill=page(title,'Bohrblatt 1 · Türinnenseite · M 1:1 (Ausschnitte mit Unterbrechungen)',view,printFooter(door));
+ const drill=page(title,'Bohrblatt 1 · Türinnenseite · M 1:1 (Ausschnitte mit Unterbrechungen)',
+  drawingBlock('cup-drills','Bohrbild der Türinnenseite',view)+drawingBlock('cup-notes','Bandachsen und Bohrhinweise',doorNotes),printFooter(door));
 
  // Section A–A is taken through the upper cup axis, looking down.
  const X=v=>85+(right?-1:1)*v,Y=v=>64+v;
@@ -288,7 +295,7 @@ export function cabinetDoorDrillSheets(input,door,title){
  };
  const middle=!['left','right'].includes(b.support.id);
  const sideName=middle?'Mittelwand':door.settings.hingeSide==='left'?'Linke Korpusseite':'Rechte Korpusseite';
- section+=text(156,34,sideName+' · von innen')+text(wallX,34,'Schnitt B–B')
+ const sideBores=text(156,34,sideName+' · von innen')+text(wallX,34,'Schnitt B–B')
   +sideStrip(68,1)+sideStrip(119,b.zAxes.length)+crossSection(68)+crossSection(119)
   +line(rowX,45,rowX,91,'cut')+line(rowX,96,rowX,142,'cut')
   +text(rowX+2,46,'B')+text(rowX+2,144,'B')
@@ -307,9 +314,11 @@ export function cabinetDoorDrillSheets(input,door,title){
   const row=['B'+(i+1),de(v.fromUpper),de(v.fromLower),de(v.upperScrew)+' / '+de(v.lowerScrew)];
   table+=row.map((value,j)=>text(colsPlate[j],163+i*3.8,value)).join('');
  });
- section+='<g class="compact">'+table+'</g>';
  const note=pilotLabel(b.sidePilot);
  section+=text(16,184,b.sidePilot?note:'Schraubpunkte: Vorbohrung nach Schraube und Werkstoff.');
- const mounting=page(title,'Bohrblatt 2 · Schnitte A–A / B–B und Montageplatte · M 1:1',section,printFooter(door));
+ const mounting=page(title,'Bohrblatt 2 · Schnitte A–A / B–B und Montageplatte · M 1:1',
+  drawingBlock('hinge-section','Schnitt A–A durch das Topfband',section)
+  +drawingBlock('plate-bores','Montageplatte mit Bohrbild und Schnitt B–B',sideBores)
+  +drawingBlock('plate-table','Maßtabelle der Montageplatten','<g class="compact">'+table+'</g>'),printFooter(door));
  return [drill,mounting];
 }

@@ -139,10 +139,12 @@ export function handleDrawing(handles,title){
 <rect class="visible-edge" x="6" y="6" width="${width-12}" height="${height-12}"/>
 ${text(12,14,title)}
 ${text(12,22,h.name+' · '+h.label+' · Bohrschablone M 1:1 · Ø '+de(h.diameter)+' durchgehend')}
+<g data-drawing-block="handle" data-drawing-block-label="Griff-Bohrschablone M 1:1">
 ${text(12,30,'Vorderseite · Bezug zur '+(h.fromRight?'rechten':'linken')+' Außenkante und Oberkante') }
 ${text(12,38,points.map((p,i)=>'B'+(i+1)+' · '+p.map(de).join(' / ')+' mm').join('     |     ')+(h.type==='pull'?'     |     Lochabstand '+de(h.spacing)+' mm':''))}
 ${text(12,46,split?'Je Bohrung eine Teilvorlage. Hilfslinien im angegebenen Abstand anzeichnen.':gripCenter!==null?'An Oberkante und markierter Griffmitte ausrichten.':'Anlegelinien an den Frontkanten ausrichten. Hilfslinien im angegebenen Abstand anzeichnen.')}
 ${drawing}
+</g>
 ${line(6,height-23,width-6,height-23)}
 ${text(12,height-16,'A4 · Tatsächliche Größe / 100 %')}
 ${text(12,height-10,gripCenter!==null?'Griffmitte · '+de(gripCenter)+' mm ab gewählter Außenkante':'Kontrollmaß prüfen · Bohrmitte ankörnen')}

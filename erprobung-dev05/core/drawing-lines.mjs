@@ -27,3 +27,7 @@ export function interruptedContour(points,waves,fillClass){
  return '<path class="'+fillClass+'" style="stroke:none" d="'+fill+'"/>'
   +edges.map(e=>e.wave?breakLine(e.a,e.b):'<path class="visible-edge" d="M '+xy(e.a)+' L '+xy(e.b)+'"/>').join('');
 }
+
+export function drawingBlock(id,label,body){
+ return '<g data-drawing-block="'+id+'" data-drawing-block-label="'+label+'">'+body+'</g>';
+}

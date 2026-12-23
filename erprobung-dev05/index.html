@@ -6260,7 +6260,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=projekt-blattkopf');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=korpus-blattanordnung');}
 async function duplicateSavedAssembly(source,changes={}){
  const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=duplizieren-nur-uebersicht');
  const projects=await dbGetProjects();
@@ -6339,13 +6339,20 @@ async function openClassicalCabinet(project=null){
  mountCabinet($('#classicalCabinet'),{
   formatSheets:(pages,title)=>projectDrawingSheets(pages,project,title),
   load:()=>project.classicalCabinet||null,
+  loadArrangement:()=>project.cabinetSheetArrangement,
+  saveArrangement:async arrangement=>{
+   if(current!==project)throw Error('Das Projekt wurde gewechselt.');
+   const draft={...project,cabinetSheetArrangement:arrangement,updatedAt:new Date().toISOString()};
+   await dbPutProject(draft);
+   Object.assign(project,draft);
+  },
   initialInput:project.cabinetReferenceDraft,
   initial:project.cabinetReferenceDraft?'talk':undefined,
   references:()=>startConstructionReference('cabinet',project),
   download:async pages=>{
    const pdf=await drawingPagesPdfBlob(pages);
    const url=URL.createObjectURL(pdf),a=document.createElement('a');
-   a.href=url;a.download=safeProjectFilename(project.customTitle||project.title||'Korpus').replace(/\.ltnb$/,'')+(project.classicalCabinet?.input.drawer?'-Korpus-Schubkasten-A4.pdf':project.classicalCabinet?.input.door?'-Korpus-Drehtuer-A4.pdf':pages.length>1?'-Sockel-A4.pdf':'-Korpus-A4.pdf');
+   a.href=url;a.download=safeProjectFilename(project.customTitle||project.title||'Korpus').replace(/\.ltnb$/,'')+(project.classicalCabinet?.input.drawer?'-Korpus-Schubkasten-A4.pdf':project.classicalCabinet?.input.door?'-Korpus-Drehtuer-A4.pdf':project.classicalCabinet?.input.plinth?'-Sockel-A4.pdf':'-Korpus-A4.pdf');
    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   },
   title:()=>project.customTitle||project.title||'Neuer Korpus',

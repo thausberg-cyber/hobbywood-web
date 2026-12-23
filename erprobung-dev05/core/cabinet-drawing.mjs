@@ -1,9 +1,9 @@
 import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
-import {sockelPages} from './panel-plinth.mjs?v=linienregeln';
-import {cabinetDoorSheet,mountedDoorDrills} from './cabinet-door-drawing.mjs?v=layout-standard';
+import {sockelPages} from './panel-plinth.mjs?v=korpus-blattanordnung';
+import {cabinetDoorSheet,mountedDoorDrills} from './cabinet-door-drawing.mjs?v=korpus-blattanordnung';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
-import {technicalLineStyles} from './drawing-lines.mjs';
+import {drawingBlock,technicalLineStyles} from './drawing-lines.mjs?v=blattanordnung';
 
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -34,17 +34,18 @@ function openCabinetSheet(input,result,title,plinth){
  <style>text{font:4px Arial;fill:#222}rect,line{stroke:#222;stroke-width:.35;fill:none}.dim line{stroke-width:.25}${technicalLineStyles}</style>
  ${rect(6,6,285,198)}
  ${text(12,15,title)}${text(12,23,'Korpus'+(doors.length>1?' mit '+doors.length+' Drehtüren übereinander':'')+(drawer?' mit Schubkasten':'')+(plinth?(drawer?' und Plattensockel':' mit Plattensockel'):'')+' · Gesamtzeichnung')}
- ${text(front,top-5,drawer||doors.length?'Vorderansicht':'Vorderansicht · offener Korpus')}${text(side,top-5,'Seitenansicht von links')}${text(planX,planTop-3,'Draufsicht')}
- ${project('front',(x,z)=>[caseX+x*s,Z(z)])}
- ${doors.map(door=>text(caseX+(door.outer[0]+door.outer[1])*s/2-2,Z(-(door.outer[2]+door.outer[3])/2)+1.4,'T'+door.number)).join('')}
- ${project('left',(y,z)=>[side+(frontDepth+y)*s,Z(z)])}
- ${project('top',(x,y)=>[planX+(x-left)*s,planTop+(frontDepth+y)*s])}
- ${horizontal(planX-left*s,width,planBottom+7,planBottom)}${horizontal(side+(frontDepth-depth)*s,depth,bottom+7,base)}${vertical}
- ${worktop?text(notes,139,'Arbeitsplatte: '+[worktop.width,worktop.depth,worktop.thickness].map(de).join(' × ')+' mm (B × T × D)'):''}
+ ${drawingBlock('front','Vorderansicht',text(front,top-5,drawer||doors.length?'Vorderansicht':'Vorderansicht · offener Korpus')
+  +project('front',(x,z)=>[caseX+x*s,Z(z)])
+  +doors.map(door=>text(caseX+(door.outer[0]+door.outer[1])*s/2-2,Z(-(door.outer[2]+door.outer[3])/2)+1.4,'T'+door.number)).join('')+vertical)}
+ ${drawingBlock('side','Seitenansicht von links',text(side,top-5,'Seitenansicht von links')
+  +project('left',(y,z)=>[side+(frontDepth+y)*s,Z(z)])+horizontal(side+(frontDepth-depth)*s,depth,bottom+7,base))}
+ ${drawingBlock('plan','Draufsicht',text(planX,planTop-3,'Draufsicht')
+  +project('top',(x,y)=>[planX+(x-left)*s,planTop+(frontDepth+y)*s])+horizontal(planX-left*s,width,planBottom+7,planBottom))}
+  <g data-drawing-block="notes" data-drawing-block-label="Korpusmaße und Hinweise">${worktop?text(notes,139,'Arbeitsplatte: '+[worktop.width,worktop.depth,worktop.thickness].map(de).join(' × ')+' mm (B × T × D)'):''}
  ${text(notes,148,'Korpus B × H × T: '+[width,height,depth].map(de).join(' × ')+' mm')}
  ${plinth?text(notes,156,(worktop?'Gesamthöhe mit Sockel und Arbeitsplatte ':'Gesamthöhe mit Sockel ')+de(totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):''}
  ${drawer?text(notes,164,'Schubkasten: '+[drawer.width,drawer.depth,drawer.height].map(de).join(' × ')+' mm (B × T × H)'):''}
- ${doors.length===2?text(notes,172,'T1 unten · Türblatthöhe '+de(doors[0].height)+' mm')+text(notes,180,'T2 oben · Türblatthöhe '+de(doors[1].height)+' mm · Fuge '+de(doors[1].outer[2]-doors[0].outer[3])+' mm'):''}
+ ${doors.length===2?text(notes,172,'T1 unten · Türblatthöhe '+de(doors[0].height)+' mm')+text(notes,180,'T2 oben · Türblatthöhe '+de(doors[1].height)+' mm · Fuge '+de(doors[1].outer[2]-doors[0].outer[3])+' mm'):''}</g>
  ${text(12,196,'Planungsentwurf · Maßstab 1:'+denominator+' · Maße in mm')}
  <line class="hidden-edge" x1="165" y1="196" x2="175" y2="196"/>${text(178,197,'Verdeckte Kanten und Umrisse')}
  </svg>`;

@@ -1,4 +1,4 @@
-import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
+import {breakLine,drawingBlock,interruptedContour,technicalLineStyles} from './drawing-lines.mjs?v=blattanordnung';
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -36,12 +36,12 @@ function drawerAssembly(drawer,title,handle){
  const side=v=>sideX+(frontDepth+v)*s;
  const notes=planBeside?planX:Math.max(155,secondX);
  const noteY=planBeside?planTop+drawingDepth*s+9:128,lineStep=planBeside?6:8;
- let body=text(x,y-5,'Vorderansicht')+text(sideX,y+sideOffset-5,'Seitenansicht von links')
-  +p('front',(x,z0)=>[front(x),z(-z0)])+p('left',(y,z0)=>[side(y),z(-z0)+sideOffset])
-  +text(planX,planTop-4,'Draufsicht')+p('top',(x,y)=>[planX+(x-left)*s,topY(y)])
-  +dim(front(drawer.boxLeft),front(drawer.boxRight),z(bottom)+6,z(drawer.boxBottom),de(width))
+ const frontView=text(x,y-5,'Vorderansicht')+p('front',(x,z0)=>[front(x),z(-z0)])
+  +dim(front(drawer.boxLeft),front(drawer.boxRight),z(bottom)+6,z(drawer.boxBottom),de(width));
+ const sideView=text(sideX,y+sideOffset-5,'Seitenansicht von links')+p('left',(y,z0)=>[side(y),z(-z0)+sideOffset])
   +dim(side(-drawer.mountingY),side(-drawer.mountingY+depth),z(bottom)+sideOffset+6,z(drawer.boxBottom)+sideOffset,de(depth))
   +vdim(side(-rear)+10,z(drawer.boxTop)+sideOffset,z(drawer.boxBottom)+sideOffset,side(-drawer.mountingY+depth),de(height));
+ const planView=text(planX,planTop-4,'Draufsicht')+p('top',(x,y)=>[planX+(x-left)*s,topY(y)]);
  const details=[
   'Frontdoppel · '+frontCut.dimensions.map(de).join(' × ')+' mm (B × H × D)',
   'Schubkasten · '+[width,depth,height].map(de).join(' × ')+' mm (B × T × H)',
@@ -51,7 +51,9 @@ function drawerAssembly(drawer,title,handle){
   'Bodenfalz · '+drawer.rebate+' × '+drawer.bottomThickness+' mm (B × H)',
   ...(settings.layout==='rabbet'?['Frontdoppel · Falztiefe '+de(settings.rabbetDepth)+' mm']:[])
  ];
- body+=details.map((label,i)=>text(notes,noteY+i*lineStep,label)).join('');
+ const body=drawingBlock('drawer-front','Vorderansicht Schubkasten',frontView)
+  +drawingBlock('drawer-side','Seitenansicht Schubkasten',sideView)+drawingBlock('drawer-plan','Draufsicht Schubkasten',planView)
+  +drawingBlock('drawer-notes','Schubkastenmaße und Hinweise',details.map((label,i)=>text(notes,noteY+i*lineStep,label)).join(''));
  return page(title,'Schubkasten mit Frontdoppel · M 1:'+denominator,body,
   text(12,196,'Planungsentwurf · Holzverbindungen und Befestigung des Frontdoppels vor Fertigung festlegen.')
   +line(205,196,215,196,'hidden-edge')+text(218,197,'Verdeckte Kanten'));
@@ -100,10 +102,10 @@ function mountingStrip(points,y,label,datum,withBottom){
 
 function drawerBores(drawer,title){
  const {hardware,caseHoles,axisFromTop}=drawer;
- const body=mountingStrip(caseHoles,67,'Korpusseiten innen · links und rechts spiegelgleich',
-  'Bezug vordere Korpuskante · Achse '+de(axisFromTop)+' mm unter Korpusoberkante',false)
-  +mountingStrip(hardware.drawerHoles,137,'Schubkastenseiten außen · links und rechts spiegelgleich',
-   'Bezug vordere Holzkante der Schubkastenseite · Achse 23 mm über Unterkante',true)
+ const body=drawingBlock('case-bores','Bohrbild Korpusseiten',mountingStrip(caseHoles,67,'Korpusseiten innen · links und rechts spiegelgleich',
+  'Bezug vordere Korpuskante · Achse '+de(axisFromTop)+' mm unter Korpusoberkante',false))
+  +drawingBlock('drawer-bores','Bohrbild Schubkastenseiten',mountingStrip(hardware.drawerHoles,137,'Schubkastenseiten außen · links und rechts spiegelgleich',
+   'Bezug vordere Holzkante der Schubkastenseite · Achse 23 mm über Unterkante',true))
   +text(13,174,'Kreuze · Schraubpunkte nach Hettich MS 10230.02.000 (KA 5632 / '+hardware.length+')')
   +text(13,182,'Holzschrauben Ø 4 × 14 mm · Durchmesser und Tiefe der Vorbohrung nach Werkstoff und Schraube');
  return page(title,'Bohrblatt · Hettich KA 5632 · Art. '+hardware.id+' · M 1:1 mit Unterbrechungen',body,
@@ -166,7 +168,7 @@ function woodGuideSection(drawer,title){
    +text(149,183,'Spiel an der Streifleiste · 0,5 mm je Seite');
  }
  const titleScale=de(1/scale);
- return page(title,'Führungsquerschnitt · '+guide.name+' · M 1:'+titleScale,body,
+ return page(title,'Führungsquerschnitt · '+guide.name+' · M 1:'+titleScale,drawingBlock('wood-guide','Führungsquerschnitt',body),
   text(12,196,'Planungsentwurf · Maße in mm · Befestigung der Leisten vor Fertigung festlegen.'));
 }
 
@@ -194,7 +196,7 @@ function tandemSheet(drawer,title){
   +text(124,146,'Schienenbefestigung nach Herstellerzeichnung für die gewählte Nennlänge.')
   +text(124,158,'Herstellerplanung · publications.blum.com/2026/catalogue/de/447/')
   +text(124,167,'Schienenbefestigung · publications.blum.com/2026/catalogue/de/476/');
- return page(title,'Unterflurführung · '+h.name+' · Einbau und Bearbeitung',info,
+ return page(title,'Unterflurführung · '+h.name+' · Einbau und Bearbeitung',drawingBlock('tandem','Unterflurführung · Einbau und Bearbeitung',info),
   text(12,196,'Planungsentwurf · Montage- und Bohrmaße für den Beschlag siehe Blum-Planung.'));
 }
 

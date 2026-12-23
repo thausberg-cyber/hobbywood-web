@@ -112,9 +112,10 @@ function findPosition(bounds,area,occupied){
 const extraSheetLimit=100;
 export const extraFrameSheetCount=count=>Number.isInteger(count)?Math.max(0,Math.min(count,extraSheetLimit)):0;
 
-export function openFrameSheetArrangement(buildPages,{positions,extraSheets:storedCount},save){
+export function openFrameSheetArrangement(buildPages,{positions,extraSheets:storedCount,extraFormats:storedFormats},save,{chooseFormat=false}={}){
  let extraSheets=extraFrameSheetCount(storedCount);
- let pages=buildPages(extraSheets);
+ const extraFormats=Array.from({length:extraSheets},(_,i)=>storedFormats?.[i]==='portrait'?'portrait':'landscape');
+ let pages=buildPages(extraSheets,extraFormats);
  if(!pages.some(source=>source.includes('data-arrange-area=')))return;
  const draft={...positions};
  const sheets=new Map(),blocks=[];
@@ -134,6 +135,8 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  const select=el('select',{'aria-label':'Blatt'});
  const addSheet=el('button',{type:'button',text:'Leeres A4-Blatt hinzufügen'});
  const removeSheet=el('button',{type:'button',text:'Leeres Blatt entfernen'});
+ const format=el('select',{'aria-label':'Format für neues A4-Blatt'},[option('landscape','A4 quer'),option('portrait','A4 hoch')]);
+ format.hidden=!chooseFormat;
  const item=el('select',{'aria-label':'Zeichnungselement'});
  const target=el('select',{'aria-label':'Zielblatt'});
  const transfer=el('button',{type:'button',text:'Auf anderes Blatt verschieben'});
@@ -144,7 +147,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  const reset=el('button',{type:'button',text:'Automatisch anordnen'});
  const cancel=el('button',{type:'button',text:'Abbrechen'});
  const apply=el('button',{type:'button',class:'primary',text:'Anordnung übernehmen'});
- dialog.append(style,el('header',{},[el('h2',{text:'Blatt anordnen'}),select,addSheet,removeSheet]),
+ dialog.append(style,el('header',{},[el('h2',{text:'Blatt anordnen'}),select,format,addSheet,removeSheet]),
   el('p',{text:'Ansichten, Schnitte und Bohrbilder ziehen oder mit den Pfeiltasten verschieben. Die Bemaßung bewegt sich mit.'}),
   transferRow,
   preview,message,el('footer',{},[reset,cancel,apply]));
@@ -210,7 +213,8 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  cancel.onclick=()=>dialog.close();
  addSheet.onclick=()=>{
   const origin=Number(select.value),selected=item.value;
-  pages=buildPages(++extraSheets);
+  extraFormats.push(format.value==='portrait'?'portrait':'landscape');
+  pages=buildPages(++extraSheets,extraFormats);
   readSheets(selected?origin:pages.length-1);
   render(selected);
   if(selected)target.value=String(pages.length-1);
@@ -223,7 +227,8 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
   if(index<pages.length-extraSheets||onSheet(index).length)return;
   for(const [id,value] of Object.entries(draft))
    if(value?.sheet>index)draft[id]={...value,sheet:value.sheet-1};
-  pages=buildPages(--extraSheets);
+  extraFormats.splice(index-(pages.length-extraSheets),1);
+  pages=buildPages(--extraSheets,extraFormats);
   readSheets(Math.min(index,pages.length-1));
   render();
   message.textContent='Leeres Blatt entfernt.';
@@ -261,7 +266,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
      if(source!==pages[index]&&!layout.fit(source))throw Error('Auf Blatt '+(index+1)+' ist „'+layout.problem+'“ an dieser Position nicht lesbar.');
     });
    }finally{layout.close();}
-   await save({positions:draft,extraSheets});
+   await save({positions:draft,extraSheets,...(chooseFormat?{extraFormats:[...extraFormats]}:{})});
    dialog.close();
   }catch(error){message.textContent=error.message;}
   finally{
@@ -391,4 +396,46 @@ export function prepareBoardArrangementPages(rawPages,extraSheets){
 function sheetSize(svg){
  const [, ,w,h]=svg.getAttribute('viewBox').split(/\s+/).map(Number);
  return {w,h};
+}
+
+
+export function prepareCabinetArrangementPages(rawPages,extraSheets,extraFormats=[]){
+ const serializer=new XMLSerializer();
+ const pages=rawPages.map((source,index)=>{
+  const svg=parseSvg(source),doc=svg.ownerDocument;
+  if(svg.localName!=='svg')return source;
+  const {w,h}=sheetSize(svg);
+  if(!((w===297&&h===210)||(w===210&&h===297)))return source;
+  svg.setAttribute('data-arrange-area',`8 27 ${w-8} ${h-10}`);
+  const nodes=Array.from(svg.children);
+  for(const node of nodes.filter(child=>child.hasAttribute('data-drawing-block'))){
+   node.setAttribute('data-arrange-id','cabinet-'+(index+1)+'-'+node.dataset.drawingBlock);
+   node.setAttribute('data-arrange-label',node.dataset.drawingBlockLabel);
+  }
+  // Existing detail pages that consist of one view keep their geometry and callouts together.
+  if(!svg.querySelector(selector)){
+   const content=nodes.filter(node=>{
+    if(node.matches('defs,style,title,desc'))return false;
+    if(node.matches('rect')&&Number(node.getAttribute('width'))>=w-14&&Number(node.getAttribute('height'))>=h-14)return false;
+    if(node.matches('line')&&Number(node.getAttribute('x1'))<=8&&Number(node.getAttribute('x2'))>=w-8)return false;
+    if(node.matches('text')&&node.hasAttribute('y')&&!node.hasAttribute('transform')){
+     const y=Number(node.getAttribute('y'));
+     if(y<=25||y>=h-18)return false;
+    }
+    return true;
+   });
+   if(content.length){
+    const block=doc.createElementNS(svgNamespace,'g');
+    block.setAttribute('data-arrange-id','cabinet-'+(index+1)+'-detail');
+    block.setAttribute('data-arrange-label','Detailzeichnung');
+    content[0].before(block);block.append(...content);
+   }
+  }
+  return serializer.serializeToString(svg);
+ });
+ const blank=(format)=>{
+  const [w,h]=format==='portrait'?[210,297]:[297,210];
+  return `<svg xmlns="${svgNamespace}" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}" data-arrange-area="8 27 ${w-8} ${h-10}"><rect x="6" y="6" width="${w-12}" height="${h-12}" fill="white" stroke="#111" stroke-width=".3"/></svg>`;
+ };
+ return [...pages,...Array.from({length:extraFrameSheetCount(extraSheets)},(_,i)=>blank(extraFormats[i]))];
 }
