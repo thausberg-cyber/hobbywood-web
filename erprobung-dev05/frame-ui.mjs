@@ -290,7 +290,7 @@ function frameMissedFixing(history,shelf) {
  return null;
 }
 
-function frameOpenAnswer(model,fixings,missedFixing) {
+function frameOpenPoints(model,fixings,missedFixing) {
  const open=[...model.errors,...model.pending];
  const shelf=model.d.shelf;
  if(missedFixing)open.push('Der Befestigungshinweis aus dem Gespräch wartet auf Übernahme.');
@@ -301,8 +301,31 @@ function frameOpenAnswer(model,fixings,missedFixing) {
   if(!fixings?.hanger&&!fixings?.hangerNote)open.push('Aufhängebeschlag auswählen und in die Zukaufteile übernehmen.');
   open.push('Für die Wandmontage Wandmaterial und Gesamtgewicht einschließlich Beladung klären und die Befestigung danach prüfen.');
  }
- return open.length?'Für diesen Rahmen sind noch Punkte offen:\n'+[...new Set(open)].map(item=>'• '+item).join('\n')
+ return [...new Set(open)];
+}
+
+function frameOpenAnswer(model,fixings,missedFixing) {
+ const open=frameOpenPoints(model,fixings,missedFixing);
+ return open.length?'Für diesen Rahmen sind noch Punkte offen:\n'+open.map(item=>'• '+item).join('\n')
   :'Im aktuellen Rahmenentwurf sind keine offenen Angaben hinterlegt.';
+}
+
+function frameWorkshopStatus(model,{params,saved,revision}) {
+ if(saved&&frameSignature(params)===frameSignature(saved.params)){
+  if(model.d.shelf?.lap&&saved.shelfLapVersion!==FRAME_SHELF_LAP_VERSION)
+   return 'Entwurf · Anschluss neu prüfen';
+  return (saved.confirmed?'Fachlich bestätigt':'Entwurf gespeichert')+' · Revision '+revision;
+ }
+ const open=model.errors.length+model.pending.length;
+ return open?'Entwurf · '+open+' offene '+(open===1?'Angabe':'Angaben'):'Entwurf · Maße vollständig';
+}
+
+export function frameWorkshopSheetData(state) {
+ const model=buildFrameConstruction(state.params);
+ const fixings=model.ok?frameFixings(model,state.purchasedParts,state.frameHangerProduct,state.frameHangerPosition):null;
+ const plan=model.ok?framePlan(model):{cutlist:[],materials:[],steps:[]};
+ const open=frameOpenPoints(model,fixings,frameMissedFixing(state.history??[],state.params?.shelf));
+ return {plan,open,status:frameWorkshopStatus(model,state),ready:model.ok};
 }
 
 function frameHangerSearch(text,params) {
@@ -547,14 +570,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   talk:true,project:true,drawing:model.ok||!!detailDrawing,material:model.ok,purchase:model.ok||Boolean(load().purchasedParts?.length),guide:model.ok
  });
  function currentStatus() {
-  const saved = state.saved;
-  if (saved && frameSignature(state.params)===frameSignature(saved.params)){
-   if(model.d.shelf?.lap&&saved.shelfLapVersion!==FRAME_SHELF_LAP_VERSION)
-    return 'Entwurf · Anschluss neu prüfen';
-   return (saved.confirmed?'Fachlich bestätigt':'Entwurf gespeichert')+' · Revision '+state.revision;
-  }
-  const open = model.errors.length+model.pending.length;
-  return 'Entwurf · '+open+' offene '+(open===1?'Angabe':'Angaben');
+  return frameWorkshopStatus(model,state);
  }
  function separateCornerFor(arrangement){
   return arrangement.cornerOnSeparateSheet??(!arrangement.cornerLayout&&Object.keys(arrangement.positions??{}).length>0);
