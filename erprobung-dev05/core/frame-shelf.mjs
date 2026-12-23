@@ -92,7 +92,7 @@ export function frameShelfCutFries(parts, lap, frameDepth) {
  }
 }
 
-export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
+export function frameShelfSheet(frame,shelf,{title,status,page,total,filled=false}) {
  const wrap=value=>{
   const rows=[];
   let line='';
@@ -138,9 +138,12 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
   line(measureX,from,measureX,to,'dim')+line(measureX-1,from-1,measureX+1,from+1,'dim')+
   line(measureX-1,to-1,measureX+1,to+1,'dim')+
   `<text class="measure" text-anchor="middle" transform="translate(${n(measureX-1.5)} ${n((from+to)/2)}) rotate(-90)">${escape(label)}</text>`;
- const frameOutline=`<path class="wood" d="M${n(frameLeft)} ${n(y)}H${n(frameLeft+v)}V${n(upper)}
+ const insideLeft=frameLeft+v,insideRight=frameLeft+frameWidth-v;
+ const insideTop=upper+b,insideBottom=lower-b;
+ const opening=`M${n(insideLeft)} ${n(insideTop)}H${n(insideRight)}V${n(insideBottom)}H${n(insideLeft)}Z`;
+ const frameOutline=`<path class="wood" fill-rule="evenodd" d="M${n(frameLeft)} ${n(y)}H${n(frameLeft+v)}V${n(upper)}
   H${n(frameLeft+frameWidth-v)}V${n(y)}H${n(frameLeft+frameWidth)}V${n(bottom)}H${n(frameLeft+frameWidth-v)}
-  V${n(lower)}H${n(frameLeft+v)}V${n(bottom)}H${n(frameLeft)}Z"/>`;
+  V${n(lower)}H${n(frameLeft+v)}V${n(bottom)}H${n(frameLeft)}Z ${filled?'':opening}"/>`;
  return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Rahmen mit Ablagebrett" data-frame-shelf="true" data-arrange-area="8 27 289 191">
  <style>text{font-family:Arial,sans-serif;font-size:3px;fill:#25372e}.title{font-size:4px;font-weight:bold}.small{font-size:2.6px}
  rect,path{fill:none;stroke:#25372e;stroke-width:.22}.wood{fill:#f4efe4}.shelf{fill:#eadcc0}
@@ -150,7 +153,7 @@ export function frameShelfSheet(frame,shelf,{title,status,page,total}) {
  ${text(12,14,'look, talk ’n build · '+title,'title')}${text(12,21,'Anbauteil · Ablagebrett')}${line(7,26,290,26)}
  <g data-arrange-id="shelf-front" data-arrange-label="Vorderansicht">
  ${text(x,36,'Vorderansicht · M 1:'+format(scale))}
- ${frameOutline}${rect(frameLeft+v,upper+b,frameWidth-2*v,lower-upper-2*b)}
+ ${frameOutline}${filled?rect(insideLeft,insideTop,insideRight-insideLeft,insideBottom-insideTop):''}
  ${rect(x,top,shelf.width*s,thickness,'shelf')}
  ${shelf.lap?line(frameLeft+v/2,top-5,frameLeft+v/2,top+thickness+6,'cut')+
   text(frameLeft+v/2,top-7,'E','measure','middle')+text(frameLeft+v/2,top+thickness+10,'E','measure','middle'):''}
