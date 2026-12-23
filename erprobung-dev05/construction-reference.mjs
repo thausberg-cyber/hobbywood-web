@@ -55,6 +55,11 @@ export function referenceKnowledge(kind, media, existing=false) {
   'ANGABE feld = wert | Skizze 1: konkret abgelesene Beschriftung. Für Fotobeobachtungen verwende entsprechend Foto und die passende Bildnummer.',
   'Maße nur bei ausdrücklich bemaßter Skizze, in mm umrechnen und als Zahl mit Einheit mm ausgeben. Maße niemals aus Bildproportionen schätzen. Ein Maß nur der zugehörigen Kante, Fläche oder Bezugslinie zuordnen. Widersprüchliche Angaben als offen melden.',
   'Eine Eckverbindung oder den Werkstoff nur bei sichtbarem Nachweis oder Beschriftung vorschlagen. Unsichtbare Dübel, Schrauben und Befestigungen bleiben offen.',
+  ...(kind==='board'?[
+   'Unterscheide Holzbrett und eingeschobene Edelstahlwanne. Die Felder length, width und thickness gelten ausschließlich für das Holzbrett.',
+   'Lies beide Außenmaße einschließlich Rand und die gesamte Höhe der Edelstahlwanne aus derselben bemaßten Skizze. Gib dafür zwei Einträge aus: ANGABE trayOutside = Außenlänge mm × Außenbreite mm | Skizze n: Außenmaße der Edelstahlwanne, und ANGABE trayHeight = Höhe mm | Skizze n: Höhe der Edelstahlwanne. Ersetze die Maßnamen durch die Zahlen.',
+   'Innenmaße, Bodenmaße und Maße der Holzführung sind hierfür keine Ersatzwerte. Die Ausführung der Führung bleibt im Entwurf offen.'
+  ]:[]),
   ...(kind==='frame'?['Wenn ein Ablagebrett sichtbar ist, melde shelf = present. Bei mehreren ähnlichen Rahmen im Foto bezieht sich der Vorschlag auf einen Rahmen. Frage getrennt nach der Befestigung des Ablagebretts und der Befestigung des Rahmens.']:[]),
   ...(kind==='frame'?[
    'Lies jede Skizze zuerst anhand ihrer eigenen Ansicht und ihrer Maßhilfslinien. Verfolge beide Endpunkte jeder Maßlinie bis zu den zugehörigen Bauteilkanten. Gleiche die Ansichten danach miteinander ab: Eine Seitenansicht kann die Dicken und die Tiefenteilung belegen, eine räumliche Detailansicht die Ausklinkung und den Einschub. Die Reihenfolge der Bilder ist unerheblich.',
@@ -69,7 +74,7 @@ export function referenceKnowledge(kind, media, existing=false) {
   ...(kind==='plinth'?['Unterscheide einen Plattensockel von einem offenen Untergestell. Beschreibe auch ein offenes Gestell, ordne seine Stärken und Querschnitte aber keinem Plattensockel zu. Gib für ein offenes Gestell keine strukturierten Angaben zum Plattensockel aus.']:[]),
   'Erlaubte Felder und Werte: '+Object.entries(fields).map(([field,spec])=>field+' ('+spec.label+')'+
    (spec.choices?': '+Object.entries(spec.choices).map(([key,label])=>key+' für '+label).join(', '):': Zahl in mm')).join('; ')+
-   (kind==='frame'?'; zusätzlich die vier oben erläuterten Merkmalsfelder zum Ablageanschluss.':'.')
+   (kind==='frame'?'; zusätzlich die vier oben erläuterten Merkmalsfelder zum Ablageanschluss.':kind==='board'?'; zusätzlich trayOutside und trayHeight für die Edelstahlwanne.':'.')
  ].join('\n');
 }
 
@@ -318,11 +323,55 @@ function withoutMisattributedArrow(line,source) {
  return references.size===0||references.has(source);
 }
 
+const trayObject=/edelstahl(?:wanne|schale|behälter)/iu;
+const outerTray=/außenma(?:ß|ss)|außen(?:länge|breite|kante)|gesamtmaß/iu;
+const uncertainTray=/\b(?:etwa|ca|ungefähr|geschätzt|vermutlich|unklar|unsicher)\b/iu;
+
+function boardTrayReference(lines,media) {
+ const readings=new Map();
+ const pair=/^(\d+(?:[.,]\d{1,3})?)\s*(?:mm\s*)?[×x]\s*(\d+(?:[.,]\d{1,3})?)\s*mm$/iu;
+ const single=/^(\d+(?:[.,]\d{1,3})?)\s*mm$/iu;
+ for(const line of lines){
+  const record=referenceRecord(line);
+  const prose=/^\s*(?:[-•]\s*)?(Skizze\s+(\d+))\s*:\s*([^:]+)\s*:\s*(.+?)\.?\s*$/iu.exec(line);
+  if(!record&&!prose)continue;
+  const source=record?.[3]??prose[1],idx=Number(record?.[4]??prose[2])-1;
+  if(!media[idx]?.sketch||designation(media[idx],idx)!==source)continue;
+  const evidence=record?.[5]??prose[3];
+  if(!trayObject.test(evidence)||uncertainTray.test(evidence)||/innenma|innenhöhe|bodenma|füllhöhe|nutzmaß/iu.test(evidence))continue;
+  const key=record?.[1]??(outerTray.test(evidence)?'trayOutside':'trayHeight');
+  const raw=(record?.[2]??prose[4]).trim().replace(/\.$/u,'');
+  const match=key==='trayOutside'&&outerTray.test(evidence)?pair.exec(raw):
+   key==='trayHeight'&&/(?:^|\s)(?:gesamt|außen)?höhe\b/iu.test(evidence)?single.exec(raw):null;
+  if(!match)continue;
+  const values=match.slice(1).map(value=>Number(value.replace(',','.'))).sort((a,b)=>b-a);
+  if(values.some(value=>value<=0||value>10000))continue;
+  const item=readings.get(source)??{trayOutside:new Map(),trayHeight:new Map()};
+  item[key].set(values.join('×'),{values,source,evidence:evidence.slice(0,240)});
+  readings.set(source,item);
+ }
+ const unique=key=>new Set([...readings.values()].flatMap(item=>[...item[key].keys()]));
+ if(unique('trayOutside').size>1||unique('trayHeight').size>1)
+  return {question:'Die Skizzen zeigen widersprüchliche Maße der Edelstahlwanne. Bitte prüfe Außenmaße und Gesamthöhe.'};
+ const complete=[...readings.values()].find(item=>item.trayOutside.size&&item.trayHeight.size);
+ if(!complete)return readings.size?{question:'Bitte zeige beide Außenmaße und die Gesamthöhe der Edelstahlwanne in derselben bemaßten Vorlage.'}:{};
+ const [outside]=complete.trayOutside.values(),[vertical]=complete.trayHeight.values();
+ const [length,width]=outside.values,[height]=vertical.values;
+ return {proposal:{
+  key:'trayAccessory',label:'Edelstahlwanne als Zubehör',
+  value:{name:'Edelstahlwanne',length,width,height},
+  display:[length,width,height].map(value=>numberFormat.format(value)).join(' × ')+' mm (Außenmaße × Höhe)',
+  sources:[outside,vertical]
+ }};
+}
+
 export function referenceResult(kind, analysis, media) {
  const fields=referenceConstructions[kind].fields;
  const recognized=observations(analysis?.recognized);
+ const lines=recognized.flatMap(line=>line.split(/\r?\n/u));
+ const tray=kind==='board'?boardTrayReference(lines,media):{};
  const proposals=new Map(),conflicts=new Set();
- for(const line of recognized.flatMap(line=>line.split(/\r?\n/u))){
+ for(const line of lines){
   const match=referenceRecord(line);
   if(!match)continue;
   const [,key,raw,source,index,evidence]=match;
@@ -337,7 +386,7 @@ export function referenceResult(kind, analysis, media) {
    else if(!proposals.has(key))proposals.set(key,{value,source,evidence:evidence.slice(0,240)});
    continue;
   }
-  if(!Object.hasOwn(fields,key))continue;
+  if(!Object.hasOwn(fields,key)||kind==='board'&&trayObject.test(evidence))continue;
   const {label,min,choices}=fields[key];
   let value,display;
   if(choices){
@@ -370,7 +419,9 @@ export function referenceResult(kind, analysis, media) {
    source:designation(media[0],0),evidence:observation.trim().slice(0,240)
   });
  }
+ if(tray.proposal)proposals.set(tray.proposal.key,tray.proposal);
  const questions=kind==='frame'&&proposals.has('shelf')?Object.values(FRAME_SHELF_FIXING_QUESTIONS):[];
+ if(tray.question)questions.push(tray.question);
  const lapKeys=Object.keys(lapEvidenceFields);
  const mentionsLap=media.some(item=>item.sketch)&&[...visible,summary].some(line=>
   /ausklink|ausgeklink|ausnehmung|einschub.*überplatt|überplatt.*einschub/iu.test(line));
@@ -398,7 +449,8 @@ export function referenceResult(kind, analysis, media) {
  for(const key of lapKeys)proposals.delete(key);
  const generalOpen=observations(analysis?.unknown);
  const openObservations=kind==='frame'?openFrameObservations(generalOpen,proposals.has('shelfConnection'),
-  proposals.get('thickness')?.value,proposals.get('shelfThickness')?.value):generalOpen;
+  proposals.get('thickness')?.value,proposals.get('shelfThickness')?.value):tray.proposal?
+  generalOpen.filter(line=>!/^Bitte ergänze die Maße und Ausführung unter .Werkzeichnung/i.test(line.trim())):generalOpen;
  const unknown=[...new Set([...openObservations,...[...conflicts].filter(key=>Object.hasOwn(fields,key)).map(key=>fields[key].label+': widersprüchliche Angaben in den Vorlagen.'),...questions])];
  return {recognized:visible,summary,unknown,proposals:[...proposals.values()]};
 }
@@ -507,7 +559,7 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
   analyzeButton.disabled=working||!media.length;
   for(const control of savedList.querySelectorAll('button'))control.disabled=working;
   skip.textContent=existingValues?'Vorlagen speichern und zurück':
-   media.length?'Ohne Übernahme zum Entwurf':'Ohne Vorlage zum Entwurf';
+   media.length?(kind==='board'?'Zum Entwurf · Maße selbst eingeben':'Ohne Übernahme zum Entwurf'):'Ohne Vorlage zum Entwurf';
   if(existingValues)skip.disabled=working||!media.length;
   previous.textContent=existingValues?'Zurück zum Werkstatt-Talk':'Zurück zur Auswahl';
   for(const control of review.querySelectorAll('input,button'))control.disabled=working;
@@ -518,6 +570,9 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
    const pending=checked.has('shelfConnection')&&connection&&Object.entries(connection.requirements).some(
     ([key,measure])=>!checked.has(key)&&Number(String(existingValues?.[key]??'').replace(',','.'))!==measure);
    accept.disabled=!checked.size||!!pending;
+   if(kind==='board')accept.textContent=checked.has('trayAccessory')?
+    (existingValues?'Edelstahlwanne zum Entwurf hinzufügen':'Edelstahlwanne übernehmen und Entwurf öffnen'):
+    'Auswahl in den Entwurf übernehmen';
    const hint=review.querySelector('[data-reference-required]');
    if(hint)hint.hidden=!pending;
   }
@@ -537,12 +592,14 @@ export function mountConstructionReference(root,{kind,readFiles,analyze,openDraf
    for(const proposal of result.proposals){
     const row=node('label','',{class:'reference-proposal'});
     const input=node('input','',{type:'checkbox',value:proposal.key});
+    if(proposal.key==='trayAccessory')input.checked=true;
     const content=node('span');
     const before=existingValues?.[proposal.key];
     const field=referenceConstructions[kind].fields[proposal.key]??{choices:{[FRAME_SHELF_SLIDING_LAP]:FRAME_SHELF_SLIDING_LABEL}};
     const current=before==null||before===''||typeof before==='number'&&!Number.isFinite(before)?'offen':
      field.choices?.[before]??String(before)+(field.choices?'':' mm');
     content.append(node('strong',proposal.label+' · '+(existingValues?current+' → ':'')+proposal.display));
+    if(proposal.key==='trayAccessory')content.append(node('small','Maße des Holzbretts und Führung legst du danach unter „Projekt“ fest.'));
     for(const {source,evidence} of proposal.sources??[proposal])content.append(node('small',source+' · '+evidence));
     row.append(input,content);
     input.onchange=refresh;
