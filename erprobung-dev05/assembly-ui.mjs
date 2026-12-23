@@ -24,7 +24,7 @@ export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
  canvas.getContext('2d').putImageData(new ImageData(image.pixels,width,height),0,0);
 }
 
-export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save,download,back,savedImage}){
+export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save,download,formatSheets=(pages)=>pages,back,savedImage}){
  const draft=structuredClone(project.assembly??assemblyDefaults);
  for(const unit of draft.units)unit.id??=crypto.randomUUID();
  for(const unit of draft.units)if(unit.input.cabinetKind==='hanging'&&!unit.aboveUnitId)
@@ -74,6 +74,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    rows.children[i]?.querySelector('button')?.focus();
   }
   mountCabinet(panel,{
+   formatSheets:(pages,name)=>formatSheets(pages,name),
    load:()=>({input:structuredClone(unit.input),revision:unit.revision,title:unit.title}),
    initial:'project',backLabel:'Zurück zur Baugruppe',back:close,active:()=>!editor.hidden&&panel.isConnected,
    save:async state=>{
@@ -380,7 +381,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   attachmentBox,bulkBox);
  const workspace=assemblyWorkspace(root,{
   type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
-  drawingPages:cabinetAssemblyDrawingPages,download,editor,savedImage
+  drawingPages:(result,name)=>formatSheets(cabinetAssemblyDrawingPages(result,name),name),download,editor,savedImage
  });
  drawRows();preview();
 }
