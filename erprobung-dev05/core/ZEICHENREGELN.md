@@ -37,7 +37,7 @@
 
 ## Blattkopf
 
-- Der Projekttitel steht links im Blattkopf, die Blattnummer mit Gesamtzahl rechts. Untertitel und Fußzeile entfallen. Ansichts- und Detailbezeichnungen, Maßstäbe und benötigte Hinweise stehen bei der jeweiligen Darstellung.
+- Der Projekttitel steht links im Blattkopf, die Blattnummer mit Gesamtzahl rechts. Die gespeicherte Kurzbeschreibung steht, falls vorhanden, links unter dem Projekttitel. Die Fußzeile entfällt. Vorschau und PDF verwenden für alle Werkzeichnungen denselben Blattkopf. Ansichts- und Detailbezeichnungen, Maßstäbe und benötigte Hinweise stehen bei der jeweiligen Darstellung.
 
 ## Manuelle Blattanordnung und Ausgabe
 
