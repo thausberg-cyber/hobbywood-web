@@ -35,6 +35,10 @@
 - Bei der Gehrung mit geraden Rundholzdübeln gehören das bemaßte Bohrbild der Gehrungsfläche und der Blick auf die gedübelte Rahmenecke zur Werkzeichnung. Beide verwenden dieselben Dübelachsen aus dem Projekt. Bei der Einschub-Überplattung gehören Explosionsansicht und Schnitt E–E zum Anschlussdetail.
 - Vom Nutzer bestätigte Befestigungshinweise für Ablage und Wand gehören zur Werkzeichnung und zur Bauanleitung. Anschlussgeometrie und Befestigungshinweis bleiben als eigene Angaben lesbar. Längere Angaben umbrechen, ohne den Inhalt abzuschneiden.
 
+## Blattkopf
+
+- Der Projekttitel steht links im Blattkopf, die Blattnummer mit Gesamtzahl rechts. Untertitel und Fußzeile entfallen. Ansichts- und Detailbezeichnungen, Maßstäbe und benötigte Hinweise stehen bei der jeweiligen Darstellung.
+
 ## Manuelle Blattanordnung und Ausgabe
 
 - Wo „Blatt anordnen“ verfügbar ist, werden Ansichten, Schnitte und Bohrbilder mitsamt Titel, Maßstab und Bemaßung als zusammenhängende Elemente verschoben. Zugehörige Hinweisblöcke sind gemeinsam verschiebbar. Ein Wechsel auf ein vorhandenes oder zusätzliches A4-Blatt erhält die Zeichnungsmaße und Maßstäbe.
