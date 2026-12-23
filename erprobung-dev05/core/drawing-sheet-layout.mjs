@@ -130,6 +130,24 @@ function place(label,placed,geometry){
  return false;
 }
 
+const dimensionQualifiers='tief(?:e)?|breit(?:e)?|lang|länge|hoch|höhe|dick(?:e)?|ablagebreite|einschubtiefe|bohrtiefe|brettdicke|friesdicke|rahmendicke';
+const singleNumber='([+−-]?[0-9]+(?:[.,][0-9]+)?)';
+const prefixedDimension=new RegExp('^(?:'+dimensionQualifiers+')\\s*[:=]?\\s+'+singleNumber+'(?:\\s*mm)?$','iu');
+const suffixedDimension=new RegExp('^'+singleNumber+'(?:\\s*mm)?\\s+(?:'+dimensionQualifiers+')$','iu');
+
+export function drawingMeasureText(value){
+ const text=String(value).trim();
+ return (prefixedDimension.exec(text)||suffixedDimension.exec(text))?.[1]??value;
+}
+
+function applyDrawingMeasureStandard(drawing){
+ for(const text of drawing.querySelectorAll('text.measure, text.dim, .dim text, [data-connector-dimension] text')){
+  if(text.childElementCount)continue;
+  const normalized=drawingMeasureText(text.textContent);
+  if(normalized!==text.textContent)text.textContent=normalized;
+ }
+}
+
 export function createDrawingSheetLayout(document){
  const host=document.createElement('div');
  host.setAttribute('aria-hidden','true');
@@ -140,7 +158,9 @@ export function createDrawingSheetLayout(document){
   fit(svg){
    this.problem='';
    shadow.innerHTML=svg;
-   const drawing=shadow.firstElementChild, inverse=drawing.getScreenCTM().inverse();
+   const drawing=shadow.firstElementChild;
+   applyDrawingMeasureStandard(drawing);
+   const inverse=drawing.getScreenCTM().inverse();
    const toSheet=element=>inverse.multiply(element.getScreenCTM());
    const frame=drawing.viewBox.baseVal;
    const page=[frame.x,frame.y,frame.x+frame.width,frame.y+frame.height];
