@@ -1,5 +1,5 @@
 import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=leiter-oberboden';
-import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=ablage-befestigung';
+import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=lichte-oeffnung';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
@@ -1050,7 +1050,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',status='Konstrukti
  if(machining)pages.push(hwMachiningSvg(hwFramePart(p),p.hardwareMachining.operations,{title,status,pageLabel:pages.length+1+'/'+total}));
  pages.push(...memberPages);
  if(fields.length)pages.push(frameFieldsSheet(fields,d.filling,{title,status,page:pages.length+1,total}));
- if(d.shelf)pages.push(frameShelfSheet(p,d.shelf,{title,status,page:pages.length+1,total}));
+ if(d.shelf)pages.push(frameShelfSheet(p,d.shelf,{title,status,page:pages.length+1,total,filled:!!d.filling?.enabled}));
  if(d.shelf?.lap)pages.push(frameShelfLapSheet(p,d.shelf,{title,status,page:pages.length+1,total}));
  if(separateCorner)pages.push(drawingSheet({
   width:297,height:210,footer:194,layout:'mitre-corner',description:'Rahmenecke · Gehrung',defs:'',
