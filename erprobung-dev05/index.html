@@ -1897,7 +1897,7 @@ function boardJuiceSection(g,title,inline=false){
   text(168,y-3,'Handoberfräse · Halbrundfräser R '+f(g.radius)+' mm','bold')+
   text(168,y+4,'Fräserachse ab Brettkante '+f(g.axis)+' mm')+
   text(168,y+11,'Frästiefe ab Oberseite '+f(g.depth)+' mm')+'</g>';
- if(inline)return text(28,y-23,caption,'bold')+detail;
+ if(inline)return detail.replace('<g data-section-detail="S-S" style="fill:none;stroke:#111;stroke-width:.2">','<g data-section-detail="S-S" style="fill:none;stroke:#111;stroke-width:.2">'+text(28,y-23,caption,'bold'));
  return '<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><style>text{font:2.7px Arial;fill:#111;stroke:none}.bold{font-weight:bold;font-size:3.2px}line,rect{stroke:#111;stroke-width:.2;fill:none}.axis{stroke-dasharray:3 1 1 1}</style>'+
   rect(6,6,285,198)+text(12,16,title,'bold')+text(12,25,caption,'bold')+line(6,30,291,30)+detail+
   line(28,186,78,186)+text(28,193,'Kontrollmaß 50 mm · Druck 100 %')+'</svg>';
@@ -1989,8 +1989,8 @@ function boardContourPages(c,o,{title,status,juiceGroove},tools){
  const circular=boardCircularCuts(c,o),cuts=circular.cuts;
  const profiles=groups.length&&T<=90&&(groups.length<=2||T<=40);
  const frame=(body,page)=>'<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><style>text{font:2.5px Arial;fill:#111;stroke:none}.bold{font-weight:bold;font-size:3px}.small{font-size:2.15px}line,path,rect{stroke:#111;stroke-width:.22;fill:none}.axis{stroke-dasharray:4 1 1 1}.hidden{stroke-dasharray:1 .6}.body{stroke-width:.4}.measure{paint-order:stroke;stroke:white;stroke-width:.9;fill:#111}</style>'+rect(6,6,285,198)+text(12,15,"look, talk ’n build",'bold')+text(12,25,title+' · '+o.name,'bold')+text(260,15,'Blatt '+page+'/'+(profiles||cuts.length?2:1),'small')+line(6,30,291,30)+text(12,37,status,'small')+body+line(222,43,272,43)+text(222,48,'Kontrolle: 50 mm auf Papier','small')+text(12,201,'Alle Maße mm · Druck 100 % / Originalgröße · DIN-919-Abgleich offen','small')+'</svg>';
- let body=text(28,46,'DRAUFSICHT · M 1:'+choice.denominator,'bold')+'<path data-board-outline="'+o.shape+'" class="body" d="'+o.points.map((p,i)=>(i?'L':'M')+n(X(p.x))+','+n(Y(p.y))).join(' ')+' Z"/>';
- if(cuts.length)body=text(28,46,'DRAUFSICHT · M 1:'+choice.denominator,'bold')+circularContourSvg(o,cuts,{X,Y,n,line});
+ let plan=text(28,46,'DRAUFSICHT · M 1:'+choice.denominator,'bold')+'<path data-board-outline="'+o.shape+'" class="body" d="'+o.points.map((p,i)=>(i?'L':'M')+n(X(p.x))+','+n(Y(p.y))).join(' ')+' Z"/>';
+ if(cuts.length)plan=text(28,46,'DRAUFSICHT · M 1:'+choice.denominator,'bold')+circularContourSvg(o,cuts,{X,Y,n,line});
  for(const e of o.edges){const x1=X(e.p.x),y1=Y(e.p.y),x2=X(e.q.x),y2=Y(e.q.y),dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=-dy/L,ny=dx/L,d=7;
   const a={x:x1+nx*d,y:y1+ny*d},b={x:x2+nx*d,y:y2+ny*d};
   const labelX=(a.x+b.x)/2+nx*2,labelY=(a.y+b.y)/2+ny*2,label=e.id+' = '+f(e.length);
@@ -1998,28 +1998,30 @@ function boardContourPages(c,o,{title,status,juiceGroove},tools){
   const dimension=juiceGroove&&Math.abs(angle)>25
    ?'<g transform="translate('+n(labelX)+','+n(labelY)+') rotate('+n(angle)+')">'+text(0,0,label,'measure','middle')+'</g>'
    :text(labelX,labelY,label,'measure','middle');
-  body+='<g data-contour-edge="'+e.id+'" data-real-length="'+n(e.length)+'">'+line(x1,y1,a.x+nx*2,a.y+ny*2)+line(x2,y2,b.x+nx*2,b.y+ny*2)+line(a.x,a.y,b.x,b.y)+dimension+'</g>';
-  const op=boardEdgeFinish(c,e.id),offsets=Object.fromEntries(o.edges.map(edge=>{const f=boardEdgeFinish(c,edge.id);return [edge.id,['chamfer','round'].includes(f.treatment)?f.value||0:0];}));if(offsets[e.id]>0){const inset=boardInsetEdge(o,e,offsets);if(inset)body+='<g data-edge-finish="'+e.id+'" data-treatment="'+op.treatment+'">'+cutLinePieces(inset.p,inset.q,cuts).map(part=>line(X(part.p.x),Y(part.p.y),X(part.q.x),Y(part.q.y))).join('')+'</g>';}
+  plan+='<g data-contour-edge="'+e.id+'" data-real-length="'+n(e.length)+'">'+line(x1,y1,a.x+nx*2,a.y+ny*2)+line(x2,y2,b.x+nx*2,b.y+ny*2)+line(a.x,a.y,b.x,b.y)+dimension+'</g>';
+  const op=boardEdgeFinish(c,e.id),offsets=Object.fromEntries(o.edges.map(edge=>{const f=boardEdgeFinish(c,edge.id);return [edge.id,['chamfer','round'].includes(f.treatment)?f.value||0:0];}));if(offsets[e.id]>0){const inset=boardInsetEdge(o,e,offsets);if(inset)plan+='<g data-edge-finish="'+e.id+'" data-treatment="'+op.treatment+'">'+cutLinePieces(inset.p,inset.q,cuts).map(part=>line(X(part.p.x),Y(part.p.y),X(part.q.x),Y(part.q.y))).join('')+'</g>';}
  }
- for(const h of cuts){const r=h.r;body+='<g data-hole-center="'+h.label+'">'+line(X(h.x-r-2),Y(h.y),X(h.x+r+2),Y(h.y),'axis')+line(X(h.x),Y(h.y-r-2),X(h.x),Y(h.y+r+2),'axis')+text(X(h.x)+3,Y(h.y)-3,h.label+' · Ø '+f(h.diameter),'measure')+'</g>';}
- body+=text(28,frontY-4,'VORDERANSICHT · M 1:'+choice.denominator,'bold')+rect(X(0),frontY,o.length*s,T*s)+dh(X(0),X(o.length),frontY+T*s,frontY+T*s+7,f(o.length))+dv(frontY,frontY+T*s,X(o.length),X(o.length)+7,f(T));
+ for(const h of cuts){const r=h.r;plan+='<g data-hole-center="'+h.label+'">'+line(X(h.x-r-2),Y(h.y),X(h.x+r+2),Y(h.y),'axis')+line(X(h.x),Y(h.y-r-2),X(h.x),Y(h.y+r+2),'axis')+text(X(h.x)+3,Y(h.y)-3,h.label+' · Ø '+f(h.diameter),'measure')+'</g>';}
+ let front=text(28,frontY-4,'VORDERANSICHT · M 1:'+choice.denominator,'bold')+rect(X(0),frontY,o.length*s,T*s)+dh(X(0),X(o.length),frontY+T*s,frontY+T*s+7,f(o.length))+dv(frontY,frontY+T*s,X(o.length),X(o.length)+7,f(T));
  const envelope=(axis,value)=>{const values=[];for(const e of o.edges){const a=axis==='x'?e.p.x:e.p.y,b=axis==='x'?e.q.x:e.q.y,v=axis==='x'?e.p.y:e.p.x,w=axis==='x'?e.q.y:e.q.x;if(Math.abs(a-b)<1e-9){if(Math.abs(value-a)<1e-9)values.push(v,w);}else{const t=(value-a)/(b-a);if(t>=-1e-9&&t<=1+1e-9)values.push(v+t*(w-v));}}return Math.min(...values);};
- for(const x of [...new Set(o.points.map(p=>p.x))])if(x>1e-6&&x<o.length-1e-6){const front=envelope('x',x),visible=o.points.some(p=>Math.abs(p.x-x)<1e-6&&Math.abs(p.y-front)<1e-6);body+=line(X(x),frontY,X(x),frontY+T*s,visible?'':'hidden');}
- body+=text(sideX,51,'VON LINKS','small')+rect(sideX,Y(o.width),T*s,o.width*s);
- for(const y of [...new Set(o.points.map(p=>p.y))])if(y>1e-6&&y<o.width-1e-6)body+=line(sideX,Y(y),sideX+T*s,Y(y));
+ for(const x of [...new Set(o.points.map(p=>p.x))])if(x>1e-6&&x<o.length-1e-6){const front=envelope('x',x),visible=o.points.some(p=>Math.abs(p.x-x)<1e-6&&Math.abs(p.y-front)<1e-6);front+=line(X(x),frontY,X(x),frontY+T*s,visible?'':'hidden');}
+ let side=text(sideX,51,'VON LINKS','small')+rect(sideX,Y(o.width),T*s,o.width*s);
+ for(const y of [...new Set(o.points.map(p=>p.y))])if(y>1e-6&&y<o.width-1e-6)side+=line(sideX,Y(y),sideX+T*s,Y(y));
  for(const h of cuts){
-  body+=line(X(Math.max(0,h.x-h.r)),frontY,X(Math.max(0,h.x-h.r)),frontY+T*s,'hidden')+line(X(Math.min(o.length,h.x+h.r)),frontY,X(Math.min(o.length,h.x+h.r)),frontY+T*s,'hidden');
-  body+=line(sideX,Y(Math.max(0,h.y-h.r)),sideX+T*s,Y(Math.max(0,h.y-h.r)),'hidden')+line(sideX,Y(Math.min(o.width,h.y+h.r)),sideX+T*s,Y(Math.min(o.width,h.y+h.r)),'hidden');
+  front+=line(X(Math.max(0,h.x-h.r)),frontY,X(Math.max(0,h.x-h.r)),frontY+T*s,'hidden')+line(X(Math.min(o.length,h.x+h.r)),frontY,X(Math.min(o.length,h.x+h.r)),frontY+T*s,'hidden');
+  side+=line(sideX,Y(Math.max(0,h.y-h.r)),sideX+T*s,Y(Math.max(0,h.y-h.r)),'hidden')+line(sideX,Y(Math.min(o.width,h.y+h.r)),sideX+T*s,Y(Math.min(o.width,h.y+h.r)),'hidden');
  }
- body+=text(222,60,'KONTUR / KANTEN','bold');o.edges.forEach((e,i)=>body+=text(222,67+i*7,e.id+': '+f(e.length)+' mm · '+finishText(boardEdgeFinish(c,e.id)),'small'));
- body+=text(222,103,'PUNKTE X / Y','bold');o.points.forEach((p,i)=>body+=text(222,110+i*6,'P'+(i+1)+': '+f(p.x)+' / '+f(p.y),'small'));
- body+=text(222,141,'INNENWINKEL','bold');o.edges.forEach((e,i)=>body+=text(222,148+i*5,'P'+(i+1)+': '+f(e.angle)+'°','small'));
  const grain=boardGrain(c,o),blank=boardGrainBlank(o,grain),seg=boardGrainSegment(o,grain);
- if(seg){const x1=X(seg.a.x),y1=Y(seg.a.y),x2=X(seg.b.x),y2=Y(seg.b.y),L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L;body+='<g data-grain-reference="'+grain.mode+'" data-grain-edge="'+(grain.edge||'')+'" data-grain-x="'+grain.vector.x+'" data-grain-y="'+grain.vector.y+'">'+line(x1,y1,x2,y2)+line(x2,y2,x2-ux*2-uy,y2-uy*2+ux)+line(x2,y2,x2-ux*2+uy,y2-uy*2-ux)+line(x1,y1,x1+ux*2-uy,y1+uy*2+ux)+line(x1,y1,x1+ux*2+uy,y1+uy*2-ux)+text((x1+x2)/2,(y1+y2)/2-3,'Faser','measure','middle')+'</g>';}
- body+=text(222,174,'Faser: '+(grain.label||'offen'),'small')+text(222,182,'Zuschnitt in Faserrichtung:','small')+text(222,188,blank?f(blank.length)+' × '+f(blank.width)+' × '+f(T):'Faserrichtung noch offen','small');
- groups.forEach(g=>{const e=g.edges[0],mx=(e.p.x+e.q.x)/2,my=(e.p.y+e.q.y)/2,angle=Math.atan2(-e.u.y,e.u.x)*180/Math.PI;body+='<g transform="translate('+n(X(mx))+','+n(Y(my))+') rotate('+n(angle)+')">'+drawingSectionMark(tools,{id:g.id,x1:0,y1:-4,x2:0,y2:4,direction:'right',captionX:0,captionY:-12})+'</g>';});
- const center={x:o.points.reduce((a,p)=>a+p.x,0)/o.points.length,y:o.points.reduce((a,p)=>a+p.y,0)/o.points.length};o.points.forEach((p,i)=>{const dx=center.x-p.x,dy=center.y-p.y,L=Math.hypot(dx,dy);const labelAt=juiceGroove?-4:5;body+=text(X(p.x)+dx/L*labelAt,Y(p.y)-dy/L*labelAt,'P'+(i+1),'small','middle');});
- body+=boardJuicePlan(juiceGroove,{X,Y,n,line,text});
+ if(seg){const x1=X(seg.a.x),y1=Y(seg.a.y),x2=X(seg.b.x),y2=Y(seg.b.y),L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L;plan+='<g data-grain-reference="'+grain.mode+'" data-grain-edge="'+(grain.edge||'')+'" data-grain-x="'+grain.vector.x+'" data-grain-y="'+grain.vector.y+'">'+line(x1,y1,x2,y2)+line(x2,y2,x2-ux*2-uy,y2-uy*2+ux)+line(x2,y2,x2-ux*2+uy,y2-uy*2-ux)+line(x1,y1,x1+ux*2-uy,y1+uy*2+ux)+line(x1,y1,x1+ux*2+uy,y1+uy*2-ux)+text((x1+x2)/2,(y1+y2)/2-3,'Faser','measure','middle')+'</g>';}
+ groups.forEach(g=>{const e=g.edges[0],mx=(e.p.x+e.q.x)/2,my=(e.p.y+e.q.y)/2,angle=Math.atan2(-e.u.y,e.u.x)*180/Math.PI;plan+='<g transform="translate('+n(X(mx))+','+n(Y(my))+') rotate('+n(angle)+')">'+drawingSectionMark(tools,{id:g.id,x1:0,y1:-4,x2:0,y2:4,direction:'right',captionX:0,captionY:-12})+'</g>';});
+ const center={x:o.points.reduce((a,p)=>a+p.x,0)/o.points.length,y:o.points.reduce((a,p)=>a+p.y,0)/o.points.length};o.points.forEach((p,i)=>{const dx=center.x-p.x,dy=center.y-p.y,L=Math.hypot(dx,dy);const labelAt=juiceGroove?-4:5;plan+=text(X(p.x)+dx/L*labelAt,Y(p.y)-dy/L*labelAt,'P'+(i+1),'small','middle');});
+ plan+=boardJuicePlan(juiceGroove,{X,Y,n,line,text});
+ let notes=text(222,60,'KONTUR / KANTEN','bold');o.edges.forEach((e,i)=>notes+=text(222,67+i*7,e.id+': '+f(e.length)+' mm · '+finishText(boardEdgeFinish(c,e.id)),'small'));
+ notes+=text(222,103,'PUNKTE X / Y','bold');o.points.forEach((p,i)=>notes+=text(222,110+i*6,'P'+(i+1)+': '+f(p.x)+' / '+f(p.y),'small'));
+ notes+=text(222,141,'INNENWINKEL','bold');o.edges.forEach((e,i)=>notes+=text(222,148+i*5,'P'+(i+1)+': '+f(e.angle)+'°','small'));
+ notes+=text(222,174,'Faser: '+(grain.label||'offen'),'small')+text(222,182,'Zuschnitt in Faserrichtung:','small')+text(222,188,blank?f(blank.length)+' × '+f(blank.width)+' × '+f(T):'Faserrichtung noch offen','small');
+ const body='<g data-view="plan">'+plan+'</g><g data-view="front">'+front+'</g><g data-view="side">'+side+
+  '</g><g data-board-arrange="notes" data-board-arrange-label="Kontur und Kanten">'+notes+'</g>';
  const pages=[frame(body,1)];if(!profiles&&!cuts.length)return pages;
  let detail=text(20,48,cuts.length?'BOHRUNGEN UND RANDAUSSCHNITTE · MASSANGABEN':'KANTENPROFILE · ÖRTLICHE SCHNITTE M 1:1','bold');
  if(cuts.length){
@@ -2470,8 +2472,33 @@ function constructionDrawingModel(input){
  }
  return {...o,renderModel:m};
 }
+let boardSheetEditor=null;
+const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=brett-blattanordnung');
 function constructionPages(input,options={}){
- return projectDrawingSheets(rawConstructionPages(input,options),current,options.title||input.title);
+ const project=options.project||current;
+ const raw=rawConstructionPages(input,options);
+ const saved=project.boardSheetArrangement;
+ if(!boardSheetEditor||saved?.revision!==input.revision)return projectDrawingSheets(raw,project,options.title||input.title);
+ const pages=boardSheetEditor.prepareBoardArrangementPages(raw,boardSheetEditor.extraFrameSheetCount(saved.extraSheets));
+ return boardSheetEditor.arrangeFramePages(projectDrawingSheets(pages,project,options.title||input.title),saved.positions);
+}
+async function openBoardSheetEditor(project){
+ const input=project.construction,editor=await loadBoardSheetEditor();
+ if(project!==current||project.construction.revision!==input.revision)return;
+ const raw=rawConstructionPages(input);
+ const saved=project.boardSheetArrangement?.revision===input.revision?project.boardSheetArrangement:{};
+ const build=count=>projectDrawingSheets(editor.prepareBoardArrangementPages(raw,count),project,input.title);
+ editor.openFrameSheetArrangement(build,saved,async arrangement=>{
+  if(project!==current||project.construction.revision!==input.revision)throw Error('Das Projekt wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
+  const previous=project.boardSheetArrangement;
+  const next=arrangement.extraSheets||Object.keys(arrangement.positions).length?{...arrangement,revision:input.revision}:null;
+  project.boardSheetArrangement=next;
+  if(!await cPersist(project)){
+   if(project.boardSheetArrangement===next)project.boardSheetArrangement=previous;
+   throw Error('Die Blattanordnung konnte nicht gespeichert werden.');
+  }
+  if(project===current){renderRecord();switchTab('woodDrawingPane');}
+ });
 }
 function rawConstructionPages(input,{title=input.title||'Brettkonstruktion'}={}){
  if(boardUsesContour(input)){const o=constructionCompute(input),status='Stand '+input.revision+' · '+(o.ready?(input.confirmedRevision===input.revision?'Maße bestätigt':'Entwurf · Maße noch bestätigen'):'Entwurf · offene Angaben; Zusatzteile nicht dargestellt');const pages=boardContourPages(input,o.outline,{title,status,juiceGroove:o.juiceGroove},svgTools());return appendBoardJuiceSection(pages,o.juiceGroove,title);}
@@ -3351,7 +3378,7 @@ function trayGuideSectionSvg(section,id,tools){
  out+=line(X(bodyLeft),Z(zBottom),X(bodyRight),Z(zBottom));
  out+=line(X(bodyRight),Z(zBottom),X(bodyRight),Z(zTop));
  out+=dh(X(xLeft),X(xRight),Z(deckZ),Z(deckZ)+8,f(xRight-xLeft));
- out+=text(148.5,Z(deckZ)+14,'Lichte Weite zwischen den Gratleisten · Wannenkörper schematisch','small','middle');
+ out+=text(148.5,Z(deckZ)+14,'Lichte Weite zwischen den Gratleisten · Wannenkörper schematisch','small','middle')+'</g>';
  for(const [i,op] of rails.entries()){
   const direction=i?-1:1,face=faces[i],edge=edges[i],center=i?218:79,zoom=2;
   const x=u=>center+(u-face)*zoom,z=v=>156+(v-op.offset)*zoom;
@@ -3363,7 +3390,7 @@ function trayGuideSectionSvg(section,id,tools){
   out+=dv(z(tray.topBelow),z(tray.topBelow+tray.rimThickness),inner,inner+direction*12,f(tray.rimThickness));
   out+=text(center,181,'Nut '+f(op.width)+' × '+f(op.depth)+' · Eingriff '+f(overlaps[i])+' mm','small','middle')+'</g>';
  }
- return out+'</g>';
+ return out;
 }
 
 function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgTools}){
@@ -3423,15 +3450,17 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
   [a.length,a.width,a.height].map(f).join(' × ')+' mm'
  ]);
  const rows=[...(accessoryRows.length?['ZUBEHÖR',...accessoryRows]:[]),'BAUTEILE UND ANSCHLÜSSE',...(m.finishingNotes||[]),...m.components.map((g,i)=>(i+1)+' · '+g.name+(g.edge?' · '+ASSEMBLY_EDGES[g.edge]:i?' · Kante offen':'')),...m.battenConnections.flatMap(c=>c.notes),...m.connections.map(c=>'Anschluss '+c.child+': Feder / Zapfen D/3'),...m.railConnections.map(c=>c.name+': '+(c.type==='glue'?'stumpf verleimt':'3 '+(c.type==='round-6'?'Runddübel Ø6':'Flachdübel '+(c.size||'Größe offen'))+'; Achsen 50 / '+f(c.length/2)+' / '+f(c.length-50)+' mm; verleimt')),...p.attachments.filter(a=>a.kind==='stop_strip').map(a=>a.name+': '+ASSEMBLY_EDGES[a.edge]+', '+f(a.projection)+' mm '+(a.direction==='above'?'über Brett':'unter Brett')),...m.pending];
+ body+='<g data-board-arrange="notes" data-board-arrange-label="Bauteile und Anschlüsse">';
  let yy=65,truncated=false;
  for(const row of rows){const lines=[];let current='';for(const word of row.split(' ')){if((current+' '+word).length>37){lines.push(current);current=word;}else current+=(current?' ':'')+word;}if(current)lines.push(current);
   for(const part of lines){if(yy>171){truncated=true;break;}body+=text(228,yy,part,'small');yy+=3.4;}
   if(truncated)break;yy+=1.6;
  }
  if(truncated)body+=text(228,177,'Weitere Angaben siehe App.','small');
+ body+='</g>';
 
  if(m.geometryReady){
-  if(W>b.length+.001)body+=dh(X(minX),X(maxX),Y(maxY),Y(maxY)-14,f(W)+' gesamt');
+  if(W>b.length+.001)body+='<g data-board-view-anchor="plan">'+dh(X(minX),X(maxX),Y(maxY),Y(maxY)-14,f(W)+' gesamt')+'</g>';
   const es=scale,Z=z=>frontTop+(z1-z)*es,SX=z=>sideX+(z-z0)*es;
   let front='<g data-view="front" data-scale="'+n(es)+'" data-origin-x="24" data-origin-y="'+n(frontTop)+'">'+text(24,frontTop-4,'VORDERANSICHT · M 1:'+denominator,'bold');
   let side='<g data-view="side" data-scale="'+n(es)+'" data-origin-x="'+n(sideX)+'" data-origin-y="58" data-projection="folded-depth">'+text(sideX,48,'SEITENANSICHT','bold')+text(sideX,52,'VON LINKS · M 1:'+denominator,'small');
@@ -3480,8 +3509,8 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
   if(horizontal){const xx=b.x+b.length/2;body+=drawingSectionMark(svgTools(),{id,x1:X(xx),y1:Y(lo),x2:X(xx),y2:Y(hi),direction:low?'right':'left',flexible:!!m.juiceGroove});}
   else{const yy=b.y+b.width/2;body+=drawingSectionMark(svgTools(),{id,x1:X(lo),y1:Y(yy),x2:X(hi),y2:Y(yy),direction:low?'down':'up',captionY:Y(yy)+12,flexible:!!m.juiceGroove});}
   if(wedgeSections){const hid='H'+(i+1),level=p.thickness/2;
-   if(horizontal)body+=drawingSectionMark(svgTools(),{id:hid,x1:sideX+level*scale,y1:Y(lo),x2:sideX+level*scale,y2:Y(hi),direction:'left',endLabelSide:1,captionX:sideX+20});
-   else body+=drawingSectionMark(svgTools(),{id:hid,x1:X(lo),y1:frontTop+(z1-level)*scale,x2:X(hi),y2:frontTop+(z1-level)*scale,direction:'down',endLabelSide:1,captionY:frontTop+H*scale+12});
+   if(horizontal)body+='<g data-board-view-anchor="side">'+drawingSectionMark(svgTools(),{id:hid,x1:sideX+level*scale,y1:Y(lo),x2:sideX+level*scale,y2:Y(hi),direction:'left',endLabelSide:1,captionX:sideX+20})+'</g>';
+   else body+='<g data-board-view-anchor="front">'+drawingSectionMark(svgTools(),{id:hid,x1:X(lo),y1:frontTop+(z1-level)*scale,x2:X(hi),y2:frontTop+(z1-level)*scale,direction:'down',endLabelSide:1,captionY:frontTop+H*scale+12})+'</g>';
   }
  });
  // Each enlarged joint has a stable reference in the original plan.
@@ -6170,7 +6199,13 @@ function refreshBoardShell(){
  p.status.textContent=current.constructionSaveError||(c.confirmedRevision===c.revision?'Bestätigter Stand '+c.revision:o.errors.length?'Konstruktive Widersprüche prüfen.':'Entwurf · '+o.questions.length+' offene Angaben');
  const source=$('#cPreview');p.output.replaceChildren();
  if(source){const copy=source.cloneNode(true);copy.removeAttribute('id');copy.hidden=false;p.output.append(copy);}
- const pdf=document.createElement('button');pdf.textContent='A4-PDF herunterladen';pdf.className='secondary';pdf.disabled=!o.ready||c.confirmedRevision!==c.revision;pdf.onclick=cDownloadPdf;p.output.append(pdf);
+ const actions=document.createElement('div');actions.className='composerActions';
+ if(source?.querySelector('.wdDrawingImage')){
+  const arrange=document.createElement('button');arrange.type='button';arrange.textContent='Blatt anordnen';arrange.className='secondary';
+  arrange.onclick=()=>openBoardSheetEditor(current).catch(error=>{p.status.textContent=error.message;});
+  actions.append(arrange);
+ }
+ const pdf=document.createElement('button');pdf.textContent='A4-PDF herunterladen';pdf.className='secondary';pdf.disabled=!o.ready||c.confirmedRevision!==c.revision;pdf.onclick=cDownloadPdf;actions.append(pdf);p.output.append(actions);
  if(p.previewRevision!==c.revision){
   const project=current;
   Object.assign(p,{previewRevision:c.revision,previewImage:'',insertionImage:'',showInsertion:false,hasInsertion:false,loadingInsertion:false,imageNote:''});
@@ -6206,7 +6241,10 @@ function refreshBoardShell(){
 async function openBoardShell(project,initial='talk'){
  if(current!==project)return;
  if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
- const {workshopShell,workshopElement:el}=await import('./workshop-shell.mjs?v=weitere-vorlagen');
+ const [{workshopShell,workshopElement:el}]=await Promise.all([
+  import('./workshop-shell.mjs?v=weitere-vorlagen'),
+  loadBoardSheetEditor().catch(error=>console.warn('Blattanordnung:',error))
+ ]);
  if(current!==project)return;if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
  restoreBoardShell();renderRecord();show('record');
  const root=$('#boardWorkshop'),summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'}),output=el('div'),projectPane=el('div'),talkBox=el('div',{class:'card'}),proposalBox=el('div'),exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});

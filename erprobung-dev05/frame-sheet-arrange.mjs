@@ -28,7 +28,7 @@ export function arrangeFramePages(pages,positions){
  for(const [index,source] of pages.entries()){
   if(!source.includes('data-arrange-area='))continue;
   const svg=parseSvg(source);
-  const defs=svg.querySelector(':scope > defs');
+  const defs=Array.from(svg.querySelectorAll(':scope > defs'));
   const styles=Array.from(svg.querySelectorAll(':scope > style'));
   sheets.set(index,{svg,defs,styles,css:styles.map(style=>style.textContent).join('\n'),
    blocks:Array.from(svg.querySelectorAll(selector)),changed:false,incoming:false});
@@ -48,14 +48,12 @@ export function arrangeFramePages(pages,positions){
    const renameReferences=value=>value.replace(/url\(#([^)]*)\)/g,(_,ref)=>'url(#'+prefix+ref+')');
    css.textContent=scopeRules(renameReferences(source.css),`:where([data-arrange-from="${id}"]) `);
    block.setAttribute('data-arrange-from',id);
-   if(source.defs){
-    const defs=source.defs.cloneNode(true);
-    for(const element of defs.querySelectorAll('[id]'))element.id=prefix+element.id;
-    block.prepend(defs);
-   }
+   for(const definitions of source.defs)block.prepend(definitions.cloneNode(true));
+   for(const node of block.querySelectorAll('[id]'))node.id=prefix+node.id;
    for(const node of block.querySelectorAll('*')){
     for(const attr of node.attributes){
      if(attr.value.includes('url(#'))node.setAttribute(attr.name,renameReferences(attr.value));
+     else if(attr.localName==='href'&&attr.value.startsWith('#'))node.setAttributeNS(attr.namespaceURI,attr.name,'#'+prefix+attr.value.slice(1));
     }
    }
    block.prepend(css);
@@ -66,6 +64,23 @@ export function arrangeFramePages(pages,positions){
  for(const {styles,incoming} of sheets.values()){
   if(incoming)for(const style of styles)
    style.textContent=scopeRules(style.textContent,'',':where(:not([data-arrange-from] *))');
+ }
+ const sectionLocations=new Map(),detailLocations=new Map();
+ for(const [index,{svg}] of sheets){
+  if(!svg.hasAttribute('data-board-sheet'))continue;
+  for(const node of svg.querySelectorAll('[data-section-source]'))sectionLocations.set(node.dataset.sectionSource,index);
+  for(const node of svg.querySelectorAll('[data-section-detail]'))detailLocations.set(node.dataset.sectionDetail,index);
+ }
+ for(const sheet of sheets.values()){
+  if(!sheet.svg.hasAttribute('data-board-sheet'))continue;
+  for(const group of sheet.svg.querySelectorAll('[data-section-source],[data-section-detail]')){
+   const index=group.dataset.sectionSource?detailLocations.get(group.dataset.sectionSource):sectionLocations.get(group.dataset.sectionDetail);
+   if(index===undefined)continue;
+   for(const label of group.querySelectorAll('text')){
+    const next=label.textContent.replace(/\bBlatt \d+\b/u,'Blatt '+(index+1));
+    if(next!==label.textContent){label.textContent=next;sheet.changed=true;}
+   }
+  }
  }
  const serializer=new XMLSerializer();
  return pages.map((source,index)=>sheets.get(index)?.changed?serializer.serializeToString(sheets.get(index).svg):source);
@@ -130,7 +145,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  const cancel=el('button',{type:'button',text:'Abbrechen'});
  const apply=el('button',{type:'button',class:'primary',text:'Anordnung übernehmen'});
  dialog.append(style,el('header',{},[el('h2',{text:'Blatt anordnen'}),select,addSheet,removeSheet]),
-  el('p',{text:'Ansichten und Bohrbilder ziehen oder mit den Pfeiltasten verschieben. Die Bemaßung bewegt sich mit.'}),
+  el('p',{text:'Ansichten, Schnitte und Bohrbilder ziehen oder mit den Pfeiltasten verschieben. Die Bemaßung bewegt sich mit.'}),
   transferRow,
   preview,message,el('footer',{},[reset,cancel,apply]));
  document.body.append(dialog);
@@ -148,7 +163,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
    const svg=parseSvg(source);
    shadow.replaceChildren(svg);
    sheets.set(index,{area:svg.dataset.arrangeArea.split(' ').map(Number),
-    fixed:Array.from(svg.children).filter(element=>element.localName==='text').map(bbox)});
+    fixed:Array.from(svg.children).filter(element=>element.localName==='text'||element.hasAttribute('data-arrange-fixed')).map(bbox)});
    for(const element of svg.querySelectorAll(selector))blocks.push({
     id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,bounds:bbox(element),origin:index
    });
@@ -322,4 +337,58 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
   svg.append(overlays);
   message.textContent=collision(index);
  }
+}
+
+
+const boardViews={plan:'Draufsicht',front:'Vorderansicht',side:'Seitenansicht'};
+
+export function prepareBoardArrangementPages(rawPages,extraSheets){
+ const serializer=new XMLSerializer();
+ const pages=rawPages.map((source,index)=>{
+  const svg=parseSvg(source),doc=svg.ownerDocument;
+  if(svg.localName!=='svg')return source;
+  const {w,h}=sheetSize(svg);
+  svg.setAttribute('data-arrange-area',`9 30 ${w-9} ${h-9}`);
+  svg.setAttribute('data-board-sheet','');
+  const top=Array.from(svg.children),view=new Map(top.filter(node=>node.dataset.view).map(node=>[node.dataset.view,node]));
+  for(const node of top){
+   const anchor=node.dataset.boardViewAnchor||(node.matches('[data-section-source],[data-detail-source]')?'plan':null);
+   if(view.has(anchor))view.get(anchor).append(node);
+  }
+  const wrap=(nodes,key,label)=>{
+   if(!nodes.length)return;
+   const group=doc.createElementNS(svgNamespace,'g');
+   group.setAttribute('data-arrange-id','board-'+(index+1)+'-'+key);
+   group.setAttribute('data-arrange-label',label);
+   nodes[0].before(group);
+   group.append(...nodes);
+  };
+  const lowerNotes=[];
+  const isolated=Array.from(svg.children).some(node=>node.matches('[data-section-detail="B1-B1"]'));
+  if(!isolated)for(const [i,node] of Array.from(svg.children).entries()){
+   const {view,sectionDetail,boardArrange,trayRimDetail,cutDimension}=node.dataset;
+   if(view&&boardViews[view])wrap([node],view,boardViews[view]);
+   else if(boardArrange)wrap([node],boardArrange,node.dataset.boardArrangeLabel||'Hinweise');
+   else if(sectionDetail)wrap([node],'schnitt-'+i,'Schnitt '+sectionDetail.replaceAll('-','–'));
+   else if(trayRimDetail)wrap([node],'hutrand-'+trayRimDetail,trayRimDetail==='left'?'Hutrand links':'Hutrand rechts');
+   else if(cutDimension)wrap([node],'bohrbild-'+i,'Bohrung '+cutDimension);
+   else if(node.localName==='text'&&Number(node.getAttribute('y'))>=48&&
+    !/^(?:Kontroll|Alle Maße|Druck|Planungsentwurf|DIN-|Blatt )/u.test(node.textContent.trim()))lowerNotes.push(node);
+  }
+  if(isolated){
+   const elements=Array.from(svg.children).filter(node=>node.matches('g[data-section-detail]')||
+    node.localName==='text'&&Number(node.getAttribute('y'))>=42&&Number(node.getAttribute('y'))<180);
+   wrap(elements,'bohrung','Bohrungsschnitt B1–B1');
+  }else if(lowerNotes.length&&!view.size){
+   wrap(lowerNotes,'hinweise','Hinweise und Maßangaben');
+  }
+  return serializer.serializeToString(svg);
+ });
+ const blank='<svg xmlns="'+svgNamespace+'" width="297mm" height="210mm" viewBox="0 0 297 210" data-arrange-area="9 30 288 201" data-board-sheet=""><rect x="6" y="6" width="285" height="198" fill="white" stroke="#111" stroke-width=".3"/></svg>';
+ return [...pages,...Array.from({length:extraFrameSheetCount(extraSheets)},()=>blank)];
+}
+
+function sheetSize(svg){
+ const [, ,w,h]=svg.getAttribute('viewBox').split(/\s+/).map(Number);
+ return {w,h};
 }
