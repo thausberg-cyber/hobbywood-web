@@ -2004,7 +2004,7 @@ function boardContourPages(c,o,{title,status,juiceGroove},tools){
  for(const h of cuts){const r=h.r;plan+='<g data-hole-center="'+h.label+'">'+line(X(h.x-r-2),Y(h.y),X(h.x+r+2),Y(h.y),'axis')+line(X(h.x),Y(h.y-r-2),X(h.x),Y(h.y+r+2),'axis')+text(X(h.x)+3,Y(h.y)-3,h.label+' · Ø '+f(h.diameter),'measure')+'</g>';}
  let front=text(28,frontY-4,'VORDERANSICHT · M 1:'+choice.denominator,'bold')+rect(X(0),frontY,o.length*s,T*s)+dh(X(0),X(o.length),frontY+T*s,frontY+T*s+7,f(o.length))+dv(frontY,frontY+T*s,X(o.length),X(o.length)+7,f(T));
  const envelope=(axis,value)=>{const values=[];for(const e of o.edges){const a=axis==='x'?e.p.x:e.p.y,b=axis==='x'?e.q.x:e.q.y,v=axis==='x'?e.p.y:e.p.x,w=axis==='x'?e.q.y:e.q.x;if(Math.abs(a-b)<1e-9){if(Math.abs(value-a)<1e-9)values.push(v,w);}else{const t=(value-a)/(b-a);if(t>=-1e-9&&t<=1+1e-9)values.push(v+t*(w-v));}}return Math.min(...values);};
- for(const x of [...new Set(o.points.map(p=>p.x))])if(x>1e-6&&x<o.length-1e-6){const front=envelope('x',x),visible=o.points.some(p=>Math.abs(p.x-x)<1e-6&&Math.abs(p.y-front)<1e-6);front+=line(X(x),frontY,X(x),frontY+T*s,visible?'':'hidden');}
+ for(const x of [...new Set(o.points.map(p=>p.x))])if(x>1e-6&&x<o.length-1e-6){const minDepth=envelope('x',x),visible=o.points.some(p=>Math.abs(p.x-x)<1e-6&&Math.abs(p.y-minDepth)<1e-6);front+=line(X(x),frontY,X(x),frontY+T*s,visible?'':'hidden');}
  let side=text(sideX,51,'VON LINKS','small')+rect(sideX,Y(o.width),T*s,o.width*s);
  for(const y of [...new Set(o.points.map(p=>p.y))])if(y>1e-6&&y<o.width-1e-6)side+=line(sideX,Y(y),sideX+T*s,Y(y));
  for(const h of cuts){
