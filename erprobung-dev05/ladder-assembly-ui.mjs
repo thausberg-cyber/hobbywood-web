@@ -17,7 +17,7 @@ const button=(text,action,style='ghost small')=>{
 };
 const option=(value,text)=>el('option',{value,text});
 
-export function mountLadderAssembly(root,{project,sources,save,download,back,savedImage}){
+export function mountLadderAssembly(root,{project,sources,save,download,formatSheets=(pages)=>pages,back,savedImage}){
  const draft=structuredClone(project.assembly??{kind:'ladder',frames:[],shelves:[]});
  draft.braces??=[];
  for(const shelf of draft.shelves)shelf.id??=crypto.randomUUID();
@@ -89,7 +89,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,back,sav
  name.oninput=updateSummary;
  function drawingPages(result,name){
   const layout=createDrawingSheetLayout(document);
-  try{return ladderDrawingPages(result,frames,name,layout);}
+  try{return formatSheets(ladderDrawingPages(result,frames,name,layout),name);}
   finally{layout.close();}
  }
 
