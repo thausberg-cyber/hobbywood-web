@@ -3754,7 +3754,7 @@ function projectDrawingSheets(pages,project={},fallbackTitle='Werkzeichnung'){
       technical.push(prefix?detail.slice(prefix.length+3):detail);
      }
      label.remove();
-    }else if(y>25&&y<=42&&(projectName(value)||boilerplate.test(value)&&!/\b(?:prüfen|Schnitt|mm|offen|fehlen|fehlt|dargestellt)\b|1:/i.test(value))){
+    }else if(y>25&&y<=42&&!label.matches('.measure,.dim,[data-label-placement]')&&(projectName(value)||boilerplate.test(value)&&!/\b(?:prüfen|Schnitt|mm|offen|fehlen|fehlt|dargestellt)\b|1:/i.test(value))){
      label.remove();
     }else if(y>=height-22){
      const onlyScale=/^(?:Planungsentwurf\s*·\s*)?(Maßstab\s+1\s*:\s*[\d.,]+)\s*·\s*Maße in mm$/i.exec(value);
