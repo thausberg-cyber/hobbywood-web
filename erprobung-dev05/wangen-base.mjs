@@ -1,7 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
 import {baseDrawing,baseStatusImage,mountBaseWorkshop} from './open-base.mjs?v=wangen-und-fuesse';
-import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail} from './wangen-corners.mjs?v=zinken-fertigung';
+import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail} from './wangen-corners.mjs?v=klassische-wangenteilung';
 
 export const WANGEN_BASE_KIND='wangen-base-v1';
 const name='Wangenuntergestell';
@@ -156,7 +156,7 @@ export function mountWangenBase(root,options){
   name,initialParams:wangenBaseNew,buildModel:wangenBaseModel,buildPages:wangenBasePages,statusImage:wangenBaseStatusImage,
   drawingSignature:model=>{
    const measures=Object.keys(variant(model)?{...wangenFields,...stegFields}:wangenFields).map(key=>model.p[key]);
-   return JSON.stringify(model.corner?[...measures,model.corner.kind,model.corner.inputs,...(model.corner.method?[model.corner.method]:[])]:measures);
+   return JSON.stringify(model.corner?[...measures,model.corner.kind,model.corner.inputs,...(model.corner.method?[model.corner.method]:[]),...(model.corner.division?[model.corner.direction]:[])]:measures);
   },
   fields:({grid,field,select,setVisibility})=>{
    const steg=el('div',{},[el('h4',{text:'Steg und durchgehende Zapfen'}),grid(stegFields,Object.keys(stegFields)),
@@ -165,7 +165,11 @@ export function mountWangenBase(root,options){
    const plateHint=el('p',{class:'hint'});
    const method=select('zinkenMethod','Fertigungsart',[['','Bitte wählen'],...Object.entries(zinkenMethods)]);
    const methodInput=method.querySelector('select');
-   const methodHint=el('p',{class:'hint'});
+   const methodHint=el('p',{class:'hint',role:'status'});
+   const division=select('zinkenDivision','Teilung festlegen',[
+    ['manual','Direkte Eingabe'],...Object.entries(wangenDivisionChoices)
+   ]);
+   const divisionInput=division.querySelector('select');
    setVisibility(p=>{
     steg.hidden=p.variant!=='keyed';
     const selected=Object.hasOwn(cornerOptions,p.corner)?cornerOptions[p.corner]:cornerOptions.none;
@@ -174,8 +178,16 @@ export function mountWangenBase(root,options){
     method.hidden=!methods.length;
     for(const option of methodInput.options)option.hidden=option.disabled=!!option.value&&!methods.includes(option.value);
     methodInput.value=methods.includes(p.zinkenMethod)?p.zinkenMethod:'';
-    methodHint.hidden=!activeFields.includes('fingerCount');
-    methodHint.textContent='Teilfelder zählen Zinken und Lücken. Das Teilungsmaß ergibt sich aus der Wangentiefe geteilt durch die Anzahl.';
+    division.hidden=!methodInput.value;
+    for(const option of divisionInput.options){
+     const choice=wangenClassicDivision(p,option.value);
+     if(Object.hasOwn(wangenDivisionChoices,option.value))option.textContent=wangenDivisionChoices[option.value]+(choice?' ('+choice.count+')':'');
+    }
+    const choice=wangenClassicDivision(p);
+    methodHint.hidden=division.hidden||!choice&&!activeFields.includes('fingerCount');
+    methodHint.textContent=choice?
+     mm(number(p.depth))+' mm ÷ '+mm(number(p.wangeThickness))+' mm = '+mm(choice.ratio)+' · '+choice.count+' Teilfelder à '+mm(choice.pitch)+' mm':
+     'Teilfelder zählen Zinken und Lücken. Das Teilungsmaß ergibt sich aus der Wangentiefe geteilt durch die Anzahl.';
     plateHint.hidden=p.corner==='none';
     plateHint.textContent=selected.mitre?'Platte vorn und hinten bündig. Für 45° erhalten Platte und Wangen dieselbe Dicke.':
      'Platte vorn und hinten bündig. Die Wangen laufen außen bis zur Plattenoberkante.';
@@ -184,7 +196,7 @@ export function mountWangenBase(root,options){
     el('h4',{text:'Wangen und Gestellbreite'}),grid(wangenFields,Object.keys(wangenFields)),
     el('h4',{text:'Obere Platte und Eckverbindungen'}),
     select('corner','Obere Eckverbindung',Object.entries(cornerOptions).map(([value,{label}])=>[value,label])),
-    plateHint,method,methodHint,el('div',{class:'kc-project-grid'},Object.values(cornerFields)),steg];
+    plateHint,method,division,methodHint,el('div',{class:'kc-project-grid'},Object.values(cornerFields)),steg];
   },
   materialNote:model=>variant(model)?'Die Steglänge enthält beide Zapfen. Keil und Zapfenloch auf Passung abstimmen.':model.corner?'Außenmaße von Wange und Platte, jeweils einschließlich der Eckverbindung.':'Die Höhe reicht bis zur Oberkante der Wangen.'
  });
