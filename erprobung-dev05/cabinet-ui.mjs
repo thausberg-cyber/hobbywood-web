@@ -1,3 +1,4 @@
+import {checkedMountingFeet,feetEditor,mountingFeetSheet,mountingFeetPurchase} from './mounting-feet.mjs?v=fusszuordnung';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
@@ -125,7 +126,7 @@ function valueText(v){
 export function proposalSummary(p){
  return (p.affected||[]).map(c=>({name:partName(c.name),before:valueText(c.before),after:valueText(c.after)}));
 }
-export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,download,initial,initialInput,references,backLabel='Zurück zur App',formatSheets=pages=>pages,loadArrangement=()=>null,saveArrangement,title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
+export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],historySave=async()=>{},active=()=>true,download,initial,initialInput,references,mountingFeet,backLabel='Zurück zur App',formatSheets=pages=>pages,loadArrangement=()=>null,saveArrangement,title=()=>load()?.title||'Neuer Korpus',onStatus=()=>{}}){
  const el=workshopElement;
  let state=load()||null,dirty=!!(state&&initialInput),proposal=null,busy=false,history=historyLoad().slice(-20);const session=Symbol();root.__cabinetSession=session;const isActive=()=>active()&&root.__cabinetSession===session;
  const form=el('div',{class:'card'}), status=el('div',{class:'notice',role:'status'}),output=el('div'),fields={},rows=[];
@@ -133,7 +134,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  setStatus(dirty?'Vorlagenangaben im Entwurf · Konstruktion prüfen und übernehmen':state?'Bestätigte Revision '+state.revision:'Entwurf · Grunddaten festlegen');
  const changed=(event)=>{
   dirty=true;proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;
-  refreshTabs();updateDoorPreview();
+  refreshFeetEditor();refreshTabs();updateDoorPreview();
   const depthPreview=updateDrawerPreview();updateWorktopPreview();
   updateHandleFields();renderEdgingFields();
   setStatus(event?.target===fields.depth&&depthPreview
@@ -286,7 +287,29 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   return input;
  }
  let refreshDrawingSheets=()=>[],drawingArrangement=null;
+ const feetPanel=el('div',{class:'card'});
+ function refreshFeetEditor(){
+  if(!mountingFeet)return;
+  feetPanel.replaceChildren(el('h3',{text:'Zukauffüße'}));
+  if(!state||dirty){
+   feetPanel.append(el('p',{class:'hint',text:'Übernimm zuerst die aktuellen Korpusmaße.'}));
+   return;
+  }
+  const current=mountingFeet.load(),body=state.input;
+  if(!current&&(body.cabinetKind==='hanging'||body.plinth)){
+   feetPanel.append(el('p',{class:'hint',text:'Zukauffüße können einem stehenden Korpus ohne Plattensockel zugeordnet werden.'}));
+   return;
+  }
+  feetPanel.append(feetEditor({current,body,presets:mountingFeet.presets,
+   save:async feet=>{
+    if(dirty||busy||!isActive()||state.input!==body)throw Error('Der Korpusstand wurde geändert. Öffne die Zuordnung erneut.');
+    await mountingFeet.save(feet);
+   },
+   onSaved:()=>{if(isActive()){present(confirmCabinet(state.input).result);setStatus('Zuordnung der Zukauffüße gespeichert.');}}
+  }));
+ }
  function present(result){
+  refreshFeetEditor();
   output.replaceChildren();output.hidden=false;materialPane.replaceChildren();materialPane.hidden=false;
   const card=el('div',{class:'card'},[el('h3',{text:'Werkzeichnung · Planungsentwurf'}),el('p',{text:'Keine Fertigungsfreigabe. Bearbeitungen, Einschubwege und Passung prüfen.'})]);
   const select=el('select',{'aria-label':'Blickrichtung der räumlichen Ansicht'});for(const [v,n] of [['cabinetFront','Schräg von vorne'],['front','Gerade von vorne'],['side','Rechts'],['top','Oben'],['back','Hinten'],['left','Links'],['bottom','Unten']])select.append(el('option',{value:v,text:n}));
@@ -347,11 +370,19 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    templates.forEach((sheet,i)=>card.append(svg(sheet,'Bohrschablone 1:1 · '+result.handles[i].name)));
    pages.push(...templates);
   }
+  const assigned=mountingFeet?.load();
+  let footIssue='',feet=null;
+  if(assigned)try{
+   feet=checkedMountingFeet(assigned,state.input);
+   const detail=mountingFeetSheet(feet,state.input,{title:heading});
+   card.append(svg(detail,'Montageansicht · bemaßte Fußmitten'));
+   pages.push(detail);
+  }catch(error){footIssue='Zukauffüße · '+error.message;}
   const extraPages=el('div'),arrangeStatus=el('p',{class:'hint',role:'status'});
   const drawingRevision=state.revision;
   const arrangement=createProjectSheetArrangement({
    rawPages:()=>pages,formatSheets:source=>formatSheets(source,heading),
-   signature:()=>String(state.revision),legacySignature:value=>value.signature??String(value.revision),
+   signature:()=>assigned?JSON.stringify([state.revision,assigned]):String(state.revision),legacySignature:value=>value.signature??String(value.revision),
    load:loadArrangement,save:async next=>{
     if(dirty||!isActive()||load()?.revision!==drawingRevision)
      throw Error('Der Korpusstand wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
@@ -367,8 +398,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   refreshDrawingSheets=()=>{
    const drawing=arrangement.pages({keepHidden:true}),{pages:sheets,hiddenSheets}=drawing;
    const hasLayout=!!arrangement.stored();
-   printIssue=drawing.issue;
-   arrangeStatus.textContent=printIssue?printIssue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':'';
+   printIssue=[footIssue,drawing.issue].filter(Boolean).join(' ');
+   arrangeStatus.textContent=[footIssue,drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':''].filter(Boolean).join(' ');
    if(pdf)pdf.disabled=!!printIssue;
    const visible=[];
    originalImages.forEach((image,index)=>{
@@ -423,6 +454,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    el('h3',{text:'Kantenbelag je Bauteil'}),cabinetEdgeList(result.edgeBanding),
    el('p',{class:'hint',text:'Kantenlängen am fertigen Bauteil, ohne Zugabe.'})]));
   purchasePane.replaceChildren();
+  if(feet){
+   const part=mountingFeetPurchase(feet,'');
+   purchasePane.append(el('h3',{text:'Zukauffüße'}),el('p',{text:[part.quantity,part.item,part.supplier,part.product,part.dimensions].filter(Boolean).join(' · ')}));
+  }
   if(plinth)purchasePane.append(el('h3',{text:'Zukaufteile für den Sockel'}),el('ul',{},plinth.model.purchased.map(p=>el('li',{text:p.quantity+' '+p.item+' · '+p.spec}))));
   for(const door of doors)purchasePane.append(el('h3',{text:doors.length>1?'Topfbänder · Tür '+door.number:'Topfbänder für die Drehtür'}),
    ...(doors.length>1?[el('p',{text:(door.bores.zAxes?.length??door.settings.bandCount??doorBoreDefaults.bandCount)+' Topfbänder · '+door.hand})]:[]),
@@ -461,7 +496,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const next=acceptCabinetProposal(state,proposal);next.state.title=title();await save(next.state,next.result,drawingArrangement?.stored());state=next.state;proposal=null;
    await record('assistant','Änderung übernommen. Bestätigte Revision '+state.revision+'.');
    if(!isActive())return;
-   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,download,formatSheets,loadArrangement,saveArrangement,title,onStatus,references});
+   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,download,formatSheets,loadArrangement,saveArrangement,title,onStatus,references,mountingFeet});
   }catch(e){setStatus('Übernahme: '+e.message);}finally{busy=false;yes.disabled=no.disabled=send.disabled=update.disabled=false;}};
   proposalBox.append(yes,no);
  }
@@ -820,10 +855,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    leafFields.fromTop.placeholder=fields.cabinetKind.value==='hanging'||i===leafGripFields.length-1?'Automatisch unten':'Automatisch oben';
   }
  }
- form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,edgingDetails,attachments,update);
- const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,references,available:()=>({talk:!!talk,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:initial??(state?'talk':'project'),onSelect:key=>{if(key==='talk')paintHistory();if(key==='drawing')refreshDrawingSheets();}});
+ form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,edgingDetails,attachments,update,...(mountingFeet?[feetPanel]:[]));
+ const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,references,available:()=>({talk:!!talk,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(mountingFeet?.load()||state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:initial??(state?'talk':'project'),onSelect:key=>{if(key==='talk')paintHistory();if(key==='drawing')refreshDrawingSheets();}});
  function refreshTabs(){shell.refresh();}
- refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();renderEdgingFields();
+ refreshFeetEditor();refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();renderEdgingFields();
  root.readReferenceDraft=()=>{if(busy)throw Error('Bitte die laufende Korpusanfrage abschließen.');return read();};
  if(state&&!dirty)try{present(confirmCabinet(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}
 }

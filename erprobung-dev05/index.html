@@ -6290,7 +6290,18 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=anordnung-alle-werkzeichnungen');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=fusszuordnung');}
+async function mountingFeetPresets(){
+ const projects=await dbGetProjects();
+ return projects.filter(project=>project.woodDrawing?.confirmed&&project.woodDrawing?.params?.kind==='purchased-feet-v1')
+  .map(project=>({title:project.customTitle||project.title||'Zukauffüße',params:project.woodDrawing.params}));
+}
+async function mountingFeetPurchases(previous,assignments){
+ const {mountingFeetPurchase}=await import('./mounting-feet.mjs?v=fusszuordnung');
+ return [...(previous??[]).filter(part=>part.source!=='mounted-feet'),
+  ...assignments.filter(({feet})=>feet).map(({feet,id})=>mountingFeetPurchase(feet,id))];
+}
+
 async function duplicateSavedAssembly(source,changes={}){
  const {assemblyVariant}=await import('./core/assembly-duplicate.mjs?v=duplizieren-nur-uebersicht');
  const projects=await dbGetProjects();
@@ -6311,7 +6322,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  }
  const [editor,projects]=await Promise.all([
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=anordnung-behalten'):Promise.all([
-   import('./assembly-ui.mjs?v=anordnung-behalten'),cabinetModule()
+   import('./assembly-ui.mjs?v=fusszuordnung'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -6325,6 +6336,11 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
    assemblyRevision:revision,assemblySheetArrangement:arrangement,updatedAt:new Date().toISOString(),
    statusImage:thumbnail?{revision,dataUrl:thumbnail,view:'assembly-front'}:
     project.statusImage?{...project.statusImage,revision}:null};
+  if(kind!=='ladder'&&(assembly.units.some(unit=>unit.mountingFeet)||project.purchasedParts?.some(part=>part.source==='mounted-feet'))){
+   next.purchasedParts=await mountingFeetPurchases(project.purchasedParts,assembly.units.map(unit=>({
+    id:'mounted-feet-'+unit.id,feet:unit.mountingFeet
+   })));
+  }
   await dbPutProject(next);Object.assign(project,next);await updateSaved();
  };
  const formatSheets=(pages,title)=>projectDrawingSheets(pages,{...project,customTitle:title},title);
@@ -6342,7 +6358,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   editor.mountLadderAssembly(root,{project,sources,save,download,formatSheets,back:goStart,savedImage:statusImageForProject(project)});
  }else{
   const [{mountAssembly},{confirmCabinet,mountCabinet,cabinetEdgeList}]=editor;
-  mountAssembly(root,{project,sources:sourceProjects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,save,download,formatSheets,back:goStart,savedImage:statusImageForProject(project)});
+  mountAssembly(root,{project,sources:sourceProjects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,feetPresets:mountingFeetPresets,save,download,formatSheets,back:goStart,savedImage:statusImageForProject(project)});
  }
  choice.hidden=true;
  show('assemblyScreen');
@@ -6369,6 +6385,17 @@ async function openClassicalCabinet(project=null){
  mountCabinet($('#classicalCabinet'),{
   formatSheets:(pages,title)=>projectDrawingSheets(pages,project,title),
   load:()=>project.classicalCabinet||null,
+  mountingFeet:{
+   load:()=>project.mountingFeet,
+   presets:mountingFeetPresets,
+   save:async feet=>{
+    if(current!==project)throw Error('Das Projekt wurde gewechselt.');
+    const purchasedParts=await mountingFeetPurchases(project.purchasedParts,[{id:'mounted-feet',feet}]);
+    if(current!==project)throw Error('Das Projekt wurde gewechselt.');
+    const draft={...project,mountingFeet:feet,purchasedParts,updatedAt:new Date().toISOString()};
+    await dbPutProject(draft);Object.assign(project,draft);
+   }
+  },
   loadArrangement:()=>project.cabinetSheetArrangement,
   saveArrangement:async arrangement=>{
    if(current!==project)throw Error('Das Projekt wurde gewechselt.');

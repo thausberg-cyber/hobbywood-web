@@ -1,3 +1,4 @@
+import {checkedMountingFeet,feetEditor,mountingFeetSheet} from './mounting-feet.mjs?v=fusszuordnung';
 import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=anordnung-behalten';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=baugruppe-sockel-anordnen';
@@ -24,7 +25,7 @@ export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
  canvas.getContext('2d').putImageData(new ImageData(image.pixels,width,height),0,0);
 }
 
-export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,save,download,formatSheets=(pages)=>pages,back,savedImage}){
+export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,feetPresets,save,download,formatSheets=(pages)=>pages,back,savedImage}){
  const draft=structuredClone(project.assembly??assemblyDefaults);
  for(const unit of draft.units)unit.id??=crypto.randomUUID();
  for(const unit of draft.units)if(unit.input.cabinetKind==='hanging'&&!unit.aboveUnitId)
@@ -53,7 +54,8 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   const p=sources.find(p=>p.id===source.value);
   if(!p)return;
   const unit={id:crypto.randomUUID(),title:p.customTitle||p.title||'Korpus',revision:p.classicalCabinet.revision,
-   input:structuredClone(p.classicalCabinet.input),gap:0};
+   input:structuredClone(p.classicalCabinet.input),gap:0,
+   ...(p.mountingFeet?{mountingFeet:structuredClone(p.mountingFeet)}:{})};
   draft.units.push(unit);
   if(unit.input.cabinetKind==='hanging')unit.aboveUnitId=suggestedHangingAnchor(draft.units);
   drawRows();preview();
@@ -146,7 +148,17 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
     el('h3',{text:(i+1)+'. '+unit.title}),el('p',{class:'hint',text:'Projektstand '+unit.revision}),
     ...doorFields,
     ...(i&&!unit.aboveUnitId?[field('Abstand zum linken Korpus (mm)',number(unit.gap,'Abstand vor Korpus '+(i+1),n=>{unit.gap=n;}))]:[]),
-    el('div',{class:'miniActions'},controls)
+    el('div',{class:'miniActions'},controls),
+    ...(unit.mountingFeet||unit.input.cabinetKind!=='hanging'&&!unit.input.plinth?[
+     feetEditor({current:unit.mountingFeet,body:unit.input,commonPlinth:!!draft.plinth,presets:feetPresets,
+      save:async feet=>{
+       if(busy||!draft.units.includes(unit))throw Error('Die Baugruppe wurde geändert. Öffne die Zuordnung erneut.');
+       if(feet)unit.mountingFeet=feet;
+       else delete unit.mountingFeet;
+      },
+      onSaved:()=>{drawRows();preview();saveStatus.textContent='Fußpositionen übernommen. Speichere die Baugruppe.';}
+     })
+    ]:[])
    ]);
   }));
   drawSections();
@@ -157,6 +169,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   checkbox.checked=!!draft[key];controls.hidden=!checkbox.checked;
   checkbox.onchange=()=>{
    draft[key]=checkbox.checked?{...values}:null;
+   if(key==='plinth')drawRows();
    controls.hidden=!checkbox.checked;
    preview();
   };
@@ -347,8 +360,19 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
     });
     materialPane.append(edges);
    }
-   status.textContent=draft.worktops?.length?'Die gemeinsame Platte ersetzt Einzelplatten nur im gewählten Bereich.':
-    draft.worktop||draft.plinth?'Die gemeinsamen Anbauteile ersetzen die jeweiligen Einzelteile.':'';
+   const footIssues=[];
+   result.footDrawings=[];
+   for(const [i,unit] of draft.units.entries()){
+    if(!unit.mountingFeet)continue;
+    const caption='Korpus '+(i+1)+' · '+unit.title;
+    try{
+     const feet=checkedMountingFeet(unit.mountingFeet,unit.input,!!draft.plinth);
+     result.footDrawings.push({feet,body:unit.input,caption,id:unit.id});
+    }catch(error){footIssues.push(caption+' · Zukauffüße: '+error.message);}
+   }
+   result.footIssue=footIssues.join(' ');
+   status.textContent=result.footIssue||(draft.worktops?.length?'Die gemeinsame Platte ersetzt Einzelplatten nur im gewählten Bereich.':
+    draft.worktop||draft.plinth?'Die gemeinsamen Anbauteile ersetzen die jeweiligen Einzelteile.':'');
    latest=result;keep.disabled=busy;
   }catch(error){status.textContent=error.message;}
   updateSummary();
@@ -384,7 +408,11 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   attachmentBox,bulkBox);
  const workspace=assemblyWorkspace(root,{
   type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
-  drawingPages:cabinetAssemblyDrawingPages,formatSheets,arrangementSignature:()=>JSON.stringify(draft),
+  drawingPages:(result,heading)=>{
+   if(result.footIssue)throw Error(result.footIssue);
+   return [...cabinetAssemblyDrawingPages(result,heading),
+    ...result.footDrawings.map(({feet,body,caption,id})=>mountingFeetSheet(feet,body,{title:heading,caption,id}))];
+  },formatSheets,arrangementSignature:()=>JSON.stringify(draft),
   loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,editor,savedImage
  });
  drawRows();preview();
