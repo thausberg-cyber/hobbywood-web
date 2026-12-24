@@ -1,3 +1,4 @@
+import {zinkenTeilung} from './zinken-teilung.mjs';
 import {dovetailRoles} from './dovetail-roles.mjs';
 import {evaluateModel,apply} from './kernel.mjs?v=linienregeln';
 // Parametric classical cabinet shell. Top and bottom arrangement independent of internal layout.
@@ -11,6 +12,7 @@ export const carcassLayouts=Object.freeze({
 const R=ref=>({ref}),E=(op,a,b)=>({op,args:[a,b]}),A=(a,b)=>E('+',a,b),S=(a,b)=>E('-',a,b),M=(a,b)=>E('*',a,b),D=(a,b)=>E('/',a,b);
 const W=R('width'),H=R('height'),Z=R('depth'),T=R('thickness'),IW=R('innerWidth'),IH=R('innerHeight');
 const check=(v,m)=>{if(!v)throw Error(m)};
+const arithmetic={add:A,sub:S,mul:M,div:D};
 export function classicalCarcass(input){
  const {layout='KO-01',width,height,depth,thickness,material,materialKind='panel',corner=layout==='KO-04'?'Gehrung':'Flachdübel',divider='none',shelfCount=0,stubHeight,stubDepth,stubMount='top',backMode='none',backThickness=6,backMaterial='Sperrholz',backGrooveDepth=8,backGrooveWidth=6.5,backRearLip=13.5,backFitClearance=0.5,dowelDiameter=6,dowelLength=30,dowelCount=3,dowelMargin=20,biscuitSpec=null,mitreSpec=null,cornerRebateDepth=null,fingerCount=null,fingerStart='sides',dovetailCount=null,dovetailSlope=7,dovetailRound='nearest',cabinetKind='standing',dovetailTailRole,interior=null}=input||{};
  const l=carcassLayouts[layout];check(l,'Unbekannte Korpusvariante.');
@@ -97,8 +99,8 @@ export function classicalCarcass(input){
   for(const p of parts.slice(0,2))p.size=[T,SD,H];
   for(const p of parts.slice(2,4)){p.origin[0]=0;p.size=[W,SD,T];}
   const append=(p,id,axis,min,max)=>{p.features=[...(p.features||[]),{id,kind:'cutout',axis,side:'min',min,max,depth:T}];};
-  for(let i=0;i<n;i++){
-   const y0=D(M(SD,i),n),y1=D(M(SD,i+1),n),id='finger-'+i;
+  for(const [i,{outer:[y0,y1]}] of zinkenTeilung(SD,n,null,arithmetic).entries()){
+   const id='finger-'+i;
    const sideOwns=(i%2===0)===(fingerStart==='sides');
    if(sideOwns){
     for(const p of parts.slice(2,4)){
@@ -133,9 +135,7 @@ export function classicalCarcass(input){
   const append=(p,id,polygon,start,end)=>{p.features=[...(p.features||[]),{id,kind:'polygon-cut',polygon,start,end}];};
   // Slope follows the length axis of the tail board, never the length axis of the pin board.
   // Local u is distance from the outer end of the tail, y is along the joint.
-  const boundary=(j,outer)=>j===0?0:j===n?SD:(()=>{const v=D(M(SD,j),n),minus=(j%2===1)===outer;return minus?S(v,shift):A(v,shift)})();
-  for(let i=0;i<n;i++){
-   const yo0=boundary(i,true),yo1=boundary(i+1,true),yi0=boundary(i,false),yi1=boundary(i+1,false);
+  for(const [i,{outer:[yo0,yo1],inner:[yi0,yi1]}] of zinkenTeilung(SD,n,shift,arithmetic).entries()){
    const poly=[[0,yo0],[T,yi0],[T,yi1],[0,yo1]];
    const mirror=(p,span)=>p.map(([x,y])=>[S(span,x),y]);
    if(!tailsOnSides){

@@ -1,3 +1,4 @@
+import {zinkenTeilung} from './core/zinken-teilung.mjs';
 import {mitreJoint} from './core/mitre-joints.mjs';
 import {dovetailRoles} from './core/dovetail-roles.mjs';
 import {drawingBlock} from './core/drawing-lines.mjs?v=blattanordnung';
@@ -5,7 +6,7 @@ import {baseDrawing} from './open-base.mjs?v=wangen-und-fuesse';
 
 const {line,rect,text,dimX,dimY,scale,mm,number}=baseDrawing;
 const labels={
- plateThickness:'Plattendicke',fingerWidth:'Nutfräserbreite e',tailCount:'Anzahl Schwalben',tailSlope:'Flankenneigung 1 : n',
+ plateThickness:'Plattendicke',fingerWidth:'Nutfräserbreite e',fingerCount:'Anzahl gleich breiter Teilfelder',tailCount:'Anzahl Schwalben',tailSlope:'Flankenneigung 1 : n',
  connectorCount:'Verbinder pro Ecke',connectorWidth:'Verbinder- und Werkzeugbreite',
  dowelDiameter:'Bohrdurchmesser',embed:'Bearbeitungstiefe im Schenkel',web:'Erforderliches Restholz',
  margin:'Randabstand der Bearbeitung',radius:'Radius des Scheibenfräsers'
@@ -13,7 +14,7 @@ const labels={
 export const cornerOptions={
  none:{label:'Ohne obere Platte',fields:[]},
  dovetail:{label:'Offene Schwalbenschwanzzinken',fields:['plateThickness','tailCount','tailSlope']},
- finger:{label:'Offene Fingerzinken',fields:['plateThickness','fingerWidth']},
+ finger:{label:'Offene Fingerzinken',fields:['plateThickness']},
  dowel:{label:'Gehrung mit Kunststoff-Gehrungsdübeln',mitre:'G-04',fields:['dowelDiameter','embed','web','connectorCount','margin']},
  spline:{label:'Gehrung mit durchlaufender Sperrholzfeder',mitre:'G-03',fields:['connectorWidth','embed','web']},
  stopped:{label:'Gehrung mit abgesetzter Sperrholzfeder',mitre:'G-03',fields:['connectorWidth','embed','web','margin']},
@@ -21,26 +22,41 @@ export const cornerOptions={
  plywoodAngle:{label:'Gehrung mit Sperrholz-Winkelfeder',mitre:'G-05',fields:['connectorWidth','embed','web']},
  plasticAngle:{label:'Gehrung mit Kunststoff-Winkelfeder',mitre:'G-06',fields:['connectorWidth','embed','web']}
 };
-const countFields=new Set(['tailCount','connectorCount']);
+export const zinkenMethods={hand:'Von Hand',tableSaw:'Tischkreissäge',router:'Oberfräse'};
+export function zinkenMethodOptions(corner){
+ if(corner!=='finger'&&corner!=='dovetail')return [];
+ return Object.entries(zinkenMethods).filter(([method])=>method!=='tableSaw'||corner==='finger');
+}
+export function activeCornerFields(p){
+ const keys=cornerOptions[p.corner]?.fields??[];
+ if(p.corner!=='finger')return keys;
+ if(p.zinkenMethod==='router')return [...keys,'fingerWidth'];
+ if(p.zinkenMethod==='hand'||p.zinkenMethod==='tableSaw')return [...keys,'fingerCount'];
+ return keys;
+}
+const countLimits={tailCount:39,connectorCount:16,fingerCount:79};
 export const cornerInputLabels=Object.fromEntries(Object.entries(labels).map(([key,label])=>[
- key,label+(countFields.has(key)||key==='tailSlope'?'':' (mm)')
+ key,label+(Object.hasOwn(countLimits,key)||key==='tailSlope'?'':' (mm)')
 ]));
-export const cornerDefaults={corner:'none',plateThickness:'',fingerWidth:'',tailCount:3,tailSlope:7,
+export const cornerDefaults={corner:'none',zinkenMethod:'',plateThickness:'',fingerWidth:'',fingerCount:'',tailCount:3,tailSlope:7,
  connectorCount:3,connectorWidth:'',dowelDiameter:'',embed:'',web:3,margin:20,radius:''};
 const n=value=>Number(value.toFixed(5));
 const assert=(condition,message)=>{if(!condition)throw Error(message);};
 const polygon=(points,cls)=>'<polygon class="'+cls+'" points="'+points.map(pair=>pair.map(n).join(',')).join(' ')+'"/>';
 const size=value=>mm(value)+' mm';
-const range=(outer,inner)=>({outer,inner});
 
 export function wangenCorner(p){
  const config=Object.hasOwn(cornerOptions,p.corner)&&cornerOptions[p.corner];
  assert(config,'Unbekannte Eckverbindung.');
  if(p.corner==='none')return null;
  const inputs={};
- for(const key of config.fields){
-  const value=number(p[key]),isCount=countFields.has(key);
-  const limit=isCount?(key==='tailCount'?39:16):10000;
+ const methods=zinkenMethodOptions(p.corner);
+ if(methods.length)assert(methods.some(([method])=>method===p.zinkenMethod),'Bitte die Fertigungsart der Zinken wählen.');
+ for(const key of activeCornerFields(p)){
+  const value=number(p[key]),isCount=Object.hasOwn(countLimits,key);
+  const limit=countLimits[key]??10000;
+  if(key==='fingerCount')assert(Number.isInteger(value)&&value>=3&&value<=limit&&value%2===1,
+   'Eine ungerade Anzahl gleich breiter Teilfelder von 3 bis 79 eingeben.');
   assert(Number.isFinite(value)&&value>=1&&value<=limit&&(isCount?Number.isInteger(value):Math.abs(value*100-Math.round(value*100))<1e-6),
    labels[key]+(isCount?' als ganze Zahl von 1 bis '+limit:' in mm mit höchstens zwei Nachkommastellen')+' eingeben.');
   inputs[key]=value;
@@ -59,16 +75,16 @@ export function wangenCorner(p){
   return {kind:p.corner,label:config.label,thickness,inputs,geometry};
  }
  const skew=p.corner==='dovetail';
- const count=skew?2*inputs.tailCount+1:Math.round(D/inputs.fingerWidth);
- const pitch=D/count;
- assert(skew||count>=3&&count<=79&&count%2===1&&Math.abs(D-count*inputs.fingerWidth)<1e-6,
+ const router=p.zinkenMethod==='router';
+ const count=skew?2*inputs.tailCount+1:router?Math.round(D/inputs.fingerWidth):inputs.fingerCount;
+ if(!skew&&router)assert(count>=3&&count<=79&&count%2===1&&Math.abs(D-count*inputs.fingerWidth)<1e-6,
   'Die Wangentiefe muss in eine ungerade Anzahl (3 bis 79) von Teilfeldern in Fräserbreite e aufgehen. Fräserbreite oder Wangentiefe anpassen.');
+ const pitch=D/count;
  const shift=skew?B/(2*inputs.tailSlope):0;
  assert(pitch>2*shift,'Schwalben oder Zinken werden an der schmalen Flanke zu schmal.');
- const boundary=(j,outer)=>j===0?0:j===count?D:j*pitch+((j%2===1)===outer?-shift:shift);
- const strips=Array.from({length:count},(_,i)=>range([boundary(i,true),boundary(i+1,true)],[boundary(i,false),boundary(i+1,false)]));
+ const strips=zinkenTeilung(D,count,skew?shift:null);
  const roles=skew?dovetailRoles({kind:'uFrame'}):{tails:'boards',pins:'sides'};
- return {kind:p.corner,label:config.label,thickness,inputs,count,pitch,roles,
+ return {kind:p.corner,label:config.label,thickness,inputs,count,pitch,roles,method:p.zinkenMethod,
   pins:strips.filter((_,i)=>i%2===0),tails:strips.filter((_,i)=>i%2===1)};
 }
 
@@ -152,7 +168,7 @@ function mitreDetail(p,corner){
 }
 
 function zinkenDetail(p,corner){
- const {depth:D,wangeThickness:B}=p,{thickness:C,pitch,count,pins,tails,inputs,kind}=corner;
+ const {depth:D,wangeThickness:B}=p,{thickness:C,pitch,count,pins,tails,inputs,kind,method}=corner;
  const den=scale(Math.max(D/243,B/20,C/20)),s=1/den,x=28;
  const renderStrips=(strips,y,projection,flank)=>strips.map(({outer:[a,b],inner:[c,d]})=>
   polygon([[x+a*s,y],[x+b*s,y],[x+(flank?d:b)*s,y+projection],[x+(flank?c:a)*s,y+projection]],'cut')).join('');
@@ -169,8 +185,8 @@ function zinkenDetail(p,corner){
   renderStrips(pins,endY,tailDepth,true)+dimX(x,x+w,endY+tailDepth+8,endY+tailDepth,D));
  const info=drawingBlock('upper-zinken-spec','Teilung und Neigung',text(x,182,kind==='dovetail'?
   inputs.tailCount+' Schwalben · '+count+' Teilfelder · Teilungsmaß '+size(pitch)+' · Flankenneigung 1:'+mm(inputs.tailSlope):
-  count+' Teilfelder × '+size(pitch)+' (Nutfräserbreite e) = '+size(D),'heading')+
-  text(x,189,'Die Wange beginnt und endet mit einem Zinken. Beide Ecken spiegelbildlich.')+
+  count+' Teilfelder · Teilungsmaß e '+size(pitch)+(method==='router'?' · Nutfräserbreite':'')+' · Wangentiefe '+size(D),'heading')+
+  text(x,189,'Fertigungsart · '+zinkenMethods[method]+' · Wange beginnt und endet mit einem Zinken.')+
   (kind==='dovetail'?text(x,195,'Schwalben an der Außenkante '+size(tails[0].outer[1]-tails[0].outer[0])+
    ' · am Grund '+size(tails[0].inner[1]-tails[0].inner[0])):''));
  return plate+side+end+info;
