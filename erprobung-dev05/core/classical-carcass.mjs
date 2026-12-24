@@ -1,4 +1,4 @@
-import {zinkenTeilung} from './zinken-teilung.mjs';
+import {zinkenTeilung,oddZinkenCount} from './zinken-teilung.mjs';
 import {dovetailRoles} from './dovetail-roles.mjs';
 import {evaluateModel,apply} from './kernel.mjs?v=linienregeln';
 // Parametric classical cabinet shell. Top and bottom arrangement independent of internal layout.
@@ -90,7 +90,17 @@ export function classicalCarcass(input){
  if(fingered){
   // Open box joint: all four blanks span the full outside extent.
   // Same parametric boundaries are used on both mating components.
-  const n=fingerCount===null?Math.max(3,Math.min(80,Math.round((depth-(backMode==='applied'?backThickness:0))/thickness))):fingerCount;
+  const run=depth-(backMode==='applied'?backThickness:0);
+  const fingerRound=input.fingerRound;
+  check(fingerRound==null||['nearest','lower','upper'].includes(fingerRound),'Rundungsrichtung ungültig.');
+  let n=fingerCount??(fingerRound?oddZinkenCount(run/thickness,fingerRound):Math.max(3,Math.min(80,Math.round(run/thickness))));
+  if(input.zinkenMethod==='router'){
+   const e=input.fingerRouterWidth;
+   check(Number.isFinite(e)&&e>0,'Nutfräserbreite e in mm eingeben.');
+   n=Math.round(run/e);
+   check(Math.abs(run-n*e)<1e-6,'Die Tiefe der zu zinkenden Korpusbauteile muss durch die Nutfräserbreite e teilbar sein.');
+   check(n>=3&&n<=79&&n%2===1,'Die Nutfräserbreite e muss 3 bis 79 ungerade Teilfelder ergeben.');
+  }
   check(Number.isInteger(n)&&n>=3&&n<=80,'Fingerteilung benötigt 3 bis 80 Teilfelder.');
   check(['sides','boards'].includes(fingerStart),'Erstes Teilfeld muss Seiten oder Böden zugeordnet sein.');
   derived('fingerCount',n);derived('fingerPitch',D(SD,n));
@@ -121,8 +131,7 @@ export function classicalCarcass(input){
   const tailsOnSides=roles.tails==='sides';
   const ratio=(depth-(backMode==='applied'?backThickness:0))/thickness;
   check(['nearest','lower','upper'].includes(dovetailRound),'Rundungsrichtung ungültig.');
-  const lower=Math.floor((ratio-1)/2)*2+1,upper=Math.ceil((ratio-1)/2)*2+1;
-  const n=dovetailCount===null?Math.max(3,Math.min(79,dovetailRound==='lower'?lower:dovetailRound==='upper'?upper:ratio-lower<=upper-ratio?lower:upper)):dovetailCount;
+  const n=dovetailCount??oddZinkenCount(ratio,dovetailRound);
   check(Number.isInteger(n)&&n>=3&&n<=79&&n%2===1,'Schwalbenschwanzteilung benötigt ungerade Teilerzahl von 3 bis 79.');
   check(typeof dovetailSlope==='number'&&Number.isFinite(dovetailSlope)&&dovetailSlope>0,'Neigung ungültig.');
   derived('dovetailCount',n);derived('dovetailPitch',D(SD,n));edit('dovetailSlope',dovetailSlope);

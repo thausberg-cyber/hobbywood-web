@@ -1,12 +1,13 @@
+import {cabinetZinkenKind,cabinetZinkenMethods,cabinetZinkenMethodIssue,cabinetZinkenSheet} from './cabinet-zinken.mjs?v=fertigungsart';
+import {oddZinkenCount} from './core/zinken-teilung.mjs';
 import {checkedMountingFeet,feetEditor,mountingFeetSheet,mountingFeetPurchase} from './mounting-feet.mjs?v=fusszuordnung';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=weitere-vorlagen';
-import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=linienregeln';
+import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=korpus-zinken';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
-import {dovetailViewsSvg} from './core/dovetail-views.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=oberflaechen-getrennt';
 import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=korpus-blattanordnung';
@@ -32,6 +33,8 @@ export function confirmCabinet(input,previous=null){
   throw Error('Montagehöhe: Oberkante des Hängeschrank-Korpus ab fertigem Fußboden in mm eingeben.');
  if(input.cabinetKind==='hanging'&&Number.isFinite(input.mountingHeight)&&input.mountingHeight<input.height)
   throw Error('Montagehöhe: Die Oberkante muss mindestens der Korpushöhe entsprechen.');
+ const issue=input.zinkenMethod&&cabinetZinkenMethodIssue(input);
+ if(issue)throw Error(issue);
  const {result}=classicalCarcass(input);
  const zone=drawerFrontZone(input);
  const drawer=cabinetDrawer(input,result,zone);
@@ -66,7 +69,15 @@ export function confirmCabinet(input,previous=null){
 export function allowedJoints(kind){return Object.entries(interiorJointTypes).filter(([id])=>interiorJointAllowed(id,kind,kind));}
 export function acceptCabinetProposal(state,response){
  if(!state||response?.protocol!==1||response.baseRevision!==state.revision||!response.proposal?.input)throw Error('Vorschlag fehlt oder ist veraltet.');
- const next=confirmCabinet({...response.proposal.input,plinth:response.proposal.input.plinth??state.input.plinth,door:state.input.door,drawer:state.input.drawer,handles:state.input.handles,worktop:state.input.worktop,edgeBanding:state.input.edgeBanding,mountingHeight:response.proposal.input.mountingHeight??state.input.mountingHeight},state);
+ const joinery=['zinkenMethod','fingerCount','fingerRound','fingerRouterWidth','fingerStart','dovetailCount','dovetailSlope','dovetailRound','dovetailTailRole'];
+ const proposed={...response.proposal.input};
+ if(proposed.corner===state.input.corner){
+  for(const key of joinery)if(Object.hasOwn(state.input,key))proposed[key]=state.input[key];
+ }else{
+  const issue=cabinetZinkenMethodIssue(proposed);
+  if(issue)throw Error(issue);
+ }
+ const next=confirmCabinet({...proposed,plinth:response.proposal.input.plinth??state.input.plinth,door:state.input.door,drawer:state.input.drawer,handles:state.input.handles,worktop:state.input.worktop,edgeBanding:state.input.edgeBanding,mountingHeight:response.proposal.input.mountingHeight??state.input.mountingHeight},state);
  next.state.title=state.title;return next;
 }
 export function cabinetLayoutProposal(state,message){
@@ -134,7 +145,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  setStatus(dirty?'Vorlagenangaben im Entwurf · Konstruktion prüfen und übernehmen':state?'Bestätigte Revision '+state.revision:'Entwurf · Grunddaten festlegen');
  const changed=(event)=>{
   dirty=true;proposal=null;proposalBox.replaceChildren();output.hidden=true;materialPane.hidden=true;
-  refreshFeetEditor();refreshTabs();updateDoorPreview();
+  refreshJoineryFields();refreshFeetEditor();refreshTabs();updateDoorPreview();
   const depthPreview=updateDrawerPreview();updateWorktopPreview();
   updateHandleFields();renderEdgingFields();
   setStatus(event?.target===fields.depth&&depthPreview
@@ -158,6 +169,45 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  fields.cabinetKind.onchange=()=>{mountingHeight.parentElement.hidden=fields.cabinetKind.value!=='hanging';updateHandleFields();};
  field(form,fields,'backMode','Rückwand',current.backMode,[['none','Ohne'],['applied','Aufgesetzt'],['rebate','Gefälzt'],['groove','Eingenutet']]);
  for(const [key,label] of [['backThickness','Rückwanddicke'],['backGrooveDepth','Nuttiefe'],['backGrooveWidth','Nutbreite'],['backRearLip','Rückwandrücksprung']])field(form,fields,key,label+' (mm)',current[key]);
+ const joineryFields={},joineryPanel=el('div',{class:'card'});
+ const joineryGrid=el('div',{class:'kc-project-grid'}),joineryHint=el('p',{class:'hint',role:'status'});
+ joineryPanel.append(el('h3',{text:'Zinkenteilung'}),joineryGrid,joineryHint);
+ field(joineryGrid,joineryFields,'zinkenMethod','Fertigungsart',current.zinkenMethod??'',[
+  ['', 'Bitte wählen'],...cabinetZinkenMethods('Fingerzinken')
+ ]);
+ const rounding=[['nearest','Nächstgelegene ungerade Zahl'],['lower','Nächstkleinere ungerade Zahl'],['upper','Nächstgrößere ungerade Zahl']];
+ field(joineryGrid,joineryFields,'fingerRound','Teilzahl runden',current.fingerRound??(state?.input.corner==='Fingerzinken'?'':'nearest'),
+  [['','Bisherige automatische Teilung'],...rounding]);
+ field(joineryGrid,joineryFields,'fingerCount','Teilfelder (optional)',current.fingerCount);
+ field(joineryGrid,joineryFields,'fingerRouterWidth','Nutfräserbreite e (mm)',current.fingerRouterWidth);
+ field(joineryGrid,joineryFields,'dovetailRound','Teilzahl runden',current.dovetailRound??'nearest',rounding);
+ field(joineryGrid,joineryFields,'dovetailCount','Teilfelder (optional)',current.dovetailCount);
+ field(joineryGrid,joineryFields,'dovetailSlope','Flankenneigung 1 : n',current.dovetailSlope??7);
+ function refreshJoineryFields(){
+  const corner=fields.corner.value,kind=cabinetZinkenKind(corner),method=joineryFields.zinkenMethod;
+  joineryPanel.hidden=!kind;
+  const options=cabinetZinkenMethods(corner).map(([key])=>key);
+  for(const option of method.options)option.hidden=option.disabled=!!option.value&&!options.includes(option.value);
+  if(!options.includes(method.value))method.value='';
+  const router=method.value==='router',finger=kind==='finger',dovetail=kind==='dovetail',chosen=!!method.value;
+  const visible={fingerRound:finger&&chosen&&!router,fingerCount:finger&&chosen&&!router,fingerRouterWidth:finger&&router,
+   dovetailRound:dovetail&&chosen,dovetailCount:dovetail&&chosen,dovetailSlope:dovetail&&chosen};
+  for(const [key,show] of Object.entries(visible))joineryFields[key].parentElement.hidden=!show;
+  joineryHint.textContent='';
+  if(!chosen)return;
+  const width=Number(fields.depth.value)-(fields.backMode.value==='applied'?Number(fields.backThickness.value):0);
+  const thickness=Number(fields.thickness.value);
+  if(!(width>0&&thickness>0))return;
+  if(finger&&router){
+   joineryHint.textContent='Zu zinkende Brettbreite '+deNumber(width)+' mm · Die Nutfräserbreite bestimmt die Teilung.';
+   return;
+  }
+  const ratio=width/thickness,round=joineryFields[finger?'fingerRound':'dovetailRound'].value;
+  const explicit=Number(joineryFields[finger?'fingerCount':'dovetailCount'].value);
+  const count=explicit>0?explicit:round?oddZinkenCount(ratio,round):Math.max(3,Math.min(80,Math.round(ratio)));
+  joineryHint.textContent=deNumber(width)+' mm ÷ '+deNumber(thickness)+' mm = '+deNumber(ratio)+
+   ' · '+count+' Teilfelder à '+deNumber(width/count)+' mm';
+ }
  const extraKeys=['dowelDiameter','dowelLength','dowelCount','dowelMargin','biscuitSpec','mitreSpec','cornerRebateDepth','fingerCount','fingerStart','dovetailCount','dovetailSlope','dovetailRound','dovetailTailRole','backMaterial','backFitClearance'];
  const constructionDetails=Object.fromEntries(extraKeys.filter(key=>Object.hasOwn(current,key)).map(key=>[key,current[key]]));
  const interiors=el('div',{class:'card'},[el('h3',{text:'Innenaufteilung'})]), partitionList=el('div'),shelfList=el('div');
@@ -248,6 +298,12 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  function read(){
   const input={...constructionDetails,previewDecor:state?.input.previewDecor};const value=x=>x.type==='number'?(x.value.trim()===''?NaN:Number(x.value)):x.value;
   for(const [k,x] of Object.entries(fields))if(k!=='title'&&(k!=='mountingHeight'||fields.cabinetKind.value==='hanging'))input[k]=value(x);
+  if(cabinetZinkenKind(input.corner)){
+   for(const [key,control] of Object.entries(joineryFields)){
+    if(control.value==='')delete input[key];
+    else input[key]=value(control);
+   }
+  }
   if(banding.size)input.edgeBanding=Object.fromEntries(banding);
   if(plinthEnabled.checked){
    input.plinth={...state?.input.plinth};
@@ -325,12 +381,17 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const plinth=cabinetPlinth(state.input),doors=result.doors,door=result.door,drawer=result.drawer,heading=state.title||title();
   const pages=cabinetDrawingPages(state.input,result,heading,plinth);
   card.append(svg(pages[0],door?'Korpus mit Drehtür · Vorderansicht, Seitenansicht und Draufsicht':'Korpus · technische Vorderansicht und Seitenansicht'));
-  if(state.input.corner==='Schwalbenschwanzzinken')try{card.append(svg(dovetailViewsSvg(result),'Schwalbenschwanz-Detail'));}catch(e){card.append(el('p',{text:e.message}));}
-  const mitre=result.connectionChecks.find(q=>q.kind==='mitre');if(mitre)try{card.append(svg(mitreSectionSvg(mitre),'Gehrungsschnitt'));}catch(e){card.append(el('p',{text:e.message}));}
   if(plinth){
    card.append(el('h3',{text:'Plattensockel · Gesamthöhe '+deNumber(plinth.totalHeight)+' mm'}),
     ...pages.slice(1).map((data,index)=>svg(data,'Plattensockel · Detailblatt '+(index+1))));
   }
+  let joineryIssue=cabinetZinkenMethodIssue(state.input);
+  if(cabinetZinkenKind(state.input.corner))try{
+   const detail=cabinetZinkenSheet(state.input,result,heading);
+   card.append(svg(detail,'Eckverbindung · bemaßte Zinkenteilung'));
+   pages.push(detail);
+  }catch(error){joineryIssue=error.message;}
+  const mitre=result.connectionChecks.find(q=>q.kind==='mitre');if(mitre)try{card.append(svg(mitreSectionSvg(mitre),'Gehrungsschnitt'));}catch(e){card.append(el('p',{text:e.message}));}
   for(const door of doors){
    const leafTitle=doors.length>1?heading+' · Tür '+door.number:heading;
    if(door.bores.issue){
@@ -398,8 +459,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   refreshDrawingSheets=()=>{
    const drawing=arrangement.pages({keepHidden:true}),{pages:sheets,hiddenSheets}=drawing;
    const hasLayout=!!arrangement.stored();
-   printIssue=[footIssue,drawing.issue].filter(Boolean).join(' ');
-   arrangeStatus.textContent=[footIssue,drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':''].filter(Boolean).join(' ');
+   printIssue=[joineryIssue,footIssue,drawing.issue].filter(Boolean).join(' ');
+   arrangeStatus.textContent=[joineryIssue,footIssue,drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':''].filter(Boolean).join(' ');
    if(pdf)pdf.disabled=!!printIssue;
    const visible=[];
    originalImages.forEach((image,index)=>{
@@ -476,7 +537,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  fields.materialKind.onchange=()=>{refresh();changed();};fields.layout.onchange=()=>{if(fields.layout.value==='KO-04')fields.corner.value='Gehrung';else if(fields.corner.value==='Gehrung')fields.corner.value='Runddübel';changed();};
  const ap=el('button',{class:'secondary',type:'button',text:'Mittelwand / Stummelseite hinzufügen'}),as=el('button',{class:'secondary',type:'button',text:'Fachboden hinzufügen'});ap.onclick=()=>{addRow('partition');renderEdgingFields();refresh();changed();};as.onclick=()=>{addRow('shelf');renderEdgingFields();refresh();changed();};interiors.append(partitionList,ap,shelfList,as);
  const update=el('button',{class:'primary',type:'button',text:'Konstruktion prüfen und übernehmen'}),exit=el('button',{class:'ghost',type:'button',text:backLabel});exit.onclick=()=>{if(!dirty||confirm('Nicht übernommene Änderungen verwerfen?'))back();};
- update.onclick=async()=>{if(busy||!isActive())return;proposal=null;proposalBox.replaceChildren();busy=true;update.disabled=true;try{const next=confirmCabinet(read(),state);next.state.title=title();await save(next.state,next.result,drawingArrangement?.stored());state=next.state;dirty=false;if(!isActive())return;shell.select(talk?'talk':'project');present(next.result);setStatus('Bestätigte Revision '+state.revision+' · Planungsentwurf.');}catch(e){output.hidden=true;setStatus('Prüfung / Darstellung: '+e.message);}finally{busy=false;update.disabled=false;}};
+ update.onclick=async()=>{if(busy||!isActive())return;proposal=null;proposalBox.replaceChildren();busy=true;update.disabled=true;try{const input=read();const issue=cabinetZinkenMethodIssue(input);if(issue)throw Error(issue);const next=confirmCabinet(input,state);next.state.title=title();await save(next.state,next.result,drawingArrangement?.stored());state=next.state;dirty=false;if(!isActive())return;shell.select(talk?'talk':'project');present(next.result);setStatus('Bestätigte Revision '+state.revision+' · Planungsentwurf.');}catch(e){output.hidden=true;setStatus('Prüfung / Darstellung: '+e.message);}finally{busy=false;update.disabled=false;}};
  const talkBox=el('div',{class:'card'}), transcript=el('div'), proposalBox=el('div'), question=el('textarea',{rows:'3',placeholder:'Was möchtest du ändern oder besprechen?'}), send=el('button',{class:'primary',type:'button',text:'Fachsimpeln'});
  const paintHistory=()=>{transcript.replaceChildren(...history.map(h=>el('div',{class:'kc-message '+(h.role==='user'?'kc-user':'kc-assistant')},[el('strong',{text:h.role==='user'?'Du':'Werkstatt-Talk'}),el('p',{text:h.text})])));transcript.scrollTop=transcript.scrollHeight;};
  const record=async(role,text)=>{history=[...history,{role,text}].slice(-20);paintHistory();await historySave(history);};
@@ -531,7 +592,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    }
    if(!isActive()||dirty||state.revision!==base)return;
    const local=cabinetLayoutProposal(state,message)||cabinetPlinthProposal(state,message);
-   const {plinth,door,drawer,handles,worktop,edgeBanding,...cabinetInput}=state.input;
+   const {plinth,door,drawer,handles,worktop,edgeBanding,zinkenMethod,fingerRouterWidth,fingerRound,...cabinetInput}=state.input;
+   if(cabinetInput.corner==='Fingerzinken'&&(zinkenMethod==='router'||fingerRound))cabinetInput.fingerCount=classicalCarcass(state.input).result.parameters.fingerCount;
    const response=local||await talk({protocol:1,input:cabinetInput,revision:base,message,history:context});
    if(!isActive()||dirty||state.revision!==base)return;
    if(response.protocol!==1||response.baseRevision!==base||typeof response.message!=='string')throw Error('Serverstand oder Antwort nicht kompatibel.');
@@ -855,10 +917,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    leafFields.fromTop.placeholder=fields.cabinetKind.value==='hanging'||i===leafGripFields.length-1?'Automatisch unten':'Automatisch oben';
   }
  }
- form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,interiorDetails,edgingDetails,attachments,update,...(mountingFeet?[feetPanel]:[]));
+ form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,joineryPanel,interiorDetails,edgingDetails,attachments,update,...(mountingFeet?[feetPanel]:[]));
  const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,references,available:()=>({talk:!!talk,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(mountingFeet?.load()||state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:initial??(state?'talk':'project'),onSelect:key=>{if(key==='talk')paintHistory();if(key==='drawing')refreshDrawingSheets();}});
  function refreshTabs(){shell.refresh();}
- refreshFeetEditor();refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();renderEdgingFields();
+ refreshJoineryFields();refreshFeetEditor();refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();renderEdgingFields();
  root.readReferenceDraft=()=>{if(busy)throw Error('Bitte die laufende Korpusanfrage abschließen.');return read();};
  if(state&&!dirty)try{present(confirmCabinet(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}
 }

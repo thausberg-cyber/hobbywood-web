@@ -16,3 +16,10 @@ export function zinkenTeilung(depth,count,shift=null,{
   inner:[boundary(index,false),boundary(index+1,false)]
  }));
 }
+
+export function oddZinkenCount(ratio,rounding){
+ const lower=Math.floor((ratio-1)/2)*2+1;
+ const upper=Math.ceil((ratio-1)/2)*2+1;
+ const selected=rounding==='lower'?lower:rounding==='upper'?upper:ratio-lower<=upper-ratio?lower:upper;
+ return Math.max(3,Math.min(79,selected));
+}

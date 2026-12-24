@@ -167,26 +167,32 @@ function mitreDetail(p,corner){
  return section+face;
 }
 
-function zinkenDetail(p,corner){
+export function zinkenDetail(p,corner){
  const {depth:D,wangeThickness:B}=p,{thickness:C,pitch,count,pins,tails,inputs,kind,method}=corner;
+ const shown=corner.captions??{
+  tails:kind==='dovetail'?'Obere Platte · Schwalben':'Obere Platte · Fingerzinken',
+  pins:kind==='dovetail'?'Wange · aufrecht durchlaufende Zinken':'Wange · Gegenform',
+  end:'Stirnansicht der Wange',tailNote:'Ansicht auf die Plattenfläche · Eingriff in die Wange über '+size(B),
+  pinNote:'Außenansicht · Eingriff in die Platte über '+size(C),extra:'Wange beginnt und endet mit einem Zinken.'
+ };
  const den=scale(Math.max(D/243,B/20,C/20)),s=1/den,x=28;
  const renderStrips=(strips,y,projection,flank)=>strips.map(({outer:[a,b],inner:[c,d]})=>
   polygon([[x+a*s,y],[x+b*s,y],[x+(flank?d:b)*s,y+projection],[x+(flank?c:a)*s,y+projection]],'cut')).join('');
  const plateY=47,sideY=94,endY=146,tailDepth=B*s,pinDepth=C*s,w=D*s;
  const plate=drawingBlock('upper-zinken-plate','Obere Platte · Zinkenteilung',
-  text(x,36,(kind==='dovetail'?'Obere Platte · Schwalben':'Obere Platte · Fingerzinken')+' · M 1:'+den,'heading')+
+  text(x,36,shown.tails+' · M 1:'+den,'heading')+
   rect(x,plateY+tailDepth,w,7,'cut')+renderStrips(tails,plateY,tailDepth,true)+dimY(x-8,plateY,plateY+tailDepth,x,B)+
-  text(x,plateY+tailDepth+13,'Ansicht auf die Plattenfläche · Eingriff in die Wange über '+size(B)));
+  text(x,plateY+tailDepth+13,shown.tailNote));
  const side=drawingBlock('upper-zinken-side','Wange · Zinkenteilung',
-  text(x,84,(kind==='dovetail'?'Wange · aufrecht durchlaufende Zinken':'Wange · Gegenform')+' · M 1:'+den,'heading')+
+  text(x,84,shown.pins+' · M 1:'+den,'heading')+
   rect(x,sideY+pinDepth,w,7,'cut')+renderStrips(pins,sideY,pinDepth,false)+dimY(x-8,sideY,sideY+pinDepth,x,C)+
-  text(x,sideY+pinDepth+13,'Außenansicht · Eingriff in die Platte über '+size(C)));
- const end=drawingBlock('upper-zinken-end','Stirnansicht der Wange',text(x,138,'Stirnansicht der Wange · außen oben · M 1:'+den,'heading')+
+  text(x,sideY+pinDepth+13,shown.pinNote));
+ const end=drawingBlock('upper-zinken-end','Stirnansicht der Wange',text(x,138,shown.end+' · außen oben · M 1:'+den,'heading')+
   renderStrips(pins,endY,tailDepth,true)+dimX(x,x+w,endY+tailDepth+8,endY+tailDepth,D));
  const info=drawingBlock('upper-zinken-spec','Teilung und Neigung',text(x,182,kind==='dovetail'?
   inputs.tailCount+' Schwalben · '+count+' Teilfelder · Teilungsmaß '+size(pitch)+' · Flankenneigung 1:'+mm(inputs.tailSlope):
   count+' Teilfelder · Teilungsmaß e '+size(pitch)+(method==='router'?' · Nutfräserbreite':'')+' · Wangentiefe '+size(D),'heading')+
-  text(x,189,'Fertigungsart · '+zinkenMethods[method]+' · Wange beginnt und endet mit einem Zinken.')+
+  text(x,189,'Fertigungsart · '+(zinkenMethods[method]??'offen')+(shown.extra?' · '+shown.extra:''))+
   (kind==='dovetail'?text(x,195,'Schwalben an der Außenkante '+size(tails[0].outer[1]-tails[0].outer[0])+
    ' · am Grund '+size(tails[0].inner[1]-tails[0].inner[0])):''));
  return plate+side+end+info;
