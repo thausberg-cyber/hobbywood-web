@@ -1,7 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
 import {baseDrawing,baseStatusImage,mountBaseWorkshop} from './open-base.mjs?v=wangen-und-fuesse';
-import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail} from './wangen-corners.mjs?v=klassische-wangenteilung';
+import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail,wangenAnriss} from './wangen-corners.mjs?v=zinken-anriss';
 
 export const WANGEN_BASE_KIND='wangen-base-v1';
 const name='Wangenuntergestell';
@@ -122,7 +122,10 @@ export function wangenBasePages(model,{title=name}={}){
   +(corner?text(sideX,keyed?180:160,corner.label):''));
  const pages=[sheet(title,front+side+top+notes)];
  if(keyed)pages.push(connectionSheet(model,title));
- if(corner)pages.push(sheet(title,cornerDetail(p,corner)));
+ if(corner){
+  const anriss=wangenAnriss(p,corner);
+  pages.push(sheet(title,cornerDetail(p,corner)+anriss.inline),...anriss.sheets.map(body=>sheet(title,body)));
+ }
  return pages;
 }
 
@@ -156,7 +159,10 @@ export function mountWangenBase(root,options){
   name,initialParams:wangenBaseNew,buildModel:wangenBaseModel,buildPages:wangenBasePages,statusImage:wangenBaseStatusImage,
   drawingSignature:model=>{
    const measures=Object.keys(variant(model)?{...wangenFields,...stegFields}:wangenFields).map(key=>model.p[key]);
-   return JSON.stringify(model.corner?[...measures,model.corner.kind,model.corner.inputs,...(model.corner.method?[model.corner.method]:[]),...(model.corner.division?[model.corner.direction]:[])]:measures);
+   if(!model.corner)return JSON.stringify(measures);
+   const {kind,inputs,method,direction,division}=model.corner;
+   return JSON.stringify([...measures,kind,inputs,...(method?[method]:[]),...(division?[direction]:[]),
+    ...(['finger','dovetail'].includes(kind)?['zinken-anriss']:[])]);
   },
   fields:({grid,field,select,setVisibility})=>{
    const steg=el('div',{},[el('h4',{text:'Steg und durchgehende Zapfen'}),grid(stegFields,Object.keys(stegFields)),

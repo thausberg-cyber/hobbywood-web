@@ -179,6 +179,50 @@ function mitreDetail(p,corner){
  return section+face;
 }
 
+function zinkenDetailScale(p,corner){
+ return scale(Math.max(p.depth/243,p.wangeThickness/20,corner.thickness/20));
+}
+
+export function wangenAnriss(p,corner){
+ if(!['finger','dovetail'].includes(corner.kind))return {inline:'',sheets:[]};
+ const dovetail=corner.kind==='dovetail';
+ const fields=[
+  ...corner.pins.map(field=>({...field,wange:'Zinken',platte:'Lücke'})),
+  ...corner.tails.map(field=>({...field,wange:'Lücke',platte:dovetail?'Schwalbe':'Zinken'}))
+ ].sort((a,b)=>a.outer[0]-b.outer[0]);
+ const rows=fields.map((field,i)=>({...field,number:i+1}));
+ const reference=(x,y)=>
+  text(x,y,'Anrissmaße ab Vorderkante','heading')+
+  text(x,y+6,'Vorderkante = 0 mm · In den Ansichten links.')+
+  text(x,y+12,'Alle Maße einzeln ab dieser Kante antragen (mm).');
+ const note=(x,y)=>dovetail?
+  text(x,y,'Grund = Wangeninnenseite (Plattenschulter).')+
+  text(x,y+5,'Außenkante und Grund markieren die Flanken.'):
+  text(x,y,'Dieselben Grenzen gelten für beide Bauteile.');
+ const table=(items,x,headingY,index)=>{
+  const y=headingY+21,noteY=y+14+(items.length-1)*4.8;
+  const at=dovetail?[0,11,30,68,85,110,127]:[0,12,42,82,110];
+  const heads=dovetail?['Feld','Wange','Platte','Außen von','bis','Grund von','bis']:['Feld','Wange','Platte','von','bis'];
+  const header=heads.map((title,i)=>text(x+at[i],y,title,'heading',i<3?'start':'end')).join('');
+  const body=items.map(({number,wange,platte,outer,inner},i)=>{
+   const rowY=y+6+i*4.8,values=[number,wange,platte,...outer.map(mm),...(dovetail?inner.map(mm):[])];
+   return values.map((value,j)=>text(x+at[j],rowY,String(value),'',j<3?'start':'end')).join('')+
+    line(x,rowY+1.6,x+at.at(-1),rowY+1.6);
+  }).join('');
+  return drawingBlock('upper-zinken-anriss-table-'+index,'Anrissmaße · Felder '+items[0].number+'–'+items.at(-1).number,
+   reference(x,headingY)+header+line(x,y+2,x+at.at(-1),y+2)+body+note(x,noteY));
+ };
+ if(rows.length<=18&&p.depth/zinkenDetailScale(p,corner)<=105){
+  return {inline:table(rows,143,37,1),sheets:[]};
+ }
+ const sheets=[];
+ for(let start=0;start<rows.length;start+=52){
+  const first=rows.slice(start,start+26),second=rows.slice(start+26,start+52),index=start/26+1;
+  sheets.push(table(first,15,35,index)+(second.length?table(second,155,35,index+1):''));
+ }
+ return {inline:'',sheets};
+}
+
 export function zinkenDetail(p,corner){
  const {depth:D,wangeThickness:B}=p,{thickness:C,pitch,count,pins,tails,inputs,kind,method,division}=corner;
  const shown=corner.captions??{
@@ -187,12 +231,13 @@ export function zinkenDetail(p,corner){
   end:'Stirnansicht der Wange',tailNote:'Ansicht auf die Plattenfläche · Eingriff in die Wange über '+size(B),
   pinNote:'Außenansicht · Eingriff in die Platte über '+size(C),extra:'Wange beginnt und endet mit einem Zinken.'
  };
- const den=scale(Math.max(D/243,B/20,C/20)),s=1/den,x=28;
+ const den=zinkenDetailScale(p,corner),s=1/den,x=28;
  const renderStrips=(strips,y,projection,flank)=>strips.map(({outer:[a,b],inner:[c,d]})=>
   polygon([[x+a*s,y],[x+b*s,y],[x+(flank?d:b)*s,y+projection],[x+(flank?c:a)*s,y+projection]],'cut')).join('');
  const plateY=47,sideY=94,endY=146,tailDepth=B*s,pinDepth=C*s,w=D*s;
  const plate=drawingBlock('upper-zinken-plate','Obere Platte · Zinkenteilung',
   text(x,36,shown.tails+' · M 1:'+den,'heading')+
+  (corner.captions?'':text(x,42,'Vorderkante · Bezug 0'))+
   rect(x,plateY+tailDepth,w,7,'cut')+renderStrips(tails,plateY,tailDepth,true)+dimY(x-8,plateY,plateY+tailDepth,x,B)+
   text(x,plateY+tailDepth+13,shown.tailNote));
  const side=drawingBlock('upper-zinken-side','Wange · Zinkenteilung',
