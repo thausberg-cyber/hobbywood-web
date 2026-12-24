@@ -1,0 +1,201 @@
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=weitere-vorlagen';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
+import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
+import {render} from './core/renderer.mjs';
+
+export const OPEN_BASE_KIND='open-base-v1';
+const fields={
+ width:'Außenbreite',depth:'Außentiefe',height:'Gestellhöhe',
+ postWidth:'Pfostenquerschnitt in Breitenrichtung',postDepth:'Pfostenquerschnitt in Tiefenrichtung',
+ apronThickness:'Zargendicke',apronHeight:'Zargenhöhe'
+};
+const number=value=>typeof value==='number'?value:typeof value==='string'&&value.trim()?Number(value.trim().replace(',','.')):NaN;
+const mm=value=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:2,useGrouping:false}).format(value);
+const n=value=>Number(value.toFixed(5));
+const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
+export function openBaseNew(){
+ return {kind:OPEN_BASE_KIND,...Object.fromEntries(Object.keys(fields).map(key=>[key,''])),material:''};
+}
+
+export function openBaseModel(input){
+ const p={...openBaseNew(),...input},errors=[];
+ for(const [key,label] of Object.entries(fields)){
+  const value=number(p[key]);
+  if(!Number.isFinite(value)||value<1||value>10000){
+   errors.push(label+' in mm eingeben (1 bis 10 000).');
+  }else if(Math.abs(Math.round(value*100)-value*100)>1e-6){
+   errors.push(label+' mit höchstens zwei Nachkommastellen eingeben.');
+  }else p[key]=value;
+ }
+ const result={ok:false,errors,p};
+ if(errors.length)return result;
+ const {width:W,depth:D,height:H,postWidth:P,postDepth:Q,apronThickness:T,apronHeight:A}=p;
+ if(2*P>=W)errors.push('Die Außenbreite muss größer als die Breite zweier Pfosten sein.');
+ if(2*Q>=D)errors.push('Die Außentiefe muss größer als die Tiefe zweier Pfosten sein.');
+ if(T>Math.min(P,Q))errors.push('Die Zargendicke darf den Pfostenquerschnitt an keiner Seite überschreiten.');
+ if(A>=H)errors.push('Die Zargenhöhe muss kleiner als die Gestellhöhe sein.');
+ if(errors.length)return result;
+ const longLength=n(W-2*P),shortLength=n(D-2*Q);
+ const parts=[
+  {name:'Pfosten',quantity:4,length:H,width:P,thickness:Q},
+  {name:'Längszarge',quantity:2,length:longLength,width:A,thickness:T},
+  {name:'Querzarge',quantity:2,length:shortLength,width:A,thickness:T}
+ ];
+ return {...result,ok:true,parts,longLength,shortLength};
+}
+
+function boxes(model){
+ const {width:W,depth:D,height:H,postWidth:P,postDepth:Q,apronThickness:T,apronHeight:A}=model.p;
+ const box=(id,x,y,w,d,low,high,previewColor)=>({
+  id,origin:[0,0,0],previewColor,solid:{axis:'Z',uvAxes:['X','Y'],layers:[
+   {low,high,cells:[[[x,y],[x+w,y],[x+w,y+d],[x,y+d]]]}
+  ]}
+ });
+ return [
+  ...[0,W-P].flatMap((x,i)=>[0,D-Q].map((y,j)=>box('post-'+i+j,x,y,P,Q,0,H,[204,164,111]))),
+  ...[0,D-T].map((y,i)=>box('long-'+i,P,y,model.longLength,T,H-A,H,[218,183,135])),
+  ...[0,W-T].map((x,i)=>box('short-'+i,x,Q,T,model.shortLength,H-A,H,[218,183,135]))
+ ];
+}
+
+export function openBaseStatusImage(model){
+ if(!model.ok)return '';
+ const canvas=document.createElement('canvas'),width=480,height=300;
+ canvas.width=width;canvas.height=height;
+ const picture=render({parts:boxes(model)},{width,height});
+ canvas.getContext('2d').putImageData(new ImageData(picture.pixels,width,height),0,0);
+ return canvas.toDataURL('image/png');
+}
+
+const line=(x,y,X,Y,cls='dim')=>'<line x1="'+n(x)+'" y1="'+n(y)+'" x2="'+n(X)+'" y2="'+n(Y)+'" class="'+cls+'"/>';
+const rect=(x,y,w,h,cls='visible-edge')=>'<rect x="'+n(x)+'" y="'+n(y)+'" width="'+n(w)+'" height="'+n(h)+'" class="'+cls+'"/>';
+const text=(x,y,label,cls='',anchor='start')=>'<text x="'+n(x)+'" y="'+n(y)+'" class="'+cls+'" text-anchor="'+anchor+'">'+esc(label)+'</text>';
+const tick=(x,y)=>line(x-.8,y+1,x+.8,y-1);
+const dimX=(x,X,y,from,value)=>line(x,from,x,y+1.5)+line(X,from,X,y+1.5)+line(x,y,X,y)+tick(x,y)+tick(X,y)+text((x+X)/2,y-1.6,mm(value),'measure','middle');
+const dimY=(x,y,Y,from,value)=>line(from,y,x-1.5,y)+line(from,Y,x-1.5,Y)+line(x,y,x,Y)+tick(x,y)+tick(x,Y)+
+ '<g transform="translate('+n(x-1.4)+' '+n((y+Y)/2)+') rotate(-90)">'+text(0,0,mm(value),'measure','middle')+'</g>';
+const scale=required=>[1,2,5,10,20,50,100,200,500].find(value=>value>=required);
+
+export function openBasePages(model,{title='Offenes Untergestell'}={}){
+ if(!model.ok)return [];
+ const {width:W,depth:D,height:H,postWidth:P,postDepth:Q,apronThickness:T,apronHeight:A}=model.p;
+ const denominator=scale(Math.max(W/124,H/72,D/65));
+ const s=1/denominator,heading=' · M 1:'+denominator;
+ const x=27,y=42,right=168,planY=137;
+ const elevation=(at,span,post)=>rect(at,y,post*s,H*s)+rect(at+(span-post)*s,y,post*s,H*s)
+  +rect(at+post*s,y,(span-2*post)*s,A*s);
+ const front=drawingBlock('front','Vorderansicht',text(x,y-8,'Vorderansicht'+heading,'heading')
+  +elevation(x,W,P)+dimX(x,x+W*s,y+H*s+8,y+H*s,W)+dimY(x-8,y,y+H*s,x,H));
+ const side=drawingBlock('side','Seitenansicht von links',text(right,y-8,'Seitenansicht von links'+heading,'heading')
+  +elevation(right,D,Q)+dimX(right,right+D*s,y+H*s+8,y+H*s,D));
+ const top=drawingBlock('plan','Draufsicht',text(x,planY-7,'Draufsicht'+heading,'heading')
+  +[0,W-P].flatMap(u=>[0,D-Q].map(v=>rect(x+u*s,planY+v*s,P*s,Q*s))).join('')
+  +[0,D-T].map(v=>rect(x+P*s,planY+v*s,model.longLength*s,T*s)).join('')
+  +[0,W-T].map(u=>rect(x+u*s,planY+Q*s,T*s,model.shortLength*s)).join(''));
+ const detail=(key,label,at,w,h)=>{
+  const d=scale(Math.max(w/26,h/22)),base=157,u=w/d,v=h/d;
+  return drawingBlock(key,label,text(at,base-7,label+' · M 1:'+d,'heading')+rect(at,base,u,v,'cut')
+   +dimX(at,at+u,base+v+8,base+v,w)+dimY(at-5,base,base+v,at,h));
+ };
+ const notes=drawingBlock('lengths','Bauteillängen',text(right,127,'Bauteillängen · Maße in mm','heading')
+  +text(right,132,'4 × Pfosten · '+mm(H))
+  +text(right,137,'2 × Längszarge · '+mm(model.longLength))
+  +text(right,142,'2 × Querzarge · '+mm(model.shortLength)));
+ const detailNotes=drawingBlock('connection','Anschlusshinweis',text(right,196,'Zargenlängen zwischen den Pfosten.')+
+  text(right,201,'Eckverbindung und Zugaben gesondert festlegen.'));
+ const caption='Offenes Untergestell';
+ return ['<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">'+
+  '<defs><pattern id="open-base-hatch" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 2.5L2.5 0" stroke="#777" stroke-width=".15"/></pattern></defs>'+
+  '<style>'+technicalLineStyles+'text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.cut{fill:url(#open-base-hatch);stroke:#181818;stroke-width:.35}.measure{paint-order:stroke;stroke:white;stroke-width:.55}</style>'+
+  rect(6,6,285,198,'border')+line(6,26,291,26,'border')+text(12,14,title,'heading')+text(12,21,caption)+
+  front+side+top+notes+detail('post-profile','Pfostenquerschnitt',176,P,Q)+detail('apron-profile','Zargenquerschnitt',240,T,A)+detailNotes+'</svg>'];
+}
+
+export function mountOpenBase(root,{load,save,download,back,title,onStatus,formatSheets,loadArrangement,saveArrangement,initial='project'}){
+ const form=el('div',{class:'card'}),output=el('div'),materials=el('div',{class:'card'});
+ const summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'});
+ const issues=el('ul'),feedback=el('p',{class:'hint',role:'status'}),pdfStatus=el('p',{class:'hint',role:'status'});
+ let shell,model,image='',imageKey='',pending=false;
+ const params=()=>({...openBaseNew(),...load().params});
+ const arrangement=createProjectSheetArrangement({
+  rawPages:()=>openBasePages(model,{title:title()}),formatSheets,
+  signature:()=>JSON.stringify(model.p),load:loadArrangement,save:saveArrangement
+ });
+ const button=(label,action,style='secondary')=>{
+  const control=el('button',{type:'button',class:style,text:label});control.onclick=action;return control;
+ };
+ const confirm=button('Konstruktion prüfen und übernehmen',async()=>{
+  if(pending||!model.ok)return;
+  pending=true;confirm.disabled=true;
+  try{
+   await save(params(),image,arrangement.stored(),true);
+   feedback.textContent='Untergestell gespeichert.';
+  }catch(error){feedback.textContent=error.message;}
+  finally{pending=false;refresh();}
+ },'primary');
+ const arrange=button('Blatt anordnen',()=>{
+  try{arrangement.open(()=>{refresh();pdfStatus.textContent='Blattanordnung gespeichert.';});}
+  catch(error){pdfStatus.textContent=error.message;}
+ });
+ const pdf=button('A4-PDF herunterladen',async()=>{
+  pdf.disabled=arrange.disabled=true;
+  try{
+   const drawing=arrangement.pages();
+   if(drawing.issue)throw Error(drawing.issue);
+   await download(drawing.pages);pdfStatus.textContent='PDF erstellt.';
+  }catch(error){pdfStatus.textContent=error.message;}
+  finally{pdf.disabled=!!arrangement.pages().issue;arrange.disabled=false;}
+ });
+ function refresh(){
+  model=openBaseModel(params());
+  const key=model.ok?JSON.stringify(model.p):'';
+  if(key!==imageKey){
+   try{image=openBaseStatusImage(model);}
+   catch(error){image='';console.warn('Untergestellvorschau:',error);}
+   imageKey=key;
+  }
+  const saved=load(),confirmed=saved.saved&&JSON.stringify(saved.saved)===JSON.stringify(saved.params);
+  const label=model.ok?(confirmed?'Bestätigte Revision '+saved.revision:'Entwurf · Maße vollständig'):'Entwurf · Maße und Querschnitte eingeben';
+  summary.textContent=title()+(model.ok?' · '+[model.p.width,model.p.height,model.p.depth].map(mm).join(' × ')+' mm':'');
+  status.textContent=label;onStatus(label,image);
+  issues.replaceChildren(...model.errors.map(text=>el('li',{text})));
+  issues.hidden=!model.errors.length;
+  confirm.disabled=pending||!model.ok;
+  if(model.ok){
+   arrangement.remember();
+   const drawing=arrangement.pages();
+   pdf.disabled=!!drawing.issue;
+   pdfStatus.textContent=drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':'';
+   output.replaceChildren(el('div',{class:'composerActions'},[arrange,pdf]),pdfStatus,...drawing.pages.map((svg,i)=>el('div',{class:'wdSheet'},[
+    el('img',{class:'wdDrawingImage',alt:'Offenes Untergestell · Werkzeichnung Blatt '+(i+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})
+   ])));
+   materials.replaceChildren(el('h3',{text:'Bauteile'}),el('ul',{},model.parts.map(part=>el('li',{text:part.quantity+' × '+part.name+' · '+
+    [part.length,part.width,part.thickness].map(mm).join(' × ')+' mm'}))),
+    el('p',{text:'Zargenlängen zwischen den Pfosten. Verbindungszugaben kommen je nach gewählter Eckverbindung hinzu.'}));
+  }
+  shell?.refresh();
+ }
+ function field(key,label){
+  const input=el('input',key==='material'?{type:'text'}:{type:'text',inputmode:'decimal'});
+  input.value=params()[key]??'';
+  input.onchange=()=>{
+   const value=input.value,next={...params(),[key]:value};
+   if(value===String(params()[key]??''))return;
+   const pendingSave=save(next,null,arrangement.stored(),false);
+   refresh();
+   pendingSave.then(()=>{feedback.textContent='Entwurf gespeichert.';}).catch(error=>{input.value=params()[key];refresh();feedback.textContent=error.message;});
+  };
+  return el('label',{class:'wdField'},[el('span',{text:label}),input]);
+ }
+ const grid=keys=>el('div',{class:'kc-project-grid'},keys.map(key=>field(key,fields[key]+' (mm)')));
+ form.append(el('h3',{text:'Offenes Untergestell'}),el('p',{text:'Vier Pfosten mit oben und außen bündigen Zargen. Die Höhe bezieht sich auf das Gestell.'}),
+  el('h4',{text:'Außenmaße'}),grid(['width','depth','height']),
+  el('h4',{text:'Querschnitte'}),grid(['postWidth','postDepth','apronThickness','apronHeight']),field('material','Holzart oder Werkstoff (optional)'),
+  issues,confirm,feedback);
+ const exit=button('Zurück zur App',back,'ghost');
+ shell=workshopShell(root,{version:'0.10.0-dev05 · Untergestell',summary,status,projectPane:form,output,materialPane:materials,exit,initial,
+  available:()=>({project:true,drawing:!!model?.ok,material:!!model?.ok})});
+ refresh();
+ return shell;
+}

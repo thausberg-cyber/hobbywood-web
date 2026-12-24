@@ -131,6 +131,14 @@ body:has(#develop.active) #speechFloatBtn{display:none}
   </div>
 </section>
 
+<section id="plinthChoice" class="screen">
+  <h1>Sockel und Untergestelle</h1>
+  <div class="grid3 entryChoices">
+    <button class="choice" type="button" id="choosePanelPlinth"><strong>Plattensockel</strong><p>Sockel aus Blenden und Traversen.</p></button>
+    <button class="choice" type="button" id="chooseOpenBase"><strong>Offenes Untergestell</strong><p>Vier Pfosten mit umlaufenden Zargen.</p></button>
+  </div>
+  <button class="ghost" type="button" id="backFromPlinthChoice">Zurück zur Auswahl</button>
+</section>
 <section id="constructionReference" class="screen"></section>
 
 <section id="assemblyScreen" class="screen">
@@ -622,9 +630,9 @@ function renderRecordStatusImage(project){
  if(isFrame||isPlinth){
   const src=isFrame?frameView?.image||'':plinthView?.image||'';
   figure.hidden=false;setImage(src,isFrame);setImageNote(src);
-  image.alt=isFrame?'Räumliche Vorschau der Rahmenkonstruktion':'Räumliche Vorschau des Plattensockels';
+  image.alt=isFrame?'Räumliche Vorschau der Rahmenkonstruktion':isOpenBaseProject(project)?'Räumliche Vorschau des offenen Untergestells':'Räumliche Vorschau des Plattensockels';
   $('#recordStatusCaption').textContent=src?'Statusbild · '+(isFrame?frameView.status:plinthView.status):
-   isFrame?'Die Vorschau erscheint, sobald die Rahmenmaße feststehen.':'Die Vorschau erscheint, sobald die Sockelangaben vollständig sind.';
+   isFrame?'Die Vorschau erscheint, sobald die Rahmenmaße feststehen.':'Die Vorschau erscheint, sobald Maße und Querschnitte vollständig sind.';
   return;
  }
  image.alt=isBoard?'Räumliche Brettvorschau mit farblich unterschiedenen Bauteilen':'Räumliche Vorschau der Konstruktion';
@@ -821,8 +829,10 @@ async function projectPreview(p){
   if(generated)return generated;
   if(isPlinthProject(p)){
     try{
-      const {sockelModel,plinthStatusImage}=await plinthModule();
-      const image=plinthStatusImage(sockelModel(p.woodDrawingDraft??p.woodDrawing?.params));
+      const adapter=await (isOpenBaseProject(p)?openBaseModule():plinthModule());
+      const image=isOpenBaseProject(p)
+        ?adapter.openBaseStatusImage(adapter.openBaseModel(plinthParams(p)))
+        :adapter.plinthStatusImage(adapter.sockelModel(plinthParams(p)));
       if(image)return image;
     }catch(error){console.warn('Sockelvorschau:',error);}
   }
@@ -5847,7 +5857,7 @@ function renderRecord(){if(boardShell&&boardShellProject!==current)restoreBoardS
   $('#workWindow').hidden=cabinetOpen||frameOpen||plinthOpen||!!boardShell;
   $('#printWorkshopSheet').hidden=cabinetOpen||plinthOpen;
   if(plinthOpen){
-   renderWorkshopOverview(current,plinthProjectSummary(current),plinthView?.status||'', 'Neuer Plattensockel');
+   renderWorkshopOverview(current,plinthProjectSummary(current),plinthView?.status||'',plinthTitle(current));
    plinthWorkshop?.refresh();
    renderRecordStatusImage(current);
    return;
@@ -6133,7 +6143,7 @@ $('#applyProjectMeta').onclick=async()=>{
   current.customTitle=t;current.customDescription=d;
   if(current===cabinetProject)current.title=t||'Neuer Korpus';
   if(isFrameProject(current))current.title=t||'Neuer Rahmen';
-  if(isPlinthProject(current))current.title=t||'Neuer Plattensockel';
+  if(isPlinthProject(current))current.title=t||plinthTitle(current);
   renderRecord();if(await saveCurrent(true))alert('Titel und Beschreibung gespeichert.');
 };
 $('#duplicateProject').onclick=async()=>{
@@ -6544,15 +6554,21 @@ async function openFrameWorkshop(project=null,initial='project'){
 $('#openFrameConstruction').onclick=()=>startConstructionReference('frame');
 
 
-var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null,plinthModulePromise=null;
-const PLINTH_DRAWING_KIND='panel-plinth-v1';
-function isPlinthProject(project){return (project?.woodDrawingDraft??project?.woodDrawing?.params)?.kind===PLINTH_DRAWING_KIND;}
+var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null,plinthModulePromise=null,openBaseModulePromise=null;
+const PLINTH_DRAWING_KIND='panel-plinth-v1',OPEN_BASE_DRAWING_KIND='open-base-v1';
+const plinthParams=project=>project?.woodDrawingDraft??project?.woodDrawing?.params;
+function isOpenBaseProject(project){return plinthParams(project)?.kind===OPEN_BASE_DRAWING_KIND;}
+function isPlinthProject(project){return [PLINTH_DRAWING_KIND,OPEN_BASE_DRAWING_KIND].includes(plinthParams(project)?.kind);}
+function plinthTitle(project){return isOpenBaseProject(project)?'Offenes Untergestell':'Neuer Plattensockel';}
 function plinthProjectSummary(project){
  const p=project.woodDrawingDraft??project.woodDrawing?.params;
  const dims=[p.width,p.height,p.depth];
- return ['Plattensockel',dims.every(v=>Number(String(v??'').replace(',','.'))>0)?dims.join(' × ')+' mm':'Grunddaten festlegen',p.material].filter(Boolean).join(' · ');
+ return [isOpenBaseProject(project)?'Offenes Untergestell':'Plattensockel',dims.every(v=>Number(String(v??'').replace(',','.'))>0)?dims.join(' × ')+' mm':'Grunddaten festlegen',p.material].filter(Boolean).join(' · ');
 }
-function plinthError(error){alert('Plattensockel: '+error.message);}
+function plinthError(error){alert(error.message);}
+function openBaseModule(){
+ return openBaseModulePromise??=import('./open-base.mjs?v=offenes-untergestell').catch(error=>{openBaseModulePromise=null;throw error;});
+}
 function plinthModule(){
  return plinthModulePromise??=import('./plinth-ui.mjs?v=anordnung-behalten').catch(error=>{plinthModulePromise=null;throw error;});
 }
@@ -6561,28 +6577,32 @@ function restorePlinthWorkshop(){
  root.replaceChildren();root.hidden=true;
  plinthWorkshop=null;plinthWorkshopProject=null;plinthView=null;
 }
-async function openPlinthWorkshop(project=null,initial='project'){
+async function openPlinthWorkshop(project=null,initial='project',variant=PLINTH_DRAWING_KIND){
  const previous=current,screen=$('.screen.active')?.id;
  if(project===plinthWorkshopProject&&plinthWorkshop){show('record');plinthWorkshop.select(initial);return;}
- const {mountPlinth,sockelNew}=await plinthModule();
+ const openBase=project?isOpenBaseProject(project):variant===OPEN_BASE_DRAWING_KIND;
+ const adapter=await (openBase?openBaseModule():plinthModule());
+ const mount=openBase?adapter.mountOpenBase:adapter.mountPlinth;
+ const newParams=openBase?adapter.openBaseNew:adapter.sockelNew;
  if(current!==previous||$('.screen.active')?.id!==screen)return;
  if(!await cpFlushDraft(previous))throw Error('Vorheriges Projekt konnte nicht gespeichert werden.');
  if(current!==previous||$('.screen.active')?.id!==screen)return;
- if(!project){resetProject('Plattensockel');project=current;project.woodDrawingDraft=sockelNew();}
- project.title||=project.customTitle||'Neuer Plattensockel';
+ if(!project){resetProject(openBase?'Untergestell':'Plattensockel');project=current;project.woodDrawingDraft=newParams();}
+ project.title||=project.customTitle||plinthTitle(project);
  restoreBoardShell();restorePlinthWorkshop();
  current=project;plinthWorkshopProject=project;
  pendingTalkPhotos=[];
- const title=()=>project.customTitle||project.title||'Neuer Plattensockel';
+ const title=()=>project.customTitle||project.title||plinthTitle(project);
  const update=patch=>{
   Object.assign(project,patch,{updatedAt:new Date().toISOString()});
   return dbPutProject(project);
  };
  const root=$('#plinthWorkshop');
  renderRecord();show('record');
- plinthWorkshop=mountPlinth(root,{
-  formatSheets:pages=>projectDrawingSheets(pages,project,title()),
-  title,initial,back:goStart,references:()=>startConstructionReference('plinth',project),
+ plinthWorkshop=mount(root,{
+  formatSheets:pages=>projectDrawingSheets(pages,openBase&&!project.customDescription&&plinthParams(project)?.material?.trim()
+   ?{...project,customDescription:plinthParams(project).material.trim()}:project,title()),
+  title,initial,back:goStart,references:openBase?undefined:()=>startConstructionReference('plinth',project),
   load:()=>({params:project.woodDrawingDraft??project.woodDrawing?.params,saved:project.woodDrawing?.confirmed?project.woodDrawing.params:null,revision:project.plinthRevision||1,history:project.plinthTalkHistory||project.chat||[]}),
   onStatus:(status,image)=>{
    if(current!==project)return;
@@ -6590,14 +6610,19 @@ async function openPlinthWorkshop(project=null,initial='project'){
    $('#projectStatus').textContent=status;$('#recordSummary').textContent=plinthProjectSummary(project);
    renderRecordStatusImage(project);
   },
-  save:async (params,image,arrangement)=>{
+  save:async (params,image,arrangement,confirmed=Boolean(image))=>{
    const layout=arrangement?{plinthSheetArrangement:arrangement}:{};
-   if(!image){await update({woodDrawingDraft:params,statusImage:null,...layout});return;}
+   if(!confirmed){
+    const before={woodDrawingDraft:project.woodDrawingDraft,statusImage:project.statusImage,plinthSheetArrangement:project.plinthSheetArrangement};
+    try{await update({woodDrawingDraft:params,statusImage:null,...layout});}
+    catch(error){if(project.woodDrawingDraft===params)Object.assign(project,before);throw Error('Entwurf konnte nicht gespeichert werden.');}
+    return;
+   }
    const next=(project.plinthRevision||0)+1;
    const patch={
     plinthRevision:next,...layout,
-    woodDrawing:{type:PLINTH_DRAWING_KIND,schemaVersion:1,params,confirmed:true},
-    woodDrawingDraft:params,statusImage:validStatusImage(image)?{revision:next,dataUrl:image,view:'plinth-assembly'}:null
+    woodDrawing:{type:params.kind,schemaVersion:1,params,confirmed:true},
+    woodDrawingDraft:params,statusImage:validStatusImage(image)?{revision:next,dataUrl:image,view:openBase?'open-base-assembly':'plinth-assembly'}:null
    };
    const before={plinthRevision:project.plinthRevision,plinthSheetArrangement:project.plinthSheetArrangement,woodDrawing:project.woodDrawing,woodDrawingDraft:project.woodDrawingDraft,statusImage:project.statusImage};
    try{await update(patch);}
@@ -6606,7 +6631,7 @@ async function openPlinthWorkshop(project=null,initial='project'){
      project.plinthRevision=before.plinthRevision;project.plinthSheetArrangement=before.plinthSheetArrangement;project.woodDrawing=before.woodDrawing;
      if(project.woodDrawingDraft===params){project.woodDrawingDraft=before.woodDrawingDraft;project.statusImage=before.statusImage;}
     }
-    throw Error('Sockelstand konnte nicht gespeichert werden.');
+    throw Error('Konstruktionsstand konnte nicht gespeichert werden.');
    }
   },
   loadArrangement:()=>project.plinthSheetArrangement,
@@ -6619,7 +6644,7 @@ async function openPlinthWorkshop(project=null,initial='project'){
   download:async pages=>{
    const pdf=await drawingPagesPdfBlob(pages);
    const url=URL.createObjectURL(pdf),a=document.createElement('a');
-   a.href=url;a.download=safeProjectFilename(title()).replace(/\.ltnb$/,'')+'-Sockel-A4.pdf';
+   a.href=url;a.download=safeProjectFilename(title()).replace(/\.ltnb$/,'')+(openBase?'-Untergestell-A4.pdf':'-Sockel-A4.pdf');
    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
  });
@@ -6734,7 +6759,7 @@ async function startConstructionReference(kind,existing=null){
 function constructionReferenceKind(project){
  if(!project?.id||project.assembly)return null;
  if(isFrameProject(project))return 'frame';
- if(isPlinthProject(project))return 'plinth';
+ if(isPlinthProject(project))return isOpenBaseProject(project)?null:'plinth';
  if(project===cabinetProject||project.classicalCabinet||project.cabinetReferenceDraft)return 'cabinet';
  if(cHas(project))return 'board';
  return wdParams(project)?.kind==='bread-frame-v1'?'bread':null;
@@ -6858,7 +6883,10 @@ async function openConstructionReferenceDraft(kind,project){
  }else switchTab('woodDrawingPane');
 }
 
-$('#openPlinthConstruction').onclick=()=>startConstructionReference('plinth');
+$('#openPlinthConstruction').onclick=()=>show('plinthChoice');
+$('#choosePanelPlinth').onclick=()=>startConstructionReference('plinth');
+$('#chooseOpenBase').onclick=()=>openPlinthWorkshop(null,'project',OPEN_BASE_DRAWING_KIND).catch(plinthError);
+$('#backFromPlinthChoice').onclick=()=>show('constructionStart');
 $('#openBoardConstruction').onclick=()=>startConstructionReference('board');
 </script>
 </body>
