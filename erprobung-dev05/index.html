@@ -6589,11 +6589,11 @@ const plinthVariants=new Map([
   return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage};
  }}],
  [OPEN_BASE_DRAWING_KIND,{label:'Offenes Untergestell',fileLabel:'Untergestell',view:'open-base-assembly',load:async()=>{
-  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage}=await import('./open-base.mjs?v=wangen-und-fuesse');
+  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage}=await import('./open-base.mjs?v=pfostenecken');
   return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage};
  }}],
  [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly',load:async()=>{
-  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage}=await import('./wangen-base.mjs?v=wangen-und-fuesse');
+  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage}=await import('./wangen-base.mjs?v=obere-wangenecken');
   return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage};
  }}],
  [PURCHASED_FEET_DRAWING_KIND,{label:'Zukauffüße',fileLabel:'Zukauffuesse',view:'purchased-feet-layout',load:async()=>{

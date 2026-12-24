@@ -2,6 +2,7 @@ import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=weiter
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
 import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
 import {render} from './core/renderer.mjs';
+import {postCornerOptions,postCornerFields,postCornerDefaults,openBaseCorner,roundPostsPlan,roundPostSolids,postCornerDetail} from './open-base-corners.mjs?v=pfostenecken';
 
 export const OPEN_BASE_KIND='open-base-v1';
 const fields={
@@ -15,11 +16,12 @@ const n=value=>Number(value.toFixed(5));
 const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
 export function openBaseNew(){
- return {kind:OPEN_BASE_KIND,...Object.fromEntries(Object.keys(fields).map(key=>[key,''])),material:''};
+ return {kind:OPEN_BASE_KIND,...Object.fromEntries(Object.keys(fields).map(key=>[key,''])),material:'',...postCornerDefaults};
 }
 
 export function openBaseModel(input){
  const p={...openBaseNew(),...input},errors=[];
+ if(p.corner==='roundDowels')p.postDepth=p.postWidth;
  for(const [key,label] of Object.entries(fields)){
   const value=number(p[key]);
   if(!Number.isFinite(value)||value<1||value>10000){
@@ -37,25 +39,30 @@ export function openBaseModel(input){
  if(A>=H)errors.push('Die Zargenhöhe muss kleiner als die Gestellhöhe sein.');
  if(errors.length)return result;
  const longLength=n(W-2*P),shortLength=n(D-2*Q);
+ let corner;
+ try{corner=openBaseCorner(p);}catch(error){errors.push(error.message);return result;}
+ const extension=corner?.blankExtension??0;
  const parts=[
-  {name:'Pfosten',quantity:4,length:H,width:P,thickness:Q},
-  {name:'Längszarge',quantity:2,length:longLength,width:A,thickness:T},
-  {name:'Querzarge',quantity:2,length:shortLength,width:A,thickness:T}
+  {name:p.corner==='roundDowels'?'Rundpfosten Ø '+mm(P):'Pfosten',quantity:4,length:H,width:P,thickness:Q},
+  {name:'Längszarge',quantity:2,length:n(longLength+2*extension),width:A,thickness:T},
+  {name:'Querzarge',quantity:2,length:n(shortLength+2*extension),width:A,thickness:T}
  ];
- return {...result,ok:true,parts,longLength,shortLength};
+ return {...result,ok:true,parts,corner,longLength,shortLength};
 }
 
 function boxes(model){
+ if(model.corner?.kind==='roundDowels')return roundPostSolids(model.p);
  const {width:W,depth:D,height:H,postWidth:P,postDepth:Q,apronThickness:T,apronHeight:A}=model.p;
  const box=(id,x,y,w,d,low,high,previewColor)=>({
   id,origin:[0,0,0],previewColor,solid:{axis:'Z',uvAxes:['X','Y'],layers:[
    {low,high,cells:[[[x,y],[x+w,y],[x+w,y+d],[x,y+d]]]}
   ]}
  });
+ const inset=model.corner?.inputs.apronInset??0;
  return [
   ...[0,W-P].flatMap((x,i)=>[0,D-Q].map((y,j)=>box('post-'+i+j,x,y,P,Q,0,H,[204,164,111]))),
-  ...[0,D-T].map((y,i)=>box('long-'+i,P,y,model.longLength,T,H-A,H,[218,183,135])),
-  ...[0,W-T].map((x,i)=>box('short-'+i,x,Q,T,model.shortLength,H-A,H,[218,183,135]))
+  ...[inset,D-inset-T].map((y,i)=>box('long-'+i,P,y,model.longLength,T,H-A,H,[218,183,135])),
+  ...[inset,W-inset-T].map((x,i)=>box('short-'+i,x,Q,T,model.shortLength,H-A,H,[218,183,135]))
  ];
 }
 
@@ -86,33 +93,43 @@ export function openBasePages(model,{title='Offenes Untergestell'}={}){
  const denominator=scale(Math.max(W/124,H/72,D/65));
  const s=1/denominator,heading=' · M 1:'+denominator;
  const x=27,y=42,right=168,planY=137;
+ const round=model.corner?.kind==='roundDowels',mitre=model.corner?.kind==='threeMitres';
+ const inset=model.corner?.inputs.apronInset??0;
  const elevation=(at,span,post)=>rect(at,y,post*s,H*s)+rect(at+(span-post)*s,y,post*s,H*s)
-  +rect(at+post*s,y,(span-2*post)*s,A*s);
+  +rect(at+post*s,y,(span-2*post)*s,A*s)
+  +(mitre?line(at,y,at+post*s,y+A*s,'visible-edge')+
+   line(at+span*s,y,at+(span-post)*s,y+A*s,'visible-edge'):'');
  const front=drawingBlock('front','Vorderansicht',text(x,y-8,'Vorderansicht'+heading,'heading')
   +elevation(x,W,P)+dimX(x,x+W*s,y+H*s+8,y+H*s,W)+dimY(x-8,y,y+H*s,x,H));
  const side=drawingBlock('side','Seitenansicht von links',text(right,y-8,'Seitenansicht von links'+heading,'heading')
   +elevation(right,D,Q)+dimX(right,right+D*s,y+H*s+8,y+H*s,D));
  const top=drawingBlock('plan','Draufsicht',text(x,planY-7,'Draufsicht'+heading,'heading')
-  +[0,W-P].flatMap(u=>[0,D-Q].map(v=>rect(x+u*s,planY+v*s,P*s,Q*s))).join('')
-  +[0,D-T].map(v=>rect(x+P*s,planY+v*s,model.longLength*s,T*s)).join('')
-  +[0,W-T].map(u=>rect(x+u*s,planY+Q*s,T*s,model.shortLength*s)).join(''));
+  +(round?roundPostsPlan(model.p,{x,y:planY,s}):
+   [0,W-P].flatMap(u=>[0,D-Q].map(v=>rect(x+u*s,planY+v*s,P*s,Q*s))).join('')
+   +[inset,D-inset-T].map(v=>rect(x+P*s,planY+v*s,model.longLength*s,T*s)).join('')
+   +[inset,W-inset-T].map(u=>rect(x+u*s,planY+Q*s,T*s,model.shortLength*s)).join('')
+   +(mitre?[[0,0,1,1],[W,0,-1,1],[0,D,1,-1],[W,D,-1,-1]].map(([u,v,du,dv])=>
+    line(x+u*s,planY+v*s,x+(u+du*P)*s,planY+(v+dv*Q)*s,'visible-edge')).join(''):'')));
  const detail=(key,label,at,w,h)=>{
   const d=scale(Math.max(w/26,h/22)),base=157,u=w/d,v=h/d;
-  return drawingBlock(key,label,text(at,base-7,label+' · M 1:'+d,'heading')+rect(at,base,u,v,'cut')
-   +dimX(at,at+u,base+v+8,base+v,w)+dimY(at-5,base,base+v,at,h));
+  const circular=round&&key==='post-profile';
+  const geometry=circular?'<circle class="cut" cx="'+n(at+u/2)+'" cy="'+n(base+u/2)+'" r="'+n(u/2)+'"/>':rect(at,base,u,v,'cut');
+  return drawingBlock(key,label,text(at,base-7,label+' · M 1:'+d,'heading')+geometry
+   +(circular?text(at,base+v+7,'Ø '+mm(w)):dimX(at,at+u,base+v+8,base+v,w)+dimY(at-5,base,base+v,at,h)));
  };
  const notes=drawingBlock('lengths','Bauteillängen',text(right,127,'Bauteillängen · Maße in mm','heading')
   +text(right,132,'4 × Pfosten · '+mm(H))
-  +text(right,137,'2 × Längszarge · '+mm(model.longLength))
-  +text(right,142,'2 × Querzarge · '+mm(model.shortLength)));
- const detailNotes=drawingBlock('connection','Anschlusshinweis',text(right,196,'Zargenlängen zwischen den Pfosten.')+
-  text(right,201,'Eckverbindung und Zugaben gesondert festlegen.'));
- const caption='Offenes Untergestell';
- return ['<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">'+
+  +text(right,137,'2 × Längszarge · '+mm(model.parts[1].length))
+  +text(right,142,'2 × Querzarge · '+mm(model.parts[2].length)));
+ const detailNotes=drawingBlock('connection','Anschlusshinweis',model.corner?
+  text(right,196,model.corner.label)+text(right,201,'Zargenlängen einschließlich der gezeichneten Verbindung.'):
+  text(right,196,'Zargenlängen zwischen den Pfosten.')+text(right,201,'Eckverbindung und Zugaben gesondert festlegen.'));
+ const sheet=body=>'<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">'+
   '<defs><pattern id="open-base-hatch" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 2.5L2.5 0" stroke="#777" stroke-width=".15"/></pattern></defs>'+
   '<style>'+technicalLineStyles+'text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.cut{fill:url(#open-base-hatch);stroke:#181818;stroke-width:.35}.measure{paint-order:stroke;stroke:white;stroke-width:.55}</style>'+
-  rect(6,6,285,198,'border')+line(6,26,291,26,'border')+text(12,14,title,'heading')+text(12,21,caption)+
-  front+side+top+notes+detail('post-profile','Pfostenquerschnitt',176,P,Q)+detail('apron-profile','Zargenquerschnitt',240,T,A)+detailNotes+'</svg>'];
+  rect(6,6,285,198,'border')+line(6,26,291,26,'border')+text(12,14,title,'heading')+body+'</svg>';
+ const overview=sheet(front+side+top+notes+detail('post-profile','Pfostenquerschnitt',176,P,Q)+detail('apron-profile','Zargenquerschnitt',240,T,A)+detailNotes);
+ return model.corner?[overview,sheet(postCornerDetail(model.p,model.corner,baseDrawing))]:[overview];
 }
 
 export const baseDrawing={line,rect,text,dimX,dimY,scale,mm,number};
@@ -120,13 +137,31 @@ export const baseDrawing={line,rect,text,dimX,dimY,scale,mm,number};
 export function mountOpenBase(root,options){
  return mountBaseWorkshop(root,options,{
   name:'Offenes Untergestell',initialParams:openBaseNew,buildModel:openBaseModel,buildPages:openBasePages,statusImage:openBaseStatusImage,
-  drawingSignature:model=>JSON.stringify(model.p),
-  fields:({grid})=>[
-   el('p',{text:'Vier Pfosten mit oben und außen bündigen Zargen. Die Höhe bezieht sich auf das Gestell.'}),
-   el('h4',{text:'Außenmaße'}),grid(fields,['width','depth','height']),
-   el('h4',{text:'Querschnitte'}),grid(fields,['postWidth','postDepth','apronThickness','apronHeight'])
-  ],
-  materialNote:()=>'Zargenlängen zwischen den Pfosten. Verbindungszugaben kommen je nach gewählter Eckverbindung hinzu.'
+  drawingSignature:model=>{
+   const measures={kind:model.p.kind,...Object.fromEntries(Object.keys(fields).map(key=>[key,model.p[key]])),material:model.p.material};
+   return JSON.stringify(model.corner?[measures,model.corner.kind,model.corner.inputs]:measures);
+  },
+  fields:({grid,field,select,setVisibility})=>{
+   const postWidth=field('postWidth',fields.postWidth+' (mm)'),postDepth=field('postDepth',fields.postDepth+' (mm)');
+   const parameters=Object.fromEntries(Object.entries(postCornerFields).map(([key,label])=>[key,field(key,label)]));
+   const hint=el('p',{class:'hint'});
+   setVisibility(p=>{
+    const round=p.corner==='roundDowels';
+    const chosen=Object.hasOwn(postCornerOptions,p.corner)?postCornerOptions[p.corner]:postCornerOptions.none;
+    postWidth.firstChild.textContent=round?'Pfostendurchmesser (mm)':fields.postWidth+' (mm)';
+    postDepth.hidden=round;
+    for(const [key,control] of Object.entries(parameters))control.hidden=!chosen.fields.includes(key);
+    hint.textContent=round?'Die Zargen sitzen radial am Rundpfosten. Die Dübelbohrungen der beiden Zargen liegen auf unterschiedlichen Höhen.':
+     p.corner==='none'?'Vier Pfosten mit oben und außen bündigen Zargen.':'Für diese Eckverbindung sind quadratische Pfosten vorgesehen.';
+   });
+   return [el('h4',{text:'Außenmaße'}),grid(fields,['width','depth','height']),
+    select('corner','Eckverbindung zwischen Pfosten und Zargen',Object.entries(postCornerOptions).map(([value,{label}])=>[value,label])),
+    hint,el('h4',{text:'Querschnitte'}),el('div',{class:'kc-project-grid'},[postWidth,postDepth,...grid(fields,['apronThickness','apronHeight']).children]),
+    el('div',{class:'kc-project-grid'},Object.values(parameters))];
+  },
+  materialNote:model=>model.corner?'Zargenlängen einschließlich der gezeichneten Verbindung.':
+   'Zargenlängen zwischen den Pfosten. Verbindungszugaben kommen je nach gewählter Eckverbindung hinzu.'
+
  });
 }
 

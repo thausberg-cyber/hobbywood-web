@@ -1,0 +1,177 @@
+import {mitreJoint} from './core/mitre-joints.mjs';
+import {dovetailRoles} from './core/dovetail-roles.mjs';
+import {drawingBlock} from './core/drawing-lines.mjs?v=blattanordnung';
+import {baseDrawing} from './open-base.mjs?v=wangen-und-fuesse';
+
+const {line,rect,text,dimX,dimY,scale,mm,number}=baseDrawing;
+const labels={
+ plateThickness:'Plattendicke',fingerWidth:'Nutfräserbreite e',tailCount:'Anzahl Schwalben',tailSlope:'Flankenneigung 1 : n',
+ connectorCount:'Verbinder pro Ecke',connectorWidth:'Verbinder- und Werkzeugbreite',
+ dowelDiameter:'Bohrdurchmesser',embed:'Bearbeitungstiefe im Schenkel',web:'Erforderliches Restholz',
+ margin:'Randabstand der Bearbeitung',radius:'Radius des Scheibenfräsers'
+};
+export const cornerOptions={
+ none:{label:'Ohne obere Platte',fields:[]},
+ dovetail:{label:'Offene Schwalbenschwanzzinken',fields:['plateThickness','tailCount','tailSlope']},
+ finger:{label:'Offene Fingerzinken',fields:['plateThickness','fingerWidth']},
+ dowel:{label:'Gehrung mit Kunststoff-Gehrungsdübeln',mitre:'G-04',fields:['dowelDiameter','embed','web','connectorCount','margin']},
+ spline:{label:'Gehrung mit durchlaufender Sperrholzfeder',mitre:'G-03',fields:['connectorWidth','embed','web']},
+ stopped:{label:'Gehrung mit abgesetzter Sperrholzfeder',mitre:'G-03',fields:['connectorWidth','embed','web','margin']},
+ form:{label:'Gehrung mit eingesetzten Formfedern',mitre:'G-02',fields:['connectorWidth','embed','web','connectorCount','margin','radius']},
+ plywoodAngle:{label:'Gehrung mit Sperrholz-Winkelfeder',mitre:'G-05',fields:['connectorWidth','embed','web']},
+ plasticAngle:{label:'Gehrung mit Kunststoff-Winkelfeder',mitre:'G-06',fields:['connectorWidth','embed','web']}
+};
+const countFields=new Set(['tailCount','connectorCount']);
+export const cornerInputLabels=Object.fromEntries(Object.entries(labels).map(([key,label])=>[
+ key,label+(countFields.has(key)||key==='tailSlope'?'':' (mm)')
+]));
+export const cornerDefaults={corner:'none',plateThickness:'',fingerWidth:'',tailCount:3,tailSlope:7,
+ connectorCount:3,connectorWidth:'',dowelDiameter:'',embed:'',web:3,margin:20,radius:''};
+const n=value=>Number(value.toFixed(5));
+const assert=(condition,message)=>{if(!condition)throw Error(message);};
+const polygon=(points,cls)=>'<polygon class="'+cls+'" points="'+points.map(pair=>pair.map(n).join(',')).join(' ')+'"/>';
+const size=value=>mm(value)+' mm';
+const range=(outer,inner)=>({outer,inner});
+
+export function wangenCorner(p){
+ const config=Object.hasOwn(cornerOptions,p.corner)&&cornerOptions[p.corner];
+ assert(config,'Unbekannte Eckverbindung.');
+ if(p.corner==='none')return null;
+ const inputs={};
+ for(const key of config.fields){
+  const value=number(p[key]),isCount=countFields.has(key);
+  const limit=isCount?(key==='tailCount'?39:16):10000;
+  assert(Number.isFinite(value)&&value>=1&&value<=limit&&(isCount?Number.isInteger(value):Math.abs(value*100-Math.round(value*100))<1e-6),
+   labels[key]+(isCount?' als ganze Zahl von 1 bis '+limit:' in mm mit höchstens zwei Nachkommastellen')+' eingeben.');
+  inputs[key]=value;
+ }
+ const B=p.wangeThickness,D=p.depth;
+ const thickness=config.mitre?B:inputs.plateThickness;
+ assert(thickness<p.height,'Die Plattendicke muss kleiner als die Wangenhöhe sein.');
+ if(config.mitre){
+  const {margin=0,embed,web,radius}=inputs,toolWidth=inputs.dowelDiameter??inputs.connectorWidth;
+  assert(!radius||embed<=radius,'Nuttiefe darf den Scheibenfräserradius nicht überschreiten.');
+  const chord=radius?2*Math.sqrt(embed*(2*radius-embed)):null;
+  const geometry=mitreJoint({type:config.mitre,thickness:B,depth:D,toolWidth,embedA:embed,
+   minimumWeb:web,toolLength:chord??toolWidth,count:inputs.connectorCount,margin,cutterRadius:radius??null});
+  assert(Math.max(...geometry.crossSections.a.map(([x])=>x))<p.width/2,'Bearbeitungen von beiden Ecken treffen sich in der oberen Platte.');
+  assert(Math.max(...geometry.crossSections.b.map(([,z])=>z))<p.height,'Bearbeitung passt nicht in die Wangenhöhe.');
+  return {kind:p.corner,label:config.label,thickness,inputs,geometry};
+ }
+ const skew=p.corner==='dovetail';
+ const count=skew?2*inputs.tailCount+1:Math.round(D/inputs.fingerWidth);
+ const pitch=D/count;
+ assert(skew||count>=3&&count<=79&&count%2===1&&Math.abs(D-count*inputs.fingerWidth)<1e-6,
+  'Die Wangentiefe muss in eine ungerade Anzahl (3 bis 79) von Teilfeldern in Fräserbreite e aufgehen. Fräserbreite oder Wangentiefe anpassen.');
+ const shift=skew?B/(2*inputs.tailSlope):0;
+ assert(pitch>2*shift,'Schwalben oder Zinken werden an der schmalen Flanke zu schmal.');
+ const boundary=(j,outer)=>j===0?0:j===count?D:j*pitch+((j%2===1)===outer?-shift:shift);
+ const strips=Array.from({length:count},(_,i)=>range([boundary(i,true),boundary(i+1,true)],[boundary(i,false),boundary(i+1,false)]));
+ const roles=skew?dovetailRoles({kind:'uFrame'}):{tails:'boards',pins:'sides'};
+ return {kind:p.corner,label:config.label,thickness,inputs,count,pitch,roles,
+  pins:strips.filter((_,i)=>i%2===0),tails:strips.filter((_,i)=>i%2===1)};
+}
+
+export function cornerSolidParts(p,corner){
+ const {width:W,depth:D,height:H,wangeThickness:B}=p,C=corner.thickness;
+ const wood=[209,171,122],plate=[223,188,144];
+ const solid=(id,axis,uvAxes,layers,previewColor)=>({id,origin:[0,0,0],solid:{axis,uvAxes,layers},previewColor});
+ const layer=(low,high,cells)=>({low,high,cells});
+ if(corner.geometry){
+  const extrusion=(id,cells,color)=>solid(id,'Y',['X','Z'],[layer(0,D,[cells])],color);
+  return [
+   extrusion('wange-links',[[0,0],[B,0],[B,H-B],[0,H]],wood),
+   extrusion('wange-rechts',[[W-B,0],[W,0],[W,H],[W-B,H-B]],wood),
+   extrusion('obere-platte',[[0,H],[B,H-B],[W-B,H-B],[W,H]],plate)
+  ];
+ }
+ const r=(x,X)=>[[x,0],[X,0],[X,D],[x,D]];
+ const strip=({outer:[a,b],inner:[c,d]})=>[[0,a],[B,c],[B,d],[0,b]];
+ const at=(strips,right)=>strips.map(edge=>strip(edge).map(([x,y])=>[right?W-x:x,y]));
+ const stile=(right)=>solid(right?'wange-rechts':'wange-links','Z',['X','Y'],[
+  layer(0,H-C,[right?r(W-B,W):r(0,B)]),layer(H-C,H,at(corner.pins,right))
+ ],wood);
+ return [stile(false),stile(true),solid('obere-platte','Z',['X','Y'],[layer(H-C,H,[r(B,W-B),...at(corner.tails,false),...at(corner.tails,true)])],plate)];
+}
+
+export function cornerElevations(p,corner,{x,y,sideX,planY,s}){
+ const {width:W,depth:D,height:H,wangeThickness:B}=p,C=corner.thickness;
+ const w=W*s,d=D*s,h=H*s,b=B*s,c=C*s;
+ const frame=polygon([[x,y],[x+w,y],[x+w,y+h],[x+w-b,y+h],[x+w-b,y+c],[x+b,y+c],[x+b,y+h],[x,y+h]],'visible-edge');
+ const front=frame+(corner.geometry?line(x,y,x+b,y+c,'visible-edge')+line(x+w,y,x+w-b,y+c,'visible-edge'):
+  line(x+b,y,x+b,y+c,'visible-edge')+line(x+w-b,y,x+w-b,y+c,'visible-edge'));
+ const side=rect(sideX,y,d,h)+(corner.tails?.map(({outer:[a,z]})=>
+  line(sideX+a*s,y,sideX+a*s,y+c,'visible-edge')+line(sideX+z*s,y,sideX+z*s,y+c,'visible-edge')+
+  line(sideX+a*s,y+c,sideX+z*s,y+c,'visible-edge')
+ ).join('')??'');
+ const plan=rect(x,planY,w,d)+(corner.pins?.map(({outer:[a,z],inner:[l,r]})=>
+  polygon([[x,planY+a*s],[x+b,planY+l*s],[x+b,planY+r*s],[x,planY+z*s]],'visible-edge')+
+  polygon([[x+w,planY+a*s],[x+w-b,planY+l*s],[x+w-b,planY+r*s],[x+w,planY+z*s]],'visible-edge')
+ ).join('')??'');
+ return {front,side,plan};
+}
+
+export function cornerDetail(p,corner){
+ return corner.geometry?mitreDetail(p,corner):zinkenDetail(p,corner);
+}
+
+function mitreDetail(p,corner){
+ const {geometry:g,inputs,kind,label}=corner,{width:W,depth:D,wangeThickness:B}=p;
+ const leg=B+Math.min(16,(W-2*B)/3,p.height-B);
+ const den=scale(leg/68),s=1/den,ox=32,oy=53;
+ const map=points=>points.map(([x,y])=>[ox+x*s,oy+y*s]);
+ const wx=ox+B*s,wy=oy+B*s;
+ const section=drawingBlock('upper-mitre-section','Schnitt durch die obere Gehrung',text(24,36,'Schnitt durch die obere Gehrung · M 1:'+den,'heading')+
+  polygon(map([[0,0],[leg,0],[leg,B],[B,B]]),'cut')+polygon(map([[0,0],[B,B],[B,leg],[0,leg]]),'cut')+
+  polygon(map(g.crossSections.a),'connector')+polygon(map(g.crossSections.b),'connector')+
+  line(ox,oy,wx,wy,'visible-edge')+dimX(ox,wx,oy-7,oy,B)+dimY(ox-10,oy,wy,ox,B)+
+  text(24,132,label,'heading')+text(24,138,'Gehrung 45° · Achse ab Außenspitze auf der Fuge · '+size(g.axisFromOuterTip))+
+  text(24,144,(kind==='dowel'?'Bohrung Ø ':'Nutbreite ')+size(g.toolWidth)+' · Bearbeitungstiefe je Schenkel '+size(g.embedA))+
+  text(24,150,'Restholz je Schenkel · '+size(Math.min(g.webA,g.webB)))+
+  (inputs.radius?text(24,156,'Scheibenfräserradius · '+size(inputs.radius)):'')+
+  text(24,166,kind==='dowel'||kind.endsWith('Angle')?'Profil und Bearbeitung nach Hersteller- bzw. Werkstattmaß.':'Maße für Nennpassung und Bearbeitungsraum.'));
+ const u=162,v=58,faceDen=scale(Math.max(D/116,B*Math.SQRT2/24)),f=1/faceDen,w=D*f,h=B*Math.SQRT2*f;
+ const centre=v+g.axisFromOuterTip*f;
+ const spans=g.spans.map(([a,b],i)=>{
+  const left=u+a*f,length=(b-a)*f,band=Math.min(h,g.toolWidth*f*(kind==='dowel'?Math.SQRT2:1)),top=centre-band/2;
+  const symbol=kind==='dowel'?'<ellipse class="connector" cx="'+n(left+length/2)+'" cy="'+n(centre)+'" rx="'+n(length/2)+'" ry="'+n(band/2)+'"/>':
+   '<rect class="connector" x="'+n(left)+'" y="'+n(top)+'" width="'+n(length)+'" height="'+n(band)+'" rx="'+n(['form','stopped'].includes(kind)?Math.min(length/2,band/2):0)+'"/>';
+  return symbol+(g.spans.length>1?text(left+length/2,v-2,String(i+1),'measure','middle'):'');
+ }).join('');
+ const rowsPerColumn=Math.ceil(g.spans.length/2);
+ const rows=g.spans.length>1?g.spans.map(([a,b],i)=>text(u+Math.floor(i/rowsPerColumn)*55,111+(i%rowsPerColumn)*5,
+  (i+1)+' · '+size((a+b)/2))).join(''):'';
+ const [first,last]=g.spans[0];
+ const face=drawingBlock('upper-mitre-face','Bearbeitung entlang der Gehrung',text(u,36,'Gehrungsfläche · M 1:'+faceDen,'heading')+
+  rect(u,v,w,h)+line(u,centre,u+w,centre,'hidden-edge')+spans+dimX(u,u+w,v+h+9,v+h,D)+text(u,v+h+16,'Vorderkante links')+
+  text(u,103,g.spans.length>1?'Verbinderachsen ab Vorderkante':kind==='dowel'||kind==='form'?'Verbinderachse ab Vorderkante · '+size((first+last)/2):
+   'Nut ab Vorderkante '+size(first)+' · Länge '+size(last-first),'heading')+
+  rows+(g.spans.length>1?text(u,157,'Bearbeitungslänge je Position · '+size(last-first)):'')+
+  text(u,176,'Linke und rechte Ecke spiegelbildlich.'));
+ return section+face;
+}
+
+function zinkenDetail(p,corner){
+ const {depth:D,wangeThickness:B}=p,{thickness:C,pitch,count,pins,tails,inputs,kind}=corner;
+ const den=scale(Math.max(D/243,B/20,C/20)),s=1/den,x=28;
+ const renderStrips=(strips,y,projection,flank)=>strips.map(({outer:[a,b],inner:[c,d]})=>
+  polygon([[x+a*s,y],[x+b*s,y],[x+(flank?d:b)*s,y+projection],[x+(flank?c:a)*s,y+projection]],'cut')).join('');
+ const plateY=47,sideY=94,endY=146,tailDepth=B*s,pinDepth=C*s,w=D*s;
+ const plate=drawingBlock('upper-zinken-plate','Obere Platte · Zinkenteilung',
+  text(x,36,(kind==='dovetail'?'Obere Platte · Schwalben':'Obere Platte · Fingerzinken')+' · M 1:'+den,'heading')+
+  rect(x,plateY+tailDepth,w,7,'cut')+renderStrips(tails,plateY,tailDepth,true)+dimY(x-8,plateY,plateY+tailDepth,x,B)+
+  text(x,plateY+tailDepth+13,'Ansicht auf die Plattenfläche · Eingriff in die Wange über '+size(B)));
+ const side=drawingBlock('upper-zinken-side','Wange · Zinkenteilung',
+  text(x,84,(kind==='dovetail'?'Wange · aufrecht durchlaufende Zinken':'Wange · Gegenform')+' · M 1:'+den,'heading')+
+  rect(x,sideY+pinDepth,w,7,'cut')+renderStrips(pins,sideY,pinDepth,false)+dimY(x-8,sideY,sideY+pinDepth,x,C)+
+  text(x,sideY+pinDepth+13,'Außenansicht · Eingriff in die Platte über '+size(C)));
+ const end=drawingBlock('upper-zinken-end','Stirnansicht der Wange',text(x,138,'Stirnansicht der Wange · außen oben · M 1:'+den,'heading')+
+  renderStrips(pins,endY,tailDepth,true)+dimX(x,x+w,endY+tailDepth+8,endY+tailDepth,D));
+ const info=drawingBlock('upper-zinken-spec','Teilung und Neigung',text(x,182,kind==='dovetail'?
+  inputs.tailCount+' Schwalben · '+count+' Teilfelder · Teilungsmaß '+size(pitch)+' · Flankenneigung 1:'+mm(inputs.tailSlope):
+  count+' Teilfelder × '+size(pitch)+' (Nutfräserbreite e) = '+size(D),'heading')+
+  text(x,189,'Die Wange beginnt und endet mit einem Zinken. Beide Ecken spiegelbildlich.')+
+  (kind==='dovetail'?text(x,195,'Schwalben an der Außenkante '+size(tails[0].outer[1]-tails[0].outer[0])+
+   ' · am Grund '+size(tails[0].inner[1]-tails[0].inner[0])):''));
+ return plate+side+end+info;
+}

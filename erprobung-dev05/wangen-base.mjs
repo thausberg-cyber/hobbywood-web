@@ -1,6 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
 import {baseDrawing,baseStatusImage,mountBaseWorkshop} from './open-base.mjs?v=wangen-und-fuesse';
+import {cornerOptions,cornerInputLabels,cornerDefaults,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail} from './wangen-corners.mjs?v=obere-wangenecken';
 
 export const WANGEN_BASE_KIND='wangen-base-v1';
 const name='Wangenuntergestell';
@@ -10,13 +11,13 @@ const {line,rect,text,dimX,dimY,scale,mm,number}=baseDrawing;
 const round=value=>Number(value.toFixed(5));
 const polygon=(points,cls)=>'<polygon class="'+cls+'" points="'+points.map(pair=>pair.map(round).join(',')).join(' ')+'"/>';
 const variant=model=>model.p.variant==='keyed';
-const style=technicalLineStyles+'text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.cut{fill:url(#wange-hatch);stroke:#181818;stroke-width:.35}.keil{fill:#cab899;stroke:#181818;stroke-width:.35}.measure{paint-order:stroke;stroke:white;stroke-width:.55}';
+const style=technicalLineStyles+'text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.cut{fill:url(#wange-hatch);stroke:#181818;stroke-width:.35}.keil{fill:#cab899;stroke:#181818;stroke-width:.35}.connector{fill:#e2ecf2;stroke:#385c70;stroke-width:.35;stroke-dasharray:1.2 .7}.measure{paint-order:stroke;stroke:white;stroke-width:.55}';
 const sheet=(title,body)=>'<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">'+
  '<defs><pattern id="wange-hatch" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 2.5L2.5 0" stroke="#777" stroke-width=".15"/></pattern></defs>'+
  '<style>'+style+'</style>'+rect(6,6,285,198,'border')+line(6,26,291,26,'border')+text(12,14,title,'heading')+body+'</svg>';
 
 export function wangenBaseNew(){
- return {kind:WANGEN_BASE_KIND,variant:'plain',material:'',...Object.fromEntries(
+ return {kind:WANGEN_BASE_KIND,variant:'plain',material:'',...cornerDefaults,...Object.fromEntries(
   Object.keys({...wangenFields,...stegFields}).map(key=>[key,''])
  )};
 }
@@ -34,26 +35,30 @@ export function wangenBaseModel(input){
  if(errors.length)return {ok:false,errors,p};
  const {width:W,depth:D,height:H,wangeThickness:B,stegHeight:A,stegThickness:T,stegBottom:L,tenonHeight:Z,projection:P}=p;
  if(2*B>=W)errors.push('Die Außenbreite muss größer als die Dicke beider Wangen zusammen sein.');
+ let corner=null;
+ try{corner=wangenCorner(p);}catch(error){errors.push(error.message);}
+ const clearance=H-(corner?.thickness??0);
  if(keyed){
   if(T>=D)errors.push('Die Stegdicke muss kleiner als die Wangentiefe sein.');
-  if(L+A>H)errors.push('Steghöhe und Bodenabstand überschreiten die Wangenhöhe.');
+  if(L+A>clearance)errors.push(corner?'Der Steg reicht in die obere Platte. Steg tiefer setzen.':'Steghöhe und Bodenabstand überschreiten die Wangenhöhe.');
   if(Z>=A)errors.push('Die Zapfenhöhe muss kleiner als die Steghöhe sein.');
  }
  // The removable key is centred in the through-tenon. Its inner face bears on the wange.
  const keyThickness=keyed?Math.round(T*50)/100:0;
  const keyBottom=keyed?Math.round(T*25)/100:0;
  const keyTop=keyed?keyBottom+Z/8:0;
- const keyExtension=keyed?Math.min(8,Z/4,keyBottom*4,(H-L-(A+Z)/2),L+(A-Z)/2):0;
+ const keyExtension=keyed?Math.min(8,Z/4,keyBottom*4,(clearance-L-(A+Z)/2),L+(A-Z)/2):0;
  if(keyed&&keyTop>=P)errors.push('Der Zapfenüberstand muss größer als die obere Keilöffnung ('+mm(keyTop)+' mm) sein.');
  if(keyed&&keyExtension<=0)errors.push('Oberhalb und unterhalb des Zapfens muss Platz für den Keil bleiben.');
  if(errors.length)return {ok:false,errors,p};
  const shoulderLength=round(W-2*B),stegLength=keyed?round(W+2*P):0;
  const parts=[{name:'Wange',quantity:2,length:H,width:D,thickness:B}];
+ if(corner)parts.push({name:'Obere Platte',quantity:1,length:W,width:D,thickness:corner.thickness});
  if(keyed)parts.push(
   {name:'Steg mit Zapfen',quantity:1,length:stegLength,width:A,thickness:T},
   {name:'Keil',quantity:2,length:Z+2*keyExtension,width:keyTop+keyExtension/8,thickness:keyThickness}
  );
- return {ok:true,errors,p,parts,shoulderLength,stegLength,keyThickness,keyBottom,keyTop,keyExtension};
+ return {ok:true,errors,p,parts,corner,shoulderLength,stegLength,keyThickness,keyBottom,keyTop,keyExtension};
 }
 
 export function wangenBaseStatusImage(model){
@@ -61,7 +66,9 @@ export function wangenBaseStatusImage(model){
  const {width:W,depth:D,height:H,wangeThickness:B,stegHeight:A,stegThickness:T,stegBottom:L,tenonHeight:Z,projection:P}=model.p;
  const slab=(id,origin,size,color)=>({id,shape:'box',origin,size,previewColor:color});
  const wood=[209,171,122],steg=[223,188,144],keil=[153,114,70];
- const parts=[slab('left',[0,0,0],[B,D,H],wood),slab('right',[W-B,0,0],[B,D,H],wood)];
+ const parts=model.corner?cornerSolidParts(model.p,model.corner):[
+  slab('left',[0,0,0],[B,D,H],wood),slab('right',[W-B,0,0],[B,D,H],wood)
+ ];
  if(variant(model)){
   const mid=(D-T)/2, tenonBottom=L+(A-Z)/2;
   const {keyExtension:E,keyThickness:K,keyTop:U,keyBottom:N}=model;
@@ -78,15 +85,17 @@ export function wangenBaseStatusImage(model){
 
 export function wangenBasePages(model,{title=name}={}){
  if(!model.ok)return [];
- const p=model.p,keyed=variant(model);
+ const p=model.p,keyed=variant(model),corner=model.corner;
  const {width:W,depth:D,height:H,wangeThickness:B,stegHeight:A,stegThickness:T,stegBottom:L,tenonHeight:Z,projection:P}=p;
  const {keyThickness:K,keyTop:U,keyBottom:N,keyExtension:E}=model;
  const span=keyed?model.stegLength:W,ext=keyed?P:0;
  const den=scale(Math.max(span/128,H/70,D/59)),s=1/den,caption=' · M 1:'+den;
  const x=27+ext*s,y=44,sideX=167,planY=136;
- const frontParts=rect(x,y,B*s,H*s)+rect(x+(W-B)*s,y,B*s,H*s);
- const end=rect(sideX,y,D*s,H*s);
- const planParts=rect(x,planY,B*s,D*s)+rect(x+(W-B)*s,planY,B*s,D*s);
+ const views=corner?cornerElevations(p,corner,{x,y,sideX,planY,s}):{
+  front:rect(x,y,B*s,H*s)+rect(x+(W-B)*s,y,B*s,H*s),
+  side:rect(sideX,y,D*s,H*s),
+  plan:rect(x,planY,B*s,D*s)+rect(x+(W-B)*s,planY,B*s,D*s)
+ };
  let frontSteg='',endSteg='',planSteg='';
  if(keyed){
   const upper=y+(H-L-A)*s,tenon=upper+(A-Z)*s/2,midX=sideX+(D-T)*s/2,midY=planY+(D-T)*s/2;
@@ -95,23 +104,25 @@ export function wangenBasePages(model,{title=name}={}){
    +polygon([[x+W*s,tenon-E*s],[x+(W+U+E/8)*s,tenon-E*s],[x+(W+N-E/8)*s,tenon+(Z+E)*s],[x+W*s,tenon+(Z+E)*s]],'keil');
   endSteg=rect(midX,tenon,T*s,Z*s)+rect(sideX+(D-K)*s/2,tenon-E*s,K*s,(Z+2*E)*s,'keil')
    +line(midX,upper,midX,upper+A*s,'hidden-edge')+line(midX+T*s,upper,midX+T*s,upper+A*s,'hidden-edge');
-  planSteg=rect(x+B*s,midY,model.shoulderLength*s,T*s)+rect(x-P*s,midY,P*s,T*s)+rect(x+W*s,midY,P*s,T*s)
+  planSteg=(corner?'':rect(x+B*s,midY,model.shoulderLength*s,T*s))+rect(x-P*s,midY,P*s,T*s)+rect(x+W*s,midY,P*s,T*s)
    +rect(x-(U+E/8)*s,planY+(D-K)*s/2,(U+E/8)*s,K*s,'keil')+rect(x+W*s,planY+(D-K)*s/2,(U+E/8)*s,K*s,'keil');
  }
- const front=drawingBlock('front','Vorderansicht',text(x-ext*s,y-8,'Vorderansicht'+caption,'heading')+frontParts+frontSteg
+ const front=drawingBlock('front','Vorderansicht',text(x-ext*s,y-8,'Vorderansicht'+caption,'heading')+views.front+frontSteg
   +dimY(x-ext*s-8,y,y+H*s,x,H)+dimX(x,x+W*s,y+H*s+8,y+H*s,W));
- const side=drawingBlock('side','Seitenansicht von links',text(sideX,y-8,'Seitenansicht von links'+caption,'heading')+end+endSteg
+ const side=drawingBlock('side','Seitenansicht von links',text(sideX,y-8,'Seitenansicht von links'+caption,'heading')+views.side+endSteg
   +dimX(sideX,sideX+D*s,y+H*s+8,y+H*s,D));
- const top=drawingBlock('plan','Draufsicht',text(x-ext*s,planY-7,'Draufsicht'+caption,'heading')+planParts+planSteg);
+ const top=drawingBlock('plan','Draufsicht',text(x-ext*s,planY-7,'Draufsicht'+caption,'heading')+views.plan+planSteg);
  const size=part=>[part.length,part.width,part.thickness].map(mm).join(' × ')+' mm';
  const notes=drawingBlock('parts','Bauteilmaße',text(sideX,129,'Bauteilmaße','heading')
   +model.parts.map((part,i)=>text(sideX,136+i*5,part.quantity+' × '+part.name+' · '+size(part))).join('')
   +(keyed?text(sideX,155,'Steg zwischen den Wangen · '+mm(model.shoulderLength)+' mm')
    +text(sideX,160,'Stegunterkante ab Boden · '+mm(L)+' mm')
    +text(sideX,165,'Gesamtbreite über Zapfen · '+mm(span)+' mm'):text(sideX,145,'Ausführung ohne Steg.'))
-  +text(sideX,keyed?173:153,'Gestellhöhe bis Wangenoberkante.'));
+  +text(sideX,keyed?174:154,corner?'Obere Platte bündig mit den Wangen.':'Gestellhöhe bis Wangenoberkante.')
+  +(corner?text(sideX,keyed?180:160,corner.label):''));
  const pages=[sheet(title,front+side+top+notes)];
  if(keyed)pages.push(connectionSheet(model,title));
+ if(corner)pages.push(sheet(title,cornerDetail(p,corner)));
  return pages;
 }
 
@@ -143,14 +154,29 @@ function connectionSheet(model,title){
 export function mountWangenBase(root,options){
  return mountBaseWorkshop(root,options,{
   name,initialParams:wangenBaseNew,buildModel:wangenBaseModel,buildPages:wangenBasePages,statusImage:wangenBaseStatusImage,
-  drawingSignature:model=>JSON.stringify(Object.keys(variant(model)?{...wangenFields,...stegFields}:wangenFields).map(key=>model.p[key])),
-  fields:({grid,select,setVisibility})=>{
+  drawingSignature:model=>{
+   const measures=Object.keys(variant(model)?{...wangenFields,...stegFields}:wangenFields).map(key=>model.p[key]);
+   return JSON.stringify(model.corner?[...measures,model.corner.kind,model.corner.inputs]:measures);
+  },
+  fields:({grid,field,select,setVisibility})=>{
    const steg=el('div',{},[el('h4',{text:'Steg und durchgehende Zapfen'}),grid(stegFields,Object.keys(stegFields)),
     el('p',{class:'hint',text:'Der Steg sitzt mittig zwischen Vorder- und Hinterkante der Wangen. Der Keil wird mit einer Neigung von 1:8 abgeleitet.'})]);
-   setVisibility(p=>{steg.hidden=p.variant!=='keyed';});
+   const cornerFields=Object.fromEntries(Object.entries(cornerInputLabels).map(([key,label])=>[key,field(key,label)]));
+   const plateHint=el('p',{class:'hint'});
+   setVisibility(p=>{
+    steg.hidden=p.variant!=='keyed';
+    const selected=Object.hasOwn(cornerOptions,p.corner)?cornerOptions[p.corner]:cornerOptions.none;
+    for(const [key,control] of Object.entries(cornerFields))control.hidden=!selected.fields.includes(key);
+    plateHint.hidden=p.corner==='none';
+    plateHint.textContent=selected.mitre?'Platte vorn und hinten bündig. Für 45° erhalten Platte und Wangen dieselbe Dicke.':
+     'Platte vorn und hinten bündig. Die Wangen laufen außen bis zur Plattenoberkante.';
+   });
    return [select('variant','Ausführung',[['plain','Ohne Steg'],['keyed','Mit verkeiltem Steg']]),
-    el('h4',{text:'Wangen und Gestellbreite'}),grid(wangenFields,Object.keys(wangenFields)),steg];
+    el('h4',{text:'Wangen und Gestellbreite'}),grid(wangenFields,Object.keys(wangenFields)),
+    el('h4',{text:'Obere Platte und Eckverbindungen'}),
+    select('corner','Obere Eckverbindung',Object.entries(cornerOptions).map(([value,{label}])=>[value,label])),
+    plateHint,el('div',{class:'kc-project-grid'},Object.values(cornerFields)),steg];
   },
-  materialNote:model=>variant(model)?'Die Steglänge enthält beide Zapfen. Keil und Zapfenloch auf Passung abstimmen.':'Die Höhe reicht bis zur Oberkante der Wangen.'
+  materialNote:model=>variant(model)?'Die Steglänge enthält beide Zapfen. Keil und Zapfenloch auf Passung abstimmen.':model.corner?'Außenmaße von Wange und Platte, jeweils einschließlich der Eckverbindung.':'Die Höhe reicht bis zur Oberkante der Wangen.'
  });
 }
