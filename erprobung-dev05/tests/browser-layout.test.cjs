@@ -1,0 +1,224 @@
+/* Integration test for the actual app sources, in disposable browser contexts.
+ * Usage: node tests/browser-layout.test.cjs <current-docroot> <old-docroot>
+ * Each docroot contains erprobung-dev05/. No network or real credentials used.
+ */
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const http=require('node:http');
+const path=require('node:path');
+const roots={after:path.resolve(process.argv[2]||'.'),before:path.resolve(process.argv[3]||'.')};
+const cases=[
+ ['Brett',['#openBoardConstruction'],true],
+ ['Rahmen',['#openFrameConstruction'],true],
+ ['Korpus',['#chooseCorpusConstruction','#openClassicalCabinet'],true],
+ ['Backrahmen',['#chooseCorpusConstruction','#openBreadFrame'],true],
+ ['Plattensockel',['#openPlinthConstruction','#choosePanelPlinth'],true],
+ ['Offenes Untergestell',['#openPlinthConstruction','#chooseOpenBase']],
+ ['Wangenuntergestell',['#openPlinthConstruction','#chooseWangenBase']],
+ ['Zukauffüße',['#openPlinthConstruction','#choosePurchasedFeet']],
+ ['Schrankzeile',['#openAssembly','#chooseCabinetAssembly']],
+ ['Leiterregal',['#openAssembly','#chooseLadderAssembly']]
+];
+const tabs=['Werkstatt-Talk','Projekt','Werkzeichnung','Material','Zukaufteile','Bauanleitung'];
+const viewports=[{name:'desktop',width:1280,height:900},{name:'tablet-landscape',width:1024,height:768},{name:'tablet-portrait',width:768,height:1024},{name:'phone',width:390,height:844}];
+const failures=[];
+const server=http.createServer(async(req,res)=>{
+ try{
+  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+  const match=pathname.match(/^\/(before|after)\/(.*)$/);
+  if(!match)throw Error('not found');
+  const root=roots[match[1]],file=path.resolve(root,match[2]);
+  if(!file.startsWith(root+path.sep))throw Error('not found');
+  const mime={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'};
+  res.setHeader('content-type',mime[path.extname(file)]||'application/octet-stream');
+  res.setHeader('cache-control','no-store');res.end(await fs.readFile(file));
+ }catch(e){res.writeHead(404);res.end('Not found');}
+});
+const startServer=()=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolve('http://127.0.0.1:'+server.address().port)));
+const app=(origin,version)=>origin+'/'+version+'/erprobung-dev05/index.html';
+const screen=page=>page.locator('.screen.active');
+const tab=(page,label)=>screen(page).locator('.tabs button, .kc-tabs button').filter({hasText:new RegExp('^'+label+'$')}).filter({visible:true});
+const activeWork=page=>screen(page).locator('.workshopArea:visible, #workWindow:visible').first();
+async function testContext(browser,origin,opts={}){
+ const context=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true,...opts});
+ const errors=[],alerts=[];
+ await context.route('**/*',async route=>{
+  const url=route.request().url();
+  if(url.startsWith(origin+'/'))return route.continue();
+  if(url.endsWith('/__auth_probe')){
+   return route.fulfill({status:200,body:'{}',headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'*'}});
+  }
+  return route.abort();
+ });
+ const page=await context.newPage();page.setDefaultTimeout(12000);
+ page.on('pageerror',error=>errors.push(error.message));page.on('dialog',async dialog=>{alerts.push(dialog.message());await dialog.dismiss();});
+ return {context,page,errors,alerts};
+}
+async function login(page,origin,version='after'){
+ await page.goto(app(origin,version));
+ await page.locator('#secureCode').fill('offline-browser-test');
+ await page.locator('#secureSubmit').click();
+ await page.locator('#secureGate').waitFor({state:'hidden',timeout:15000});
+}
+async function open(page,entry){
+ await page.locator('#navStart').click();
+ await page.locator('#startConstruction').click();
+ for(const selector of entry[1])await page.locator(selector).click();
+ if(entry[2])await page.getByRole('button',{name:'Ohne Vorlage zum Entwurf',exact:true}).click();
+ await activeWork(page).waitFor();
+}
+async function layout(page,view,kind){
+ await page.setViewportSize({width:view.width,height:view.height});
+ const report=await page.evaluate(()=>{
+  const s=document.querySelector('.screen.active'),side=s.querySelector('.side');
+  const work=[...s.querySelectorAll('.workshopArea,#workWindow')].find(x=>x.getClientRects().length);
+  const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};};
+  const nav=[...work.querySelectorAll('.tabs,.kc-tabs')].find(e=>e.getClientRects().length);
+  const buttons=[...nav.querySelectorAll('button')].map(b=>({label:b.textContent.trim(),disabled:b.disabled,selected:b.getAttribute('aria-selected')==='true'||b.classList.contains('on')}));
+  return {side:rect(side),work:rect(work),buttons,viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,
+   title:!!side.querySelector('h1'),figure:!!side.querySelector('figure'),status:side.textContent.includes('Projektstatus'),overflow:getComputedStyle(work).overflowY};
+ });
+ assert.deepEqual(report.buttons.slice(0,6).map(x=>x.label),tabs,kind+': tab order');
+ assert.equal(report.buttons.filter(x=>x.selected&&!x.disabled).length,1,kind+': exactly one available tab selected');
+ assert.ok(report.title&&report.figure&&report.status,kind+': shared sidebar structure');
+ assert.ok(report.scrollWidth<=report.viewport+2,kind+': no horizontal page overflow ('+JSON.stringify(report)+')');
+ if(view.width>=760){
+  assert.ok(report.side.x<report.work.x&&report.side.w<report.work.w,kind+': narrow left column');
+  assert.ok(Math.abs(report.side.y-report.work.y)<=2,kind+': aligned columns');
+ }else{
+  assert.ok(Math.abs(report.side.x-report.work.x)<=2&&report.side.y<report.work.y,kind+': phone layout stacked');
+ }
+ console.log('LAYOUT',kind,view.name,JSON.stringify({side:report.side,work:report.work,viewport:report.viewport}));
+ return report;
+}
+async function pdf(page,button,label){
+ await button.waitFor();assert.equal(await button.isEnabled(),true,label+': PDF enabled');
+ const pending=page.waitForEvent('download',{timeout:30000});await button.click();const download=await pending;
+ const bytes=await fs.readFile(await download.path());assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>1000);
+ console.log('PDF',label,bytes.length,'bytes');
+}
+async function compareLayout(browser,origin,name) {
+ const {context,page,errors,alerts}=await testContext(browser,origin);
+ try{
+  await login(page,origin);
+  for(const entry of cases){
+   try{
+    await page.setViewportSize({width:1280,height:900});
+    await open(page,entry);
+    const project=tab(page,'Projekt');await project.click();
+    for(const viewport of viewports)await layout(page,viewport,entry[0]);
+   }catch(error){failures.push(name+' '+entry[0]+': '+error.message);console.error('FAIL',name,entry[0],error.message);await login(page,origin);}
+  }
+  assert.deepEqual(errors,[],name+': runtime errors');
+  assert.deepEqual(alerts,[],name+': unexpected alerts');
+ }finally{await context.close();}
+}
+// Exact old app creates a real confirmed project, exports it, then the new app
+// opens the same saved project in IndexedDB and imports the actual .ltnb export.
+async function migration(browser,origin,name){
+ const {context,page,errors,alerts}=await testContext(browser,origin);
+ try{
+  await login(page,origin,'before');
+  await open(page,cases[3]);
+  await page.locator('#wdLoadExample').click();
+  await page.locator('#wd-width').fill('160');
+  await page.locator('#wdConfirmed').check();
+  await page.locator('#wdSave').click();
+  const id=await page.evaluate(()=>current.id);
+  await page.waitForFunction(async id=>(await dbGetProject(id))?.woodDrawing?.confirmed===true,id);
+  const old=await page.evaluate(id=>dbGetProject(id),id);
+  assert.equal(old.woodDrawing.params.width,160);
+  const exportEvent=page.waitForEvent('download',{timeout:30000});
+  await page.locator('#exportCurrentProject').click();
+  const exported=await exportEvent,exportPath=await exported.path();
+  const portable=JSON.parse(await fs.readFile(exportPath,'utf8'));
+  assert.deepEqual(portable.project.woodDrawing.params,old.woodDrawing.params);
+  await login(page,origin,'after');
+  const showSaved=async savedId=>{
+   await page.locator('#navProjects').click();
+   await page.locator('.openP[data-id="'+savedId+'"]').click();
+   await activeWork(page).waitFor();
+   await tab(page,'Projekt').click();
+   await page.locator('#legacyProjectDrawing #wd-width').waitFor();
+   assert.equal(await page.locator('#wd-width').inputValue(),'160');
+   assert.equal(await page.locator('#wdConfirmed').isChecked(),true);
+   await tab(page,'Werkzeichnung').click();
+   await page.locator('#legacyDrawingPreview #wdPreview .wdDrawingImage').first().waitFor();
+   assert.equal(await page.locator('#legacyProjectDrawing').isVisible(),false);
+   assert.equal(await page.locator('#legacyDrawingPreview #wdPrint').isVisible(),true);
+   await page.locator('#recordStatusImage').waitFor();
+   await pdf(page,page.locator('#wdPrint'),name+' Backrahmen');
+  };
+  await showSaved(id);
+  await page.locator('#navProjects').click();
+  await page.locator('#importProjectInput').setInputFiles({name:'alter-backrahmen.ltnb',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(portable))});
+  await page.locator('#confirmImportProject').click();
+  await page.waitForFunction(async id=>(await dbGetProjects()).some(p=>p.transferMeta?.sourceProjectId===id),id);
+  const imported=await page.evaluate(async id=>(await dbGetProjects()).find(p=>p.transferMeta?.sourceProjectId===id),id);
+  assert.notEqual(imported.id,id);
+  assert.deepEqual(imported.woodDrawing.params,old.woodDrawing.params);
+  assert.equal(imported.woodDrawing.confirmed,true);
+  await showSaved(imported.id);
+  await tab(page,'Projekt').click();
+  await page.locator('#wd-width').fill('170');
+  await page.locator('#wdConfirmed').check();
+  await page.locator('#wdSave').click();
+  await page.waitForFunction(async id=>(await dbGetProject(id))?.woodDrawing?.params.width===170,imported.id);
+  assert.equal((await page.evaluate(id=>dbGetProject(id),id)).woodDrawing.params.width,160,'original retained');
+  await page.locator('#navProjects').click();await page.locator('.openP[data-id="'+imported.id+'"]').click();
+  await tab(page,'Projekt').click();assert.equal(await page.locator('#wd-width').inputValue(),'170');
+  assert.equal(await page.locator('#wdConfirmed').isChecked(),true);
+  console.log('MIGRATION',name,'old confirmed values / export / import as copy / edit / save / reopen verified');
+  assert.deepEqual(errors,[]);assert.ok(alerts.every(x=>/Projekt wurde als neues Projekt importiert|Projekt gespeichert/.test(x)),JSON.stringify(alerts));
+ }finally{await context.close();}
+}
+// Actual new-project forms for the preview adapters: verify save, drawing,
+// rotation entry, PDF and reload with confirmed dimensions.
+const baseFixtures=[
+ ['Offenes Untergestell',5,{width:580,depth:409,height:100,postWidth:40,postDepth:40,apronThickness:19,apronHeight:50}],
+ ['Wangenuntergestell',6,{width:580,depth:409,height:100,wangeThickness:19}],
+ ['Zukauffüße',7,{width:580,depth:409,height:100,footWidth:40,footDepth:40,offsetX:30,offsetY:30}]
+];
+async function basePreviews(browser,origin,name){
+ const {context,page,errors,alerts}=await testContext(browser,origin);
+ try{
+  await login(page,origin);
+  for(const [label,index,params] of baseFixtures){
+   await open(page,cases[index]);await tab(page,'Projekt').click();
+   // Seed a synthetic *draft* through the app store; confirmation is done through its UI.
+   const id=await page.evaluate(async params=>{const p=current;p.woodDrawingDraft={...p.woodDrawingDraft,...params};await dbPutProject(p);return p.id;},params);
+   await page.locator('#navProjects').click();await page.locator('.openP[data-id="'+id+'"]').click();
+   await tab(page,'Projekt').click();
+   await page.getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();
+   await page.waitForFunction(async id=>(await dbGetProject(id))?.woodDrawing?.confirmed===true,id);
+   const saved=await page.evaluate(id=>dbGetProject(id),id);
+   for(const [key,val] of Object.entries(params))assert.equal(Number(saved.woodDrawing.params[key]),val);
+   await page.locator('#recordStatusImage').waitFor();
+   assert.equal(await page.locator('#recordStatusOrbit').isEnabled(),true);
+   await tab(page,'Werkzeichnung').click();
+   await activeWork(page).locator('.wdDrawingImage').first().waitFor();
+   await pdf(page,activeWork(page).getByRole('button',{name:'A4-PDF herunterladen',exact:true}),name+' '+label);
+   await page.locator('#navProjects').click();await page.locator('.openP[data-id="'+id+'"]').click();
+   await page.locator('#recordStatusImage').waitFor();
+   assert.deepEqual((await page.evaluate(id=>dbGetProject(id),id)).woodDrawing.params,saved.woodDrawing.params);
+   console.log('REOPEN',name,label);
+  }
+  assert.deepEqual(errors,[]);assert.deepEqual(alerts,[]);
+ }finally{await context.close();}
+}
+(async()=>{
+ const origin=await startServer();
+ try{
+  for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
+   const browser=await engine.launch({headless:true});
+   try{
+    for(const [label,fn] of [['layout',compareLayout],['migration',migration],['underframes',basePreviews]]){
+     try{await fn(browser,origin,name);}catch(error){failures.push(name+' '+label+': '+error.stack);console.error('FAIL',name,label,error.stack);}
+    }
+   }finally{await browser.close();}
+  }
+  if(failures.length)throw Error(failures.join('\n\n'));
+  console.log('ALL BROWSER CHECKS PASSED');
+ }finally{server.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
