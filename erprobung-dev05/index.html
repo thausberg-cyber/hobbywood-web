@@ -4119,7 +4119,7 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
  // Elevation: only the outward face is bevelled. These solid lines are the
  // boundaries of the horizontal and vertical exterior chamfer faces.
  const elevationChamfers=(u,v,w,h)=>C?`<g data-edges="exterior-chamfers">${rect(u+C,v+C,w-2*C,h-2*C)}</g>`:'';
- let b=text(x,46,'VORDERANSICHT (LÄNGSSEITE) · M '+ratio,'bold')+outer(x,y,W,H,C)+elevationChamfers(x,y,W,H);
+ let b=text(x,35,'VORDERANSICHT (LÄNGSSEITE) · M '+ratio,'bold')+outer(x,y,W,H,C)+elevationChamfers(x,y,W,H);
  // Each outer butt joint has a V groove: two face boundaries and the valley.
  b+='<g data-edges="front-joints">';
  for(const seam of [x+T,x+W-T]){
@@ -4131,10 +4131,10 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
   const yy=y+pos*s,r=p.screwDiameter*s/2;
   b+=line(a,yy-r,end,yy-r,'hidden')+line(a,yy+r,end,yy+r,'hidden')+line(end,yy-r,end,yy+r,'hidden')+line(Math.min(a,end)-2,yy,Math.max(a,end)+2,yy,'axis');
  }
- b+=dh(x,x+W,y,38,f(p.depth))+dv(y,y+H,x,16,f(p.height));
- b+=text(z,46,'ANSICHT VON LINKS · M '+ratio,'bold')+outer(z,y,D,H,C)+elevationChamfers(z,y,D,H);
+ b+=dh(x,x+W,y,42,f(p.depth))+dv(y,y+H,x,16,f(p.height));
+ b+=text(z,35,'ANSICHT VON LINKS · M '+ratio,'bold')+outer(z,y,D,H,C)+elevationChamfers(z,y,D,H);
  for(const xx of [z+T/2,z+D-T/2])for(const pos of m.positions)b+=circle(xx,y+pos*s,p.headDiameter*s/2)+cross(xx,y+pos*s,p.headDiameter*s/2);
- b+=dh(z,z+D,y,38,f(p.width))+dh(z,z+T/2,y+H,104,f(p.thickness/2))+dh(z+D-T/2,z+D,y+H,104,f(p.thickness/2));
+ b+=dh(z,z+D,y,42,f(p.width))+dh(z,z+T/2,y+H,104,f(p.thickness/2))+dh(z+D-T/2,z+D,y+H,104,f(p.thickness/2));
  const levels=[0,...m.positions,p.height];for(let i=0;i<4;i++)b+=dv(y+levels[i]*s,y+levels[i+1]*s,z+D,z+D+10,f(levels[i+1]-levels[i]));
  b+=text(x,106,'DRAUFSICHT · M '+ratio,'bold');
  // Four parts in plan. V grooves are real notches in the outside silhouette;
@@ -4155,7 +4155,7 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
   b+='</g>';
  }
  for(const yy of [Y+T/2,Y+D-T/2])for(const [a,end] of [[x,x+p.screwLength*s],[x+W,x+W-p.screwLength*s]]){const r=p.screwDiameter*s/2;b+=line(a,yy-r,end,yy-r,'hidden')+line(a,yy+r,end,yy+r,'hidden')+line(Math.min(a,end)-2,yy,Math.max(a,end)+2,yy,'axis');}
- b+=dh(x+T,x+W-T,Y+T,111,f(m.clear)+' licht')+dv(Y,Y+D,x,16,f(p.width))+dv(Y+T,Y+D-T,x+W,x+W+10,f(m.insideWidth)+' licht');
+ b+=dh(x+T,x+W-T,Y+T,111,f(m.clear))+dv(Y,Y+D,x,16,f(p.width))+dv(Y+T,Y+D-T,x+W,x+W+10,f(m.insideWidth));
  b+=text(181,116,'STÜCKLISTE · FERTIGMASSE','bold');m.parts.forEach((v,i)=>{b+=text(181,123+i*7,`${v.quantity} ${v.name}: ${f(v.length)} × ${f(v.width)} × ${f(v.thickness)}`,'small');});
  const notes=['Massive Buche, unbehandelt; L in Faserrichtung.','12 Konfirmatschrauben: Gewinde außen Ø '+f(p.screwDiameter),`Länge ${f(p.screwLength)}; Kopf Ø ${f(p.headDiameter)}.`, 'Schrauben schematisch. Rahmen ohne Boden.',`Außenfase ${f(p.chamfer)} × 45°; Details siehe Blatt 2.`, `Äußere V-Fugen: ${f(2*p.jointChamfer)} breit, ${f(p.jointChamfer)} tief.`,'Stufenbohrer mit Senker passend zur Schraube.', 'Herstellerangaben beachten; Reststück prüfen.'];
  notes.forEach((v,i)=>b+=text(181,141+i*5.5,v,'small'));
@@ -4181,7 +4181,7 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
  b+=text(a+dw-2,top+t+7,'Langes Rahmenteil','small','end')+text(a-3,top+dd+7,'Kurzes Rahmenteil, durchgehend','small');
  b+=dv(top,top+t,a+dw,a+dw+8,f(t))+dh(a,xx,top+dd,top+dd+14,f(t));
  // V-groove opening is twice the per-part chamfer, its depth equals that chamfer.
- b+=dh(xx-j,xx+j,top,top-5,f(2*j)+' Öffnung');
+ b+=dh(xx-j,xx+j,top,top-5,f(2*j));
  b+=line(xx,top+j,xx+19,top+19)+text(xx+21,top+19,j?f(j)+' tief · 90°':'ohne V-Nut','small');
  b+=line(xx,top+t,xx+22,top+t+26)+text(xx+24,top+t+26,'Innenfuge ungefast','small');
  b+=text(160,49,'KANTENAUSBILDUNG','bold');

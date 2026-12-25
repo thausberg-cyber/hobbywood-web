@@ -202,7 +202,7 @@ async function basePreviews(browser,origin,name){
    await page.locator('#recordStatusImage').waitFor();
    assert.equal(await page.locator('#recordStatusOrbit').isEnabled(),true);
    await tab(page,'Werkzeichnung').click();
-   await activeWork(page).locator('.wdDrawingImage').first().waitFor();
+   await activeWork(page).locator('.wdDrawingImage:visible').first().waitFor();
    await pdf(page,activeWork(page).getByRole('button',{name:'A4-PDF herunterladen',exact:true}),name+' '+label);
    await page.locator('#navProjects').click();await page.locator('.openP[data-id="'+id+'"]').click();
    await page.locator('#recordStatusImage').waitFor();
@@ -212,13 +212,62 @@ async function basePreviews(browser,origin,name){
   assert.deepEqual(errors,[]);assert.deepEqual(alerts,[]);
  }finally{await context.close();}
 }
+// Verify the moved drawing actions and assembly title fields with real,
+// non-empty projects, exercising the app's own confirmation / storage paths.
+async function filledProjects(browser,origin,name){
+ const {context,page,errors,alerts}=await testContext(browser,origin);
+ const saved=async(id,predicate)=>page.waitForFunction(async({id,predicate})=>{
+  const p=await dbGetProject(id);return predicate==='board'?p?.construction?.confirmedRevision===p?.construction?.revision&&!!p?.construction:
+   predicate==='cabinet'?!!p?.classicalCabinet:
+   predicate==='assembly'?!!p?.assembly:p?.woodDrawing?.confirmed===true;
+ },{id,predicate});
+ const draw=async label=>{await tab(page,'Werkzeichnung').click();await activeWork(page).locator('.wdDrawingImage:visible').first().waitFor();await pdf(page,activeWork(page).getByRole('button',{name:'A4-PDF herunterladen',exact:true}),name+' '+label);};
+ const reopen=async id=>{await page.locator('#navProjects').click();await page.locator('.openP[data-id="'+id+'"]').click();await screen(page).locator('.kc-tabs:visible button').first().waitFor();};
+ try{
+  await login(page,origin);
+  await open(page,cases[0]);await tab(page,'Projekt').click();
+  const boardId=await page.evaluate(async()=>{await cCommit([{action:'set_base',values:{length:350,width:200,thickness:20,material:'Buche',stock:'single'}}]);return current.id;});
+  await page.locator('#cConfirm').click();await saved(boardId,'board');
+  await draw('Brett');await reopen(boardId);
+  assert.equal((await page.evaluate(id=>dbGetProject(id),boardId)).construction.base.length,350);
+  await open(page,cases[1]);await tab(page,'Projekt').click();
+  await page.getByRole('button',{name:'Beispielmaße einsetzen',exact:true}).click();
+  await page.getByLabel('Maße und Verbindungsregeln fachlich geprüft',{exact:true}).check();
+  const frameId=await page.evaluate(()=>current.id);
+  await page.getByRole('button',{name:'Konstruktion übernehmen',exact:true}).click();await saved(frameId,'frame');await draw('Rahmen');
+  await reopen(frameId);assert.equal(Number((await page.evaluate(id=>dbGetProject(id),frameId)).woodDrawing.params.width),600);
+  await open(page,cases[2]);await tab(page,'Projekt').click();
+  const cabinetId=await page.evaluate(()=>current.id);
+  await page.getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();await saved(cabinetId,'cabinet');await draw('Korpus');
+  await reopen(cabinetId);assert.equal((await page.evaluate(id=>dbGetProject(id),cabinetId)).classicalCabinet.input.width,600);
+  await open(page,cases[4]);await tab(page,'Projekt').click();
+  const plinthId=await page.evaluate(()=>current.id);
+  await page.getByRole('button',{name:'Fehlende Maße aus Beispiel ergänzen',exact:true}).click();
+  await page.getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();await saved(plinthId,'plinth');await draw('Plattensockel');
+  await reopen(plinthId);assert.equal(Number((await page.evaluate(id=>dbGetProject(id),plinthId)).woodDrawing.params.width),580);
+  for(const [index,title,add,count] of [[8,'QA Schrankzeile','Korpus hinzufügen',1],[9,'QA Leiterregal','Rahmen hinzufügen',2]]){
+   await open(page,cases[index]);await tab(page,'Projekt').click();
+   await screen(page).locator('.side').getByLabel('Titel',{exact:true}).fill(title);
+   for(let i=0;i<count;i++)await page.getByRole('button',{name:add,exact:true}).click();
+   if(index===9)await page.getByRole('button',{name:'Fachboden hinzufügen',exact:true}).click();
+   const id=await page.evaluate(()=>current.id);
+   await page.getByRole('button',{name:'Baugruppe speichern',exact:true}).click();await saved(id,'assembly');
+   await draw(title);await reopen(id);
+   assert.equal(await screen(page).locator('.side').getByLabel('Titel',{exact:true}).inputValue(),title);
+   assert.equal((await page.evaluate(id=>dbGetProject(id),id)).title,title);
+   console.log('REOPEN',name,title);
+  }
+  assert.deepEqual(errors,[]);assert.deepEqual(alerts,[]);
+ }catch(error){const feedback=await page.evaluate(()=>document.querySelector('.screen.active')?.innerText.slice(0,2000));throw Error(error.message+'; visible text '+feedback+'; errors '+JSON.stringify(errors)+'; alerts '+JSON.stringify(alerts));}finally{await context.close();}
+}
+
 (async()=>{
  const origin=await startServer();
  try{
   for(const [name,engine] of [['Chromium',chromium],['WebKit',webkit]]){
    const browser=await engine.launch({headless:true});
    try{
-    for(const [label,fn] of [['layout',compareLayout],['migration',migration],['underframes',basePreviews]]){
+    for(const [label,fn] of [['layout',compareLayout],['migration',migration],['underframes',basePreviews],['filled project pages',filledProjects]]){
      try{await fn(browser,origin,name);}catch(error){failures.push(name+' '+label+': '+error.stack);console.error('FAIL',name,label,error.stack);}
     }
    }finally{await browser.close();}
