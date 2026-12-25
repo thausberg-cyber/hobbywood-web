@@ -1,6 +1,6 @@
-import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
+import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
 import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
-import {baseDrawing,baseStatusImage,mountBaseWorkshop} from './open-base.mjs?v=wangen-und-fuesse';
+import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=seitenlayout-1';
 import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail,wangenAnriss} from './wangen-corners.mjs?v=zinken-anriss';
 
 export const WANGEN_BASE_KIND='wangen-base-v1';
@@ -61,10 +61,10 @@ export function wangenBaseModel(input){
  return {ok:true,errors,p,parts,corner,shoulderLength,stegLength,keyThickness,keyBottom,keyTop,keyExtension};
 }
 
-export function wangenBaseStatusImage(model){
- if(!model.ok)return '';
+export function wangenBasePreviewParts(model){
+ if(!model.ok)return [];
  const {width:W,depth:D,height:H,wangeThickness:B,stegHeight:A,stegThickness:T,stegBottom:L,tenonHeight:Z,projection:P}=model.p;
- const slab=(id,origin,size,color)=>({id,shape:'box',origin,size,previewColor:color});
+ const slab=basePreviewBox;
  const wood=[209,171,122],steg=[223,188,144],keil=[153,114,70];
  const parts=model.corner?cornerSolidParts(model.p,model.corner):[
   slab('left',[0,0,0],[B,D,H],wood),slab('right',[W-B,0,0],[B,D,H],wood)
@@ -80,8 +80,9 @@ export function wangenBaseStatusImage(model){
      cells:[[[0,-E],[sign*(N-E/8),-E],[sign*(U+E/8),Z+E],[0,Z+E]]]}]}});
   }
  }
- return baseStatusImage(parts);
+ return parts;
 }
+export function wangenBaseStatusImage(model){return model.ok?baseStatusImage(wangenBasePreviewParts(model)):'';}
 
 export function wangenBasePages(model,{title=name}={}){
  if(!model.ok)return [];

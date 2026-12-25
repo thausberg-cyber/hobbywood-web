@@ -1,5 +1,5 @@
 import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
-import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
+import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
  FRAME_JOINTS, FCON_FIELDS, FRAME_ROUND_SIZES, FRAME_MEMBER_TERMS,
@@ -718,9 +718,9 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    const arrangementControls=sheets.some(svg=>svg.includes(' data-arrange-id='))?[arrange]:[];
    const fixingNotes=[fixings?.hangerNote,fixings?.screwNote].filter(Boolean).map(text=>el('p',{class:'hint',text}));
    const fixingControls=fixings?.hanger&&saveHangerPosition?[hangerPositionEditor(fixings.hanger)]:[];
-   output.replaceChildren(...arrangementControls,...fixingControls,...fixingNotes,...sheets.map((svg,index)=>el('div',{class:'wdSheet'},[
+   output.replaceChildren(...(sheets.length?[el('div',{class:'composerActions'},[...arrangementControls,print]),printStatus]:[]),...fixingControls,...fixingNotes,...sheets.map((svg,index)=>el('div',{class:'wdSheet'},[
     el('img',{class:'wdDrawingImage',alt:detailDrawing?'Rahmen · Werkzeichnung Anschlussdetail':'Rahmen · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})
-   ])),...(sheets.length?[print,printStatus]:[]));
+   ])));
   }
   if (model.ok&&drawingKey!==lastPlanOutput) {
    lastPlanOutput = drawingKey;

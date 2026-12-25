@@ -1,6 +1,6 @@
-import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
+import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
 import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
-import {baseDrawing,baseStatusImage,mountBaseWorkshop} from './open-base.mjs?v=wangen-und-fuesse';
+import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=seitenlayout-1';
 
 const name='Zukauffüße';
 const fields={
@@ -34,13 +34,14 @@ export function purchasedFootItem(p){
   quantity:'4 Stück',dimensions:[p.footWidth,p.footDepth,p.height].map(x=>mm(number(x))).join(' × ')+' mm',
   use:'Zukauffüße für das Möbel',source:'purchased-feet'};
 }
-export function purchasedFeetStatusImage(model){
- if(!model.ok)return '';
+export function purchasedFeetPreviewParts(model){
+ if(!model.ok)return [];
  const {width:W,depth:D,height:H,footWidth:B,footDepth:T,offsetX:X,offsetY:Y}=model.p;
- return baseStatusImage([X,W-X].flatMap((cx,i)=>[Y,D-Y].map((cy,j)=>({
-  id:'foot-'+i+'-'+j,origin:[cx-B/2,cy-T/2,0],size:[B,T,H],shape:'box',previewColor:[169,170,165]
- }))));
+ return [X,W-X].flatMap((cx,i)=>[Y,D-Y].map((cy,j)=>
+  basePreviewBox('foot-'+i+'-'+j,[cx-B/2,cy-T/2,0],[B,T,H],[169,170,165])
+ ));
 }
+export function purchasedFeetStatusImage(model){return model.ok?baseStatusImage(purchasedFeetPreviewParts(model)):'';}
 export function purchasedFeetPages(model,{title=name}={}){
  if(!model.ok)return [];
  const {width:W,depth:D,height:H,footWidth:B,footDepth:T,offsetX:X,offsetY:Y}=model.p;

@@ -4,7 +4,7 @@ import {checkedMountingFeet,feetEditor,mountingFeetSheet,mountingFeetPurchase} f
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
-import {workshopShell,workshopElement} from './workshop-shell.mjs?v=weitere-vorlagen';
+import {workshopShell,workshopElement} from './workshop-shell.mjs?v=seitenlayout-1';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=korpus-zinken';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
@@ -479,6 +479,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   };
   let pdf=null;
   refreshDrawingSheets();
+  const drawingActions=el('div',{class:'composerActions'});
+  card.children[1].after(drawingActions,arrangeStatus);
   if(saveArrangement){
    const arrange=el('button',{class:'secondary',type:'button',text:'Blatt anordnen'});
    arrange.onclick=()=>{
@@ -487,17 +489,17 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
      arrangement.open(()=>{refreshDrawingSheets();arrangeStatus.textContent='Blattanordnung gespeichert.';});
     }catch(error){arrangeStatus.textContent=error.message;}
    };
-   card.children[1].after(el('div',{class:'composerActions'},[arrange]),arrangeStatus);
+   drawingActions.append(arrange);
   }
   if(download){
-   pdf=el('button',{class:'secondary',type:'button',text:doors.length>1?'Korpus mit '+doors.length+' Drehtüren als A4-PDF':drawer?'Korpus mit Schubkasten als A4-PDF':door?'Korpus mit Drehtür als A4-PDF':plinth?'Korpus und Sockel als A4-PDF':'Korpuszeichnung als A4-PDF'});
+   pdf=el('button',{class:'secondary',type:'button',text:'A4-PDF herunterladen'});
    pdf.disabled=!!printIssue;
    pdf.onclick=async()=>{
     pdf.disabled=true;
     try{const output=refreshDrawingSheets();if(printIssue)throw Error(printIssue);await download(output);}
     catch(e){setStatus('PDF: '+e.message);}finally{pdf.disabled=!!printIssue;}
    };
-   card.append(pdf);
+   drawingActions.append(pdf);
   }
   const preview=el('details',{},[el('summary',{text:'Räumliche Ansicht'}),select,canvas]);
   preview.addEventListener('toggle',()=>{if(preview.open)draw();});
