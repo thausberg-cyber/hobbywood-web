@@ -4178,7 +4178,7 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
  const zig=(pts)=>`<path class="body" d="${pts.map(([x,y],i)=>(i?'L ':'M ')+n(x)+' '+n(y)).join(' ')}"/>`;
  b+=zig(Array.from({length:7},(_,i)=>[a-2+(t+4)*i/6,top+dd+(i%2?1:-1)]));
  b+=zig(Array.from({length:7},(_,i)=>[a+dw+(i%2?1:-1),top-2+(t+4)*i/6]));
- b+=text(a+dw-2,top+t+7,'Langes Rahmenteil','small','end')+text(a-3,top+dd+7,'Kurzes Rahmenteil, durchgehend','small');
+ b+=text(a+dw-2,top+t+7,'Langes Rahmenteil','small','end')+text(a-3,top+dd+24,'Kurzes Rahmenteil, durchgehend','small');
  b+=dv(top,top+t,a+dw,a+dw+8,f(t))+dh(a,xx,top+dd,top+dd+14,f(t));
  // V-groove opening is twice the per-part chamfer, its depth equals that chamfer.
  b+=dh(xx-j,xx+j,top,top-5,f(2*j));

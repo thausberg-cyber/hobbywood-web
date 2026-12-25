@@ -221,7 +221,7 @@ async function filledProjects(browser,origin,name){
    predicate==='cabinet'?!!p?.classicalCabinet:
    predicate==='assembly'?!!p?.assembly:p?.woodDrawing?.confirmed===true;
  },{id,predicate});
- const draw=async label=>{await tab(page,'Werkzeichnung').click();await activeWork(page).locator('.wdDrawingImage:visible').first().waitFor();await pdf(page,activeWork(page).getByRole('button',{name:'A4-PDF herunterladen',exact:true}),name+' '+label);};
+ const draw=async label=>{await tab(page,'Werkzeichnung').click();await activeWork(page).locator('img[src^="data:image/svg+xml"]:visible').first().waitFor();await pdf(page,activeWork(page).getByRole('button',{name:'A4-PDF herunterladen',exact:true}),name+' '+label);};
  const reopen=async id=>{await page.locator('#navProjects').click();await page.locator('.openP[data-id="'+id+'"]').click();await screen(page).locator('.kc-tabs:visible button').first().waitFor();};
  try{
   await login(page,origin);
