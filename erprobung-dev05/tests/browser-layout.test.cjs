@@ -38,7 +38,7 @@ const server=http.createServer(async(req,res)=>{
 const startServer=()=>new Promise(resolve=>server.listen(0,'127.0.0.1',()=>resolve('http://127.0.0.1:'+server.address().port)));
 const app=(origin,version)=>origin+'/'+version+'/erprobung-dev05/index.html';
 const screen=page=>page.locator('.screen.active');
-const tab=(page,label)=>screen(page).locator('.tabs button, .kc-tabs button').filter({hasText:new RegExp('^'+label+'$')}).filter({visible:true});
+const tab=(page,label)=>screen(page).locator('.tabs:visible button, .kc-tabs:visible button').filter({hasText:new RegExp('^'+label+'$')});
 const activeWork=page=>screen(page).locator('.workshopArea:visible, #workWindow:visible').first();
 async function testContext(browser,origin,opts={}){
  const context=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true,...opts});
@@ -67,6 +67,7 @@ async function open(page,entry){
  for(const selector of entry[1])await page.locator(selector).click();
  if(entry[2])await page.getByRole('button',{name:'Ohne Vorlage zum Entwurf',exact:true}).click();
  await activeWork(page).waitFor();
+ if(entry[0]!=='Backrahmen')await screen(page).locator('.kc-tabs:visible button').first().waitFor();
 }
 async function layout(page,view,kind){
  await page.setViewportSize({width:view.width,height:view.height});
@@ -94,7 +95,10 @@ async function layout(page,view,kind){
 }
 async function pdf(page,button,label){
  await button.waitFor();assert.equal(await button.isEnabled(),true,label+': PDF enabled');
- const pending=page.waitForEvent('download',{timeout:30000});await button.click();const download=await pending;
+ const pending=page.waitForEvent('download',{timeout:20000});await button.click();let download;
+ try{
+  download=await Promise.race([pending,page.waitForFunction(()=>[...document.querySelectorAll('#wdPdfStatus,#wdSaveStatus,.screen.active .workshopArea [role=status]')].map(e=>e.textContent).find(t=>/PDF konnte nicht erstellt|Zeichnungslayout.*nicht lesbar|PDF: /.test(t)),{},{timeout:20000}).then(async handle=>{throw Error(await handle.jsonValue());})]);
+ }catch(error){const feedback=await page.evaluate(()=>[...document.querySelectorAll('#wdPdfStatus,#wdSaveStatus,.screen.active .workshopArea [role=status]')].map(e=>e.textContent).filter(Boolean));throw Error(label+': '+error.message+'; visible statuses '+JSON.stringify(feedback));}
  const bytes=await fs.readFile(await download.path());assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>1000);
  console.log('PDF',label,bytes.length,'bytes');
 }
@@ -108,7 +112,7 @@ async function compareLayout(browser,origin,name) {
     await open(page,entry);
     const project=tab(page,'Projekt');await project.click();
     for(const viewport of viewports)await layout(page,viewport,entry[0]);
-   }catch(error){failures.push(name+' '+entry[0]+': '+error.message);console.error('FAIL',name,entry[0],error.message);await login(page,origin);}
+   }catch(error){failures.push(name+' '+entry[0]+': '+error.message);console.error('FAIL',name,entry[0],error.message,'alerts',alerts,'page errors',errors);await login(page,origin);}
   }
   assert.deepEqual(errors,[],name+': runtime errors');
   assert.deepEqual(alerts,[],name+': unexpected alerts');
@@ -134,6 +138,7 @@ async function migration(browser,origin,name){
   const exported=await exportEvent,exportPath=await exported.path();
   const portable=JSON.parse(await fs.readFile(exportPath,'utf8'));
   assert.deepEqual(portable.project.woodDrawing.params,old.woodDrawing.params);
+  try{await tab(page,'Werkzeichnung').click();await pdf(page,page.locator('#wdPrint'),name+' Ausgangsstand Backrahmen');}catch(error){console.log('BASELINE PDF DIAGNOSIS',error.message);}
   await login(page,origin,'after');
   const showSaved=async savedId=>{
    await page.locator('#navProjects').click();
@@ -171,7 +176,7 @@ async function migration(browser,origin,name){
   assert.equal(await page.locator('#wdConfirmed').isChecked(),true);
   console.log('MIGRATION',name,'old confirmed values / export / import as copy / edit / save / reopen verified');
   assert.deepEqual(errors,[]);assert.ok(alerts.every(x=>/Projekt wurde als neues Projekt importiert|Projekt gespeichert/.test(x)),JSON.stringify(alerts));
- }finally{await context.close();}
+ }catch(error){throw Error(error.message+'; browser errors '+JSON.stringify(errors)+'; alerts '+JSON.stringify(alerts));}finally{await context.close();}
 }
 // Actual new-project forms for the preview adapters: verify save, drawing,
 // rotation entry, PDF and reload with confirmed dimensions.
