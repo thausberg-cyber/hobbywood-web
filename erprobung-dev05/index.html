@@ -48,7 +48,7 @@ button:disabled,.button.disabled{opacity:.55;cursor:wait}
 .progress{height:6px;background:#dfe4df;border-radius:99px;overflow:hidden;margin:12px 0}.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .35s}.hidden{display:none!important}.footerline{font-size:12px;color:var(--muted);text-align:center;margin-top:26px}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--muted)}.step{display:flex;gap:12px;margin:12px 0}.stepnum{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
 dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);background:#111;box-shadow:0 16px 60px rgba(0,0,0,.45)}dialog::backdrop{background:rgba(0,0,0,.75)}dialog img{display:block;max-width:92vw;max-height:82vh}.dialogbar{display:flex;justify-content:flex-end;padding:8px}.dialogbar button{width:auto;margin:0;background:#fff;color:#111;padding:9px 12px}
-@media(min-width:760px){.grid3{grid-template-columns:repeat(3,1fr)}.photos{grid-template-columns:repeat(5,1fr)}.workspace{display:flex;gap:18px;align-items:stretch;width:100%;max-width:100%;overflow:hidden}.workspace .side,.workspace .workWindow{position:relative;box-sizing:border-box;height:calc(100dvh - 190px);max-height:calc(100dvh - 190px);min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;overscroll-behavior-x:none;-webkit-overflow-scrolling:touch;touch-action:pan-y;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:var(--shadow);padding:14px}.workspace .side{flex:0 0 calc(38% - 9px)}.workspace .workWindow{flex:1 1 0;width:0}.workspace .side>*,.workspace .workWindow>*{max-width:100%;min-width:0}.workspace .workWindow .tabs{position:sticky;top:-14px;z-index:3;background:#fff;padding:14px 0 8px;margin-top:-14px}.workspace .workWindow .talkComposer{position:sticky;bottom:-14px;z-index:2;margin-bottom:-14px;background:#fff}.workspace .side::-webkit-scrollbar,.workspace .workWindow::-webkit-scrollbar{width:7px}.workspace .side::-webkit-scrollbar-thumb,.workspace .workWindow::-webkit-scrollbar-thumb{background:#c9ceca;border-radius:99px}}
+@media(min-width:760px){.grid3{grid-template-columns:repeat(3,1fr)}.photos{grid-template-columns:repeat(5,1fr)}.workspace{display:flex;gap:18px;align-items:stretch;width:100%;max-width:100%;overflow:hidden}.workspace .side,.workspace .workWindow,.workspace .workshopArea{position:relative;box-sizing:border-box;height:calc(100dvh - 190px);max-height:calc(100dvh - 190px);min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;overscroll-behavior-x:none;-webkit-overflow-scrolling:touch;touch-action:pan-y;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:var(--shadow);padding:14px}.workspace .side{flex:0 0 clamp(235px,calc(32% - 9px),360px)}.workspace .workWindow,.workspace .workshopArea{flex:1 1 0;width:0}.workspace .side>*,.workspace .workWindow>*,.workspace .workshopArea>*{max-width:100%;min-width:0}.workspace .workWindow .tabs{position:sticky;top:-14px;z-index:3;background:#fff;padding:14px 0 8px;margin-top:-14px}.workspace .workWindow .talkComposer{position:sticky;bottom:-14px;z-index:2;margin-bottom:-14px;background:#fff}.workspace .side::-webkit-scrollbar,.workspace .workWindow::-webkit-scrollbar{width:7px}.workspace .side::-webkit-scrollbar-thumb,.workspace .workWindow::-webkit-scrollbar-thumb{background:#c9ceca;border-radius:99px}}
 
 .ideaMoreBox{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff}.ideaMoreBox .composerActions{margin-top:8px}
 
@@ -91,16 +91,26 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 .statusOrbitCanvas{display:block;width:min(100%,88dvh);height:auto;aspect-ratio:7/5;margin:0 auto 12px;border-radius:8px;background:#faf9f5;touch-action:none;cursor:grab}
 .statusOrbitCanvas:active{cursor:grabbing}
 .statusOrbitCanvas:focus-visible,.statusOrbitTrigger:focus-visible{outline:2px solid #365443;outline-offset:3px}
-@media(min-width:760px){.workspace .workshopArea{flex:1 1 0;min-width:0}}
-.assemblyWorkspace [hidden]{display:none!important}
-.assemblyStatusImage{margin:0 0 12px}
-.assemblyStatusImage canvas{display:block;width:100%;height:auto}
-.assemblyWorkspace .side h1{overflow-wrap:anywhere}
-.assemblyWorkspace .side .notice:empty,.assemblyWorkspace .side .hint:empty,.assemblyWorkspace .side .kc-summary:empty{display:none}
+/* Identical project-page layout for all construction and assembly adapters. */
+.workspace [hidden]{display:none!important}
+.workspace .side h1{overflow-wrap:anywhere}
+.workspace .side figure{margin:0 0 12px}
+.workspace .side figure img,.workspace .side figure canvas{display:block;width:100%;max-width:360px;height:auto}
+.workspace .side .notice:empty,.workspace .side .hint:empty,.workspace .side .kc-summary:empty{display:none}
+.workspace .tabs,.workspace .workshop-shell .kc-tabs{display:flex;gap:6px;overflow-x:auto;position:static;background:#fff;z-index:5;padding:6px 0 8px}
+.workspace .tabs button,.workspace .workshop-shell .kc-tabs button{flex:none;width:auto;margin:0;padding:9px 12px;white-space:nowrap;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font-size:13px;font-weight:760}
+.workspace .tabs button.on,.workspace .workshop-shell .kc-tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.workspace .tabs button:disabled,.workspace .workshop-shell .kc-tabs button:disabled{opacity:.42;cursor:default;background:var(--accent2);color:var(--muted)}
+.workspace .wdFields,.workspace .workshop-shell .kc-project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
+.workspace .wdFields>* , .workspace .workshop-shell .kc-project-grid>*{min-width:0;max-width:100%}
+.workspace .kc-compose textarea{min-width:0}
+.workspace .kc-compose button{flex:none}
 @media(min-width:760px){
- .assemblyWorkspace .assemblyWorkArea{max-height:calc(100dvh - 190px);overflow-y:auto;overscroll-behavior-y:contain}
- .assemblyWorkspace .workshop-shell .kc-tabs{top:0}
- .assemblyWorkspace .workshop-shell .kc-project-grid{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+ .workspace .workshopArea .kc-tabs,.workspace .workWindow .tabs{position:sticky;top:-14px;background:#fff;padding:14px 0 8px;margin-top:-14px;z-index:5}
+ .workspace .workshopArea .kc-compose,.workspace .workWindow .talkComposer,.workspace .workshopArea .talkComposer{position:sticky;bottom:-14px;background:#fff;z-index:2}
+}
+@media(max-width:759px){
+ .workspace .side,.workspace .workWindow,.workspace .workshopArea{min-width:0;max-width:100%;width:100%}
 }
 </style>
 </head>
@@ -283,13 +293,13 @@ body:has(#develop.active) #speechFloatBtn{display:none}
       <div class="card"><strong>Projektstatus</strong><p id="projectStatus" class="hint"></p><button class="secondary" id="saveProject">Projekt speichern</button><button class="secondary" type="button" id="duplicateProject">Projekt duplizieren</button><button class="secondary" id="printWorkshopSheet">Werkstattbogen öffnen</button><button class="ghost" id="exportCurrentProject">Projekt exportieren (.ltnb)</button></div>
     </aside>
     <div id="classicalCabinet" class="workshopArea" hidden></div><div id="frameWorkshop" class="workshopArea" hidden></div><div id="plinthWorkshop" class="workshopArea" hidden></div><div id="boardWorkshop" class="workshopArea" hidden></div><div class="workWindow" id="workWindow">
-      <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-pane="overview">Mein Projekt</button><button class="tab" data-pane="photosPane">Fotos</button><button class="tab" data-pane="sketchPane">Skizzen</button><button class="tab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-pane="tools">Werkzeug</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-pane="safety">Hinweise</button></div>
+      <div class="tabs"><button class="tab on" data-pane="talkPane">Werkstatt-Talk</button><button class="tab" data-pane="overview">Projekt</button><button class="tab" data-pane="woodDrawingPane">Werkzeichnung</button><button class="tab" data-pane="material">Material</button><button class="tab" data-pane="purchased">Zukaufteile</button><button class="tab" data-pane="steps">Bauanleitung</button><button class="tab" data-pane="photosPane">Fotos</button><button class="tab" data-pane="sketchPane">Skizzen</button><button class="tab" data-pane="tools">Werkzeug</button><button class="tab" data-pane="safety">Hinweise</button></div>
       <div id="talkPane" class="pane on"><div class="card"><div id="chatLog"></div><h3>Noch offen</h3><div id="editableOpen"></div><div id="projectSketchRequest"></div><div id="projectDrawingAction"></div></div>
         <div class="talkComposer"><textarea id="chatInput" placeholder="Frag mich etwas, lass etwas berechnen, korrigiere Maße oder diskutiere eine andere Lösung …"></textarea><div id="pendingTalkPhotos" class="photoStrip"></div><div class="composerActions"><button class="secondary small" id="speechBtn" type="button">🎙 Sprechen</button><label class="button secondary small" for="talkCameraInput">Foto aufnehmen</label><input class="hidden" id="talkCameraInput" type="file" accept="image/*" capture="environment" multiple><label class="button secondary small" for="talkLibraryInput">Aus Mediathek auswählen</label><input class="hidden" id="talkLibraryInput" type="file" accept="image/*" multiple><label class="button ghost small" for="talkSketchInput">Skizze ergänzen</label><input class="hidden" id="talkSketchInput" type="file" accept="image/*"><input class="hidden" id="talkSketchCamera" type="file" accept="image/*" capture="environment"><button class="primary small" id="sendChat">Beitrag senden</button></div><div id="speechStatus" class="speechStatus"><span class="speechDot" aria-hidden="true"></span><span id="speechStatusText">Ich höre zu …</span></div><button id="legacyConstructionReference" type="button" class="secondary" hidden>Foto oder Skizze ergänzen</button><div id="talkWorking" class="talkWorking"><span class="spinner" aria-hidden="true"></span><span>Ich schaue mir das an …</span></div><div class="hint">Sprechen, tippen, Foto oder Skizze – vor dem Senden bleibt alles editierbar.</div></div>
       </div>
-      <div id="overview" class="pane"><div class="card" id="overviewBox"></div><button class="secondary" id="refreshProject">Mein Projekt erstellen</button></div>
+      <div id="overview" class="pane"><div id="legacyProjectDrawing" hidden></div><div class="card" id="overviewBox"></div><button class="secondary" id="refreshProject">Mein Projekt erstellen</button></div>
       <div id="photosPane" class="pane"><div class="card"><h3 style="margin-top:0">Projektfotos</h3><div id="recordPhotos" class="photos"></div><label class="button secondary" for="recordPhotoInput">Weitere Fotos hinzufügen</label><input class="hidden" id="recordPhotoInput" type="file" accept="image/*" multiple></div></div><div id="sketchPane" class="pane"><div class="card"><h3 style="margin-top:0">Werkstattskizzen</h3><p class="hint">Eine schnelle Handskizze kann Maße und Aufbau oft besser klären als ein weiteres Foto.</p><div id="sketchList"></div><div class="composerActions"><label class="button secondary small" for="recordSketchCamera">Skizze fotografieren</label><input class="hidden" id="recordSketchCamera" type="file" accept="image/*" capture="environment"><label class="button secondary small" for="recordSketchLibrary">Skizze auswählen</label><input class="hidden" id="recordSketchLibrary" type="file" accept="image/*"></div></div></div>
-      <div id="woodDrawingPane" class="pane"><div class="card" id="woodDrawingBox"></div></div><div id="material" class="pane"><div class="card" id="materialBox"></div><div class="card" id="cutPlanner"></div></div><div id="purchased" class="pane"><div class="card"><h3 style="margin-top:0">Zukaufteile</h3><p class="hint">Hier auch Dübel, Schrauben, Beschläge und Verbrauchsgüter wie Leim, Öl, Wachs oder Lack ergänzen. Vor dem Einkauf prüfen, was in ausreichender Menge vorhanden ist.</p><div id="inventoryBox"></div><div id="purchasedPartsList" class="purchaseGrid"></div><h3>Teil ergänzen</h3><div class="purchaseForm"><div><label class="field" for="purchaseItem">Bezeichnung</label><input id="purchaseItem" placeholder="z. B. Holzleim, Schrauben oder Metallschüssel"></div><div><label class="field" for="purchaseSupplier">Hersteller / Händler</label><input id="purchaseSupplier" placeholder="z. B. IKEA"></div><div><label class="field" for="purchaseProduct">Produkt / Artikel</label><input id="purchaseProduct" placeholder="optional"></div><div><label class="field" for="purchaseQty">Menge</label><input id="purchaseQty" placeholder="z. B. 1 Stück"></div><div><label class="field" for="purchaseDimensions">Wichtige Maße</label><input id="purchaseDimensions" placeholder="z. B. Ø 28 cm"></div><div><label class="field" for="purchaseUse">Verwendung</label><input id="purchaseUse" placeholder="z. B. Dach, umgedreht"></div><div class="wide"><label class="field" for="purchaseLink">Produktlink</label><input id="purchaseLink" type="url" placeholder="https://…"></div></div><button class="secondary" id="addPurchasedPart">Zukaufteil hinzufügen</button></div></div><div id="tools" class="pane"><div class="card" id="toolsBox"></div></div><div id="steps" class="pane"><div class="card" id="stepsBox"></div></div><div id="safety" class="pane"><div id="safetyBox"></div></div>
+      <div id="woodDrawingPane" class="pane"><div class="card" id="woodDrawingBox"></div><div id="legacyDrawingPreview" hidden></div></div><div id="material" class="pane"><div class="card" id="materialBox"></div><div class="card" id="cutPlanner"></div></div><div id="purchased" class="pane"><div class="card"><h3 style="margin-top:0">Zukaufteile</h3><p class="hint">Hier auch Dübel, Schrauben, Beschläge und Verbrauchsgüter wie Leim, Öl, Wachs oder Lack ergänzen. Vor dem Einkauf prüfen, was in ausreichender Menge vorhanden ist.</p><div id="inventoryBox"></div><div id="purchasedPartsList" class="purchaseGrid"></div><h3>Teil ergänzen</h3><div class="purchaseForm"><div><label class="field" for="purchaseItem">Bezeichnung</label><input id="purchaseItem" placeholder="z. B. Holzleim, Schrauben oder Metallschüssel"></div><div><label class="field" for="purchaseSupplier">Hersteller / Händler</label><input id="purchaseSupplier" placeholder="z. B. IKEA"></div><div><label class="field" for="purchaseProduct">Produkt / Artikel</label><input id="purchaseProduct" placeholder="optional"></div><div><label class="field" for="purchaseQty">Menge</label><input id="purchaseQty" placeholder="z. B. 1 Stück"></div><div><label class="field" for="purchaseDimensions">Wichtige Maße</label><input id="purchaseDimensions" placeholder="z. B. Ø 28 cm"></div><div><label class="field" for="purchaseUse">Verwendung</label><input id="purchaseUse" placeholder="z. B. Dach, umgedreht"></div><div class="wide"><label class="field" for="purchaseLink">Produktlink</label><input id="purchaseLink" type="url" placeholder="https://…"></div></div><button class="secondary" id="addPurchasedPart">Zukaufteil hinzufügen</button></div></div><div id="tools" class="pane"><div class="card" id="toolsBox"></div></div><div id="steps" class="pane"><div class="card" id="stepsBox"></div></div><div id="safety" class="pane"><div id="safetyBox"></div></div>
     </div>
   </div>
   <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.10.0-dev05 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
@@ -351,7 +361,7 @@ function updateSpeechFloatVisibility(){const btn=$('#speechFloatBtn'),screen=$('
 function updateMainNav(id){
   const items={navStart:id==='start',navProjects:id==='projects',navProfile:id==='profile',navTalk:id==='record'};
   Object.entries(items).forEach(([key,on])=>{const el=$('#'+key);if(el)el.classList.toggle('on',on)});
-  const talk=$('#navTalk');if(talk)talk.disabled=!current?.id||!!current.assembly||current.mode==='Baugruppe';
+  const talk=$('#navTalk');if(talk)talk.disabled=!current?.id||!!current.assembly||current.mode==='Baugruppe'||['open-base-v1','wangen-base-v1','purchased-feet-v1'].includes((current.woodDrawingDraft??current.woodDrawing?.params)?.kind);
 }
 function updateBackFloatVisibility(){const btn=$('#backFloatBtn'),active=$('.screen.active')?.id;if(!btn)return;btn.classList.toggle('hiddenBack',active==='start'||viewHistory.length===0)}
 function show(id,{fromBack=false}={}){
@@ -613,9 +623,11 @@ $('#copyPreviousProjects').onclick=copyPreviousProjects;
 
 async function updateSaved(){try{const n=(await dbGetProjects()).length;const s=$('#savedCount');if(s)s.textContent=n?`${n} Projekt${n===1?'':'e'} auf diesem Gerät gespeichert.`:'Noch keine Projekte gespeichert.'}catch(e){const s=$('#savedCount');if(s)s.textContent='Lokale Projektablage nicht verfügbar.'}}
 async function saveCurrent(silent=false){current.updatedAt=new Date().toISOString();current.title=((isFrameProject(current)||isPlinthProject(current))&&(current.customTitle||current.title))||current.reconstruction?.title||current.analysis?.object||current.title||'Unbenanntes Projekt';try{await dbPutProject(current);await updateSaved();if(!silent)alert('Projekt gespeichert.');return true}catch(e){console.error(e);alert('Projekt konnte nicht gespeichert werden. Bitte prüfe den freien Gerätespeicher und versuche es erneut.');return false}}
+var breadStatusPreview=null;
 function renderRecordStatusImage(project){
  const figure=$('#recordStatusFigure'),image=$('#recordStatusImage'),note=$('#recordStatusNote'),insertion=$('#recordStatusInsertion');
  const orbit=$('#recordStatusOrbit');
+ const isBread=wdParams(project)?.kind==='bread-frame-v1'&&!project.woodDrawingChoosing;
  const isBoard=cHas(project),isFrame=project===frameWorkshopProject,isPlinth=project===plinthWorkshopProject,hasConstruction=isBoard||isFrame||isPlinth||project===cabinetProject;
  const board=isBoard&&boardShellProject===project?boardShellParts:null;
  const showInsertion=!!(board?.showInsertion&&board.insertionImage);
@@ -629,9 +641,17 @@ function renderRecordStatusImage(project){
   image.hidden=!src;
   if(src){if(image.getAttribute('src')!==src)image.src=src;}else image.removeAttribute('src');
  };
+ if(isBread){
+  const src=breadStatusPreview?.project===project?breadStatusPreview.image:'';
+  figure.hidden=false;setImage(src,!!src);
+  image.alt='Schematische räumliche Vorschau des Backrahmens';
+  $('#recordStatusCaption').textContent=src?'Statusbild · schematischer Planungsentwurf':'Das Statusbild erscheint, sobald die Maße vollständig sind.';
+  note.textContent=src?'Fasen und Schraubenpositionen siehe Werkzeichnung. Keine Fertigungsfreigabe.':'';note.hidden=!src;
+  return;
+ }
  if(isFrame||isPlinth){
   const src=isFrame?frameView?.image||'':plinthView?.image||'';
-  figure.hidden=false;setImage(src,isFrame);setImageNote(src);
+  figure.hidden=false;setImage(src,true);setImageNote(src);
   image.alt=isFrame?'Räumliche Vorschau der Rahmenkonstruktion':'Räumliche Vorschau · '+plinthVariant(project).label;
   $('#recordStatusCaption').textContent=src?'Statusbild · '+(isFrame?frameView.status:plinthView.status):
    isFrame?'Die Vorschau erscheint, sobald die Rahmenmaße feststehen.':'Die Vorschau erscheint, sobald Maße und Querschnitte vollständig sind.';
@@ -664,6 +684,12 @@ $('#recordStatusOrbit').onclick=async()=>{
   }else if(project===frameWorkshopProject){
    const {buildFrameConstruction,framePreviewSolids}=await frameModule();
    parts=framePreviewSolids(buildFrameConstruction(frameParams(project)));
+   view='axonometric';
+  }else if(wdParams(project)?.kind==='bread-frame-v1'&&!project.woodDrawingChoosing){
+   parts=breadFramePreviewParts(buildFrameDrawing(wdParams(project)));view='axonometric';
+  }else if(project===plinthWorkshopProject){
+   const adapter=await plinthVariant(project).load();
+   parts=adapter.previewParts(adapter.model(plinthParams(project)));
    view='axonometric';
   }else if(project===cabinetProject&&project.classicalCabinet){
    const {confirmCabinet}=await cabinetModule();
@@ -4054,6 +4080,33 @@ function buildFrameDrawing(input){
  const parts=[{id:'short',name:'Kurzes Rahmenteil',quantity:2,length:p.width,width:p.height,thickness:p.thickness},{id:'long',name:'Langes Rahmenteil',quantity:2,length:clear,width:p.height,thickness:p.thickness}];
  return{ok:!errors.length,errors:[...new Set(errors)],warnings,p,kind:p.kind,clear,insideWidth,positions,parts,scale};
 }
+function breadFramePreviewParts(model){
+ if(!model.ok)return [];
+ const {width:W,depth:D,height:H,thickness:T}=model.p;
+ const part=(id,origin,size)=>{
+  const [w,d,h]=size;
+  return {id,shape:'box',origin,size,previewColor:[209,171,122],solid:{axis:'Z',uvAxes:['X','Y'],layers:[
+   {low:0,high:h,cells:[[[0,0],[w,0],[w,d],[0,d]]]}
+  ]}};
+ };
+ return [part('kurz-vorne',[0,0,0],[W,T,H]),part('kurz-hinten',[0,D-T,0],[W,T,H]),
+  part('lang-links',[0,T,0],[T,D-2*T,H]),part('lang-rechts',[W-T,T,0],[T,D-2*T,H])];
+}
+function refreshBreadStatusImage(project,model){
+ const signature=model.ok?JSON.stringify(model.p):'';
+ if(breadStatusPreview?.project===project&&breadStatusPreview.signature===signature){renderRecordStatusImage(project);return;}
+ const preview={project,signature,image:''};breadStatusPreview=preview;
+ renderRecordStatusImage(project);
+ if(!signature)return;
+ import('./core/renderer.mjs').then(({render})=>{
+  if(current!==project||breadStatusPreview!==preview)return;
+  const canvas=document.createElement('canvas'),width=480,height=300;
+  canvas.width=width;canvas.height=height;
+  const picture=render({parts:breadFramePreviewParts(model)},{width,height});
+  canvas.getContext('2d').putImageData(new ImageData(picture.pixels,width,height),0,0);
+  preview.image=canvas.toDataURL('image/png');renderRecordStatusImage(project);
+ }).catch(error=>{if(breadStatusPreview===preview)breadStatusPreview=null;console.warn('Backrahmen-Vorschau:',error);});
+}
 function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch bestätigen'}={}){
  if(!m.ok)throw Error(m.errors.join('\n'));
  const {p,scale:s}=m,{f,e,n,line,text,rect,circle,cross,dh,dv}=svgTools(),ratio='1:'+f(1/s);
@@ -4066,7 +4119,7 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
  // Elevation: only the outward face is bevelled. These solid lines are the
  // boundaries of the horizontal and vertical exterior chamfer faces.
  const elevationChamfers=(u,v,w,h)=>C?`<g data-edges="exterior-chamfers">${rect(u+C,v+C,w-2*C,h-2*C)}</g>`:'';
- let b=text(x,46,'VORDERANSICHT (LÄNGSSEITE) · M '+ratio,'bold')+outer(x,y,W,H,C)+elevationChamfers(x,y,W,H);
+ let b=text(x,35,'VORDERANSICHT (LÄNGSSEITE) · M '+ratio,'bold')+outer(x,y,W,H,C)+elevationChamfers(x,y,W,H);
  // Each outer butt joint has a V groove: two face boundaries and the valley.
  b+='<g data-edges="front-joints">';
  for(const seam of [x+T,x+W-T]){
@@ -4078,10 +4131,10 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
   const yy=y+pos*s,r=p.screwDiameter*s/2;
   b+=line(a,yy-r,end,yy-r,'hidden')+line(a,yy+r,end,yy+r,'hidden')+line(end,yy-r,end,yy+r,'hidden')+line(Math.min(a,end)-2,yy,Math.max(a,end)+2,yy,'axis');
  }
- b+=dh(x,x+W,y,38,f(p.depth))+dv(y,y+H,x,16,f(p.height));
- b+=text(z,46,'ANSICHT VON LINKS · M '+ratio,'bold')+outer(z,y,D,H,C)+elevationChamfers(z,y,D,H);
+ b+=dh(x,x+W,y,42,f(p.depth))+dv(y,y+H,x,16,f(p.height));
+ b+=text(z,35,'ANSICHT VON LINKS · M '+ratio,'bold')+outer(z,y,D,H,C)+elevationChamfers(z,y,D,H);
  for(const xx of [z+T/2,z+D-T/2])for(const pos of m.positions)b+=circle(xx,y+pos*s,p.headDiameter*s/2)+cross(xx,y+pos*s,p.headDiameter*s/2);
- b+=dh(z,z+D,y,38,f(p.width))+dh(z,z+T/2,y+H,104,f(p.thickness/2))+dh(z+D-T/2,z+D,y+H,104,f(p.thickness/2));
+ b+=dh(z,z+D,y,42,f(p.width))+dh(z,z+T/2,y+H,104,f(p.thickness/2))+dh(z+D-T/2,z+D,y+H,104,f(p.thickness/2));
  const levels=[0,...m.positions,p.height];for(let i=0;i<4;i++)b+=dv(y+levels[i]*s,y+levels[i+1]*s,z+D,z+D+10,f(levels[i+1]-levels[i]));
  b+=text(x,106,'DRAUFSICHT · M '+ratio,'bold');
  // Four parts in plan. V grooves are real notches in the outside silhouette;
@@ -4102,7 +4155,7 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
   b+='</g>';
  }
  for(const yy of [Y+T/2,Y+D-T/2])for(const [a,end] of [[x,x+p.screwLength*s],[x+W,x+W-p.screwLength*s]]){const r=p.screwDiameter*s/2;b+=line(a,yy-r,end,yy-r,'hidden')+line(a,yy+r,end,yy+r,'hidden')+line(Math.min(a,end)-2,yy,Math.max(a,end)+2,yy,'axis');}
- b+=dh(x+T,x+W-T,Y+T,111,f(m.clear)+' licht')+dv(Y,Y+D,x,16,f(p.width))+dv(Y+T,Y+D-T,x+W,x+W+10,f(m.insideWidth)+' licht');
+ b+=dh(x+T,x+W-T,Y+T,111,f(m.clear))+dv(Y,Y+D,x,16,f(p.width))+dv(Y+T,Y+D-T,x+W,x+W+10,f(m.insideWidth));
  b+=text(181,116,'STÜCKLISTE · FERTIGMASSE','bold');m.parts.forEach((v,i)=>{b+=text(181,123+i*7,`${v.quantity} ${v.name}: ${f(v.length)} × ${f(v.width)} × ${f(v.thickness)}`,'small');});
  const notes=['Massive Buche, unbehandelt; L in Faserrichtung.','12 Konfirmatschrauben: Gewinde außen Ø '+f(p.screwDiameter),`Länge ${f(p.screwLength)}; Kopf Ø ${f(p.headDiameter)}.`, 'Schrauben schematisch. Rahmen ohne Boden.',`Außenfase ${f(p.chamfer)} × 45°; Details siehe Blatt 2.`, `Äußere V-Fugen: ${f(2*p.jointChamfer)} breit, ${f(p.jointChamfer)} tief.`,'Stufenbohrer mit Senker passend zur Schraube.', 'Herstellerangaben beachten; Reststück prüfen.'];
  notes.forEach((v,i)=>b+=text(181,141+i*5.5,v,'small'));
@@ -4125,10 +4178,10 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
  const zig=(pts)=>`<path class="body" d="${pts.map(([x,y],i)=>(i?'L ':'M ')+n(x)+' '+n(y)).join(' ')}"/>`;
  b+=zig(Array.from({length:7},(_,i)=>[a-2+(t+4)*i/6,top+dd+(i%2?1:-1)]));
  b+=zig(Array.from({length:7},(_,i)=>[a+dw+(i%2?1:-1),top-2+(t+4)*i/6]));
- b+=text(a+dw-2,top+t+7,'Langes Rahmenteil','small','end')+text(a-3,top+dd+7,'Kurzes Rahmenteil, durchgehend','small');
+ b+=text(a+dw-2,top+t+7,'Langes Rahmenteil','small','end')+text(a-3,top+dd+24,'Kurzes Rahmenteil, durchgehend','small');
  b+=dv(top,top+t,a+dw,a+dw+8,f(t))+dh(a,xx,top+dd,top+dd+14,f(t));
  // V-groove opening is twice the per-part chamfer, its depth equals that chamfer.
- b+=dh(xx-j,xx+j,top,top-5,f(2*j)+' Öffnung');
+ b+=dh(xx-j,xx+j,top,top-5,f(2*j));
  b+=line(xx,top+j,xx+19,top+19)+text(xx+21,top+19,j?f(j)+' tief · 90°':'ohne V-Nut','small');
  b+=line(xx,top+t,xx+22,top+t+26)+text(xx+24,top+t+26,'Innenfuge ungefast','small');
  b+=text(160,49,'KANTENAUSBILDUNG','bold');
@@ -4677,7 +4730,25 @@ function wdSelectOptions(key,selected){
   '<optgroup label="Sperrholz">'+plywood.map(v=>option(v,v==='Sperrholz'?'Sperrholz (Unterart offen)':v)).join('')+'</optgroup>'+
   CORPUS_OPTIONS[key].filter(v=>!['Vollholz','Leimholzplatte',...plywood].includes(v)).map(v=>option(v,v==='Holzwerkstoffplatte'?'Holzwerkstoffplatte (allgemein)':v)).join('');
 }
+function resetLegacyDrawingLayout(){
+ const projectSlot=$('#legacyProjectDrawing'),previewSlot=$('#legacyDrawingPreview'),box=$('#woodDrawingBox');
+ if(projectSlot.contains(box))$('#woodDrawingPane').prepend(box);
+ projectSlot.hidden=true;
+ previewSlot.replaceChildren();previewSlot.hidden=true;
+}
+function mountBreadDrawingLayout(box){
+ const projectSlot=$('#legacyProjectDrawing'),previewSlot=$('#legacyDrawingPreview');
+ const actions=document.createElement('div');actions.className='composerActions';
+ actions.append($('#wdPrint'),$('#wdOpenPreview'));
+ const pdfStatus=document.createElement('p');pdfStatus.id='wdPdfStatus';pdfStatus.className='hint';pdfStatus.setAttribute('role','status');
+ previewSlot.replaceChildren(actions,pdfStatus,$('#wdPreview'));
+ projectSlot.append(box);projectSlot.hidden=false;previewSlot.hidden=false;
+}
 function wdRender(){
+ resetLegacyDrawingLayout();
+ if((current.woodDrawingChoosing||wdParams(current)?.kind!=='bread-frame-v1')&&breadStatusPreview?.project===current){
+  breadStatusPreview=null;renderRecordStatusImage(current);
+ }
  if(current?.construction)return cRender();
  const box=$('#woodDrawingBox');if(!box)return;
  if(current.projectDrawingPreview?.kind==='universal-draft-v1'&&!current.woodDrawingDraft&&!current.woodDrawingChoosing)return renderUniversalDrawing(current,box);
@@ -4693,14 +4764,14 @@ function wdRender(){
  if(isBoardAssembly(params)){wdRenderBoardAssembly(params);return;}
  if(isSolidJoint(params)){wdRenderSolid(params);return;}
  const isFrame=params.kind==='bread-frame-v1',isWriting=params.kind==='writing-carcass-v1',isCorpus=wdIsCorpus(params),isFlat=isCorpus&&params.jointType==='Flachdübel',fields=wdFields(params),baseCount=isWriting?13:isCorpus?11:isFrame?4:8;
- const drawingFirst=!!current.woodDrawing&&current.drawingEntry!=='construction';
+ const drawingFirst=!isFrame&&!!current.woodDrawing&&current.drawingEntry!=='construction';
  const input=([key,label])=>`<label class="wdField" for="wd-${key}"><span>${esc(label)}${key==='count'||isCorpus&&CORPUS_OPTIONS[key]?'':' (mm)'}</span>${isCorpus&&CORPUS_OPTIONS[key]?'<select id="wd-'+key+'" data-wd="'+key+'">'+'<option value="">Bitte wählen</option>'+wdSelectOptions(key,key==='jointType'?(params[key]||'Runddübel'):params[key])+'</select>':'<input id="wd-'+key+'" data-wd="'+key+'" inputmode="decimal" value="'+esc(params[key]??'')+'" autocomplete="off">'}</label>`;
- box.innerHTML=`<h3>Werkzeichnung · ${wdModelName(params)}</h3>${drawingFirst?'<div id="wdPreview" class="wdPreview"></div><details><summary>Maße und Konstruktion bearbeiten</summary>':''}${wdImportHtml(current,params)}<p>${isWriting?'Schreibkorpus: Seitenprofil mit gerader Schräge und unterem Knick. Vier Bauteiltiefen getrennt eingeben. Tiefen ab gewählter senkrechter Bezugskante; Rücksprünge oben und unten beziehen sich auf die Seitenkanten. Für Bezugskante vorne gibt es vorerst eine Formvorschau.':isCorpus?'Seiten durchgehend; Ober- und Unterboden dazwischen. Rückwandfalz: 2/3 Plattendicke breit, Rückwanddicke + 3 mm tief. Kork liegt nur in der lichten Öffnung.':isFrame?'Kurze Teile laufen über die volle Außenbreite. Lange Teile sitzen dazwischen: Länge = Außentiefe minus zweimal Materialdicke. Höhe und Fase werden gesondert geführt.':'Gesamtmaß ändern: Ablageboden und Rücksteg erhalten automatisch dieselbe lichte Länge. Materialdicke, Rücksprünge und Verbindungsmaße werden gesondert geführt.'}</p><div class="wdFields">${fields.slice(0,baseCount).map(input).join('')}</div><details ${isFlat?'open':''}><summary>${isFlat?'Flachdübel und Rückwand bearbeiten':isWriting?'Werkstoffe, Dübel und Rückwand bearbeiten':isCorpus?'Dübel und Rückwandbefestigung bearbeiten':isFrame?'Schraubenpositionen und Außenfase bearbeiten':'Bohrungen, Dübel und Stropp bearbeiten'}</summary><div class="wdFields">${fields.slice(baseCount).map(input).join('')}</div></details><p class="hint">${isFlat?'Flachdübel: Lamello-Herstellerprofil 0 / 10 / 20 mit Frästiefen 8 / 10 / 12,3 mm je Werkstück. Nut 4 mm, Fräser Ø100 mm. Endabstand 40–50 mm bis Nutmitte; Richtabstand Mitte–Mitte 100–150 mm. Kurze Verbindungen mindestens zwei, sofern beide Nuten vollständig passen. Hinterer Abstand kann wegen Falz oder Rückwandbefestigung vergrößert werden. Größenempfehlung nach Materialstärke ist eine Vorauswahl; Flächenfräsung und Restmaterial werden gesondert geprüft.':isCorpus?'Regeln: Dübel-Ø höchstens halbe Plattendicke; Flächenbohrung höchstens 2/3; Kantenbohrung Restdübellänge + höchstens 2 mm. Mindestens zwei Dübel je Ecke, Achsabstand höchstens 120 mm. Befestigung der Rückwand: Endabstand 30 mm, quer halbe Falzbreite, Achsabstand höchstens 200 mm. 0 bei Befestigungsgröße bedeutet offen; eine Bestätigung ist dann noch nicht möglich. Einbauluft ist eine einstellbare Annahme.':isFrame?'Vorlage: massive unbehandelte Buche, oben und unten offen. Außenfase bei 45°; Äußere Stoßkanten bilden mit ihren Fasen eine V-Nut. Innenkanten mit Teigkontakt und Innenfugen bleiben ungefast. Schraubenachsen mittig in der Wandstärke; die drei Höhen beziehen sich auf die Oberkante. Erkannte Projektwerte prüfen; fehlende Angaben ergänzen.':'Rücksteg hinten bündig. Lochabstand und Anzahl bleiben fest; zusätzliche Breite verteilt sich auf beide Endränder. Holzart, Wandbefestigung und Tragfähigkeit sind separat zu klären.'}</p><button class="ghost" id="wdLoadExample" ${drawingFirst?'hidden style="display:none"':''}>Musterwerte verwenden (Vorlage)</button>${isWriting?'<button class="ghost" id="wdLoadWriting">Muster Schreibkorpus (Deine Skizze)</button>':isCorpus?'<button class="ghost" id="wdLoadK02">Muster K-02 (Sperrholz und Kork)</button>':''}<button class="ghost" id="wdChangeModel" ${drawingFirst?'hidden style="display:none"':''}>Anderes Zeichenmodell wählen</button>${isFlat?'<button class="ghost" id="wdSuggestBiscuit">Größenempfehlung übernehmen</button>':''}<p class="hint">Vollholz und Leimholzplatte sind massive Holzwerkstoffe; Dreischichtplatte ist unter Sperrholz eingeordnet. Sägerau, gehobelt und besäumt werden beim Rohmaterial für den Zuschnitt erfasst.</p>${drawingFirst?'</details>':''}<div id="wdChecks" aria-live="polite"></div><label class="wdConfirm"><input type="checkbox" id="wdConfirmed"> Ich habe Maße, Bezüge und Bohrungen für dieses Projekt geprüft.</label><div class="composerActions"><button id="wdSave" class="primary">Maße übernehmen und speichern</button><button id="wdPrint" class="secondary">A4-PDF herunterladen</button><button id="wdOpenPreview" class="ghost">Große Vorschau öffnen</button></div><p id="wdSaveStatus" role="status" class="hint"></p>${drawingFirst?'':'<div id="wdPreview" class="wdPreview"></div>'}`;
+ box.innerHTML=`<h3>${isFrame?wdModelName(params):'Werkzeichnung · '+wdModelName(params)}</h3>${drawingFirst?'<div id="wdPreview" class="wdPreview"></div><details><summary>Maße und Konstruktion bearbeiten</summary>':''}${wdImportHtml(current,params)}<p>${isWriting?'Schreibkorpus: Seitenprofil mit gerader Schräge und unterem Knick. Vier Bauteiltiefen getrennt eingeben. Tiefen ab gewählter senkrechter Bezugskante; Rücksprünge oben und unten beziehen sich auf die Seitenkanten. Für Bezugskante vorne gibt es vorerst eine Formvorschau.':isCorpus?'Seiten durchgehend; Ober- und Unterboden dazwischen. Rückwandfalz: 2/3 Plattendicke breit, Rückwanddicke + 3 mm tief. Kork liegt nur in der lichten Öffnung.':isFrame?'Kurze Teile laufen über die volle Außenbreite. Lange Teile sitzen dazwischen: Länge = Außentiefe minus zweimal Materialdicke. Höhe und Fase werden gesondert geführt.':'Gesamtmaß ändern: Ablageboden und Rücksteg erhalten automatisch dieselbe lichte Länge. Materialdicke, Rücksprünge und Verbindungsmaße werden gesondert geführt.'}</p><div class="wdFields">${fields.slice(0,baseCount).map(input).join('')}</div><details ${isFlat?'open':''}><summary>${isFlat?'Flachdübel und Rückwand bearbeiten':isWriting?'Werkstoffe, Dübel und Rückwand bearbeiten':isCorpus?'Dübel und Rückwandbefestigung bearbeiten':isFrame?'Schraubenpositionen und Außenfase bearbeiten':'Bohrungen, Dübel und Stropp bearbeiten'}</summary><div class="wdFields">${fields.slice(baseCount).map(input).join('')}</div></details><p class="hint">${isFlat?'Flachdübel: Lamello-Herstellerprofil 0 / 10 / 20 mit Frästiefen 8 / 10 / 12,3 mm je Werkstück. Nut 4 mm, Fräser Ø100 mm. Endabstand 40–50 mm bis Nutmitte; Richtabstand Mitte–Mitte 100–150 mm. Kurze Verbindungen mindestens zwei, sofern beide Nuten vollständig passen. Hinterer Abstand kann wegen Falz oder Rückwandbefestigung vergrößert werden. Größenempfehlung nach Materialstärke ist eine Vorauswahl; Flächenfräsung und Restmaterial werden gesondert geprüft.':isCorpus?'Regeln: Dübel-Ø höchstens halbe Plattendicke; Flächenbohrung höchstens 2/3; Kantenbohrung Restdübellänge + höchstens 2 mm. Mindestens zwei Dübel je Ecke, Achsabstand höchstens 120 mm. Befestigung der Rückwand: Endabstand 30 mm, quer halbe Falzbreite, Achsabstand höchstens 200 mm. 0 bei Befestigungsgröße bedeutet offen; eine Bestätigung ist dann noch nicht möglich. Einbauluft ist eine einstellbare Annahme.':isFrame?'Vorlage: massive unbehandelte Buche, oben und unten offen. Außenfase bei 45°; Äußere Stoßkanten bilden mit ihren Fasen eine V-Nut. Innenkanten mit Teigkontakt und Innenfugen bleiben ungefast. Schraubenachsen mittig in der Wandstärke; die drei Höhen beziehen sich auf die Oberkante. Erkannte Projektwerte prüfen; fehlende Angaben ergänzen.':'Rücksteg hinten bündig. Lochabstand und Anzahl bleiben fest; zusätzliche Breite verteilt sich auf beide Endränder. Holzart, Wandbefestigung und Tragfähigkeit sind separat zu klären.'}</p><button class="ghost" id="wdLoadExample" ${drawingFirst?'hidden style="display:none"':''}>Musterwerte verwenden (Vorlage)</button>${isWriting?'<button class="ghost" id="wdLoadWriting">Muster Schreibkorpus (Deine Skizze)</button>':isCorpus?'<button class="ghost" id="wdLoadK02">Muster K-02 (Sperrholz und Kork)</button>':''}<button class="ghost" id="wdChangeModel" ${drawingFirst?'hidden style="display:none"':''}>Anderes Zeichenmodell wählen</button>${isFlat?'<button class="ghost" id="wdSuggestBiscuit">Größenempfehlung übernehmen</button>':''}<p class="hint">Vollholz und Leimholzplatte sind massive Holzwerkstoffe; Dreischichtplatte ist unter Sperrholz eingeordnet. Sägerau, gehobelt und besäumt werden beim Rohmaterial für den Zuschnitt erfasst.</p>${drawingFirst?'</details>':''}<div id="wdChecks" aria-live="polite"></div><label class="wdConfirm"><input type="checkbox" id="wdConfirmed"> Ich habe Maße, Bezüge und Bohrungen für dieses Projekt geprüft.</label><div class="composerActions"><button id="wdSave" class="primary">Maße übernehmen und speichern</button><button id="wdPrint" class="secondary">A4-PDF herunterladen</button><button id="wdOpenPreview" class="ghost">Große Vorschau öffnen</button></div><p id="wdSaveStatus" role="status" class="hint"></p>${drawingFirst?'':'<div id="wdPreview" class="wdPreview"></div>'}`;
  $('#wdImportApply').onclick=wdApplyProjectValues;
  $('#wdLoadExample').onclick=()=>{current.woodDrawingDraft={...(isWriting?WRITING_DEFAULTS:isCorpus?CORPUS_DEFAULTS:isFrame?FRAME_DEFAULTS:DRAWING_DEFAULTS)};delete current.woodDrawingImportStamp;wdRender();};
  $('#wdLoadWriting')&&($('#wdLoadWriting').onclick=()=>{current.woodDrawingDraft={...WRITING_DEFAULTS};delete current.woodDrawingImportStamp;wdRender();});
  $('#wdLoadK02')&&( $('#wdLoadK02').onclick=()=>{current.woodDrawingDraft={...CORPUS_K02};delete current.woodDrawingImportStamp;wdRender();});
- $('#wdChangeModel').onclick=()=>{if(confirm('Anderes Zeichenmodell wählen? Ungespeicherte Eingaben werden beim Auswählen ersetzt.')){current.woodDrawingChoosing=true;wdRender();}};
+ $('#wdChangeModel').onclick=()=>{if(confirm('Anderes Zeichenmodell wählen? Ungespeicherte Eingaben werden beim Auswählen ersetzt.')){current.woodDrawingChoosing=true;wdRender();if(isFrame)switchTab('woodDrawingPane');}};
  $('#wdConfirmed').checked=!!current.woodDrawing?.confirmed&&drawingStatus(current)==='checked'&&wdSame(params,current.woodDrawing.params);
  box.querySelectorAll('[data-wd]').forEach(el=>el.addEventListener('input',()=>{current.woodDrawingDraft={...wdParams(),[el.dataset.wd]:el.value};delete current.woodDrawingImportStamp;$('#wdConfirmed').checked=false;$('#wdSaveStatus').textContent='';if(el.dataset.wd==='jointType'){if(el.value==='Flachdübel'){current.woodDrawingDraft.biscuitSize??=biscuitRecommendation(current.woodDrawingDraft.thickness)||'';current.woodDrawingDraft.biscuitMargin??=45;}wdRender();}else wdPreview();}));
  $('#wdSuggestBiscuit')&&($('#wdSuggestBiscuit').onclick=()=>{const size=biscuitRecommendation(wdParams().thickness);if(size){current.woodDrawingDraft={...wdParams(),biscuitSize:size};delete current.woodDrawingImportStamp;wdRender();}else alert('Für diese Materialdicke gibt es keine eindeutige Vorauswahl. Bitte Größe manuell wählen und Herstellergrenzen prüfen.');});
@@ -4710,7 +4781,7 @@ function wdRender(){
  $('#wdPrint').onclick=async()=>{
   const project=current,m=buildDrawing(wdParams()),saved=project.woodDrawing;
   if(wdImportBlocks(project)||!m.ok||!saved||!wdSame(wdParams(),saved.params)||drawingStatus(project)==='stale'||$('#wdConfirmed').checked!==!!saved.confirmed)return alert('Bitte die Maße zuerst übernehmen und speichern.');
-  const button=$('#wdPrint'),status=$('#wdSaveStatus'),source=drawingSource(project);button.disabled=true;status.textContent='A4-PDF wird erstellt …';
+  const button=$('#wdPrint'),status=$('#wdPdfStatus')||$('#wdSaveStatus'),source=drawingSource(project);button.disabled=true;status.textContent='A4-PDF wird erstellt …';
   try{
    const blob=await drawingPdfBlob(m,{title:wdTitle(),status:wdStateText(project)});
    if(current!==project||project.woodDrawing!==saved||$('#wdConfirmed').checked!==!!saved.confirmed||!wdSame(wdParams(project),m.p)||drawingSource(project)!==source)throw Error('Projekt oder Maße wurden geändert. Bitte erneut übernehmen und PDF erstellen.');
@@ -4720,6 +4791,7 @@ function wdRender(){
   finally{if(button.isConnected){button.disabled=false;if(current===project)wdPreview();}}
  };
 
+ if(isFrame)mountBreadDrawingLayout(box);
  wdPreview();
 }
 function wdPreview(){
@@ -4737,6 +4809,11 @@ function wdPreview(){
  $('#wdSave').disabled=!m.ok||busy||reconstructionBusy||wdImportBlocks();
  $('#wdPrint').disabled=!m.ok||unsaved||stale||wdImportBlocks();
  $('#wdPreview').innerHTML=m.ok?`<p class="hint">${wdIsCorpus(m)?esc(wdCorpusSummary(m)):m.kind==='bread-frame-v1'?'Innenmaß: '+drawingFormat(m.insideWidth)+' × '+drawingFormat(m.clear)+' mm · 12 Schrauben · Außenfase '+drawingFormat(m.p.chamfer)+' × 45°':'Lichte Länge: '+drawingFormat(m.clear)+' mm · Boden: '+drawingFormat(m.shelfDepth)+' mm tief · Endränder: '+drawingFormat(m.margin)+' mm · Kantenbohrung: '+drawingFormat(m.edgeDepth)+' mm'}</p>${drawingPages(m,{title:wdTitle(),status}).map((svg,i)=>'<div class="wdSheet"><img class="wdDrawingImage" alt="Werkzeichnung Blatt '+(i+1)+'" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"></div>').join('')}`:m.profile?.ok?'<p class="hint">Formvorschau – noch keine Werkzeichnung. Speichern und PDF erst nach gültiger Verbindungsberechnung.</p><div class="wdSheet"><img class="wdDrawingImage" alt="Seitenprofil Formvorschau" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(corpusProfileSvg(m.profile))+'"></div>':'';
+ if(wdParams()?.kind==='bread-frame-v1'){
+  $('#wdOpenPreview').disabled=!m.ok;
+  if(!m.ok)$('#wdPreview').textContent='Bitte zuerst die Maße unter „Projekt“ vervollständigen.';
+  refreshBreadStatusImage(current,m);
+ }
 }
 let wdSaving=false;
 async function wdSave(){
@@ -4796,7 +4873,7 @@ function wdBeginFromProject(kind){
  if(kind==='bread-frame-v1')current.woodDrawingDraft.kind=kind;
  if(!proposal.issues.length&&!proposal.conflicts.length)Object.assign(current.woodDrawingDraft,proposal.values);
  current.woodDrawingImportStamp=proposal.source;
- wdRender();
+ wdRender();if(kind==='bread-frame-v1')switchTab('overview');
 }
 function wdProjectImport(project,params){
  const kind=params?.kind||'spice-rack-v1';
@@ -5916,7 +5993,7 @@ if(refreshBtn){
   $('#safetyBox').innerHTML=(r.safety_notes||[]).map(x=>`<div class="notice">${escGerman(x)}</div>`).join('')||'<div class="ok notice">Keine besonderen Hinweise ermittelt.</div>';
   $('#projectStatus').textContent=`${current.photos.length} Foto${current.photos.length===1?'':'s'} · ${(current.sketches||[]).length} Skizze${(current.sketches||[]).length===1?'':'n'} · ${sheetState(current).open.length} offene Punkte · ${current.chat.length} Talk-Beiträge`;cAfterRecord();updateProjectTabs();renderProjectDrawingAction();if(boardShell&&boardShellProject===current)refreshBoardShell();
 }
-function switchTab(id){if(boardShell&&cHas(current)&&boardShellProject===current){const key=({talkPane:'talk',overview:'project',woodDrawingPane:'drawing',material:'material',purchased:'purchase',steps:'guide'})[id];if(key){boardShell.select(key);return;}restoreBoardShell();}if(current?.id&&projectTabAvailability(current)[id]===false)return;if(id==='material'&&cutPlannerNeedsRefresh){renderCutPlanner();cutPlannerNeedsRefresh=false;}$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.pane===id));$$('.pane').forEach(x=>x.classList.toggle('on',x.id===id));const ww=$('#workWindow');if(!ww)return;if(id==='talkPane'){requestAnimationFrame(()=>{ww.scrollTop=ww.scrollHeight})}else{ww.scrollTo({top:0,behavior:'smooth'})}}document.addEventListener('click',e=>{const t=e.target.closest?.('.tab[data-pane]');if(t) switchTab(t.dataset.pane)});
+function switchTab(id){if(boardShell&&cHas(current)&&boardShellProject===current){const key=({talkPane:'talk',overview:'project',woodDrawingPane:'drawing',material:'material',purchased:'purchase',steps:'guide'})[id];if(key){boardShell.select(key);return;}restoreBoardShell();}if(current?.id&&projectTabAvailability(current)[id]===false)return;if(id==='material'&&cutPlannerNeedsRefresh){renderCutPlanner();cutPlannerNeedsRefresh=false;}$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.pane===id));$$('.pane').forEach(x=>x.classList.toggle('on',x.id===id));const ww=$('#workWindow');if(!ww)return;ww.scrollTo({top:0,behavior:'auto'});if(id==='talkPane')requestAnimationFrame(()=>{const log=$('#chatLog');if(log)log.scrollTop=log.scrollHeight;})}document.addEventListener('click',e=>{const t=e.target.closest?.('.tab[data-pane]');if(t) switchTab(t.dataset.pane)});
 function calcView(c){if(!c)return'';if(c.status&&c.status!=='ok')return `<div class="notice">${esc(c.message||'Rechnung bitte prüfen.')}</div>`;if(c.type==='linear_layout')return `<div class="calc"><strong>Werkstattrechnung</strong><br>${esc(c.count)} Plätze · Brettlänge ${esc(c.length_mm)} mm<br>Mitte zu Mitte: ${esc(c.spacing_mm)} mm · freier Zwischenraum: ${esc(c.edge_gap_mm)} mm<br>Freier Endrand: ${esc(c.end_margin_mm)} mm · Mittelpunkte ab links: ${esc(c.positions_mm?.join(' / '))} mm</div>`;if(c.type==='circle_pattern')return `<div class="calc"><strong>Werkstattrechnung</strong><br>Teilkreis Ø ${c.pitch_diameter_mm} mm · Umfang ${c.circumference_mm} mm<br><strong>${c.count} Bohrungen</strong> · tatsächliche Teilung ${c.actual_center_pitch_mm} mm · Winkel ${c.angle_deg}°${c.actual_edge_gap_mm!=null?` · freier Abstand ${c.actual_edge_gap_mm} mm`:''}</div>`;if(c.type==='equal_spacing')return `<div class="calc"><strong>Werkstattrechnung</strong><br>${esc(c.count)} Positionen · Abstand der äußeren Mittelpunkte ${esc(c.length_mm)} mm → ${esc(c.spacing_mm)} mm Mitte zu Mitte${c.mode!=='center_span'?' · Altrechnung: Bezug prüfen':''}</div>`;if(c.type==='rectangle')return `<div class="calc"><strong>Werkstattrechnung</strong><br>Fläche ${c.area_m2} m²${c.volume_l!=null?` · Volumen ${c.volume_l} l`:''}</div>`;return''}
 function deferredPanel(project=current,interactive=true){
  const items=deferredItems(project.analysis?.deferred);
@@ -6228,14 +6305,14 @@ function refreshBoardShell(){
   const warning=document.createElement('p');warning.className='notice';warning.setAttribute('role','status');
   warning.textContent=issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.';p.output.append(warning);
  }
- if(source){const copy=source.cloneNode(true);copy.removeAttribute('id');copy.hidden=false;p.output.append(copy);}
  const actions=document.createElement('div');actions.className='composerActions';
  if(source?.querySelector('.wdDrawingImage')){
   const arrange=document.createElement('button');arrange.type='button';arrange.textContent='Blatt anordnen';arrange.className='secondary';
   arrange.onclick=()=>openBoardSheetEditor(current).catch(error=>{p.status.textContent=error.message;});
   actions.append(arrange);
  }
- const pdf=document.createElement('button');pdf.textContent='A4-PDF herunterladen';pdf.className='secondary';pdf.disabled=!o.ready||c.confirmedRevision!==c.revision||!!issue;pdf.onclick=cDownloadPdf;actions.append(pdf);p.output.append(actions);
+ const pdf=document.createElement('button');pdf.textContent='A4-PDF herunterladen';pdf.className='secondary';pdf.disabled=!o.ready||c.confirmedRevision!==c.revision||!!issue;pdf.onclick=cDownloadPdf;actions.append(pdf);p.output.prepend(actions);
+ if(source){const copy=source.cloneNode(true);copy.removeAttribute('id');copy.hidden=false;p.output.append(copy);}
  if(p.previewRevision!==c.revision){
   const project=current;
   Object.assign(p,{previewRevision:c.revision,previewImage:'',insertionImage:'',showInsertion:false,hasInsertion:false,loadingInsertion:false,imageNote:''});
@@ -6272,7 +6349,7 @@ async function openBoardShell(project,initial='talk'){
  if(current!==project)return;
  if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
  const [{workshopShell,workshopElement:el}]=await Promise.all([
-  import('./workshop-shell.mjs?v=weitere-vorlagen'),
+  import('./workshop-shell.mjs?v=seitenlayout-1'),
   loadBoardSheetEditor().catch(error=>console.warn('Blattanordnung:',error))
  ]);
  if(current!==project)return;if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
@@ -6290,7 +6367,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=korpus-zinken');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=seitenlayout-1');}
 async function mountingFeetPresets(){
  const projects=await dbGetProjects();
  return projects.filter(project=>project.woodDrawing?.confirmed&&project.woodDrawing?.params?.kind==='purchased-feet-v1')
@@ -6321,8 +6398,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=anordnung-behalten'):Promise.all([
-   import('./assembly-ui.mjs?v=fusszuordnung'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=seitenlayout-1'):Promise.all([
+   import('./assembly-ui.mjs?v=seitenlayout-1'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -6442,7 +6519,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=anordnung-alle-werkzeichnungen').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=seitenlayout-1').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -6585,20 +6662,20 @@ var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null;
 const PLINTH_DRAWING_KIND='panel-plinth-v1',OPEN_BASE_DRAWING_KIND='open-base-v1',WANGEN_BASE_DRAWING_KIND='wangen-base-v1',PURCHASED_FEET_DRAWING_KIND='purchased-feet-v1';
 const plinthVariants=new Map([
  [PLINTH_DRAWING_KIND,{label:'Plattensockel',fileLabel:'Sockel',view:'plinth-assembly',load:async()=>{
-  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage}=await import('./plinth-ui.mjs?v=anordnung-behalten');
-  return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage};
+  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=seitenlayout-1');
+  return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage,previewParts:plinthPreviewParts};
  }}],
  [OPEN_BASE_DRAWING_KIND,{label:'Offenes Untergestell',fileLabel:'Untergestell',view:'open-base-assembly',load:async()=>{
-  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage}=await import('./open-base.mjs?v=pfostenecken');
-  return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage};
+  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=seitenlayout-1');
+  return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage,previewParts:openBasePreviewParts};
  }}],
  [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly',load:async()=>{
-  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage}=await import('./wangen-base.mjs?v=zinken-anriss');
-  return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage};
+  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=seitenlayout-1');
+  return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage,previewParts:wangenBasePreviewParts};
  }}],
  [PURCHASED_FEET_DRAWING_KIND,{label:'Zukauffüße',fileLabel:'Zukauffuesse',view:'purchased-feet-layout',load:async()=>{
-  const {mountPurchasedFeet,purchasedFeetNew,purchasedFeetModel,purchasedFeetStatusImage,purchasedFootItem}=await import('./purchased-feet.mjs?v=wangen-und-fuesse');
-  return {mount:mountPurchasedFeet,create:purchasedFeetNew,model:purchasedFeetModel,preview:purchasedFeetStatusImage,purchaseItem:purchasedFootItem};
+  const {mountPurchasedFeet,purchasedFeetNew,purchasedFeetModel,purchasedFeetStatusImage,purchasedFeetPreviewParts,purchasedFootItem}=await import('./purchased-feet.mjs?v=seitenlayout-1');
+  return {mount:mountPurchasedFeet,create:purchasedFeetNew,model:purchasedFeetModel,preview:purchasedFeetStatusImage,previewParts:purchasedFeetPreviewParts,purchaseItem:purchasedFootItem};
  }}]
 ]);
 const plinthParams=project=>project?.woodDrawingDraft??project?.woodDrawing?.params;
@@ -6922,7 +6999,7 @@ async function openConstructionReferenceDraft(kind,project){
  if(kind==='board'){
   await cPersist(project);
   await openBoardShell(project,'project');
- }else switchTab('woodDrawingPane');
+ }else switchTab(kind==='bread'?'overview':'woodDrawingPane');
 }
 
 $('#openPlinthConstruction').onclick=()=>show('plinthChoice');

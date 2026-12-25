@@ -1,0 +1,29 @@
+name: dev05 Browser-Abnahme (isoliert)
+on:
+  push:
+    branches:
+      - dev05-seitenlayout-pruefung
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Node Regressionstests
+        run: node --test erprobung-dev05/tests/workshop-layout.test.mjs
+      - name: Playwright installieren
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.62.1
+          npx playwright install --with-deps chromium webkit
+      - name: Ausgangsstand lokal bereitstellen (keine Veröffentlichung)
+        run: git worktree add --detach "$RUNNER_TEMP/dev05-baseline" f6e8025b9651840bd15acf0807451085507f64b0
+      - name: Chromium und WebKit - Layout, Speichern, Wiederöffnen, PDF
+        run: node erprobung-dev05/tests/browser-layout.test.cjs "$GITHUB_WORKSPACE" "$RUNNER_TEMP/dev05-baseline"

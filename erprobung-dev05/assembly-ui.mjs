@@ -1,6 +1,6 @@
 import {checkedMountingFeet,feetEditor,mountingFeetSheet} from './mounting-feet.mjs?v=fusszuordnung';
-import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=anordnung-behalten';
+import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=seitenlayout-1';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=baugruppe-sockel-anordnen';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haenger-wand-v2';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
@@ -401,13 +401,13 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
   try{await persist(workspace.arrangement());}
   catch(error){saveStatus.textContent='Speichern: '+error.message;}
  };
- projectPane.append(field('Name der Baugruppe',name),quickEdit,
+ projectPane.append(quickEdit,
   el('div',{class:'card'},[el('h2',{text:'Korpusse'}),field('Korpus aus „Meine Projekte“',source),add,
    ...(!sources.length?[el('p',{class:'hint',text:'Speichere zuerst einen klassischen Korpus unter „Meine Projekte“. Daten bereits gespeicherter Korpusse werden als Projektstand übernommen.'})]:
     [el('p',{class:'hint',text:'Stehende Korpusse werden an der fertigen Vorderkante ausgerichtet. Hängeschränke hängen mit ihrer Rückseite an der Wand und können über einem stehenden Korpus links bündig platziert werden.'})]),rows]),
   attachmentBox,bulkBox);
  const workspace=assemblyWorkspace(root,{
-  type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,
+  type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,projectName:field('Titel',name),
   drawingPages:(result,heading)=>{
    if(result.footIssue)throw Error(result.footIssue);
    return [...cabinetAssemblyDrawingPages(result,heading),

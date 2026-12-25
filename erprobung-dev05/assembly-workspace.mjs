@@ -1,24 +1,24 @@
-import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=grundriss-tab';
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=seitenlayout-1';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-behalten';
 import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 
 export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,planPane=null,materialPane,
- drawingPages,formatSheets,arrangementSignature,loadArrangement,saveArrangement,download,editor=null,savedImage=''}){
+ drawingPages,formatSheets,arrangementSignature,loadArrangement,saveArrangement,download,editor=null,savedImage='',projectName=null}){
  const heading=el('h1'),view=el('figure',{class:'assemblyStatusImage',hidden:''});
  const caption=el('figcaption',{class:'hint',text:'Statusbild · Planungsentwurf'});
  const overview=el('div'),area=el('div',{class:'workshopArea assemblyWorkArea'},[overview]);
  if(editor)area.append(editor);
  const sidebar=el('aside',{class:'side'},[
-  el('div',{class:'eyebrow',text:'Mein Projekt'}),heading,
-  el('div',{class:'card'},[el('strong',{text:'Projektstatus'}),status,keep,saveStatus]),
-  view,summary
+  el('div',{class:'eyebrow',text:'Mein Projekt'}),heading,view,summary,
+  ...(projectName?[el('div',{class:'card metaEditor'},[el('strong',{text:'Projekt bearbeiten'}),projectName])]:[]),
+  el('div',{class:'card'},[el('strong',{text:'Projektstatus'}),status,keep,saveStatus])
  ]);
  root.replaceChildren(el('div',{class:'workspace assemblyWorkspace'},[sidebar,area]));
 
  const output=el('div',{class:'card'});
  const sheets=el('div'),drawingStatus=el('p',{class:'hint',role:'status'});
- const exportButton=el('button',{class:'secondary',type:'button',text:'Werkzeichnung als PDF laden'});
+ const exportButton=el('button',{class:'secondary',type:'button',text:'A4-PDF herunterladen'});
  const arrangeButton=el('button',{class:'secondary',type:'button',text:'Blatt anordnen'});
  output.append(el('div',{class:'composerActions'},[arrangeButton,exportButton]),drawingStatus,sheets);
  const exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});

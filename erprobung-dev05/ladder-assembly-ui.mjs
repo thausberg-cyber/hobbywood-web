@@ -1,9 +1,9 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
-import {workshopElement as el} from './workshop-shell.mjs?v=baugruppen';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=anordnung-behalten';
+import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=seitenlayout-1';
 import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=anordnung-behalten';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
-import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=duplizieren-nur-uebersicht';
+import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=seitenlayout-1';
 import {groupCuts} from './core/cut-list.mjs';
 import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=layout-standard';
 
@@ -297,7 +297,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
   updateSummary();
   workspace.refresh(latest,canvas,'axonometric');
  }
- projectPane.append(field('Name der Baugruppe',name),
+ projectPane.append(
   el('div',{class:'card'},[el('h2',{text:'Rahmen'}),field('Rahmen aus „Meine Projekte“',source),add,
    el('p',{class:'hint',text:eligible.length?'Die Rahmen stehen mit ihrer Vorderkante bündig. Gemessen wird der lichte Abstand zwischen ihnen.':
     'Speichere zuerst einen vollständig bemaßten offenen Rahmen unter „Meine Projekte“.'}),clearanceControls,frameRows]),
@@ -307,7 +307,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
    el('p',{class:'hint',text:'Die Zeichnung gibt Achsmaße für die Planung an. Beschläge, Befestigung und Tragfähigkeit sind gesondert festzulegen.'})]),
   view);
  const workspace=assemblyWorkspace(root,{
-  type:'Leiterregal',title,summary,status,saveStatus,keep,back,projectPane,materialPane,drawingPages,formatSheets,
+  type:'Leiterregal',title,summary,status,saveStatus,keep,back,projectPane,materialPane,projectName:field('Titel',name),drawingPages,formatSheets,
   arrangementSignature:()=>JSON.stringify(draft),loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,savedImage
  });
  update();

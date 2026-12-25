@@ -1,4 +1,4 @@
-import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=weitere-vorlagen';
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=seitenlayout-1';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
 import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
 import {render} from './core/renderer.mjs';
@@ -50,7 +50,8 @@ export function openBaseModel(input){
  return {...result,ok:true,parts,corner,longLength,shortLength};
 }
 
-function boxes(model){
+export function openBasePreviewParts(model){
+ if(!model.ok)return [];
  if(model.corner?.kind==='roundDowels')return roundPostSolids(model.p);
  const {width:W,depth:D,height:H,postWidth:P,postDepth:Q,apronThickness:T,apronHeight:A}=model.p;
  const box=(id,x,y,w,d,low,high,previewColor)=>({
@@ -67,7 +68,15 @@ function boxes(model){
 }
 
 export function openBaseStatusImage(model){
- return model.ok?baseStatusImage(boxes(model)):'';
+ return model.ok?baseStatusImage(openBasePreviewParts(model)):'';
+}
+
+// A cuboid must carry explicit solid geometry for the shared preview renderer.
+export function basePreviewBox(id,origin,size,previewColor){
+ const [w,d,h]=size;
+ return {id,shape:'box',origin,size,previewColor,solid:{axis:'Z',uvAxes:['X','Y'],layers:[
+  {low:0,high:h,cells:[[[0,0],[w,0],[w,d],[0,d]]]}
+ ]}};
 }
 
 export function baseStatusImage(parts){

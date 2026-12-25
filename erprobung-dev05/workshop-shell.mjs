@@ -23,15 +23,16 @@ export function workshopShell(root,{version,summary,status,talkBox,projectPane,p
  .workshop-shell .kc-proposal{max-height:30vh;overflow-y:auto}
  .workshop-shell details{margin:8px 0}
  .workshop-shell summary{cursor:pointer;font-weight:600}
- .workshop-shell .kc-project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+ .workshop-shell .kc-project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
  @media(max-width:700px){.workshop-shell .kc-tabs{top:60px}}
  `;
  const talkPane=talkBox?el('div',{class:'kc-talk'}):null,nav=el('div',{class:'kc-tabs',role:'tablist'}),tabButtons={};
  const tabs=planPane?[...WORKSHOP_TABS.slice(0,2),['plan','Grundriss'],...WORKSHOP_TABS.slice(2)]:WORKSHOP_TABS;
  const panes={talk:talkPane,project:projectPane,plan:planPane,drawing:output,material:materialPane,purchase:purchasePane,guide:guidePane};
  let selected=initial;
- function select(key){const flags=available();const state=workshopTabState(Object.fromEntries(Object.keys(panes).map(k=>[k,!!panes[k]&&flags[k]===true])),key,tabs);selected=state.selected;
- for(const [k,button] of Object.entries(tabButtons)){button.disabled=!state.enabled.includes(k);button.setAttribute('aria-selected',String(k===selected));}
+ function select(key){const flags=available();const state=workshopTabState(Object.fromEntries(Object.keys(panes).map(k=>[k,!!panes[k]&&flags[k]===true])),key,tabs);const changed=selected!==state.selected;selected=state.selected;
+ if(changed){const area=root.closest('.workshopArea');if(area)area.scrollTop=0;}
+ for(const [k,button] of Object.entries(tabButtons)){button.disabled=!state.enabled.includes(k);button.setAttribute('aria-selected',String(k===selected));button.title=button.disabled?'In diesem Projektstand nicht verfügbar':'';}
  for(const [k,p] of Object.entries(panes))if(p)p.hidden=k!==selected;
  onSelect(selected);return selected;}
  for(const [key,label] of tabs){const button=el('button',{class:'ghost',type:'button',role:'tab',text:label});tabButtons[key]=button;button.onclick=()=>select(key);nav.append(button);}
