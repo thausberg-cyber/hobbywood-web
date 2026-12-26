@@ -18,7 +18,7 @@ jobs:
           npm install --no-save playwright@1.62.1
           npx playwright install --with-deps chromium
       - name: A4-PDFs aus dem freigegebenen App-Code erzeugen und prüfen
-        run: node erprobung-dev05/tests/drawing-audit.cjs "$PWD" "$PWD"
+        run: node erprobung-dev05/tests/drawing-audit-variants.cjs "$PWD" "$PWD"
       - name: PDF-Seiten rendern und Zeichnungsbefunde ausgeben
         if: always()
         run: |
