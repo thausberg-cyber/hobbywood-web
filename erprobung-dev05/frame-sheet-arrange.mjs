@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
-import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=werkzeichnungsstandard';
+import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=zeichenstandard-1';
 
 const selector='[data-arrange-id]';
 const svgNamespace='http://www.w3.org/2000/svg';
@@ -29,7 +29,7 @@ export function arrangeFramePages(pages,positions,{hiddenSheets=[],keepHidden=fa
   if(!source.includes('data-arrange-area='))continue;
   const svg=parseSvg(source);
   const defs=Array.from(svg.querySelectorAll(':scope > defs'));
-  const styles=Array.from(svg.querySelectorAll(':scope > style'));
+  const styles=Array.from(svg.querySelectorAll(':scope > style:not([data-drawing-standard-style])'));
   sheets.set(index,{svg,defs,styles,css:styles.map(style=>style.textContent).join('\n'),
    blocks:Array.from(svg.querySelectorAll(selector)),changed:false,incoming:false});
  }
@@ -69,6 +69,7 @@ export function arrangeFramePages(pages,positions,{hiddenSheets=[],keepHidden=fa
  const retired=new Set(hiddenSheets.filter(index=>sheets.has(index)&&!sheets.get(index).svg.querySelector(selector)));
  const order=new Map(pages.map((_,index)=>index).filter(index=>!retired.has(index)).map((index,number)=>[index,number+1]));
  for(const [index,sheet] of sheets){
+  if(sheet.changed)globalThis.Dev05DrawingStandard.styleSheet(sheet.svg);
   const number=sheet.svg.querySelector('[data-sheet-number]');
   if(!number||!order.has(index))continue;
   const label=order.get(index)+'/'+order.size;

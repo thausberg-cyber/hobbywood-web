@@ -2510,7 +2510,7 @@ function constructionDrawingModel(input){
  return {...o,renderModel:m};
 }
 let boardSheetEditor=null;
-const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen');
+const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=zeichenstandard-1');
 const boardArrangements=new WeakMap();
 function boardArrangement(project){
  if(!boardSheetEditor)return null;
@@ -3456,7 +3456,7 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
  const sideX=24+W*scale+16,frontTop=58+T*scale+10;
 
  let body='<g data-view="plan" data-scale="'+n(scale)+'" data-origin-x="24" data-origin-y="58">'+text(24,40,'DRAUFSICHT · '+(m.geometryReady?'M 1:'+f(1/scale):'Anordnung teilweise schematisch'),'bold');
- body+=rect(X(b.x),Y(b.y+b.width),b.length*scale,b.width*scale)+text(m.juiceGroove||m.battenConnections.length?X(b.x+b.length/2):X(b.x)+3,m.juiceGroove?Y(b.y+b.width/2):Y(b.y+b.width)+Math.min(14,b.width*scale/2),'1 · Grundbrett','bold',m.juiceGroove||m.battenConnections.length?'middle':'start');
+ body+=rect(X(b.x),Y(b.y+b.width),b.length*scale,b.width*scale,'visible-body')+text(m.juiceGroove||m.battenConnections.length?X(b.x+b.length/2):X(b.x)+3,m.juiceGroove?Y(b.y+b.width/2):Y(b.y+b.width)+Math.min(14,b.width*scale/2),'1 · Grundbrett','bold',m.juiceGroove||m.battenConnections.length?'middle':'start');
  body+=dh(X(b.x),X(b.x+b.length),Y(b.y+b.width),Y(b.y+b.width)-6,f(m.geometryReady?b.length:p.length))+dv(Y(b.y+b.width),Y(b.y),X(b.x),X(b.x)-(m.connections.some(c=>c.wedge?.mode&&c.wedge.mode!=='plain')?16:8),f(m.geometryReady?b.width:p.width));
  m.components.slice(1).forEach((g,i)=>{
   if(m.geometryReady&&!g.unresolved){
@@ -3513,8 +3513,8 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
   const es=scale,Z=z=>frontTop+(z1-z)*es,SX=z=>sideX+(z-z0)*es;
   let front='<g data-view="front" data-scale="'+n(es)+'" data-origin-x="24" data-origin-y="'+n(frontTop)+'">'+text(24,frontTop-4,'VORDERANSICHT · M 1:'+denominator,'bold');
   let side='<g data-view="side" data-scale="'+n(es)+'" data-origin-x="'+n(sideX)+'" data-origin-y="58" data-projection="folded-depth">'+text(sideX,48,'SEITENANSICHT','bold')+text(sideX,52,'VON LINKS · M 1:'+denominator,'small');
-  for(const g of [...known].sort((a,b)=>b.y-a.y))front+=g.kind==='sliding_batten'&&(p.battenFrontToBack||p.grain==='length')?assemblyBattenSection(g,m.battenConnections.find(c=>c.child===g.id),svgTools(),{view:'front',X,Z}):['front','back'].includes(g.edge)&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).plane==='elevation'&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).shape!=='none'?assemblyRailElevation(m,g,svgTools(),{view:'front',X,Z}):rect(X(g.x),Z(g.z+g.thickness),g.length*es,g.thickness*es);
-  for(const g of [...known].sort((a,b)=>b.x-a.x))side+=g.kind==='sliding_batten'&&!p.battenFrontToBack&&p.grain==='width'?assemblyBattenSection(g,m.battenConnections.find(c=>c.child===g.id),svgTools(),{view:'side',SX,Y}):['left','right'].includes(g.edge)&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).plane==='elevation'&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).shape!=='none'?assemblyRailElevation(m,g,svgTools(),{view:'side',SX,Y}):rect(SX(g.z),Y(g.y+g.width),g.thickness*es,g.width*es);
+  for(const g of [...known].sort((a,b)=>b.y-a.y))front+=g.kind==='sliding_batten'&&(p.battenFrontToBack||p.grain==='length')?assemblyBattenSection(g,m.battenConnections.find(c=>c.child===g.id),svgTools(),{view:'front',X,Z}):['front','back'].includes(g.edge)&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).plane==='elevation'&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).shape!=='none'?assemblyRailElevation(m,g,svgTools(),{view:'front',X,Z}):rect(X(g.x),Z(g.z+g.thickness),g.length*es,g.thickness*es,'visible-body');
+  for(const g of [...known].sort((a,b)=>b.x-a.x))side+=g.kind==='sliding_batten'&&!p.battenFrontToBack&&p.grain==='width'?assemblyBattenSection(g,m.battenConnections.find(c=>c.child===g.id),svgTools(),{view:'side',SX,Y}):['left','right'].includes(g.edge)&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).plane==='elevation'&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).shape!=='none'?assemblyRailElevation(m,g,svgTools(),{view:'side',SX,Y}):rect(SX(g.z),Y(g.y+g.width),g.thickness*es,g.width*es,'visible-body');
   if(known.length===1)front+=dv(Z(b.z+b.thickness),Z(b.z),X(b.x+b.length),X(b.x+b.length)+8,f(b.thickness));
   front+=assemblyFinishingSvg(m,svgTools(),{view:'front',X,Z});side+=assemblyFinishingSvg(m,svgTools(),{view:'side',SX,Y});
   for(const c of m.connections){
@@ -3866,9 +3866,9 @@ function svgTools(){
  const rect=(x,y,w,h,kind='')=>`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" class="${kind}"/>`;
  const circle=(x,y,r,kind='')=>`<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" class="${kind}"/>`;
  const cross=(x,y,r)=>line(x-r-1,y,x+r+1,y,'axis')+line(x,y-r-1,x,y+r+1,'axis');
- const arrow=(x,y,d)=>`<path d="M ${n(x+d*1.7)} ${n(y-.55)} L ${n(x)} ${n(y)} L ${n(x+d*1.7)} ${n(y+.55)}" class="dim"/>`;
- const dh=(x,X,o,y,t)=>line(x,o,x,y+2,'dim')+line(X,o,X,y+2,'dim')+line(x,y,X,y,'dim')+arrow(x,y,1)+arrow(X,y,-1)+text((x+X)/2,y-1.3,t,'measure','middle');
- const dv=(y,Y,o,x,t)=>line(o,y,x+2,y,'dim')+line(o,Y,x+2,Y,'dim')+line(x,y,x,Y,'dim')+`<path class="dim" d="M ${n(x-.5)} ${n(y+1.6)} L ${n(x)} ${n(y)} L ${n(x+.5)} ${n(y+1.6)} M ${n(x-.5)} ${n(Y-1.6)} L ${n(x)} ${n(Y)} L ${n(x+.5)} ${n(Y-1.6)}"/>`+`<text transform="translate(${n(x-1.3)} ${n((y+Y)/2)}) rotate(-90)" text-anchor="middle" class="measure">${e(t)}</text>`;
+ const tick=(x,y)=>line(x-.9,y+.9,x+.9,y-.9,'dim');
+ const dh=(x,X,o,y,t)=>line(x,o,x,y+2,'dim')+line(X,o,X,y+2,'dim')+line(x,y,X,y,'dim')+tick(x,y)+tick(X,y)+text((x+X)/2,y-1.6,t,'measure','middle');
+ const dv=(y,Y,o,x,t)=>line(o,y,x+2,y,'dim')+line(o,Y,x+2,Y,'dim')+line(x,y,x,Y,'dim')+tick(x,y)+tick(x,Y)+`<text transform="translate(${n(x-1.6)} ${n((y+Y)/2)}) rotate(-90)" text-anchor="middle" class="measure">${e(t)}</text>`;
  const warn=(x,y)=>`<path d="M ${x-2.5} ${y+2} L ${x+2.5} ${y+2} L ${x} ${y-2.5} Z" class="white"/>`+text(x,y+1,'!','bold','middle');
  return {f,e,n,line,text,rect,circle,cross,dh,dv,warn};
 }
@@ -4180,7 +4180,7 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
  b+=line(xx,top+j,xx+19,top+19)+text(xx+21,top+19,j?'90°':'ohne V-Nut','small');
  b+=line(xx,top+t,xx+22,top+t+26)+text(xx+24,top+t+26,'Innenfuge ungefast','small');
  b+=text(160,49,'KANTENAUSBILDUNG','bold');
- const edgeNotes=[`Außenkanten: ${f(c)} × 45°.`, `Äußere Stoßkanten: je ${f(j)} × 45°.`, j?`Zusammen V-Nut: ${f(2*j)} breit, ${f(j)} tief, 90°.`:'Äußere Stoßfugen ohne V-Nut.', 'Alle vier äußeren Eckverbindungen gleich.', 'Innenfugen und Kanten mit Teigkontakt', 'bleiben ungefast und geschlossen.', 'Die übrigen anliegenden Verbindungsflächen', 'bleiben eben; keine offenen Innenfugen.', 'Fasen vor dem Zusammenbau anbringen.', 'Schrauben: Maße und Lagen siehe Blatt 1.', 'Stufenbohrer mit Senker passend zur Schraube;', 'Tiefe nach Hersteller; Reststück prüfen.'];
+ const edgeNotes=[`Außenkanten: ${f(c)} × 45°.`, `Äußere Stoßkanten: je ${f(j)} × 45°.`, j?'V-Nut: siehe Bemaßung im Eckdetail.':'Äußere Stoßfugen ohne V-Nut.', 'Alle vier äußeren Eckverbindungen gleich.', 'Innenfugen und Kanten mit Teigkontakt', 'bleiben ungefast und geschlossen.', 'Die übrigen anliegenden Verbindungsflächen', 'bleiben eben; keine offenen Innenfugen.', 'Fasen vor dem Zusammenbau anbringen.', 'Schrauben: Maße und Lagen siehe Blatt 1.', 'Stufenbohrer mit Senker passend zur Schraube;', 'Tiefe nach Hersteller; Reststück prüfen.'];
  edgeNotes.forEach((v,i)=>b+=text(160,57+i*8,v,'small'));
  b+=text(25,180,'Lokaler Ausschnitt ohne Schrauben. Senkrechte V-Nut in Draufsicht dargestellt.','small')+line(25,190,75,190)+line(25,189,25,191)+line(75,189,75,191)+text(80,191,'Kontrolle: 50 mm auf Papier','small');
  return[first,frame(2,'Backrahmen · Eckdetail in Draufsicht · M 1:1',b)];
@@ -4652,7 +4652,7 @@ function drawingPdfBlob(model,options={}){
  return drawingPagesPdfBlob(drawingPages(model,options));
 }
 async function checkedDrawingSheets(pages){
- const {prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=werkzeichnungsstandard');
+ const {prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=zeichenstandard-1');
  return prepareDrawingPages(document,pages);
 }
 async function drawingPagesPdfBlob(pages){

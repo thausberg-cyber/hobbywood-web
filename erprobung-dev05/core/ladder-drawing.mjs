@@ -166,7 +166,7 @@ function overview(result,frames,ladderNames,shelfNames,columnLayout=false,labels
  body+=dimX(x,x+w,bottom+5,bottom,mm(width))+dimY(frontTop,bottom,x-6,x,mm(height));
  const planView=project('top',(x0,y)=>[planX+x0*s,planY+(depth-y)*s])
   +dimY(planY,planY+d,planX-6,planX,mm(depth))
-  +txt(planX+w/2,planY+d+(sideBySide?6:5),'Draufsicht · '+scaleLabel(s),'','middle');
+  +txt(planX+w/2,planY-4,'Draufsicht · '+scaleLabel(s),'heading','middle');
  const planBlock=drawingBlock('ladder-plan','Draufsicht Leiterregal',planView);
  if(!labels)return drawingBlock('ladder-front','Vorderansicht Leiterregal',body)+planBlock
   +drawingBlock('ladder-position-note','Hinweis zu Einbaumaßen',txt(12,190,'Einbaupositionen und Auflagehöhen stehen auf dem Blatt „Einbaumaße“.'));

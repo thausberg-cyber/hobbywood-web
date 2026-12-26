@@ -332,7 +332,7 @@ async function filledProjects(browser,origin,name){
 async function detailedVariants(browser,origin,name){
  const {context,page}=await testContext(browser,origin);
  await login(page,origin);
- const variants=['Brett mit Auffangschale','Rahmen mit Gehrungsdübeln','Offenes Untergestell Nutzapfen','Wangen mit Keilsteg und Schwalbenschwanz','Wangen Fingerzinken Anriss','Korpus Fingerzinken','Korpus Schwalbenschwanzzinken','Leiterregal Zugkreuz','Korpus Griffbohrschablonen'];
+ const variants=['Brett mit Auffangschale','Brett Saftnut','Rahmen mit Gehrungsdübeln','Offenes Untergestell Nutzapfen','Wangen mit Keilsteg und Schwalbenschwanz','Wangen Fingerzinken Anriss','Korpus Fingerzinken','Korpus Schwalbenschwanzzinken','Leiterregal Zugkreuz','Leiterregal Seilkreuz','Korpus Griffbohrschablonen'];
  try{for(const title of variants){
   try{
    const info=await page.evaluate(async title=>{
@@ -340,6 +340,11 @@ async function detailedVariants(browser,origin,name){
     const check=m=>{if(!m.ok)throw Error(JSON.stringify(m.errors||m.pending||m));return m;};
     let pages=[];
     if(title==='Brett mit Auffangschale'){const model=check(buildDrawing({...TRAY_SAMPLE}));pages=drawingPages(model,{title,project:{title}});}
+    else if(title==='Brett Saftnut'){
+     const c=constructionNew();c.title=title;c.base={...c.base,length:350,width:240,thickness:25,material:'Buche',stock:'single'};
+     c.operations.push({id:'juice-qa',type:'juice_groove',target:'base',face:'top',offset:17.5,value:8,depth:4});
+     pages=rawConstructionPages(c,{title});
+    }
     else if(title.startsWith('Rahmen')){
      const f=await mod('core/frame-construction.mjs');
      const model=check(f.buildFrameConstruction(f.frameSample('dowel_mitre')));
@@ -367,13 +372,18 @@ async function detailedVariants(browser,origin,name){
      }
     }else if(title.startsWith('Leiterregal')){
      const f=await mod('core/frame-construction.mjs'),l=await mod('core/ladder-assembly.mjs'),d=await mod('core/ladder-drawing.mjs'),q=await mod('core/drawing-sheet-layout.mjs');
-     const input={...f.frameSample(),width:400,height:1200,bottomClearance:20,topRecess:19};
+     const input={...f.frameSample(),width:400,height:1200,bottomClearance:20,topRecess:title.includes('Seilkreuz')?100:19};
      const frames=l.ladderFrames([{id:'l',title:'Leiter',input,gap:0},{id:'r',title:'Leiter',input,gap:500}]);
-     const result=l.ladderAssembly(frames,[],[{left:'l',right:'r',kind:'rails',height:60,depth:30}]);
+     const cables=title.includes('Seilkreuz');
+     const levels=frames[0].levels;
+     const shelves=cables?[{id:'lower',name:'Spreizboden unten',left:'l',right:'r',height:levels[0].height,thickness:19,material:'Buche'},
+      {id:'upper',name:'Spreizboden oben',left:'l',right:'r',height:levels[1].height,thickness:19,material:'Buche'}]:[];
+     const result=l.ladderAssembly(frames,shelves,[cables?{left:'l',right:'r',kind:'spreaders',lower:'lower',upper:'upper',offset:10}:{left:'l',right:'r',kind:'rails',height:60,depth:30}]);
      const layout=q.createDrawingSheetLayout(document);
      try{pages=d.ladderDrawingPages(result,frames,title,layout);}finally{layout.close();}
     }
     if(!pages.length)throw Error('Keine Zeichnungsblätter');
+    if(title.includes('Seilkreuz')&&!pages.some(p=>p.includes('data-brace-section="pin"')))throw Error('Knotenschnitt fehlt');
     pages=projectDrawingSheets(pages,{title},title);
     document.querySelector('#qaDownload')?.remove();document.querySelector('[data-audit-status]')?.remove();
     const status=document.createElement('p');status.dataset.auditStatus='';document.body.append(status);

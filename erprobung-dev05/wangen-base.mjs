@@ -112,7 +112,12 @@ export function wangenBasePages(model,{title=name}={}){
   +dimY(x-ext*s-8,y,y+H*s,x,H)+dimX(x,x+W*s,y+H*s+8,y+H*s,W));
  const side=drawingBlock('side','Seitenansicht von links',text(sideX,y-8,'Seitenansicht von links'+caption,'heading')+views.side+endSteg
   +dimX(sideX,sideX+D*s,y+H*s+8,y+H*s,D));
- const top=drawingBlock('plan','Draufsicht',text(x-ext*s,planY-7,'Draufsicht'+caption,'heading')+views.plan+planSteg);
+ const top=drawingBlock('plan','Draufsicht',text(x-ext*s,planY-7,'Draufsicht'+caption,'heading')+views.plan+planSteg
+  +line(x,planY+D*s,x,planY+D*s+10,'dim')+line(x+B*s,planY+D*s,x+B*s,planY+D*s+10,'dim')
+  +line(x,planY+D*s+8,x+B*s+9,planY+D*s+8,'dim')
+  +line(x-.9,planY+D*s+8.9,x+.9,planY+D*s+7.1,'dim')
+  +line(x+B*s-.9,planY+D*s+8.9,x+B*s+.9,planY+D*s+7.1,'dim')
+  +text(x+B*s+2,planY+D*s+6.4,mm(B),'measure'));
  const size=part=>[part.length,part.width,part.thickness].map(mm).join(' × ')+' mm';
  const notes=drawingBlock('parts','Bauteilmaße',text(sideX,129,'Bauteilmaße','heading')
   +model.parts.map((part,i)=>text(sideX,136+i*5,part.quantity+' × '+part.name+' · '+size(part))).join('')

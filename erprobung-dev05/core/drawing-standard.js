@@ -31,7 +31,7 @@
    'text{fill:#181818!important}',
    'text.measure,text.dim,text.dimtext,.dim text,[data-connector-dimension] text,text[data-label-placement="dimension"]{font-family:Arial,sans-serif!important;font-size:'+standard.measureFont+'px!important;fill:#181818!important;stroke:none!important}',
    'path.break,line.break,polyline.break{stroke:#181818!important;stroke-width:'+standard.thin+'!important;stroke-dasharray:none!important;fill:none!important}',
-   '.visible-edge,.body:not(.reference-envelope),rect.cut,polygon.cut,path.cut:not([data-cut-plane]){stroke:#181818!important;stroke-width:'+standard.visible+'!important}',
+   '.visible-edge,.visible-body,.body:not(.reference-envelope),rect.cut,circle.cut,polygon.cut,path.cut:not([data-cut-plane]){stroke:#181818!important;stroke-width:'+standard.visible+'!important}',
    '.hidden,.hidden-edge,.reference-envelope{stroke:#181818!important;stroke-width:'+standard.thin+'!important;stroke-dasharray:'+standard.hiddenDash+'!important}',
    '.axis,.section-axis,line.cut,[data-cut-plane]{stroke:#181818!important;stroke-width:'+standard.thin+'!important;stroke-dasharray:'+standard.axisDash+'!important}',
    'line.dim,path.dim,polyline.dim,g.dim line,g.dim path{stroke:#181818!important;stroke-width:'+standard.thin+'!important;stroke-dasharray:none!important;fill:none!important}',
