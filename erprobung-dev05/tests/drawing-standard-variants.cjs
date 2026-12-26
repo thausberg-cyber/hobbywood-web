@@ -323,8 +323,9 @@ async function filledProjects(browser,origin,name){
   await tab(page,'Werkstatt-Talk').click();
   await screen(page).getByRole('button',{name:'Foto oder Skizze ergänzen',exact:true}).click();
   await page.locator('#constructionReference.screen.active').waitFor();
-  await screen(page).getByRole('button',{name:'Zurück zur Auswahl',exact:true}).click();
+  await screen(page).getByRole('button',{name:'Zurück zum Werkstatt-Talk',exact:true}).click();
   await activeWork(page).waitFor();
+  assert.equal(await screen(page).locator('#plinthWorkshop .kc-tabs [aria-selected="true"]').innerText(),'Werkstatt-Talk');
   assert.equal(await page.evaluate(()=>current.id),plinthId);
   assert.deepEqual((await page.evaluate(id=>dbGetProject(id),plinthId)).woodDrawing,plinthBefore);
   console.log('PLINTH_ENTRY',name,'direct project entry / grouped form / responsive layout / existing reference access / confirmed data retained');
