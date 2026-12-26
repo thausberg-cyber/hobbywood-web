@@ -339,7 +339,7 @@ async function detailedVariants(browser,origin,name){
    const info=await page.evaluate(async title=>{
     const mod=path=>import(new URL(path,location.href).href);
     const check=m=>{if(!m.ok)throw Error(JSON.stringify(m.errors||m.pending||m));return m;};
-    let pages=[];
+    let pages=[],project={title};
     if(title==='Brett mit Auffangschale'){const model=check(buildDrawing({...TRAY_SAMPLE}));pages=drawingPages(model,{title,project:{title}});}
     else if(title==='Brett Saftnut'){
      const c=constructionNew();c.title=title;c.base={...c.base,length:350,width:240,thickness:25,material:'Buche',stock:'single'};
@@ -376,6 +376,11 @@ async function detailedVariants(browser,origin,name){
       pages=h.handleDrawing(result.handles,title);
      }else{
       const input={...c.defaults,materialKind:'wood',corner:title.includes('Finger')?'Fingerzinken':'Schwalbenschwanzzinken',zinkenMethod:'hand',fingerRound:'upper',dovetailRound:'lower'};
+      if(title.includes('Finger')){
+       input.material='Melaminharzbeschichtete MDF 19';
+       input.materialKind='panel';
+       project={title,classicalCabinet:{input}};
+      }
       const {result}=c.confirmCabinet(input);
       pages=[...d.cabinetDrawingPages(input,result,title),z.cabinetZinkenSheet(input,result,title)];
      }
@@ -393,7 +398,12 @@ async function detailedVariants(browser,origin,name){
     }
     if(!pages.length)throw Error('Keine Zeichnungsblätter');
     if(title.includes('Seilkreuz')&&!pages.some(p=>p.includes('data-brace-section="pin"')))throw Error('Knotenschnitt fehlt');
-    pages=projectDrawingSheets(pages,{title},title);
+    pages=projectDrawingSheets(pages,project,title);
+    const joined=pages.join('');
+    if(title==='Brett mit Auffangschale'&&(!joined.includes('data-section-source="C-C"')||!joined.includes('data-section-detail="C-C"')))throw Error('Schnittverweis der Gratleiste fehlt');
+    if(title==='Brett Saftnut'&&(!joined.includes('data-section-source="B2-B2"')||!joined.includes('data-section-detail="B2-B2"')))throw Error('Schnittverweis der Saftnut fehlt');
+    if(title.includes('Rahmen Einschub')&&!joined.includes('Schnitt B1–B1'))throw Error('Schnittkennzeichnung der Ablage fehlt');
+    if(title.includes('Korpus Fingerzinken')&&!joined.includes('MFB MDF 19'))throw Error('Werkstoffkennzeichen für belegte Melaminbeschichtung fehlt');
     document.querySelector('#qaDownload')?.remove();document.querySelector('[data-audit-status]')?.remove();
     const status=document.createElement('p');status.dataset.auditStatus='';document.body.append(status);
     const b=document.createElement('button');b.id='qaDownload';b.textContent='Test-PDF';document.body.append(b);

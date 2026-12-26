@@ -1,6 +1,6 @@
-import {breakLine,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
+import {breakLine,extensionLine,leaderLine,materialDesignation} from './drawing-lines.mjs?v=din919-details';
 import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=blattkopf';
-import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=blattkopf';
+import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=din919-details';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs?v=blattkopf';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
@@ -68,13 +68,13 @@ function frameSectionConnectorDimensions(m,which,{ax,ay,bx,by,q,ext,layout:L}){
  let leader;
  if(which===1){
   const outside=ax+D*q+2;
-  leader=line(px,py,outside,py)+line(outside,py,outside,noteBaseline);
+  leader=leaderLine([[px,py],[outside,py],[outside,noteBaseline]],'surface');
   if(compactDowel)leader+=line(outside,noteBaseline,box.x-2,noteBaseline);
  }else if(nearDowelCallout){
   // Keep the leader outside the dimension chain under the second section.
   const outside=box.x-2;
-  leader=line(px,py,outside,py)+line(outside,py,outside,noteBaseline);
- }else leader=line(px,py,px,by+D*q+2)+line(px,by+D*q+2,box.x-2,noteBaseline);
+  leader=leaderLine([[px,py],[outside,py],[outside,noteBaseline]],'surface');
+ }else leader=leaderLine([[px,py],[px,by+D*q+2],[box.x-2,noteBaseline]],'surface');
  a+=`<g data-connector-size-callout="${type}" data-true-size="true">`+leader+line(box.x-2,noteBaseline,box.x+ruleLength,noteBaseline);
  wrapped.forEach((note,i)=>{a+=`<text x="${n(box.x)}" y="${n(box.y+i*3.2)}" class="connector-note">${e(note)}</text>`;});
  return a+'</g></g>';
@@ -394,7 +394,7 @@ function frameSignature(input){const p=frameDerivedParams(input||{});return JSON
 
 function frameSheetRows(p,def,d){
  const f=ff,W=p.width,H=p.height,V=p.verticalWidth,B=p.horizontalWidth,D=p.thickness;
- const rows=['Außen '+f(W)+' × '+f(H)+' mm','Aufrecht B = '+f(V)+' · waagerecht B = '+f(B),f(D)+' mm · '+p.material];
+ const rows=['Außen '+f(W)+' × '+f(H)+' mm','Aufrecht B = '+f(V)+' · waagerecht B = '+f(B),f(D)+' mm · '+materialDesignation(p.material)];
  if(p.topRecess)rows.push('Oberes Querholz '+f(p.topRecess)+' mm unter Pfostenoberkante');
  if(p.bottomClearance)rows.push('Bodenfreiheit '+f(p.bottomClearance)+' mm · Unterkante Querholz');
  if(def?.division)rows.push('Dickenteilung D/'+def.division+' = '+f(D/def.division)+' mm');
@@ -821,7 +821,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
  const sideGeometry=`<g transform="translate(${n(2*sideX+t)} 0) scale(-1 1)">${side}</g>`;
  side=viewTitle(sideX,viewTitleY,'Ansicht von rechts')+text(sideX,viewTitleY+6,'Vorderseite rechts','small')+sideGeometry;
  top+=viewTitle(x,belowY-4,'Draufsicht');
- const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(L.id==='compact'&&def.connector==='dowel'?[mitreBores?f(D)+' mm · '+p.material:'Werkstoff · '+p.material,...data.slice(3)]:data,box.w);
+ const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(L.id==='compact'&&def.connector==='dowel'?[mitreBores?f(D)+' mm · '+materialDesignation(p.material):'Werkstoff · '+materialDesignation(p.material),...data.slice(3)]:data,box.w);
  let notes='';
  let dataY=box.y;for(const row of wrapped){notes+=text(box.x,dataY,row,'tiny');dataY+=box.step;}
  const [limitD,maxB,maxV]=L.detailLimits,maxD=d.filling?.ok?Math.min(limitD,L.width-7-L.ax-6):limitD,q=[1,.5,.2,.1,.05,.02,.01].find(q=>Math.max(D,d.filling?.beadBack||0)*q<=maxD&&V*q<=maxV&&B*q<=maxB)||.005;
@@ -938,8 +938,8 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
    cutX=Math.max(cutX,Math.min(W/2,(far+p.angleLegHorizontal+p.glueAir+W/2)/2));
    cutY=Math.max(cutY,Math.min(H/2,(far+p.angleLegVertical+p.glueAir+H/2)/2));
   }
-  a+=`<g data-cut-source="1-1" data-cut-x="${n(cutX)}" data-clear-stock="true">`+line(x+cutX*s,upperY-2,x+cutX*s,upperY+b+2,'section-axis')+arrow(x+cutX*s,upperY-1,-1,0)+arrow(x+cutX*s,upperY+b+1,-1,0)+text(x+cutX*s+2,upperY+b+6,'1–1','bold')+'</g>';
-  a+=`<g data-cut-source="2-2" data-cut-y="${n(H-cutY)}" data-clear-stock="true">`+line(x+w-v-3,y+h-cutY*s,x+w+3,y+h-cutY*s,'section-axis')+arrow(x+w-v-2,y+h-cutY*s,0,1)+arrow(x+w+2,y+h-cutY*s,0,1)+text(L.id==='compact'?x+w+6:x+w-v-10,y+h-cutY*s+1,'2–2','bold')+'</g>';
+  a+=`<g data-cut-source="B-B" data-cut-x="${n(cutX)}" data-clear-stock="true">`+line(x+cutX*s,upperY-2,x+cutX*s,upperY+b+2,'section-axis')+arrow(x+cutX*s,upperY-1,-1,0)+arrow(x+cutX*s,upperY+b+1,-1,0)+text(x+cutX*s+2,upperY+b+6,'B–B','bold')+'</g>';
+  a+=`<g data-cut-source="A-A" data-cut-y="${n(H-cutY)}" data-clear-stock="true">`+line(x+w-v-3,y+h-cutY*s,x+w+3,y+h-cutY*s,'section-axis')+arrow(x+w-v-2,y+h-cutY*s,0,1)+arrow(x+w+2,y+h-cutY*s,0,1)+text(L.id==='compact'?x+w+6:x+w-v-10,y+h-cutY*s+1,'A–A','bold')+'</g>';
   const ellipse=(cx,cy,rx,ry,cls='hidden')=>`<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(rx)}" ry="${n(ry)}" class="${cls}"/>`;
   const poly=(pts,cls)=>`<path d="M${pts.map(pt=>pt.map(n).join(',')).join(' L')} Z" class="${cls}"/>`;
   const interval=frameProfileInterval(m);
@@ -954,7 +954,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
   for(const which of [1,2]){
    const cx=which===1?ax:bx-ext,cy=which===1?ay:by,cw=which===1?Z:X+ext,ch=which===1?Y+ext:Z;
    detailDefs+=`<clipPath id="frame-clear-${which}"><rect x="${cx-.15}" y="${cy-.15}" width="${cw+.3}" height="${ch+.3}"/></clipPath>`;
-   sections[which]+=text(which===1?ax:bx,which===1?ay-8:by-8,'Schnitt '+which+'–'+which,'bold')+text(which===1?ax:bx,which===1?ay-3:by-3,'M 1:'+f(1/q)+(L.id==='tall'&&which===1?' · Querschnitt':' · freier Rahmenquerschnitt'),'tiny');
+   sections[which]+=text(which===1?ax:bx,which===1?ay-8:by-8,which===1?'Vertikalschnitt B–B':'Horizontalschnitt A–A','bold')+text(which===1?ax:bx,which===1?ay-3:by-3,'M 1:'+f(1/q)+(L.id==='tall'&&which===1?' · Querschnitt':' · freier Rahmenquerschnitt'),'tiny');
    sections[which]+=`<g data-cut-detail="${which}-${which}" data-clear-stock="true">`+cutProfile(which);
    sections[which]+=`<g clip-path="url(#frame-clear-${which})">`;
    if(physicalEdges){
@@ -1033,7 +1033,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
    if(g.rearProjection>0&&ay+Y+ext+39<=dimensionBottom)sections[1]+=dh(ax+D*q,ax+g.beadBack*q,ay+Y+ext+39,ay+(B-g.beadStart)*q,ff(g.rearProjection));
    sections[1]+='</g>';
   }
-  details+=drawingBlock('section-1','Schnitt 1–1',sections[1])+drawingBlock('section-2','Schnitt 2–2',sections[2]);
+  details+=drawingBlock('section-1','Vertikalschnitt B–B',sections[1])+drawingBlock('section-2','Horizontalschnitt A–A',sections[2]);
   const lx=L.legend.x,ly=L.legend.y,short=L.id!=='compact';
   if(!isInsert)notes+=rect(lx,ly,4,3,'hatched')+text(lx+7,ly+2.5,short?'Schnittfläche':'Tatsächlich geschnittenes Holz','tiny')+line(lx,ly+8,lx+4,ly+8)+text(lx+7,ly+9,short?'Sichtbare Kante':'Sichtbare Kante hinter dem Schnitt','tiny')+line(lx,ly+16,lx+4,ly+16,'hidden')+text(lx+7,ly+17,short?'Verdeckte Kante':'Verdeckte Verbindungskante','tiny');
   if(!short&&!isInsert)notes+=text(lx,ly+23,'Rückliegende Hölzer: ohne Schraffur, gewellter Abbruch.','tiny');

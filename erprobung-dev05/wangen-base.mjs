@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
+import {drawingBlock,technicalLineStyles,arrowTip} from './core/drawing-lines.mjs?v=din919-details';
 import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=seitenlayout-1';
 import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail,wangenAnriss} from './wangen-corners.mjs?v=zinken-anriss';
 
@@ -112,7 +112,11 @@ export function wangenBasePages(model,{title=name}={}){
   +dimY(x-ext*s-8,y,y+H*s,x,H)+dimX(x,x+W*s,y+H*s+8,y+H*s,W));
  const side=drawingBlock('side','Seitenansicht von links',text(sideX,y-8,'Seitenansicht von links'+caption,'heading')+views.side+endSteg
   +dimX(sideX,sideX+D*s,y+H*s+8,y+H*s,D));
- const top=drawingBlock('plan','Draufsicht',text(x-ext*s,planY-7,'Draufsicht'+caption,'heading')+views.plan+planSteg
+ const cutY=planY+D*s/2;
+ const cutEnds=[x-ext*s-4,x+(B+Math.min(85,model.shoulderLength/2))*s];
+ const cut=keyed?line(cutEnds[0],cutY,cutEnds[1],cutY,'section-axis')+cutEnds.map(at=>
+  line(at,cutY-3,at,cutY,'cutmark')+arrowTip([at,cutY],[at,cutY-3])+text(at-1.6,cutY-3.5,'C','measure','end')).join(''):'';
+ const top=drawingBlock('plan','Draufsicht',text(x-ext*s,planY-7,'Draufsicht'+caption,'heading')+views.plan+planSteg+cut
   +line(x,planY+D*s,x,planY+D*s+10,'dim')+line(x+B*s,planY+D*s,x+B*s,planY+D*s+10,'dim')
   +line(x,planY+D*s+8,x+B*s+9,planY+D*s+8,'dim')
   +line(x-.9,planY+D*s+8.9,x+.9,planY+D*s+7.1,'dim')
@@ -144,7 +148,7 @@ function connectionSheet(model,title){
  const tenon=rect(x-15*s,y,(15+B)*s,Z*s,'cut')+polygon([[kTop,y],[end,y],[end,z],[kBottom,z]],'cut');
  const wange=rect(x,y-(E+7)*s,B*s,(E+7)*s,'cut')+rect(x,z,B*s,(E+7)*s,'cut');
  const b=y+(Z+E+7)*s+9;
- const joint=drawingBlock('joint','Schnitt durch den verkeilten Anschluss',text(x-15,37,'Schnitt durch den verkeilten Anschluss · M 1:'+den,'heading')
+ const joint=drawingBlock('joint','Schnitt durch den verkeilten Anschluss',text(x-15,37,'Frontalschnitt C–C · Verkeilter Anschluss · M 1:'+den,'heading')
   +wange+tenon+bearing+dimX(x,outer,b,z+(E+7)*s,B)+dimX(outer,end,b+7,z,P)
   +text(x-15,157,'Zapfenüberstand je Seite · '+mm(P)+' mm')+text(x-15,162,'Keilöffnung in Zapfenrichtung · oben '+mm(U)+' / unten '+mm(N)+' mm')
   +text(x-15,167,'Keil · Neigung 1:8, von oben eingesetzt')+text(x-15,172,'Keildicke und Schlitzbreite quer · '+mm(K)+' mm')

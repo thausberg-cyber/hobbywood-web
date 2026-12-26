@@ -1,7 +1,7 @@
 import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
-import {breakLine,interruptedContour,technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
-import {drawingBlock} from './drawing-lines.mjs?v=din919-projektregeln';
+import {breakLine,interruptedContour,technicalLineStyles,extensionLine,leaderLine} from './drawing-lines.mjs?v=din919-details';
+import {drawingBlock} from './drawing-lines.mjs?v=din919-details';
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
 const escape=value=>String(value).replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]));
@@ -302,7 +302,7 @@ export function cabinetDoorDrillSheets(input,door,title){
   +path(`M ${rowX-5} 49 h 4 l -1.5 -1.2 m 1.5 1.2 l -1.5 1.2 M ${rowX-5} 140 h 4 l -1.5 -1.2 m 1.5 1.2 l -1.5 1.2`,'dim')
   +dimH(rowX,frontEdge,38,44,44,de(b.plateLine))
   +dimV(68-16,68+16,boardX-4,rowX,rowX,'32')
-  +line(frontEdge,87,frontEdge+2,89,'dim')+text(frontEdge+3,90,'Vorderkante')
+  +leaderLine([[frontEdge,87],[frontEdge+2,89]],'edge')+text(frontEdge+3,90,'Vorderkante')
   +text(156,29,'Grau: Montageplatte · Kreuze: Schraubpunkte')
   +plateDatum(68,b.openingPositions[0].fromUpper,true)
   +plateDatum(119,b.openingPositions.at(-1).fromLower,false);

@@ -308,7 +308,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 <dialog id="photoDialog"><div class="dialogbar"><button id="closeDialog">Schließen</button></div><img id="dialogImg" alt="Projektfoto"></dialog>
 <button id="backFloatBtn" class="backFloat hiddenBack" type="button" title="Zur vorherigen Ansicht" aria-label="Zur vorherigen Ansicht">‹ Zurück</button>
 <button id="speechFloatBtn" class="secondary speechFloat hiddenSpeech" type="button" title="Sprache an Cursorposition einfügen" aria-label="Sprache an Cursorposition einfügen">🎙</button>
-<script src="./core/drawing-standard.js?v=din919-projektregeln"></script>
+<script src="./core/drawing-standard.js?v=din919-details"></script>
 <script>
 const API='https://look-n-build-dev-korpus.onrender.com';
 let secureCode=null;
@@ -1884,7 +1884,7 @@ function boardJuicePlan(g,{X,Y,n,line,text}){
  const ax=X(mx-edge.normal.x*(g.half+g.offset)),ay=Y(my-edge.normal.y*(g.half+g.offset));
  const bx=X(mx+edge.normal.x*g.half),by=Y(my+edge.normal.y*g.half);
  return '<g data-board-juice-groove=""><path class="body" fill="none" d="'+outer+' Z"/><path class="body" fill="none" d="'+path(g.inner)+'"/><path class="axis" fill="none" d="'+path(g.center)+'"/>'+
-  drawingSectionMark({n,line,text},{id:'S',x1:ax,y1:ay,x2:bx,y2:by,direction:'right',reference:'Saftnut-Schnitt',captionX:(ax+bx)/2,captionY:Math.min(ay,by)-6})+'</g>';
+  drawingSectionMark({n,line,text},{id:'B2',x1:ax,y1:ay,x2:bx,y2:by,direction:'right',reference:'Saftnut-Schnitt',captionX:(ax+bx)/2,captionY:Math.min(ay,by)-6})+'</g>';
 }
 
 // Trace the cut into the same cutter envelope used by the plan view.
@@ -1922,8 +1922,8 @@ function boardJuiceSection(g,title,inline=false){
  const top='M'+X(0)+','+Y(0)+' H'+X(near)+' A'+arc+','+arc+' 0 0 0 '+X(far)+','+Y(0)+' H'+X(run);
  const wave=Dev05DrawingStandard.waveTail([X(run),Y(0)],[X(run),Y(g.T)]);
  const bottom='M'+X(run)+','+Y(g.T)+' H'+X(0)+' V'+Y(0);
- const caption='S–S · Saftnut, örtlicher Querschnitt · M 1:'+f(1/s);
- const detail='<style>[data-section-detail="S-S"] text{stroke:none}[data-section-detail="S-S"] .axis{stroke-dasharray:3 1 1 1}</style><g data-section-detail="S-S" style="fill:none;stroke:#111;stroke-width:.2">'+
+ const caption='B2–B2 · Saftnut, örtlicher Querschnitt · M 1:'+f(1/s);
+ const detail='<style>[data-section-detail="B2-B2"] text{stroke:none}[data-section-detail="B2-B2"] .axis{stroke-dasharray:3 1 1 1}</style><g data-section-detail="B2-B2" style="fill:none;stroke:#111;stroke-width:.2">'+
   '<defs><pattern id="juice-hatch" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0,3 L3,0" stroke="#777" stroke-width=".2"/></pattern></defs>'+
   '<path d="'+top+wave+' H'+X(0)+' Z" style="fill:url(#juice-hatch);stroke:none"/>'+
   '<path d="'+top+' '+bottom+'" style="stroke-width:.35"/>'+
@@ -1934,7 +1934,7 @@ function boardJuiceSection(g,title,inline=false){
   text(168,y-3,'Handoberfräse · Halbrundfräser R '+f(g.radius)+' mm','bold')+
   text(168,y+4,'Fräserachse ab Brettkante '+f(g.axis)+' mm')+
   text(168,y+11,'Frästiefe ab Oberseite '+f(g.depth)+' mm')+'</g>';
- if(inline)return detail.replace('<g data-section-detail="S-S" style="fill:none;stroke:#111;stroke-width:.2">','<g data-section-detail="S-S" style="fill:none;stroke:#111;stroke-width:.2">'+text(28,y-23,caption,'bold'));
+ if(inline)return detail.replace('<g data-section-detail="B2-B2" style="fill:none;stroke:#111;stroke-width:.2">','<g data-section-detail="B2-B2" style="fill:none;stroke:#111;stroke-width:.2">'+text(28,y-23,caption,'bold'));
  return '<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><style>text{font:2.7px Arial;fill:#111;stroke:none}.bold{font-weight:bold;font-size:3.2px}line,rect{stroke:#111;stroke-width:.2;fill:none}.axis{stroke-dasharray:3 1 1 1}</style>'+
   rect(6,6,285,198)+text(12,16,title,'bold')+text(12,25,caption,'bold')+line(6,30,291,30)+detail+
   line(28,186,78,186)+text(28,193,'Kontrollmaß 50 mm · Druck 100 %')+'</svg>';
@@ -2575,7 +2575,7 @@ function rawConstructionPages(input,{title=input.title||'Brettkonstruktion'}={})
  const g=o.juiceGroove;
  if(g&&pages.length===1&&!input.parts.length&&!input.accessories.length&&input.operations.every(op=>['edge','juice_groove'].includes(op.type))
   &&g.T<=35&&68+(o.renderModel.p.width+g.T)/o.renderModel.overviewDenominator<121){
-  return [pages[0].replace('S–S · Saftnut-Schnitt','S–S').replace('</svg>',boardJuiceSection(g,title,true)+'</svg>')];
+  return [pages[0].replace('B2–B2 · Saftnut-Schnitt','B2–B2').replace('</svg>',boardJuiceSection(g,title,true)+'</svg>')];
  }
  return appendBoardJuiceSection(pages,g,title);
 }
@@ -2595,7 +2595,7 @@ function drawingSectionMark(tools,{id,x1,y1,x2,y2,direction='down',reference='Bl
   return flexible?mark.replace('<text ','<text data-label-placement="marker" '):mark;
  };
  return '<g data-section-source="'+id+'-'+id+'" data-section-direction="'+direction+'" data-section-x1="'+n(x1)+'" data-section-y1="'+n(y1)+'" data-section-x2="'+n(x2)+'" data-section-y2="'+n(y2)+'">'+
- '<path d="M'+n(x1)+','+n(y1)+' L'+n(x2)+','+n(y2)+'" style="fill:none;stroke:#111;stroke-width:.4;stroke-dasharray:5 1 1 1"/>'+arrow(x1,y1)+arrow(x2,y2)+label(x1,y1)+label(x2,y2)+(flexible?'':text(captionX??((x1+x2)/2-dx*(9+labelOffset)),captionY??((y1+y2)/2-dy*(9+labelOffset)),id+'–'+id+(reference?' · '+reference:''),'small','middle'))+'</g>';
+ '<path class="section-axis" d="M'+n(x1)+','+n(y1)+' L'+n(x2)+','+n(y2)+'" style="fill:none;stroke:#111;stroke-width:.25;stroke-dasharray:5 1 1 1"/>'+arrow(x1,y1)+arrow(x2,y2)+label(x1,y1)+label(x2,y2)+(flexible?'':text(captionX??((x1+x2)/2-dx*(9+labelOffset)),captionY??((y1+y2)/2-dy*(9+labelOffset)),id+'–'+id+(reference?' · '+reference:''),'small','middle'))+'</g>';
 }
 
 // Common woodworking rule. New constructions inherit it; explicit project values override it.
@@ -3073,7 +3073,7 @@ function assemblyBattenPlan(m,tools,{X,Y}){
 function assemblyBattenSectionGroups(m){
  const groups=[];
  for(const c of m.battenConnections||[]){const position=m.juiceGroove?assemblyBattenCutPosition(m,c)-(c.lengthwise?m.body.y:m.body.x):null,span=c.lengthwise?m.body.width:m.body.length;const key=JSON.stringify([position===null?null:Math.min(position,span-position),c.lengthwise,c.cross,c.height,c.gratWidth,c.edgeDistance,c.canonicalFinish||null,c.canonicalBore||null,c.canonicalGroove?{width:c.canonicalGroove.width,depth:c.canonicalGroove.depth,offset:c.canonicalGroove.offset}:null]);let g=groups.find(g=>g.key===key);if(g)g.connections.push(c);else groups.push({key,c,connections:[c]});}
- return groups.map((g,i)=>({...g,sectionId:'G'+(i+1)}));
+ return groups.map((g,i)=>({...g,sectionId:'B'+(i+3)}));
 }
 function assemblyBattenDetails(m,svgTools,{mixed=false}={}){
  const {n,f,text,line,dh,dv}=svgTools(),groups=assemblyBattenSectionGroups(m);
@@ -3768,7 +3768,7 @@ function trayBoardPages(m,{title='Schneidebrett mit Auffangschale',status='Entwu
  body+=dh(x,X(a),Y(p.width),Y(p.width)+9,f(a))+dh(X(b+p.battenThickness),X(p.length),Y(p.width),Y(p.width)+9,f(a));
  body+=dv(Y(m.inset),Y(p.width-m.inset),X(p.length),X(p.length)+8,f(p.battenLength));
  body+=text(x,Y(p.width)+17,'Schale gestrichelt. Gratleisten mittig: je '+f(m.inset)+' Rücksprung.','small');
- body+=drawingSectionMark(svgTools(),{id:'A',x1:X(a-15),y1:Y(p.width/2),x2:X(a+p.battenThickness+28),y2:Y(p.width/2),direction:'down',captionX:X(a+p.battenThickness+28)+18});
+ body+=drawingSectionMark(svgTools(),{id:'C',x1:X(a-15),y1:Y(p.width/2),x2:X(a+p.battenThickness+28),y2:Y(p.width/2),direction:'down',captionX:X(a+p.battenThickness+28)+18});
  const fy=147,t=p.thickness*s;
  body+=text(x,fy-5,'Längsansicht · M 1:'+f(1/s),'bold')+outline(x,fy,p.length*s,t,C*s);
  if(C)body+='<g data-tray-chamfer="front">'+line(x+C*s,fy+C*s,X(p.length-C),fy+C*s)+line(x+C*s,fy+t-C*s,X(p.length-C),fy+t-C*s)+'</g>';
@@ -3783,7 +3783,7 @@ function trayBoardPages(m,{title='Schneidebrett mit Auffangschale',status='Entwu
  summary.forEach((t,i)=>body+=text(202,44+i*7,t,'small'));
  const page1=frame(1,'Gesamtzeichnung · Brett, Gratleisten und Schalenführung',body);
  const ds=m.detailScale,dx=46,dy=62,DX=u=>dx+u*ds,DY=z=>dy+z*ds,W=p.battenThickness/2,G=p.gratWidth/2,N=m.neck/2,sh=p.thickness,root=sh-m.d,go=sh+p.grooveOffset,gb=go+p.grooveWidth;
- let detail='<g data-section-detail="A-A">'+text(17,43,'Schnitt A–A · Gratleiste · M 1:'+f(1/ds),'bold')+text(17,49,'Schnittlage und Blickrichtung: Unteransicht, Blatt 1.','small');
+ let detail='<g data-section-detail="C-C">'+text(17,43,'Frontalschnitt C–C · Gratleiste · M 1:'+f(1/ds),'bold')+text(17,49,'Schnittlage und Blickrichtung: Unteransicht, Blatt 1.','small');
  detail+=path([[-W-15,0],[W+28,0],[W+28,sh],[N,sh],[G,root],[-G,root],[-N,sh],[-W-15,sh]].map(([u,z])=>[DX(u),DY(z)]),'hatch');
  detail+=path([[-W,p.height-C],[-W+C,p.height],[W-C,p.height],[W,p.height-C],[W,gb],[W-p.grooveDepth,gb],[W-p.grooveDepth,go],[W,go],[W,sh],[N,sh],[G,root],[-G,root],[-N,sh],[-W,sh]].map(([u,z])=>[DX(u),DY(z)]),'body');
  detail+=dv(DY(0),DY(p.height),DX(-W),16,f(p.height))+dv(DY(root),DY(p.height),DX(-W),23,f(m.battenHeight));
@@ -3877,6 +3877,15 @@ function svgTools(){
 function projectDrawingSheets(pages,project={},fallbackTitle='Werkzeichnung'){
  const title=[project.customTitle,project.title,fallbackTitle].map(value=>String(value||'').trim()).find(Boolean)||'Werkzeichnung';
  const description=String(project.customDescription||'').trim().replace(/\s+/g,' ');
+ const input=project.classicalCabinet?.input;
+ const parts=project.woodDrawingDraft??project.woodDrawing?.params;
+ const mfb=[['Brett',project.construction?.base?.material],['Grundkonstruktion',parts?.material],
+  ['Korpus',input?.material],['Front',input?.door?.material],['Schubkastenfront',input?.drawer?.frontMaterial],
+  ['Rückwand',input?.backMode!=='none'?input?.backMaterial:null],['Arbeitsplatte',input?.worktop?.material],['Ablage',parts?.shelf?.material]]
+  .map(([part,raw])=>[part,Dev05DrawingStandard.materialDesignation(raw)])
+  .filter(([,material])=>/^MFB\s/u.test(material)&&!description.includes(material))
+  .map(([part,material])=>part+' '+material).join(' · ');
+
  const parser=new DOMParser(),serializer=new XMLSerializer();
  const canvas=document.createElement('canvas').getContext('2d');
  function fit(value,font,width){
@@ -3940,6 +3949,7 @@ function projectDrawingSheets(pages,project={},fallbackTitle='Werkzeichnung'){
    Number(node.getAttribute('y1'))>=start&&Number(node.getAttribute('y1'))<=end;
   for(const node of children)if(frameLine(node,height-25,height-7))node.remove();
   const header=svg.ownerDocument.createElementNS(svg.namespaceURI,'g');
+  const printedDescription=[description,index===0?mfb:''].filter(Boolean).join(' · ');
   const caption=[...new Set(technical.filter(Boolean))].join(' · ');
   header.setAttribute('data-project-sheet-header','');
   header.setAttribute('data-sheet-caption',caption);
@@ -3958,8 +3968,8 @@ function projectDrawingSheets(pages,project={},fallbackTitle='Werkzeichnung'){
   const titleFont='bold 4px Arial',smallFont='2.7px Arial';
   label(left,14,'start',fit(title,titleFont,widthAvailable-22)[0],titleFont,'data-sheet-title');
   label(right,14,'end',(index+1)+'/'+pages.length,smallFont,'data-sheet-number');
-  const [detail,detailWidth]=fit(caption,smallFont,description?widthAvailable*.46:widthAvailable);
-  if(description)label(left,21,'start',fit(description,smallFont,widthAvailable-(detail?detailWidth+6:0))[0],smallFont,'data-sheet-description');
+  const [detail,detailWidth]=fit(caption,smallFont,printedDescription?widthAvailable*.46:widthAvailable);
+  if(printedDescription)label(left,21,'start',fit(printedDescription,smallFont,widthAvailable-(detail?detailWidth+6:0))[0],smallFont,'data-sheet-description');
   if(detail)label(right,21,'end',detail,smallFont,'data-sheet-caption-label');
   if(!children.some(element=>frameLine(element,23,30))){
    node('line',{x1:7,y1:26,x2:width-7,y2:26,style:'stroke:#181818;stroke-width:.2'});
@@ -4301,7 +4311,7 @@ function corpusDrawingPages(m,{title='Korpus',status='Entwurf - Maße noch best�
  b+=notes(z+4,H<60?y+H+18:y+24,[m.biscuit?'Nuten verdeckt dargestellt.':'Bohrungen verdeckt dargestellt.', 'Rückwand außen 3 zurückgesetzt.', 'Falz '+f(m.rebateWidth)+' breit × '+f(m.rebateDepth)+' tief.', 'Kork innerhalb der lichten Öffnung.']);
  const rearRow=m.fastenerRows.vertical[Math.floor(m.fastenerRows.vertical.length/2)];
  const cutHeight=rearRow===undefined?p.height/2:m.backOrigin+rearRow;
- b+=drawingSectionMark(svgTools(),{id:'K2',x1:x-3,y1:y+cutHeight*s,x2:x+(t+48)*s,y2:y+cutHeight*s,direction:'down'});
+ b+=drawingSectionMark(svgTools(),{id:'A',x1:x-3,y1:y+cutHeight*s,x2:x+(t+48)*s,y2:y+cutHeight*s,direction:'down'});
  const first=frame(1,'Korpus · Gesamtansichten · M '+ratio,b);
  // Second sheet: plan and rear elevations above, actual-size joint sections below.
  const px=24,py=45,rs=[.1,.05,.02].find(v=>m.backWidth*v<=95&&m.backHeight*v<=72),rx=180,ry=45;
@@ -4319,7 +4329,7 @@ function corpusDrawingPages(m,{title='Korpus',status='Entwurf - Maße noch best�
   b+=notes(rx+5,ry+20,[p.backFastening==='offen'?'Befestigung noch offen.':m.fastenerCount+' Befestigungen; '+p.backFastening+'.', 'Endabstand: 30 ab Rückwandkante.', 'Querrandabstand: '+f(m.fastenerEdge)+'.', 'Achsabstand höchstens 200.', m.fasteningKnown?'Größe Ø '+f(p.fastenerDiameter)+' × '+f(p.fastenerLength)+'.':'Befestigungsgröße noch offen.', p.liningThickness?'Korkfläche innen: '+f(m.clear)+' × '+f(m.insideHeight)+'.':'Ohne Korkbelag.'],'small',4.5);
  }
  b+=notes(24,py+D+6,['Falzraum: '+f(m.backWidth+2*p.backClearance)+' × '+f(m.backHeight+2*p.backClearance)+'. Einbauluft je Rand: '+f(p.backClearance)+'.', (m.biscuit?'Flachdübel':'Dübel')+' je Ecke: '+m.positions.length+'; Rand vorn / hinten: '+f(p.frontDowelMargin)+' / '+f(m.rearMargin)+'.']);
- b+=drawingSectionMark(svgTools(),{id:'K1',x1:px-3,y1:py+m.positions[0]*s,x2:px+(t+40)*s,y2:py+m.positions[0]*s,direction:'down',reference:'Schnitt unten'});
+ b+=drawingSectionMark(svgTools(),{id:'B',x1:px-3,y1:py+m.positions[0]*s,x2:px+(t+40)*s,y2:py+m.positions[0]*s,direction:'down',reference:'Schnitt unten'});
  b+=corpusJointDetails(m);
  return[first,frame(2,'Korpus · Ansichten und Verbindungsdetails',b)];
 }
@@ -4329,7 +4339,7 @@ function corpusSvgFrame(page,name,b,{title,status}){const {f,e,n,line,text,rect,
 function corpusJointDetails(m){if(m.biscuit)return biscuitJointDetails(m)+corpusRearDetail(m);const {p}=m,t=p.thickness,{f,n,line,text,rect,circle,dh,dv}=svgTools();let b='';const path=(pts,cls='body')=>`<path class="${cls}" d="${pts.map(([a,b],i)=>(i?'L ':'M ')+n(a)+' '+n(b)).join(' ')} Z"/>`;const notes=(x,y,rows,size='small',step=5)=>rows.map((v,i)=>text(x,y+i*step,v,size)).join('');
  // Dowel section. A bore and the actual dowel end are shown separately.
  const a=25,top=140,r=p.dowelDiameter/2,axis=top+t/2,bodyW=Math.max(80,t+m.edgeDepth+8),bodyH=Math.max(40,t+4);
- b+='<g data-section-detail="K1-K1">'+text(a,129,'K1–K1 · DÜBELVERBINDUNG · VERTIKALSCHNITT M 1:1','bold');
+ b+='<g data-section-detail="B-B">'+text(a,129,'B–B · DÜBELVERBINDUNG · VERTIKALSCHNITT M 1:1','bold');
  b+=rect(a,top,t,bodyH,'hatchA')+rect(a+t,top,bodyW-t,t,'hatchB');
  const start=a+t-p.faceDepth,end=a+t+m.edgeDepth,dowelEnd=a+t+m.edgeInsertion;
  b+=rect(start,axis-r,end-start,2*r,'white')+line(dowelEnd,axis-r,dowelEnd,axis+r)+line(start-3,axis,end+3,axis,'axis');
@@ -4427,7 +4437,7 @@ function writingDrawingPages(m,{title='Schreibkorpus',status='Entwurf – Maße 
  b+=notes(184,143,['Rückwand '+f(p.backThickness)+'; Kork '+f(p.liningThickness)+'.','Rückwand '+p.backFastening+'.', 'Nutztiefe oben '+f(m.usableTopDepth)+'.', 'Nutztiefe unten '+f(m.usableBottomDepth)+'.','Details M 1:1 auf Blatt 2.','Rechte Kontur gestrichelt, falls abweichend.']);
  const rearRow=m.fastenerRows.vertical[Math.floor(m.fastenerRows.vertical.length/2)];
  const cutHeight=rearRow===undefined?p.height/2:p.height-m.backTop+rearRow;
- b+=drawingSectionMark(svgTools(),{id:'K2',x1:x-3,y1:y+cutHeight*s,x2:x+(t+48)*s,y2:y+cutHeight*s,direction:'down'});
+ b+=drawingSectionMark(svgTools(),{id:'A',x1:x-3,y1:y+cutHeight*s,x2:x+(t+48)*s,y2:y+cutHeight*s,direction:'down'});
  const first=frame(1,'Schreibkorpus · Seitenprofil und Gesamtansichten · M '+ratio,b);
  const px=24,py=45,rx=180,ry=45,D=Math.max(p.depth,p.rightDepth)*s,rs=[.1,.05,.02].find(v=>p.width*v<=95&&p.height*v<=70);
  b=text(px,40,'DRAUFSICHT · M '+ratio,'bold')+rect(px,py,T,p.depth*s,'body')+rect(px+W-T,py,T,p.rightDepth*s,'body');
@@ -4447,7 +4457,7 @@ function writingDrawingPages(m,{title='Schreibkorpus',status='Entwurf – Maße 
   for(const d of m.fastenerRows.vertical)for(const a of [m.fastenerEdge,m.backWidth-m.fastenerEdge])b+=symbol(bx+a*rs,by+d*rs);
   b+=notes(rx+5,ry+20,[m.fastenerCount+' Befestigungen; '+p.backFastening+'.',m.fasteningKnown?'Ø '+f(p.fastenerDiameter)+' × '+f(p.fastenerLength)+'.':'Befestigungsgröße offen.', 'Endabstand 30; quer '+f(m.fastenerEdge)+'.', 'Achsabstand höchstens 200.', 'Kork innen '+f(m.clear)+' × '+f(m.insideHeight)+'.'],4.5);
  }
- b+=drawingSectionMark(svgTools(),{id:'K1',x1:px-3,y1:py+m.topPositions[0]*s,x2:px+(t+40)*s,y2:py+m.topPositions[0]*s,direction:'up',reference:'Schnitt unten'});
+ b+=drawingSectionMark(svgTools(),{id:'B',x1:px-3,y1:py+m.topPositions[0]*s,x2:px+(t+40)*s,y2:py+m.topPositions[0]*s,direction:'up',reference:'Schnitt unten'});
  b+=corpusJointDetails(m.detailModel);
  return [first,frame(2,'Schreibkorpus · Draufsicht, Rückansicht und Verbindungen',b)];
 }
@@ -4455,7 +4465,7 @@ function writingDrawingPages(m,{title='Schreibkorpus',status='Entwurf – Maße 
 function corpusRearDetail(m){const {p}=m,t=p.thickness,{f,n,line,text,rect,dh,dv}=svgTools();let b='';const path=(pts,cls='body')=>`<path class="${cls}" d="${pts.map(([a,b],i)=>(i?'L ':'M ')+n(a)+' '+n(b)).join(' ')} Z"/>`;
  // Rear rebate horizontal section: choose crop long enough for the full fastener.
  const ax=204,top2=124,L=m.fasteningKnown?p.fastenerLength:p.backThickness+10,cropFront=Math.min(m.backOutside-L-5,m.backFront-p.liningThickness-5),seat=m.backFront-cropFront,back=m.backOutside-cropFront,outer=p.depth-cropFront,cw=Math.max(66,t+25),seatX=t-m.rebateWidth,bo=seatX+p.backClearance;
- b+='<g data-section-detail="K2-K2">'+text(190,120,'K2–K2 · RÜCKWANDFALZ · HORIZONTALSCHNITT M 1:1','bold');
+ b+='<g data-section-detail="A-A">'+text(190,120,'A–A · RÜCKWANDFALZ · HORIZONTALSCHNITT M 1:1','bold');
  b+=path([[ax,top2],[ax+t,top2],[ax+t,top2+seat],[ax+seatX,top2+seat],[ax+seatX,top2+outer],[ax,top2+outer]],'hatchA');
  b+=rect(ax+bo,top2+seat,cw-bo,p.backThickness,'hatchB');
  if(p.liningThickness)b+=rect(ax+t,top2+seat-p.liningThickness,cw-t,p.liningThickness,'cork')+text(ax+t+8,top2+seat-p.liningThickness-2,f(p.liningThickness)+' Kork innen','small');
@@ -4496,7 +4506,7 @@ function biscuitSlotPath(x,y,biscuit,scale=1,cls='hidden'){
 }
 function biscuitJointDetails(m){
  const p=m.p,B=m.biscuit,t=p.thickness,{f,line,text,rect,dh,dv}=svgTools(),x=25,y=144,j=x+t,axis=y+t/2,cut=B.cutDepth,w=B.width,bodyH=Math.max(40,t),joint=120+t,cy=157;
- let b='<g data-section-detail="K1-K1">'+text(x,121,'K1–K1 · FLACHDÜBEL · VERTIKALSCHNITT M 1:1','bold')+text(x,127,'Gr. '+B.size+' · '+f(B.length)+' × '+f(w)+' × 4','small')+text(x,132,'Frästiefe je Werkstück '+f(cut)+'; Rest '+f(t-cut)+'.','small');
+ let b='<g data-section-detail="B-B">'+text(x,121,'B–B · FLACHDÜBEL · VERTIKALSCHNITT M 1:1','bold')+text(x,127,'Gr. '+B.size+' · '+f(B.length)+' × '+f(w)+' × 4','small')+text(x,132,'Frästiefe je Werkstück '+f(cut)+'; Rest '+f(t-cut)+'.','small');
  b+=rect(x,y,t,bodyH,'hatchA')+rect(j,y,80-t,t,'hatchB');
  b+=rect(j-cut,axis-2,2*cut,4,'white')+rect(j-w/2,axis-2,w,4)+line(j-cut-3,axis,j+cut+3,axis,'axis');
  b+=dh(j-w/2,j+w/2,axis-2,y-7,f(w)+' Einsteckbreite')+dh(j-cut,j,axis+2,y+t+7,f(cut))+dh(j,j+cut,axis+2,y+t+7,f(cut));
@@ -6363,7 +6373,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=seitenlayout-1');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=din919-details');}
 async function mountingFeetPresets(){
  const projects=await dbGetProjects();
  return projects.filter(project=>project.woodDrawing?.confirmed&&project.woodDrawing?.params?.kind==='purchased-feet-v1')
@@ -6394,7 +6404,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=seitenlayout-1'):Promise.all([
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=din919-details'):Promise.all([
    import('./assembly-ui.mjs?v=seitenlayout-1'),cabinetModule()
   ]),
   dbGetProjects()
@@ -6515,7 +6525,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=seitenlayout-1').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=din919-details').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -6662,11 +6672,11 @@ const plinthVariants=new Map([
   return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage,previewParts:plinthPreviewParts};
  }}],
  [OPEN_BASE_DRAWING_KIND,{label:'Offenes Untergestell',fileLabel:'Untergestell',view:'open-base-assembly',load:async()=>{
-  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=seitenlayout-1');
+  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=din919-details');
   return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage,previewParts:openBasePreviewParts};
  }}],
  [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly',load:async()=>{
-  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=seitenlayout-1');
+  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=din919-details');
   return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage,previewParts:wangenBasePreviewParts};
  }}],
  [PURCHASED_FEET_DRAWING_KIND,{label:'Zukauffüße',fileLabel:'Zukauffuesse',view:'purchased-feet-layout',load:async()=>{
@@ -6711,7 +6721,7 @@ async function openPlinthWorkshop(project=null,initial='project',variant=PLINTH_
  renderRecord();show('record');
  plinthWorkshop=adapter.mount(root,{
   formatSheets:pages=>projectDrawingSheets(pages,!isPanel&&!project.customDescription&&String(plinthParams(project)?.material??'').trim()
-   ?{...project,customDescription:String(plinthParams(project).material).trim()}:project,title()),
+   ?{...project,customDescription:Dev05DrawingStandard.materialDesignation(plinthParams(project).material)}:project,title()),
   title,initial,back:goStart,references:isPanel?()=>startConstructionReference('plinth',project):undefined,
   load:()=>({params:project.woodDrawingDraft??project.woodDrawing?.params,saved:project.woodDrawing?.confirmed?project.woodDrawing.params:null,revision:project.plinthRevision||1,history:project.plinthTalkHistory||project.chat||[]}),
   onStatus:(status,image)=>{

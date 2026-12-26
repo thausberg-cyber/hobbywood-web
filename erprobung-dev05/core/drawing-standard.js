@@ -28,6 +28,28 @@
   const point=distance=>[edge[0]+dx/length*distance,edge[1]+dy/length*distance];
   return '<path class="dim" data-dimension-extension="'+(rounded?'round':'edge')+'" d="M '+xy(point(gap))+' L '+xy(point(length+overshoot))+'"/>';
  }
+ function arrowTip(tip,back,length=2.2,halfWidth=.65){
+  const dx=back[0]-tip[0],dy=back[1]-tip[1],distance=Math.hypot(dx,dy);
+  if(!distance)return '';
+  const x=dx/distance,y=dy/distance,span=Math.min(length,distance);
+  const a=[tip[0]+x*span-y*halfWidth,tip[1]+y*span+x*halfWidth];
+  const b=[tip[0]+x*span+y*halfWidth,tip[1]+y*span-x*halfWidth];
+  return '<path data-drawing-arrow="" d="M '+xy(tip)+' L '+xy(a)+' L '+xy(b)+' Z" style="fill:#181818;stroke:none"/>';
+ }
+ function leaderLine(points,target){
+  const tip=points[0];
+  const end=target==='edge'?arrowTip(tip,points[1]):target==='surface'?
+   '<circle cx="'+tip[0]+'" cy="'+tip[1]+'" r=".55" style="fill:#181818;stroke:none"/>':'';
+  return '<g data-leader-target="'+target+'"><path class="dim" d="M '+points.map(xy).join(' L ')+'"/>'+end+'</g>';
+ }
+ function materialDesignation(value){
+  const source=String(value??'').trim();
+  if(/^MFB\b/i.test(source))return source.replace(/^MFB\b/i,'MFB');
+  const coating=/\bmelamin(?:harz)?beschichtet(?:e[mnrs]?)?\b/iu;
+  if(!coating.test(source))return source;
+  const carrier=source.replace(coating,'').replace(/^[\s,·–-]+|[\s,·–-]+$/gu,'').replace(/\s+/g,' ');
+  return carrier?'MFB '+carrier:source;
+ }
  const technicalLineStyles='.visible-edge{stroke:#181818;stroke-width:'+standard.visible+';fill:none}.hidden,.hidden-edge{stroke:#181818;stroke-width:'+standard.thin+';stroke-dasharray:'+standard.hiddenDash+';fill:none}.break{stroke:#181818;stroke-width:'+standard.thin+';fill:none}';
  // Apply before arranging, checking and exporting. Explicit semantics only:
  // masks, fills, hardware symbols and construction geometry remain untouched.
@@ -66,5 +88,5 @@
   }
   return svg;
  }
- root.Dev05DrawingStandard=Object.freeze({standard,technicalLineStyles,wavePath,waveTail,breakLine,extensionLine,styleSheet});
+ root.Dev05DrawingStandard=Object.freeze({standard,technicalLineStyles,wavePath,waveTail,breakLine,extensionLine,arrowTip,leaderLine,materialDesignation,styleSheet});
 })(globalThis);

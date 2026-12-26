@@ -154,11 +154,11 @@ export function postCornerDetail(p,c,draw){
  const layerText=dowels?c.levels.map((z,i)=>text(side+Math.floor(i/6)*56,145+(i%6)*5,
   (i+1)+' · '+fmt(z)+(round?(i%2?' · quer':' · längs'):' · beide Zargen'))).join(''):'';
  return drawingBlock('post-connection-front','Frontalschnitt der Pfostenecke',
-  text(ox,36,'Frontalschnitt · '+heading,'heading')+text(ox,42,'M 1:'+den,'heading')+
+  text(ox,36,'Frontalschnitt C–C · '+heading,'heading')+text(ox,42,'M 1:'+den,'heading')+
   rect(ox,oy,b,Math.max(h,b)+11,'cut')+rect(lx,oy,leg-lx,h)+front+dimY(leg+8,oy,oy+h,leg,H)+
   data.map((content,i)=>text(ox,148+i*6,content)).join(''))+
   drawingBlock('post-connection-plan','Horizontalschnitt der Pfostenecke',
-   text(side,36,'Horizontalschnitt · M 1:'+den,'heading')+planAprons+plan+
+   text(side,36,'Horizontalschnitt A–A · M 1:'+den,'heading')+planAprons+plan+
    (round?text(side,132,'Querbohrung aus der Nachbarebene projiziert.'):'')+
    (dowels?dimX(side,side+b,oy-7,oy,B)+text(side,139,'Dübelachsen ab Oberkante · mm','heading')+layerText:
     text(side,148,'Pfostenquerschnitt · '+fmt(B)+' × '+fmt(B))+text(side,153,'Längs- und Querzarge greifen in denselben Pfosten.'))+

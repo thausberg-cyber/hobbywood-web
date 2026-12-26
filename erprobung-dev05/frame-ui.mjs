@@ -7,7 +7,7 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=blattkopf';
+} from './core/frame-construction.mjs?v=din919-details';
 import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
  FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=blattkopf';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
@@ -382,7 +382,7 @@ function frameShelfTalk(text, shelf, pendingFixing) {
  if (isQuestion&&fastening&&String(shelf.fixing??'').trim())
   return {answer:'Befestigung des Ablagebretts laut Entwurf: '+shelf.fixing};
  if (shelf.connection===FRAME_SHELF_SLIDING_LAP)
-  return {answer:'Im Entwurf ist die '+FRAME_SHELF_SLIDING_LABEL+' gewählt. '+shelfNotchDetail+' Die Werkzeichnung zeigt den Anschluss im Schnitt E–E.'};
+  return {answer:'Im Entwurf ist die '+FRAME_SHELF_SLIDING_LABEL+' gewählt. '+shelfNotchDetail+' Die Werkzeichnung zeigt den Anschluss im Schnitt B1–B1.'};
  if (/halbseitig.*(?:ausklink|ausgeklink)|(?:ausklink|ausgeklink).*halbseitig|einschub.*überplatt|überplatt.*einschub/i.test(text)) {
   return {
    proposal:isQuestion?null:{label:FRAME_SHELF_SLIDING_LABEL,detail:shelfNotchDetail,patch:{connection:FRAME_SHELF_SLIDING_LAP}},

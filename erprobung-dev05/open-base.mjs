@@ -2,7 +2,7 @@ import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=seiten
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
 import {drawingBlock,technicalLineStyles,extensionLine} from './core/drawing-lines.mjs?v=din919-projektregeln';
 import {render} from './core/renderer.mjs';
-import {postCornerOptions,postCornerFields,postCornerDefaults,openBaseCorner,roundPostsPlan,roundPostSolids,postCornerDetail} from './open-base-corners.mjs?v=pfostenecken';
+import {postCornerOptions,postCornerFields,postCornerDefaults,openBaseCorner,roundPostsPlan,roundPostSolids,postCornerDetail} from './open-base-corners.mjs?v=din919-details';
 
 export const OPEN_BASE_KIND='open-base-v1';
 const fields={

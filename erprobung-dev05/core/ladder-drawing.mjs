@@ -1,5 +1,5 @@
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {drawingBlock,technicalLineStyles,interruptedContour,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
+import {drawingBlock,technicalLineStyles,interruptedContour,extensionLine,arrowTip,leaderLine,materialDesignation} from './drawing-lines.mjs?v=din919-details';
 
 const n=value=>Number(value.toFixed(5));
 const mm=value=>n(value).toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -52,13 +52,15 @@ function plan(shelf,compact,single=false,columnLayout=false){
  const s=scaleFor(L,D,area,columnLayout?41:single?49:compact?68:86);
  const w=L*s,d=D*s,x=(columnLayout?15:27)+(area-w)/2,y=columnLayout?20:49,mid=y+d/2;
  let body=columnLayout
-  ?txt(0,9,'Draufsicht · '+scaleLabel(s),'heading')+txt(columnWidth,9,mm(thickness)+' mm · '+material,'','end')
+  ?txt(0,9,'Draufsicht · '+scaleLabel(s),'heading')+txt(columnWidth,9,mm(thickness)+' mm · '+materialDesignation(material),'','end')
   :txt(12,33,'Draufsicht · '+scaleLabel(s)+' · Maße in mm','heading')+
-   txt(285,33,'Dicke '+mm(thickness)+' · '+material,'','end');
+   txt(285,33,'Dicke '+mm(thickness)+' · '+materialDesignation(material),'','end');
  body+=polygon(shelfOutline(shelf).map(([u,v])=>[x+u*s,y+v*s]),'visible-edge');
  body+=dimX(x,x+w,y-6,y,mm(L))+dimY(y,y+d,x-6,x,mm(D));
  body+=txt(x,y+d+5,'Vorderkante')+txt(x+w,y-8,'Hinterkante','','end');
- body+=line(x-3,mid,x+w+3,mid,'axis')+txt(x-3,mid-1.6,'A','','end','marker')+txt(x+w+3,mid-1.6,'A','','start','marker');
+ body+=line(x-3,mid,x+w+3,mid,'section-axis')+[x-3,x+w+3].map(at=>
+  line(at,mid+4,at,mid)+arrowTip([at,mid],[at,mid+4])).join('')+
+  txt(x-3,mid-1.6,'C','','end','marker')+txt(x+w+3,mid-1.6,'C','','start','marker');
  for(const bearing of bearings){
   for(const z of [bearing.railStart,bearing.railEnd]){
    const u=x+z*s;
@@ -70,7 +72,7 @@ function plan(shelf,compact,single=false,columnLayout=false){
   const center=x+(notch.position+notch.length/2)*s;
   if(center<nextLabel)continue;
   const edge=y+notch.depth*s;
-  body+=line(center,edge,center,y-1)+txt(center,y-2,'N'+(index+1),'measure','middle');
+  body+=leaderLine([[center,edge],[center,y-1]],'edge')+txt(center,y-2,'N'+(index+1),'measure','middle');
   nextLabel=center+9;
  }
  if(columnLayout)return {body:drawingBlock('shelf-plan','Draufsicht Fachboden',body),bottom:y+d+5};
@@ -369,7 +371,7 @@ function shelfColumn(shelf){
   });
  }else output+=txt(0,tableY+5,'Keine Ausklinkungen');
  const sectionY=tableY+Math.max(1,shelf.notches.length)*4.5+7;
- output+=txt(0,sectionY,'Schnitt A–A · Auflager','heading');
+ output+=txt(0,sectionY,'Frontalschnitt C–C · Auflager','heading');
  shelf.bearings.forEach((bearing,i)=>{
   output+=section(shelf,bearing,null,i,i*(shelf.bearings.length===3?44:66),sectionY+2,true,true);
  });
@@ -437,7 +439,7 @@ export function ladderDrawingPages(result,frames,title,layout){
     }
     return views;
    });
-   add(heading,()=>plan(shelf,true,true)+drawingBlock('shelf-sections','Auflagerschnitte und Ausklinkungen',compactNotchTable(shelf.notches)+txt(12,112,'Schnitt A–A · Auflager','heading')+sections),
+   add(heading,()=>plan(shelf,true,true)+drawingBlock('shelf-sections','Auflagerschnitte und Ausklinkungen',compactNotchTable(shelf.notches)+txt(12,112,'Frontalschnitt C–C · Auflager','heading')+sections),
     shelf.notches.length<=3&&shelf.material.length<=28?()=>shelfColumn(shelf):null,'fachboden/'+positions[0]);
    continue;
   }
@@ -455,7 +457,7 @@ export function ladderDrawingPages(result,frames,title,layout){
     const x=12+(index%3)*92,y=27+Math.floor(index/3)*83;
     body+=drawingBlock('shelf-bearing-'+(i+index),'Auflagerschnitt '+(i+index+1),section(shelf,bearing,null,i+index,x,y,bearings.length>3));
    }
-   sheets.push([heading+' · Schnitt A–A durch die Sprossenauflagen',body]);
+   sheets.push([heading+' · Frontalschnitt C–C durch die Sprossenauflagen',body]);
   }
  }
  for(const brace of result.bracing?.details??[]){

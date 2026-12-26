@@ -77,11 +77,10 @@ test('Unabhängige Skizzenbefunde behalten ihre Quelle und verdrängen die falsc
 test('Anschlussdetail braucht keine unbemaßten Rahmen- und Ablageabmessungen',()=>{
  const params={thickness:40,shelf:{thickness:30,connection:FRAME_SHELF_SLIDING_LAP}};
  const drawing=frameShelfLapDetail(params,{title:'Wandrahmen'});
- assert.match(drawing,/Schnitt E–E/);
- assert.match(drawing,/Einschubtiefe 20/);
- assert.match(drawing,/Friesdicke 40/);
- assert.match(drawing,/Brettdicke 30 mm/);
- assert.match(drawing,/Gesamtmaße des Rahmens und der Ablage offen/);
+ assert.match(drawing,/Schnitt B1–B1/);
+ const labels=Array.from(drawing.matchAll(/<text[^>]+>([^<]+)<\/text>/g),match=>match[1]);
+ assert.deepEqual(labels.filter(label=>/^\d+$/.test(label)),['20','20','40','30']);
+ assert.match(drawing,/Einschub von vorne zur Wand/);
  assert.equal(frameShelfLapDetail({...params,shelf:{...params.shelf,thickness:''}},{title:'Wandrahmen'}),'');
 });
 
@@ -350,7 +349,10 @@ test('Vorlagen bleiben bei HTTP 429 geladen und erkannte Dicken werden gemeinsam
   assert.equal(frame.ok,true);
   assert.equal(frame.d.shelf.lap.insertion,20);
   assert.equal(frame.d.shelf.lap.slotTop-frame.d.shelf.lap.bottom,30);
-  assert.match(frameConstructionPages(frame).at(-1),/Ausnehmung 30/);
+  const sheet=frameConstructionPages(frame).at(-1);
+  assert.match(sheet,/Schnitt B1–B1/);
+  assert.match(sheet,/<text[^>]*class="measure"[^>]*>30<\/text>/);
+  assert.match(sheet,/Ausnehmung .*volle Brettdicke/);
  }finally{
   globalThis.document=documentBefore;
  }

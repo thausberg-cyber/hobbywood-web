@@ -1,6 +1,6 @@
-import './drawing-standard.js?v=din919-projektregeln';
-const {technicalLineStyles,wavePath,breakLine,extensionLine}=globalThis.Dev05DrawingStandard;
-export {technicalLineStyles,wavePath,breakLine,extensionLine};
+import './drawing-standard.js?v=din919-details';
+const {technicalLineStyles,wavePath,breakLine,extensionLine,arrowTip,leaderLine,materialDesignation}=globalThis.Dev05DrawingStandard;
+export {technicalLineStyles,wavePath,breakLine,extensionLine,arrowTip,leaderLine,materialDesignation};
 const xy=p=>p.map(value=>Number(value.toFixed(5))).join(',');
 export function interruptedContour(points,waves,fillClass){
  const edges=points.map((a,i)=>{
