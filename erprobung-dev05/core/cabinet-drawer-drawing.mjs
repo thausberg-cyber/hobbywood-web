@@ -1,4 +1,4 @@
-import {breakLine,drawingBlock,interruptedContour,technicalLineStyles} from './drawing-lines.mjs?v=blattanordnung';
+import {breakLine,drawingBlock,interruptedContour,technicalLineStyles,leaderLine} from './drawing-lines.mjs?v=blattanordnung';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {zinkenDetail} from './zinken-drawing.mjs?v=zinkenprojektion-1';
 import {baseDrawing} from '../open-base.mjs?v=seitenlayout-1';
@@ -176,33 +176,43 @@ function woodGuideSection(drawer,title){
 }
 
 function tandemSheet(drawer,title){
- const h=drawer.hardware;
- const y=65,x=40,side=16,floor=drawer.bottomThickness;
- const section=box(x-19,y-22,19,80)+box(x+5,y-20,side,50)
-  +box(x+side+5-drawer.rebate,y+30-h.insetBottom-floor,54,floor)
-  +box(x,y+30,h.railWidth,h.below,'metal')
-  +dim(x,x+5,y+54,y+31,'5')
-  +vdim(x+39,y+30-h.insetBottom,y+30,x+side+5,de(h.insetBottom));
- const info=text(13,36,'Querschnitt links · rechte Seite spiegelgleich · schematisch')
-  +section+text(16,54,'Korpusseite')+text(46,49,'Schubkastenseite')
-  +text(88,y+12,'Boden')+text(88,y+36,'Verdeckte Führung')
-  +text(124,48,'Maße nach Blum · 560H mit Kupplung')
-  +text(124,57,'Nennlänge '+h.nominal+' mm · Schubkastenlänge '+drawer.depth+' mm')
-  +text(124,66,'Lichte Schubkastenweite '+de(drawer.width-32)+' mm · lichte Korpusweite minus 42 mm')
-  +text(124,75,'Schubkastenseiten 16 mm · Bodenunterseite '+h.insetBottom+' mm über Seitenunterkante')
-  +text(124,84,'Einbautiefe ab Montageebene mindestens '+h.minimumDepth+' mm')
-  +text(124,93,'1 Satz Führungen · Art. '+h.id)
-  +text(124,102,'Kupplung '+h.coupling+' · links und rechts')
-  +text(124,118,'Bearbeitung und Befestigung')
-  +text(124,128,'Hinterstück für die Führungen ausnehmen. Hakenbohrungen Ø 6 × 10 mm.')
-  +text(124,137,'Position der Haken und Kupplungen nach Blum · Bohrlehre T65.1000.02.')
-  +text(124,146,'Schienenbefestigung nach Herstellerzeichnung für die gewählte Nennlänge.')
-  +text(124,158,'Herstellerplanung · publications.blum.com/2026/catalogue/de/447/')
-  +text(124,167,'Schienenbefestigung · publications.blum.com/2026/catalogue/de/476/');
+ const h=drawer.hardware,t=drawer.parts.find(p=>p.id==='drawer-left').size[0],B=drawer.bottomThickness,I=h.insetBottom;
+ const caseT=drawer.opening.left.end-drawer.opening.left.start;
+ const x=45,y=104,outer=x+h.clearance,inner=outer+t,upper=Math.min(drawer.height,44),end=inner+38;
+ const top=y-upper,z=v=>y-v;
+ const A=interruptedContour([[x-caseT,top-5],[x,top-5],[x,y+20],[x-caseT,y+20]],[0,2],'drawer-timber');
+ const sideShape=[[outer,top],[inner,top],[inner,z(I+B)],[inner-drawer.rebate,z(I+B)],
+  [inner-drawer.rebate,z(I)],[inner,z(I)],[inner,y],[outer,y]];
+ const S=interruptedContour(sideShape,drawer.height>upper?[0]:[],'drawer-timber');
+ const floor=interruptedContour([[inner-drawer.rebate,z(I+B)],[end,z(I+B)],[end,z(I)],[inner-drawer.rebate,z(I)]],[1],'drawer-timber');
+ const section='<defs><pattern id="tandem-timber" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 3L3 0" class="dim"/></pattern></defs>'
+  +'<style>.drawer-timber{fill:url(#tandem-timber);stroke:#181818;stroke-width:.35}</style>'
+  +A+S+floor+box(x,y,h.railWidth,h.below,'metal')
+  +dim(outer,inner,top-8,top,de(t))+dim(x,outer,y+26,y+14,de(h.clearance))
+  +vdim(end+11,z(I),y,end,de(I))+vdim(end+11,z(I+B),z(I),end,de(B))
+  +leaderLine([[x-caseT/2,top+14],[17,top+5]],'surface')+text(13,top+4,'1')
+  +leaderLine([[outer+t/2,top+16],[84,top+8]],'surface')+text(87,top+8,'2')
+  +leaderLine([[end-15,z(I+B/2)],[end-6,z(I+B)-11]],'surface')+text(end-3,z(I+B)-12,'3')
+  +leaderLine([[x+h.railWidth/2,y+7],[83,y+20]],'surface')+text(86,y+20,'4');
+ const info=text(13,36,'Querschnitt links · rechte Seite spiegelgleich · M 1:1')+section
+  +text(13,151,'1  Korpusseite  ·  2  Schubkastenseite')
+  +text(13,158,'3  Boden  ·  4  Führungsbauraum (schematisch)')
+  +text(141,48,'Blum TANDEM 560H · Kupplung')
+  +text(141,57,'Nennlänge '+h.nominal+' · Schubkastenlänge '+drawer.depth)
+  +text(141,66,'Lichte Schubkastenweite '+de(drawer.width-2*t))
+  +text(141,75,'Bodenunterseite '+I+' über Seitenunterkante')
+  +text(141,84,'Einbautiefe mindestens '+h.minimumDepth+' mm')
+  +text(141,93,'1 Satz Führungen · Art. '+h.id)
+  +text(141,102,'Kupplung '+h.coupling+' · links und rechts')
+  +text(141,118,'Bearbeitung und Befestigung')
+  +text(141,127,'Hinterstück: Führungsaussparungen je 33 mm innen.')
+  +text(141,136,'Hakenbohrungen Ø 6 × 10 mm nach Blum.')
+  +text(141,145,'Haken / Kupplungen: Bohrlehre T65.1000.02.')
+  +text(141,154,'Schienenbefestigung nach Herstellerzeichnung.')
+  +text(141,167,'Blum-Katalog 2026 · Seiten 447 und 476.');
  return page(title,'Unterflurführung · '+h.name+' · Einbau und Bearbeitung',drawingBlock('tandem','Unterflurführung · Einbau und Bearbeitung',info),
   text(12,196,'Planungsentwurf · Montage- und Bohrmaße für den Beschlag siehe Blum-Planung.'));
 }
-
 // Finished wall projections: the geometry includes the floor rebate and
 // guide machining. Individual blank dimensions are carried into the cut list.
 function drawerWallSheet(drawer,title){

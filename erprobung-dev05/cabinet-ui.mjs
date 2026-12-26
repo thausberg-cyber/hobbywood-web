@@ -789,8 +789,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  field(drawerGrid,drawerFields,'guide','Schubkastenführung',drawerInput.guide,Object.entries(drawerGuides)).setAttribute('aria-label','Schubkastenführung');
  field(drawerGrid,drawerFields,'zone','Frontbereich ab Korpusoberkante (mm)',drawerInput.zone);
  field(drawerGrid,drawerFields,'height','Höhe des Schubkastens (mm)',drawerInput.height);
- field(drawerGrid,drawerFields,'corner','Schubkasten-Eckverbindung',drawerInput.corner??'dowel',Object.entries(drawerCornerOptions));
- field(drawerGrid,drawerFields,'zinkenMethod','Fertigungsart Schubkastenzinken',drawerInput.zinkenMethod??'', [['','Bitte wählen'],...drawerZinkenMethods('finger')]);
+ field(drawerGrid,drawerFields,'corner','Schubkasten-Eckverbindung',drawerInput.corner??'dowel',Object.entries(drawerCornerOptions)).setAttribute('aria-label','Schubkasten-Eckverbindung');
+ field(drawerGrid,drawerFields,'zinkenMethod','Fertigungsart Schubkastenzinken',drawerInput.zinkenMethod??'', [['','Bitte wählen'],...drawerZinkenMethods('finger')]).setAttribute('aria-label','Fertigungsart Schubkastenzinken');
  field(drawerGrid,drawerFields,'zinkenRound','Teilzahl Schubkastenzinken runden',drawerInput.zinkenRound??'nearest',rounding);
  field(drawerGrid,drawerFields,'zinkenCount','Teilfelder Schubkastenzinken (optional)',drawerInput.zinkenCount);
  field(drawerGrid,drawerFields,'fingerRouterWidth','Nutfräserbreite Schubkasten e (mm)',drawerInput.fingerRouterWidth);
