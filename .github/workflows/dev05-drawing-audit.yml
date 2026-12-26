@@ -1,0 +1,32 @@
+name: dev05 Zeichnungsprüfung (nur Prüfzweig)
+on:
+  push:
+    branches: [dev05-zeichnungen-audit]
+permissions:
+  contents: read
+jobs:
+  drawing-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Playwright installieren
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: A4-PDFs aus dem freigegebenen App-Code erzeugen und prüfen
+        run: node erprobung-dev05/tests/drawing-audit.cjs "$PWD" "$PWD"
+      - name: PDF-Seiten rendern und Zeichnungsbefunde ausgeben
+        if: always()
+        run: |
+          python -m pip install --quiet PyMuPDF Pillow
+          python erprobung-dev05/tests/render-drawing-audit.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dev05-zeichnungsaudit
+          path: drawing-audit-results/
+          retention-days: 3
