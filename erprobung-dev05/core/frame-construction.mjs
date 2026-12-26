@@ -1,4 +1,4 @@
-import {breakLine} from './drawing-lines.mjs?v=zeichenstandard-1';
+import {breakLine,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
 import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=blattkopf';
 import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=blattkopf';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs?v=blattkopf';
@@ -21,8 +21,8 @@ function frameSectionConnectorDimensions(m,which,{ax,ay,bx,by,q,ext,layout:L}){
  const line=(x,y,X,Y)=>`<path d="M${n(x)},${n(y)} L${n(X)},${n(Y)}" class="dim"/>`;
  const text=(x,y,s,anchor='start')=>`<text x="${n(x)}" y="${n(y)}" class="measure" text-anchor="${anchor}">${e(s)}</text>`;
  const mark=(x,y)=>line(x-1,y-1,x+1,y+1);
- const dh=(x,X,y,o,label,outside=false)=>`<g data-connector-dimension="${e(label)}">${line(x,o,x,y+1)}${line(X,o,X,y+1)}${line(outside?x-label.length*1.5-2:x,y,X,y)}${mark(x,y)}${mark(X,y)}${text(outside?x-2:(x+X)/2,y-1.5,label,outside?'end':'middle')}</g>`;
- const dv=(y,Y,x,o,label)=>`<g data-connector-dimension="${e(label)}">${line(o,y,x+1,y)}${line(o,Y,x+1,Y)}${line(x,y,x,Y)}${mark(x,y)}${mark(x,Y)}<text transform="translate(${n(x-1.5)} ${n((y+Y)/2)}) rotate(-90)" class="measure" text-anchor="middle">${e(label)}</text></g>`;
+ const dh=(x,X,y,o,label,outside=false)=>`<g data-connector-dimension="${e(label)}">${extensionLine([x,o],[x,y])}${extensionLine([X,o],[X,y])}${line(outside?x-label.length*1.5-2:x,y,X,y)}${mark(x,y)}${mark(X,y)}${text(outside?x-2:(x+X)/2,y-1.5,label,outside?'end':'middle')}</g>`;
+ const dv=(y,Y,x,o,label)=>`<g data-connector-dimension="${e(label)}">${extensionLine([o,y],[x,y])}${extensionLine([o,Y],[x,Y])}${line(x,y,x,Y)}${mark(x,y)}${mark(x,Y)}<text transform="translate(${n(x-1.5)} ${n((y+Y)/2)}) rotate(-90)" class="measure" text-anchor="middle">${e(label)}</text></g>`;
  let a=`<g data-section-connector-dimensions="${which}" data-connector-type="${type}">`;
  // Locate all rows through D, with a grouped pitch if there are many.
  const groups=rows.length>1?[[0,rows[0],f(rows[0])],[rows[0],rows.at(-1),(rows.length-1>1?(rows.length-1)+' × ':'')+f(rows[1]-rows[0])]]:[[0,rows[0],f(rows[0])]];
@@ -651,8 +651,8 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
  const line=(x,y,X,Y,cls='')=>`<path d="M${n(x)},${n(y)} L${n(X)},${n(Y)}" class="${cls}"/>`;
  const rect=(x,y,w,h,cls='')=>`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" class="${cls}"/>`;
  const text=(x,y,t,cls='small',anchor='start')=>`<text x="${n(x)}" y="${n(y)}" class="${cls}" text-anchor="${anchor}">${e(t)}</text>`;
- const dh=(x,X,y,o,label)=>line(x,o,x,y+1,'dim')+line(X,o,X,y+1,'dim')+line(x,y,X,y,'dim')+line(x-1,y-1,x+1,y+1,'dim')+line(X-1,y-1,X+1,y+1,'dim')+text((x+X)/2,y-1.5,label,'measure','middle');
- const dv=(y,Y,x,o,label)=>line(o,y,x+1,y,'dim')+line(o,Y,x+1,Y,'dim')+line(x,y,x,Y,'dim')+line(x-1,y-1,x+1,y+1,'dim')+line(x-1,Y-1,x+1,Y+1,'dim')+`<text transform="translate(${n(x-1.5)} ${n((y+Y)/2)}) rotate(-90)" class="measure" text-anchor="middle">${e(label)}</text>`;
+ const dh=(x,X,y,o,label)=>extensionLine([x,o],[x,y])+extensionLine([X,o],[X,y])+line(x,y,X,y,'dim')+line(x-1,y-1,x+1,y+1,'dim')+line(X-1,y-1,X+1,y+1,'dim')+text((x+X)/2,y-1.5,label,'measure','middle');
+ const dv=(y,Y,x,o,label)=>extensionLine([o,y],[x,y])+extensionLine([o,Y],[x,Y])+line(x,y,x,Y,'dim')+line(x-1,y-1,x+1,y+1,'dim')+line(x-1,Y-1,x+1,Y+1,'dim')+`<text transform="translate(${n(x-1.5)} ${n((y+Y)/2)}) rotate(-90)" class="measure" text-anchor="middle">${e(label)}</text>`;
  const anglePath=(pivot,R,diam,A,B)=>{const r=diam/2,O=R+r,I=R-r,c=pivot+R;return `M${n(pivot+A)},${n(pivot-r)} L${n(c)},${n(pivot-r)} A${n(O)},${n(O)} 0 0 0 ${n(pivot-r)},${n(c)} L${n(pivot-r)},${n(pivot+B)} L${n(pivot+r)},${n(pivot+B)} L${n(pivot+r)},${n(c)} A${n(I)},${n(I)} 0 0 1 ${n(c)},${n(pivot+r)} L${n(pivot+A)},${n(pivot+r)} Z`;};
  const arrow=(x,y,dx,dy)=>line(x-dx*4,y-dy*4,x,y,'cutmark')+`<path d="M${n(x)},${n(y)} L${n(x-dx*2-dy*.6)},${n(y-dy*2+dx*.6)} L${n(x-dx*2+dy*.6)},${n(y-dy*2-dx*.6)} Z" class="arrow"/>`;
  const waveH=(x,y,w)=>breakLine([x,y],[x+w,y]);

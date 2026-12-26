@@ -1,4 +1,4 @@
-import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
+import {breakLine,interruptedContour,technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
 
 const number = value=>String(value??'').trim()===''?NaN:Number(String(value).replace(',','.'));
 const format = value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -140,12 +140,12 @@ export function frameShelfSheet(frame,shelf,{title,page,total,filled=false}) {
  const text=(x,y,value,cls='',anchor='start')=>`<text x="${n(x)}" y="${n(y)}" class="${cls}" text-anchor="${anchor}">${escape(value)}</text>`;
  const dh=(from,to,measureY,referenceY,label)=>{
   const placement=horizontalMeasure(from,to,label);
-  return line(from,referenceY,from,measureY+1,'dim')+line(to,referenceY,to,measureY+1,'dim')+
+  return extensionLine([from,referenceY],[from,measureY])+extensionLine([to,referenceY],[to,measureY])+
    line(placement.start,measureY,placement.end,measureY,'dim')+line(from-1,measureY-1,from+1,measureY+1,'dim')+
    line(to-1,measureY-1,to+1,measureY+1,'dim')+text(placement.x,measureY-1.6,label,'measure',placement.anchor);
  };
  const dv=(from,to,measureX,referenceX,label)=>
-  line(referenceX,from,measureX-1,from,'dim')+line(referenceX,to,measureX-1,to,'dim')+
+  extensionLine([referenceX,from],[measureX,from])+extensionLine([referenceX,to],[measureX,to])+
   line(measureX,from,measureX,to,'dim')+line(measureX-1,from-1,measureX+1,from+1,'dim')+
   line(measureX-1,to-1,measureX+1,to+1,'dim')+
   `<text class="measure" text-anchor="middle" transform="translate(${n(measureX-1.5)} ${n((from+to)/2)}) rotate(-90)">${escape(label)}</text>`;
@@ -259,11 +259,11 @@ export function frameShelfLapSheet(frame,shelf,{title,page,total}) {
  const sectionPoint=([z,y])=>[sx(z),sy(y)];
  const dimX=(a,b,y,oa,ob,label,side)=>{
   const placement=horizontalMeasure(a,b,label,side);
-  return line(a,oa,a,y+1,'dim')+line(b,ob,b,y+1,'dim')+line(placement.start,y,placement.end,y,'dim')+
+  return extensionLine([a,oa],[a,y])+extensionLine([b,ob],[b,y])+line(placement.start,y,placement.end,y,'dim')+
    line(a-1,y+1,a+1,y-1,'dim')+line(b-1,y+1,b+1,y-1,'dim')+text(placement.x,y-2,label,'measure',placement.anchor);
  };
  const dimY=(a,b,x,o,label,right=false)=>
-  line(o,a,x+(right?1:-1),a,'dim')+line(o,b,x+(right?1:-1),b,'dim')+line(x,a,x,b,'dim')+
+  extensionLine([o,a],[x,a])+extensionLine([o,b],[x,b])+line(x,a,x,b,'dim')+
   line(x-1,a+1,x+1,a-1,'dim')+line(x-1,b+1,x+1,b-1,'dim')+
   text(x+(right?2:-2),(a+b)/2+1,label,'measure',right?'start':'end');
  const separator=sy(bottom)+8;

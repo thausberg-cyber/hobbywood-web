@@ -1,5 +1,5 @@
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {drawingBlock,technicalLineStyles,interruptedContour} from './drawing-lines.mjs?v=blattanordnung';
+import {drawingBlock,technicalLineStyles,interruptedContour,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
 
 const n=value=>Number(value.toFixed(5));
 const mm=value=>n(value).toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -19,13 +19,13 @@ const column=(body,x)=>'<g data-label-area="'+[x-2,30,x+columnWidth+2,194].join(
 
 function dimX(x,X,y,from,label,{leader=false}={}){
  const ticks=at=>line(at-.8,y+1,at+.8,y-1);
- return line(x,from,x,y+1.6)+line(X,from,X,y+1.6)+line(x,y,X,y)+ticks(x)+ticks(X)+
+ return extensionLine([x,from],[x,y])+extensionLine([X,from],[X,y])+line(x,y,X,y)+ticks(x)+ticks(X)+
   (leader?line(X,y,X+4,y-2)+txt(X+5,y-2,label,'measure','start','dimension'):txt((x+X)/2,y-1.6,label,'measure','middle','dimension'));
 }
 
 function dimY(y,Y,x,from,label){
  const ticks=at=>line(x-.9,at+.9,x+.9,at-.9);
- return line(from,y,x+1.6,y)+line(from,Y,x+1.6,Y)+line(x,y,x,Y)+ticks(y)+ticks(Y)+
+ return extensionLine([from,y],[x,y])+extensionLine([from,Y],[x,Y])+line(x,y,x,Y)+ticks(y)+ticks(Y)+
   `<g transform="translate(${n(x-1.5)} ${n((y+Y)/2)}) rotate(-90)">${txt(0,0,label,'measure','middle','dimension')}</g>`;
 }
 

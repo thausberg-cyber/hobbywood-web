@@ -1,4 +1,4 @@
-import './drawing-standard.js?v=zeichenstandard-1';
+import './drawing-standard.js?v=din919-projektregeln';
 // SVG coordinates are in millimetres. Measure the actual browser glyphs so
 // the preview and the export use the same positions and font sizes.
 const clearance=.18;

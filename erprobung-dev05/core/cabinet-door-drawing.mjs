@@ -1,7 +1,7 @@
 import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
-import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs?v=blattanordnung';
-import {drawingBlock} from './drawing-lines.mjs?v=blattanordnung';
+import {breakLine,interruptedContour,technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
+import {drawingBlock} from './drawing-lines.mjs?v=din919-projektregeln';
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
 const escape=value=>String(value).replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]));
@@ -15,11 +15,11 @@ const circle=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
 const tick=(x,y)=>line(x-1,y+1,x+1,y-1,'dim');
 function dimH(a,b,y,refA,refB,label){
  const left=Math.min(a,b),right=Math.max(a,b);
- return line(a,refA,a,y+2,'dim')+line(b,refB,b,y+2,'dim')+line(left-1,y,right+1,y,'dim')
+ return extensionLine([a,refA],[a,y])+extensionLine([b,refB],[b,y])+line(left-1,y,right+1,y,'dim')
   +tick(a,y)+tick(b,y)+text((a+b)/2,y-1.6,label,'middle',true);
 }
 function dimV(a,b,x,refA,refB,label){
- return line(refA,a,x-2,a,'dim')+line(refB,b,x-2,b,'dim')+line(x,Math.min(a,b)-1,x,Math.max(a,b)+1,'dim')
+ return extensionLine([refA,a],[x,a])+extensionLine([refB,b],[x,b])+line(x,Math.min(a,b)-1,x,Math.max(a,b)+1,'dim')
   +tick(x,a)+tick(x,b)+`<g transform="translate(${x-1.7},${(a+b)/2}) rotate(-90)">${text(0,0,label,'middle',true)}</g>`;
 }
 const cutMark=(a,b,y,letter)=>line(a,y,b,y,'cut')

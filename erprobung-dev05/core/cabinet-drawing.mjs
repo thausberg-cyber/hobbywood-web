@@ -3,7 +3,7 @@ import {sockelPages} from './panel-plinth.mjs?v=korpus-blattanordnung';
 import {cabinetDoorSheet,mountedDoorDrills} from './cabinet-door-drawing.mjs?v=korpus-blattanordnung';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
-import {drawingBlock,technicalLineStyles} from './drawing-lines.mjs?v=blattanordnung';
+import {drawingBlock,technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
 
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -29,7 +29,7 @@ function openCabinetSheet(input,result,title,plinth){
  const drawer=result.drawer;
  const project=cabinetProjection(result.parts,[...doors.flatMap(door=>mountedDoorDrills(input,door)),...handleDrills(handles)]);
  const tick=(x,y)=>line(x-1,y+1,x+1,y-1);
- const horizontal=(x,w,y,edge)=>`<g class="dim">${line(x,edge,x,y+2)}${line(x+w*s,edge,x+w*s,y+2)}${line(x,y,x+w*s,y)}${tick(x,y)}${tick(x+w*s,y)}<text x="${x+w*s/2}" y="${y-1.6}" text-anchor="middle">${de(w)}</text></g>`;
+ const horizontal=(x,w,y,edge)=>`<g class="dim">${extensionLine([x,edge],[x,y])}${extensionLine([x+w*s,edge],[x+w*s,y])}${line(x,y,x+w*s,y)}${tick(x,y)}${tick(x+w*s,y)}<text x="${x+w*s/2}" y="${y-1.6}" text-anchor="middle">${de(w)}</text></g>`;
  const vertical=`<g class="dim">${line(front-12,caseTop,caseX-2,caseTop)}${line(front-12,base,caseX-2,base)}${line(front-10,caseTop,front-10,base)}${tick(front-10,caseTop)}${tick(front-10,base)}<text transform="translate(${front-12},${(caseTop+base)/2}) rotate(-90)" text-anchor="middle">${de(height)}</text></g>`;
  const viewScale=' · M 1:'+denominator;
  return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">

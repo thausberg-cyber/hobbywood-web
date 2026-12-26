@@ -1,6 +1,6 @@
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=seitenlayout-1';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
-import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
+import {drawingBlock,technicalLineStyles,extensionLine} from './core/drawing-lines.mjs?v=din919-projektregeln';
 import {render} from './core/renderer.mjs';
 import {postCornerOptions,postCornerFields,postCornerDefaults,openBaseCorner,roundPostsPlan,roundPostSolids,postCornerDetail} from './open-base-corners.mjs?v=pfostenecken';
 
@@ -91,8 +91,8 @@ const line=(x,y,X,Y,cls='dim')=>'<line x1="'+n(x)+'" y1="'+n(y)+'" x2="'+n(X)+'"
 const rect=(x,y,w,h,cls='visible-edge')=>'<rect x="'+n(x)+'" y="'+n(y)+'" width="'+n(w)+'" height="'+n(h)+'" class="'+cls+'"/>';
 const text=(x,y,label,cls='',anchor='start')=>'<text x="'+n(x)+'" y="'+n(y)+'" class="'+cls+'" text-anchor="'+anchor+'">'+esc(label)+'</text>';
 const tick=(x,y)=>line(x-.8,y+1,x+.8,y-1);
-const dimX=(x,X,y,from,value)=>line(x,from,x,y+1.5)+line(X,from,X,y+1.5)+line(x,y,X,y)+tick(x,y)+tick(X,y)+text((x+X)/2,y-1.6,mm(value),'measure','middle');
-const dimY=(x,y,Y,from,value)=>line(from,y,x-1.5,y)+line(from,Y,x-1.5,Y)+line(x,y,x,Y)+tick(x,y)+tick(x,Y)+
+const dimX=(x,X,y,from,value)=>extensionLine([x,from],[x,y])+extensionLine([X,from],[X,y])+line(x,y,X,y)+tick(x,y)+tick(X,y)+text((x+X)/2,y-1.6,mm(value),'measure','middle');
+const dimY=(x,y,Y,from,value)=>extensionLine([from,y],[x,y])+extensionLine([from,Y],[x,Y])+line(x,y,x,Y)+tick(x,y)+tick(x,Y)+
  '<g transform="translate('+n(x-1.4)+' '+n((y+Y)/2)+') rotate(-90)">'+text(0,0,mm(value),'measure','middle')+'</g>';
 const scale=required=>[1,2,5,10,20,50,100,200,500].find(value=>value>=required);
 

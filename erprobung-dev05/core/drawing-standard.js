@@ -1,8 +1,9 @@
 // Shared by the classic app script and the ES-module drawing generators.
 // All lengths are physical paper millimetres, not model millimetres.
 (function(root){
+ const basis='din919-bk-juelich-01';
  const standard=Object.freeze({
-  visible:.5,thin:.25,hatch:.18,measureFont:3.5,
+  visible:.5,thin:.25,hatch:.18,measureFont:3.5,extensionGap:2,
   hiddenDash:'2 1',axisDash:'5 1 1 1',wavePitch:7,waveAmplitude:.65
  });
  const xy=p=>p.map(value=>Number(value.toFixed(5))).join(',');
@@ -19,11 +20,21 @@
  }
  const waveTail=(a,b)=>{const path=wavePath(a,b);return path.slice(path.indexOf(' L '));};
  const breakLine=(a,b)=>'<path class="break" data-break-line="" d="'+wavePath(a,b)+'"/>';
+ function extensionLine(edge,measure,{overshoot=1.5,rounded=false,symmetryCut=false}={}){
+  if(symmetryCut)return '';
+  const dx=measure[0]-edge[0],dy=measure[1]-edge[1],length=Math.hypot(dx,dy);
+  const gap=rounded?0:standard.extensionGap;
+  if(!Number.isFinite(length)||length<=gap)return '';
+  const point=distance=>[edge[0]+dx/length*distance,edge[1]+dy/length*distance];
+  return '<path class="dim" data-dimension-extension="'+(rounded?'round':'edge')+'" d="M '+xy(point(gap))+' L '+xy(point(length+overshoot))+'"/>';
+ }
  const technicalLineStyles='.visible-edge{stroke:#181818;stroke-width:'+standard.visible+';fill:none}.hidden,.hidden-edge{stroke:#181818;stroke-width:'+standard.thin+';stroke-dasharray:'+standard.hiddenDash+';fill:none}.break{stroke:#181818;stroke-width:'+standard.thin+';fill:none}';
  // Apply before arranging, checking and exporting. Explicit semantics only:
  // masks, fills, hardware symbols and construction geometry remain untouched.
  function styleSheet(svg){
-  if(svg.hasAttribute('data-drawing-standard'))return svg;
+  if(svg.getAttribute('data-drawing-basis')===basis)return svg;
+  svg.querySelector('style[data-drawing-standard-style]')?.remove();
+  svg.setAttribute('data-drawing-basis',basis);
   svg.setAttribute('data-drawing-standard','1');
   const css=svg.ownerDocument.createElementNS(svg.namespaceURI,'style');
   css.setAttribute('data-drawing-standard-style','');
@@ -33,7 +44,7 @@
    'path.break,line.break,polyline.break{stroke:#181818!important;stroke-width:'+standard.thin+'!important;stroke-dasharray:none!important;fill:none!important}',
    '.visible-edge,.visible-body,.body:not(.reference-envelope),rect.cut,circle.cut,polygon.cut,path.cut:not([data-cut-plane]){stroke:#181818!important;stroke-width:'+standard.visible+'!important}',
    '.hidden,.hidden-edge,.reference-envelope{stroke:#181818!important;stroke-width:'+standard.thin+'!important;stroke-dasharray:'+standard.hiddenDash+'!important}',
-   '.axis,.section-axis,line.cut,[data-cut-plane]{stroke:#181818!important;stroke-width:'+standard.thin+'!important;stroke-dasharray:'+standard.axisDash+'!important}',
+   '.axis,.section-axis,.surface-treatment-area,line.cut,[data-cut-plane]{stroke:#181818!important;stroke-width:'+standard.thin+'!important;stroke-dasharray:'+standard.axisDash+'!important}',
    'line.dim,path.dim,polyline.dim,g.dim line,g.dim path{stroke:#181818!important;stroke-width:'+standard.thin+'!important;stroke-dasharray:none!important;fill:none!important}',
    '.hatchline,pattern path{stroke-width:'+standard.hatch+'!important}'
   ].map(rule=>{const at=rule.indexOf('{');return rule.slice(0,at).split(',').map(selector=>'svg[data-drawing-standard] '+selector).join(',')+rule.slice(at);}).join('\n');
@@ -55,5 +66,5 @@
   }
   return svg;
  }
- root.Dev05DrawingStandard=Object.freeze({standard,technicalLineStyles,wavePath,waveTail,breakLine,styleSheet});
+ root.Dev05DrawingStandard=Object.freeze({standard,technicalLineStyles,wavePath,waveTail,breakLine,extensionLine,styleSheet});
 })(globalThis);

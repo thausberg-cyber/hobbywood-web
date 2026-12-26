@@ -119,6 +119,7 @@ async function pdf(page,button,label){
   try{for(const src of sheets){
    shadow.innerHTML=src;const svg=shadow.firstElementChild, inv=svg.getScreenCTM().inverse();
    if(svg.getAttribute('data-drawing-standard')!=='1')throw Error('Missing standard on fitted sheet');
+   if(svg.getAttribute('data-drawing-basis')!=='din919-bk-juelich-01')throw Error('Missing binding drawing basis');
    for(const e of svg.querySelectorAll('path.break')){
     const st=getComputedStyle(e),m=inv.multiply(e.getScreenCTM());
     if(Math.abs(parseFloat(st.strokeWidth)*Math.hypot(m.c,m.d)-.25)>.02||st.strokeDasharray!=='none'||st.fill!=='none')throw Error('Break line style: '+e.outerHTML);

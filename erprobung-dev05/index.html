@@ -308,7 +308,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 <dialog id="photoDialog"><div class="dialogbar"><button id="closeDialog">Schließen</button></div><img id="dialogImg" alt="Projektfoto"></dialog>
 <button id="backFloatBtn" class="backFloat hiddenBack" type="button" title="Zur vorherigen Ansicht" aria-label="Zur vorherigen Ansicht">‹ Zurück</button>
 <button id="speechFloatBtn" class="secondary speechFloat hiddenSpeech" type="button" title="Sprache an Cursorposition einfügen" aria-label="Sprache an Cursorposition einfügen">🎙</button>
-<script src="./core/drawing-standard.js?v=zeichenstandard-1"></script>
+<script src="./core/drawing-standard.js?v=din919-projektregeln"></script>
 <script>
 const API='https://look-n-build-dev-korpus.onrender.com';
 let secureCode=null;
@@ -3867,8 +3867,9 @@ function svgTools(){
  const circle=(x,y,r,kind='')=>`<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" class="${kind}"/>`;
  const cross=(x,y,r)=>line(x-r-1,y,x+r+1,y,'axis')+line(x,y-r-1,x,y+r+1,'axis');
  const tick=(x,y)=>line(x-.9,y+.9,x+.9,y-.9,'dim');
- const dh=(x,X,o,y,t)=>line(x,o,x,y+2,'dim')+line(X,o,X,y+2,'dim')+line(x,y,X,y,'dim')+tick(x,y)+tick(X,y)+text((x+X)/2,y-1.6,t,'measure','middle');
- const dv=(y,Y,o,x,t)=>line(o,y,x+2,y,'dim')+line(o,Y,x+2,Y,'dim')+line(x,y,x,Y,'dim')+tick(x,y)+tick(x,Y)+`<text transform="translate(${n(x-1.6)} ${n((y+Y)/2)}) rotate(-90)" text-anchor="middle" class="measure">${e(t)}</text>`;
+ const ext=(x,y,X,Y)=>Dev05DrawingStandard.extensionLine([x,y],[X,Y],{overshoot:2});
+ const dh=(x,X,o,y,t)=>ext(x,o,x,y)+ext(X,o,X,y)+line(x,y,X,y,'dim')+tick(x,y)+tick(X,y)+text((x+X)/2,y-1.6,t,'measure','middle');
+ const dv=(y,Y,o,x,t)=>ext(o,y,x,y)+ext(o,Y,x,Y)+line(x,y,x,Y,'dim')+tick(x,y)+tick(x,Y)+`<text transform="translate(${n(x-1.6)} ${n((y+Y)/2)}) rotate(-90)" text-anchor="middle" class="measure">${e(t)}</text>`;
  const warn=(x,y)=>`<path d="M ${x-2.5} ${y+2} L ${x+2.5} ${y+2} L ${x} ${y-2.5} Z" class="white"/>`+text(x,y+1,'!','bold','middle');
  return {f,e,n,line,text,rect,circle,cross,dh,dv,warn};
 }

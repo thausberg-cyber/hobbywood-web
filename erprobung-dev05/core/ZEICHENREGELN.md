@@ -1,8 +1,32 @@
 # Zeichenregeln für Werkzeichnungen
 
+## Verbindliche Grundlage
+
+Für alle Werkzeichnungen in dev05 gelten die folgenden Projektregeln. Grundlage ist die vom Projektinhaber bereitgestellte Präsentation *Technische Zeichnungen Holzverarbeitung – Überarbeitung DIN 919*, Sven Quernheim (BK Jülich), 15 Folien, lokal als `DIN919-1.pdf` bezeichnet. SHA-256 der Referenzdatei: `310e6ef86d09fd80bb958aa3836f78cd418d8d7bc7d02e39e4f6516fb564c994`. Die Folien erläutern ausgewählte Änderungen. Für vollständige Normprüfungen gilt der Normvolltext der [DIN 919-1](https://www.dinmedia.de/de/norm/din-919-1/206892969).
+
+| Thema | Verbindliche Projektregel | Folie |
+| --- | --- | --- |
+| Linienarten | Teilflächen mit besonderer Behandlung mit einer schmalen Strichpunktlinie eingrenzen und die Behandlung angeben. Verdeckte Konturen bleiben schmale Strichlinien. | 4 |
+| Schnittunterbrechung | Wo der Generator eine Unterbrechungslinie zeichnen muss, verwendet er eine schmale Freihandlinie aus der gemeinsamen Zeichenfunktion. Bei eindeutig lesbarer Unterbrechung ist auch die Darstellung ohne Begrenzungslinie möglich. | 5 |
+| Maßlinienenden | Schrägstriche oder Pfeile sind zulässig. Zusammengehörige Maße möglichst mit derselben Endform ausführen. | 6 |
+| Maßhilfslinien | An geraden Körperkanten 2 mm in Blattkoordinaten freilassen. Für Rundungen den Bezug an der Rundung führen. Bei einer symmetrischen Halbdarstellung entfällt die Hilfslinie auf der Schnittseite. | 7 |
+| Schnittbezeichnungen | Horizontalschnitt bevorzugt A–A, Vertikalschnitt B–B und Frontalschnitt C–C. Weitere Schnitte derselben Richtung mit Index kennzeichnen. Blickrichtung durch Pfeile oder durch die Lage der Schnittbuchstaben erkennbar machen. Verweis und Detail müssen zusammenpassen. | 8 |
+| Beschichtete Platten | Bei erfasstem melaminbeschichtetem Plattenwerkstoff das Kürzel MFB vor den Trägerwerkstoff setzen. Fertig aufgebrachte Beschichtungen in der Detailzeichnung nach ihrer erfassten Schichtenfolge darstellen. | 9 |
+| Verbundplatten | Mittellage, Decklagen einschließlich ihrer Dicken und Gesamtdicke angeben. Im Schnitt die erfasste Kernart, etwa Schaum oder Wabe, unterscheidbar darstellen. | 10 |
+| Hinweislinien | Pfeil am Ziel auf einer Körperkante, Punkt am Ziel in einer Fläche und freies Ende an einer anderen Linie. | 11 |
+| Oberflächenbearbeitung | Grundzeichen und Zusatzzeichen nach der erfassten Fertigungsanforderung verwenden. Die Bedeutung der Zeichen bei Bedarf im Normvolltext abgleichen. Rauheit, Verfahren, Zugabe und Rillenrichtung nur aus belegten Projektangaben ergänzen. | 12–13 |
+| Verbindungsmittel | Verbaute Verbindungsmittel in relevanten Details darstellen und ihre tatsächliche Art und Abmessung zuordnen. | 14 |
+
+### Anwendung und Prüfung
+
+- Die gemeinsame Zeichnungsvorbereitung in `drawing-standard.js` versieht die Vorschau und den A4-Export mit der Projektgrundlage. `drawing-lines.mjs` stellt Linienarten und Hilfsfunktionen für die Generatoren bereit. Die Maße der Linienstärken und des Kantenabstands gelten auf dem Blatt.
+- Beim Erzeugen einer Maßhilfslinie den Bezug im Modell prüfen und die gemeinsame Funktion `extensionLine` mit der passenden Rundungs- oder Symmetriekennzeichnung verwenden. Bei bestehenden Sonderdetails Bezug und Kantenabstand vor der Freigabe am fertigen Blatt kontrollieren.
+- Schnittreferenzen, Hinweislinienenden, Oberflächenzeichen, Verbindungsmittel und Materiallagen benötigen fachliche Informationen aus dem Modell. Wo Generatoren diese Merkmale noch individuell behandeln, sind die Regeln in der jeweiligen Darstellung zu prüfen. Aus einem freien Materialnamen keine Schichtenfolge oder Bearbeitungsanforderung ableiten.
+- Bei Änderungen an diesen Regeln die betroffenen Varianten einschließlich maßstäblicher Details, beschrifteter Schnitte und gespeicherter freier Anordnungen mit der gemeinsamen A4-Layoutprüfung kontrollieren.
+
 - In Vorder-, Seiten- und Draufsicht werden die Kanten aus derselben Bauteilgeometrie auf die jeweilige Ansicht projiziert. Sichtbare Kanten erscheinen als breite Volllinien. Verdeckte Kanten und Umrisse erscheinen als schmale Strichlinien. Bei deckungsgleichen Linien hat die sichtbare Kontur Vorrang.
 - Die Strichlinie kennzeichnet eine verdeckte Kontur. Mittellinien und Schnittverläufe verwenden weiterhin Strichpunktlinien. Maß- und Maßhilfslinien bleiben schmale Volllinien.
-- Begrenzungen abgebrochener oder unterbrochener Ansichten und Schnitte werden als schmale, gleichmäßig gewellte Freihandlinien ausgegeben. Die Regel arbeitet in Blattmillimetern und gilt auch in den 1:1-Bohrbildern. Die Schraffur reicht bis an die Wellenlinie.
+- Wo eine Begrenzung an abgebrochenen oder unterbrochenen Ansichten und Schnitten erforderlich ist, wird sie als schmale, gleichmäßig gewellte Freihandlinien ausgegeben. Die Regel arbeitet in Blattmillimetern und gilt auch in den 1:1-Bohrbildern. Die Schraffur reicht bis an die Wellenlinie.
 - Berücksichtigt wird die im Konstruktionsmodell festgelegte Bauteil- und Bohrgeometrie. Schematisch geführte Beschläge und Fräshüllen sind in den zugehörigen Details gekennzeichnet.
 
 ## Durchgangsöffnungen im Schnitt
