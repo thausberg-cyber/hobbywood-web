@@ -27,7 +27,7 @@ export const referenceConstructions={
   shelfThickness:dim('Ablagebrett · Dicke'),
   material:timber
  }},
- cabinet:{title:'Klassischer Korpus',fields:{
+ cabinet:{title:'Korpuskonstruktion',fields:{
   ...boxDimensions,material:timber,
   cabinetKind:choice('Aufstellung',{standing:'Stehmöbel',hanging:'Hängemöbel'}),
   corner:choice('Eckverbindung',Object.fromEntries(['stumpf','Runddübel','Flachdübel','Gehrung','Falz','Fingerzinken','Schwalbenschwanzzinken'].map(value=>[value,value])))

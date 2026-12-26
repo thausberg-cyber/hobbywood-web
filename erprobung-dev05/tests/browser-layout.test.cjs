@@ -11,7 +11,8 @@ const roots={after:path.resolve(process.argv[2]||'.'),before:path.resolve(proces
 const cases=[
  ['Brett',['#openBoardConstruction'],true],
  ['Rahmen',['#openFrameConstruction'],true],
- ['Korpus',['#chooseCorpusConstruction','#openClassicalCabinet'],true],
+ ['Korpus',['#chooseCorpusConstruction'],true],
+ // Legacy fixture: only used against the old version in migration().
  ['Backrahmen',['#chooseCorpusConstruction','#openBreadFrame'],true],
  ['Plattensockel',['#openPlinthConstruction','#choosePanelPlinth'],true],
  ['Offenes Untergestell',['#openPlinthConstruction','#chooseOpenBase']],
@@ -65,6 +66,18 @@ async function open(page,entry){
  await page.locator('#navStart').click();
  await page.locator('#startConstruction').click();
  for(const selector of entry[1])await page.locator(selector).click();
+ if(entry[0]==='Korpus'){
+  await screen(page).locator('h1').filter({hasText:/^Korpuskonstruktion$/}).waitFor();
+  assert.equal(await screen(page).getAttribute('id'),'constructionReference');
+  assert.equal(await page.locator('#corpusConstructionStart,#openBreadFrame,#openClassicalCabinet').count(),0,'obsolete chooser removed');
+  for(const label of ['Foto hinzufügen','Skizze hinzufügen','Vorlage analysieren','Ohne Vorlage zum Entwurf','Zurück zur Auswahl'])
+   assert.ok(await screen(page).getByText(label,{exact:true}).isVisible(),label+' visible in shared reference page');
+  await screen(page).getByRole('button',{name:'Zurück zur Auswahl',exact:true}).click();
+  await screen(page).locator('#chooseCorpusConstruction').waitFor();
+  await screen(page).locator('#chooseCorpusConstruction').click();
+  await screen(page).locator('h1').filter({hasText:/^Korpuskonstruktion$/}).waitFor();
+  console.log('CORPUS_ENTRY direct shared template page / return navigation / no Backrahmen selection');
+ }
  if(entry[2])await page.getByRole('button',{name:'Ohne Vorlage zum Entwurf',exact:true}).click();
  await activeWork(page).waitFor();
  if(entry[0]!=='Backrahmen')await screen(page).locator('.kc-tabs:visible button').first().waitFor();
@@ -106,7 +119,7 @@ async function compareLayout(browser,origin,name) {
  const {context,page,errors,alerts}=await testContext(browser,origin);
  try{
   await login(page,origin);
-  for(const entry of cases){
+  for(const entry of cases.filter(entry=>entry[0]!=='Backrahmen')){
    try{
     await page.setViewportSize({width:1280,height:900});
     await open(page,entry);
