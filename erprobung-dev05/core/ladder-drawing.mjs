@@ -107,15 +107,15 @@ function section(shelf,bearing,frameNo,index,left,top,compact,columnLayout=false
  body+=box(x,y,w,r,'rung')+interruptedContour(shelfPts,[...(cutLeft?[3]:[]),...(cutRight?[1]:[])],'shelf');
  const contactLeft=side==='links'?a:x,contactRight=side==='rechts'?b:x+w;
  body+=line(contactLeft,y,contactRight,y,'contact');
- body+=dimX(x,x+w,y+r+4,y+r,mm(rail));
+ body+=dimX(x,x+w,y+r+7,y+r,mm(rail));
  body+=dimY(y,y+r,x-5,x,mm(railHeight));
- body+=dimY(y-t,y,b+4,b,mm(shelf.thickness));
- body+=dimX(contactLeft,contactRight,y-t-5,y,mm(contact),{leader:contact*s<6});
+ body+=dimY(y-t,y,b+8,b,mm(shelf.thickness));
+ body+=dimX(contactLeft,contactRight,y-t-6,y,mm(contact),{leader:contact*s<10});
  if(side!=='mittig'){
   const middle=x+w/2;
-  body+=line(middle,y-t-5,middle,y+r+1,'axis');
+  body+=line(middle,y-t-6,middle,y+r+1,'axis');
   const end=side==='links'?a:b;
-  body+=dimX(Math.min(middle,end),Math.max(middle,end),y-t-10,y-t,
+  body+=dimX(Math.min(middle,end),Math.max(middle,end),y-t-13,y-t,
    mm(Math.abs(end-middle)/s),{leader:true});
  }
  if(!columnLayout)body+=txt(left+2,top+(compact?80:155),'Auflagertiefe '+mm(contact)+' mm'+(side==='mittig'?'':' · 2 mm bis Sprossenmitte'));
@@ -386,7 +386,7 @@ export function ladderDrawingPages(result,frames,title,layout){
  const ladderNames=[],shelfNames=[];
  ladders.forEach((group,i)=>group.positions.forEach(index=>{ladderNames[index]='L'+(i+1);}));
  shelves.forEach((group,i)=>group.positions.forEach(index=>{shelfNames[index]='F'+(i+1);}));
- const sheets=[];
+ const sheets=[],shelfFallbacks=new Map();
  let pending=null;
  function flush(){
   if(!pending)return;
@@ -426,6 +426,17 @@ export function ladderDrawingPages(result,frames,title,layout){
   const heading='F'+(index+1)+' · Fachboden'+size+' · '+positions.length+' Stück';
   if(shelf.bearings.length<=3&&shelf.notches.length<=5){
    const sections=shelf.bearings.map((bearing,i)=>section(shelf,bearing,null,i,12+i*92,111,true)).join('');
+   // If the compact drawing is too crowded, preserve every dimension and the
+   // model's scale by producing a separate overview and larger bearing cuts.
+   shelfFallbacks.set(heading,()=>{
+    const context='fachboden/'+positions[0];
+    const views=[[heading+' · Draufsicht und Ausklinkungen',inContext(()=>plan(shelf,true,true)+drawingBlock('shelf-notches','Ausklinkungen',compactNotchTable(shelf.notches)),context)()]];
+    for(let i=0;i<shelf.bearings.length;i+=2){
+     const details=shelf.bearings.slice(i,i+2).map((bearing,index)=>drawingBlock('shelf-bearing-'+(i+index),'Auflagerschnitt '+(i+index+1),section(shelf,bearing,null,i+index,12+index*137,34,false))).join('');
+     views.push([heading+' · Auflagerschnitte '+(i+1)+'–'+Math.min(i+2,shelf.bearings.length),inContext(()=>details,context)()]);
+    }
+    return views;
+   });
    add(heading,()=>plan(shelf,true,true)+drawingBlock('shelf-sections','Auflagerschnitte und Ausklinkungen',compactNotchTable(shelf.notches)+txt(12,112,'Schnitt A–A · Auflager','heading')+sections),
     shelf.notches.length<=3&&shelf.material.length<=28?()=>shelfColumn(shelf):null,'fachboden/'+positions[0]);
    continue;
@@ -468,7 +479,8 @@ export function ladderDrawingPages(result,frames,title,layout){
     return;
    }
   }
-  throw Error('Blattanordnung für „'+subtitle+'“ konnte nicht lesbar gesetzt werden.');
+  if(shelfFallbacks.has(subtitle)){shelfFallbacks.get(subtitle)().forEach(([heading,rendered])=>fullPage(heading,rendered));return;}
+  throw Error('Blattanordnung für „'+subtitle+'“ konnte bei „'+(layout.problem||'Ansicht')+'“ nicht lesbar gesetzt werden.');
  }
  for(const [subtitle,body,fallback] of sheets){
   const fitted=checked(subtitle,body);

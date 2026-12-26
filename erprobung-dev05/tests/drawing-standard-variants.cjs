@@ -332,7 +332,7 @@ async function filledProjects(browser,origin,name){
 async function detailedVariants(browser,origin,name){
  const {context,page}=await testContext(browser,origin);
  await login(page,origin);
- const variants=['Brett mit Auffangschale','Brett Saftnut','Rahmen mit Gehrungsdübeln','Offenes Untergestell Nutzapfen','Wangen mit Keilsteg und Schwalbenschwanz','Wangen Fingerzinken Anriss','Korpus Fingerzinken','Korpus Schwalbenschwanzzinken','Leiterregal Zugkreuz','Leiterregal Seilkreuz','Korpus Griffbohrschablonen'];
+ const variants=['Brett mit Auffangschale','Brett Saftnut','Rahmen mit Gehrungsdübeln','Rahmen Einschub-Überplattung','Offenes Untergestell Nutzapfen','Wangen mit Keilsteg und Schwalbenschwanz','Wangen Fingerzinken Anriss','Korpus Fingerzinken','Korpus Schwalbenschwanzzinken','Leiterregal Zugkreuz','Leiterregal Seilkreuz','Korpus Griffbohrschablonen'];
  try{for(const title of variants){
   try{
    const info=await page.evaluate(async title=>{
@@ -347,8 +347,16 @@ async function detailedVariants(browser,origin,name){
     }
     else if(title.startsWith('Rahmen')){
      const f=await mod('core/frame-construction.mjs');
-     const model=check(f.buildFrameConstruction(f.frameSample('dowel_mitre')));
-     pages=f.frameConstructionPages(model,{title});
+     if(title.includes('Überplattung')){
+      const shelf=await mod('core/frame-shelf.mjs');
+      const frame={...f.frameSample('lap'),thickness:40};
+      const model=shelf.frameShelfModel({top:350,overhang:30,depth:160,thickness:30,material:'Buche',connection:'sliding-lap'},frame);
+      if(model.errors.length)throw Error(model.errors.join('; '));
+      pages=[shelf.frameShelfLapSheet(frame,model,{title,page:1,total:1})];
+     }else{
+      const model=check(f.buildFrameConstruction(f.frameSample('dowel_mitre')));
+      pages=f.frameConstructionPages(model,{title});
+     }
     }else if(title.startsWith('Offenes')){
      const m=await mod('open-base.mjs');
      const model=check(m.openBaseModel({width:900,depth:550,height:720,postWidth:60,postDepth:60,apronThickness:24,apronHeight:90,material:'Buche',corner:'grooveTenon',apronInset:4,tenonThickness:10,nutLength:18,nutHeight:20}));
