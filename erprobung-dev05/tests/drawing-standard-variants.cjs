@@ -333,7 +333,7 @@ async function filledProjects(browser,origin,name){
 async function detailedVariants(browser,origin,name){
  const {context,page}=await testContext(browser,origin);
  await login(page,origin);
- const variants=['Brett mit Auffangschale','Brett Saftnut','Rahmen mit Gehrungsdübeln','Rahmen Einschub-Überplattung','Offenes Untergestell Nutzapfen','Wangen mit Keilsteg und Schwalbenschwanz','Wangen Fingerzinken Anriss','Korpus Fingerzinken','Korpus Schwalbenschwanzzinken','Leiterregal Zugkreuz','Leiterregal Seilkreuz','Korpus Griffbohrschablonen'];
+ const variants=['Brett mit Auffangschale','Brett Saftnut','Rahmen mit Gehrungsdübeln','Rahmen Einschub-Überplattung','Offenes Untergestell Nutzapfen','Wangen mit Keilsteg und Schwalbenschwanz','Wangen Fingerzinken Anriss','Wangen Schwalbenschwanz Muster','Wangen Fingerzinken ungleiche Dicken','Korpus Fingerzinken','Korpus Fingerzinken Boden beginnt','Korpus Schwalbenschwanzzinken','Korpus Schwalbenschwanzzinken Hängeschrank','Leiterregal Zugkreuz','Leiterregal Seilkreuz','Korpus Griffbohrschablonen'];
  try{for(const title of variants){
   try{
    const info=await page.evaluate(async title=>{
@@ -365,7 +365,8 @@ async function detailedVariants(browser,origin,name){
     }else if(title.startsWith('Wangen')){
      const m=await mod('wangen-base.mjs');
      const keyed=title.includes('Keilsteg');
-     const model=check(m.wangenBaseModel({width:750,depth:360,height:400,wangeThickness:24,material:'Buche',corner:keyed?'dovetail':'finger',plateThickness:24,zinkenMethod:'hand',zinkenDivision:'upper',tailSlope:7,...(keyed?{variant:'keyed',stegHeight:90,stegThickness:24,stegBottom:130,tenonHeight:50,projection:35}:{})}));
+     const sample=title.includes('Muster'),unequal=title.includes('ungleiche'),dove=title.includes('Schwalbenschwanz');
+     const model=check(m.wangenBaseModel({width:sample?162:750,depth:sample?120:360,height:sample?140:400,wangeThickness:sample?22:24,material:'Buche',corner:dove?'dovetail':'finger',plateThickness:sample?22:unequal?18:24,zinkenMethod:'hand',zinkenDivision:'upper',tailSlope:7,...(keyed?{variant:'keyed',stegHeight:90,stegThickness:24,stegBottom:130,tenonHeight:50,projection:35}:{})}));
      pages=m.wangenBasePages(model,{title});
     }else if(title.startsWith('Korpus')){
      const c=await mod('cabinet-ui.mjs'),d=await mod('core/cabinet-drawing.mjs'),z=await mod('cabinet-zinken.mjs'),h=await mod('core/cabinet-handles.mjs');
@@ -376,13 +377,15 @@ async function detailedVariants(browser,origin,name){
       pages=h.handleDrawing(result.handles,title);
      }else{
       const input={...c.defaults,materialKind:'wood',corner:title.includes('Finger')?'Fingerzinken':'Schwalbenschwanzzinken',zinkenMethod:'hand',fingerRound:'upper',dovetailRound:'lower'};
-      if(title.includes('Finger')){
+      if(title.includes('Boden beginnt')){input.fingerStart='boards';input.fingerCount=12;}
+     if(title.includes('Hängeschrank'))input.cabinetKind='hanging';
+     if(title.includes('Finger')){
        input.material='Melaminharzbeschichtete MDF 19';
        input.materialKind='panel';
        project={title,classicalCabinet:{input}};
       }
       const {result}=c.confirmCabinet(input);
-      pages=[...d.cabinetDrawingPages(input,result,title),z.cabinetZinkenSheet(input,result,title)];
+      pages=[...d.cabinetDrawingPages(input,result,title),...z.cabinetZinkenSheets(input,result,title)];
      }
     }else if(title.startsWith('Leiterregal')){
      const f=await mod('core/frame-construction.mjs'),l=await mod('core/ladder-assembly.mjs'),d=await mod('core/ladder-drawing.mjs'),q=await mod('core/drawing-sheet-layout.mjs');
@@ -397,6 +400,20 @@ async function detailedVariants(browser,origin,name){
      try{pages=d.ladderDrawingPages(result,frames,title,layout);}finally{layout.close();}
     }
     if(!pages.length)throw Error('Keine Zeichnungsblätter');
+    if(/^(Wangen|Korpus).*(Fingerzinken|Schwalbenschwanz)/.test(title)){
+     const overview=pages.find(p=>p.includes('data-zinken-view="pin-face-full"')),detail=pages.find(p=>p.includes('data-zinken-view="pin-face-detail"'));
+     if(!overview||!detail)throw Error('Einzelteilansichten oder Zinkenschnitt fehlen');
+     const parse=p=>new DOMParser().parseFromString(p,'image/svg+xml');
+     const a=parse(overview),b=parse(detail);
+     for(const doc of [a,b])for(const face of doc.querySelectorAll('[data-zinken-view*="face"]')){
+      if(face.querySelector('.cut'))throw Error('Brettflächenansicht fälschlich schraffiert');
+      if(face.querySelectorAll('.visible-edge').length>2)throw Error('Keine zusammenhängende Werkstückkontur');
+     }
+     if(!a.querySelector('[data-zinken-view="assembled-corner"]')||!a.querySelector('[data-zinken-view="pin-end-full"]')||!b.querySelector('[data-cut-plane]')||!b.querySelector('[data-zinken-view="pin-section"] .cut'))throw Error('Eckansicht, Stirnkante oder Schnittkennzeichnung fehlt');
+     const hidden=b.querySelectorAll('[data-zinken-view="pin-face-detail"] .hidden-edge').length;
+     if(title.includes('Schwalbenschwanz')&&!hidden)throw Error('Verdeckte Schwalbenschwanzflanken fehlen');
+     if(title.includes('Fingerzinken')&&hidden)throw Error('Unzutreffende verdeckte Fingerflanken');
+    }
     if(title.includes('Seilkreuz')&&!pages.some(p=>p.includes('data-brace-section="pin"')))throw Error('Knotenschnitt fehlt');
     pages=projectDrawingSheets(pages,project,title);
     const joined=pages.join('');

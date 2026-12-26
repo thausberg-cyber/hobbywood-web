@@ -1,4 +1,4 @@
-import {cabinetZinkenKind,cabinetZinkenMethods,cabinetZinkenMethodIssue,cabinetZinkenSheet} from './cabinet-zinken.mjs?v=fertigungsart';
+import {cabinetZinkenKind,cabinetZinkenMethods,cabinetZinkenMethodIssue,cabinetZinkenSheets} from './cabinet-zinken.mjs?v=zinkenprojektion-1';
 import {oddZinkenCount} from './core/zinken-teilung.mjs';
 import {checkedMountingFeet,feetEditor,mountingFeetSheet,mountingFeetPurchase} from './mounting-feet.mjs?v=fusszuordnung';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
@@ -387,9 +387,9 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }
   let joineryIssue=cabinetZinkenMethodIssue(state.input);
   if(cabinetZinkenKind(state.input.corner))try{
-   const detail=cabinetZinkenSheet(state.input,result,heading);
-   card.append(svg(detail,'Eckverbindung · bemaßte Zinkenteilung'));
-   pages.push(detail);
+   const details=cabinetZinkenSheets(state.input,result,heading);
+   details.forEach((detail,i)=>card.append(svg(detail,i===0?'Zinkenverbindung · Einzelteilansichten und zusammengefügte Ecke':'Zinkenverbindung · Schnitt A–A und Teilung')));
+   pages.push(...details);
   }catch(error){joineryIssue=error.message;}
   const mitre=result.connectionChecks.find(q=>q.kind==='mitre');if(mitre)try{card.append(svg(mitreSectionSvg(mitre),'Gehrungsschnitt'));}catch(e){card.append(el('p',{text:e.message}));}
   for(const door of doors){
