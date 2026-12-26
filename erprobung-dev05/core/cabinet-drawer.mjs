@@ -1,5 +1,7 @@
 import {doorDefaults,doorLayouts,doorOpenings,cabinetFrontProfile,frontMaterial} from './cabinet-door.mjs?v=frontwerkstoff';
 
+import {drawerCornerOptions,drawerCornerWalls,drawerZinkenMethods} from './drawer-corners.mjs?v=drawer-zinken';
+export {drawerCornerOptions,drawerZinkenMethods};
 import {drawerGuides,classicGuideBoards,woodGuideLayout,woodGuideParts} from './drawer-wood-guides.mjs?v=tandem';
 
 import {tandemRunner} from './drawer-tandem.mjs?v=einbautiefe';
@@ -18,7 +20,7 @@ const runners=[
  runner(400,'73279',[37,165,261,357],[37,165,357,379]),
  runner(350,'73278',[37,165,261],[37,165,329])
 ];
-export const drawerDefaults={guide:'mechanical',layout:'overlay',opening:'whole',zone:200,height:100,thickness:19,gap:2,rabbetReveal:7,rabbetDepth:6};
+export const drawerDefaults={corner:'dowel',guide:'mechanical',layout:'overlay',opening:'whole',zone:200,height:100,thickness:19,gap:2,rabbetReveal:7,rabbetDepth:6};
 const dimensions=values=>values.map(v=>Math.round(v*1000)/1000);
 const quad=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
 const range=(low,high,cells)=>({low,high,cells});
@@ -118,7 +120,10 @@ export function cabinetDrawer(input,result,zone=drawerFrontZone(input)){
  const front=timber('face','Frontdoppel · '+doorLayouts[layout],[x0,mountingY,z0],[x1-x0,thickness,z1-z0],frontMaterial(settings.frontMaterial,input.material),
   {axis:'Y',uvAxes:['X','Z'],layers:frontLayers},[192,154,106]);
  const bottomInset=underfloor?guide.insetBottom:0;
- const walls=[
+ const selectedCorner=settings.corner??'dowel';
+ if(!Object.hasOwn(drawerCornerOptions,selectedCorner))throw Error('Unbekannte Schubkasten-Eckverbindung.');
+ const joined=drawerCornerWalls({...settings,corner:selectedCorner},{width:w,depth,height,thickness:t,bottomInset,bottomThickness,rebate,guide,origin:[boxLeft,back,boxBottom],material});
+ const walls=joined?.walls??[
   ['left','Schubkastenseite links',boxLeft,back,t,depth,'x',rebate],
   ['right','Schubkastenseite rechts',boxRight-t,back,t,depth,'x',0],
   ['back','Hinterstück',boxLeft+t,back,w-2*t,t,'y',rebate],
@@ -154,11 +159,11 @@ export function cabinetDrawer(input,result,zone=drawerFrontZone(input)){
   woodParts.map(p=>timber(p.id,p.name,p.origin,p.size,p.material,null,[176,135,90]));
  const frontCut={name:front.name,dimensions:dimensions([x1-x0,z1-z0,thickness]),material:front.material,order:'B × H × D'};
  const cutlist=[frontCut,...[...walls,panel].map((part,i)=>({name:part.name,
-  dimensions:dimensions(i<2?[part.size[1],height,t]:i===4?part.size:[part.size[0],part.size[2],t]),
-  material,order:i===4?'B × T × D':'L × H × D'}))];
+  dimensions:dimensions(i<2?[part.size[1],part.size[2],t]:i===4?part.size:[part.size[0],part.size[2],t]),
+  material,order:i===4?'B × T × D':'L × H × D',...(joined&&i<4?{extendedEdges:i<2?['front','back']:['left','right']}: {})}))];
  for(const part of woodParts)cutlist.push({name:part.name,dimensions:dimensions([part.size[1],part.size[0],part.size[2]]),material:part.material,order:'L × B × H'});
  return {settings,opening,split,outer,inner,yFront,yBack,mountingY,boxBottom,boxTop,boxLeft,boxRight,
   railZ,usableDepth,hardware,guide,boards,fallback,woodParts,width:dimensions([w])[0],depth,height,rebate,bottomThickness,bottomInset,
   caseHoles:mechanical?dimensions(hardware.caseHoles.map(x=>input.depth-mountingY+x)):null,
-  axisFromTop:mechanical?dimensions([input.height-railZ])[0]:null,frontCut,cutlist,parts:[front,...walls,panel,...rails]};
+  axisFromTop:mechanical?dimensions([input.height-railZ])[0]:null,corner:joined?.joint??null,frontCut,cutlist,parts:[front,...walls,panel,...rails]};
 }

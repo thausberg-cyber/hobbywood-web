@@ -345,6 +345,30 @@ async function filledProjects(browser,origin,name){
    await page.getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();
    await page.waitForFunction(async id=>{const p=await dbGetProject(id);return !!p?.classicalCabinet?.input?.door&&!!p?.classicalCabinet?.input?.drawer;},cabinetId);
    await draw('Korpus mit Tür und Schubkasten');
+   // Real UI selection and save of the two new joint types, including
+   // switching the guide, preserving the confirmed dimensions and reopening.
+   for(const [kind,guide,label] of [['finger','mechanical','Schubkasten Fingerzinken'],['dovetail','underfloor','Schubkasten Schwalbenschwanzzinken']]){
+    await tab(page,'Projekt').click();
+    const attachments=screen(page).getByText('Anbauteile',{exact:true});
+    const chooser=screen(page).getByLabel('Schubkasten-Eckverbindung',{exact:true});
+    if(!await chooser.isVisible())await attachments.first().click();
+    await chooser.selectOption(kind);
+    await screen(page).getByLabel('Schubkastenführung',{exact:true}).selectOption(guide);
+    await screen(page).getByLabel('Fertigungsart Schubkastenzinken',{exact:true}).selectOption('hand');
+    if(kind==='dovetail')assert.ok(await screen(page).getByText('Schwalben an den Seiten, Zinken an Vorder- und Hinterstück (Formschluss).',{exact:false}).isVisible());
+    await page.getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();
+    await page.waitForFunction(async({id,kind,guide})=>{const d=(await dbGetProject(id))?.classicalCabinet?.input?.drawer;return d?.corner===kind&&d?.guide===guide;},{id:cabinetId,kind,guide});
+    const savedInput=(await page.evaluate(id=>dbGetProject(id),cabinetId)).classicalCabinet.input;
+    assert.equal(savedInput.drawer.zinkenMethod,'hand');assert.equal(savedInput.drawer.height,100);assert.equal(savedInput.width,600);
+    await draw(label);
+    await reopen(cabinetId);await tab(page,'Projekt').click();
+    assert.deepEqual((await page.evaluate(id=>dbGetProject(id),cabinetId)).classicalCabinet.input,savedInput);
+    if(!await chooser.isVisible())await attachments.first().click();
+    assert.equal(await chooser.inputValue(),kind);
+    assert.equal(await screen(page).getByLabel('Fertigungsart Schubkastenzinken',{exact:true}).inputValue(),'hand');
+    console.log('DRAWER_JOINT',name,kind,guide,'saved / reopened');
+   }
+
   }else console.log('VARIANT_UNAVAILABLE door/drawer: form not open');
   assert.deepEqual(errors,[]);assert.deepEqual(alerts,[]);
  }catch(error){const feedback=await page.evaluate(()=>document.querySelector('.screen.active')?.innerText.slice(0,2000));throw Error(error.message+'; visible text '+feedback+'; errors '+JSON.stringify(errors)+'; alerts '+JSON.stringify(alerts));}finally{await context.close();}

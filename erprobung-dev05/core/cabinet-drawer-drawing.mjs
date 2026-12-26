@@ -1,5 +1,8 @@
 import {breakLine,drawingBlock,interruptedContour,technicalLineStyles} from './drawing-lines.mjs?v=blattanordnung';
 import {cabinetProjection} from './cabinet-projection.mjs';
+import {zinkenDetail} from './zinken-drawing.mjs?v=zinkenprojektion-1';
+import {baseDrawing} from '../open-base.mjs?v=seitenlayout-1';
+import {drawerCornerOptions} from './drawer-corners.mjs?v=drawer-zinken';
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const line=(x,y,X,Y,cls='dim')=>`<line class="${cls}" x1="${x}" y1="${y}" x2="${X}" y2="${Y}"/>`;
@@ -55,7 +58,7 @@ function drawerAssembly(drawer,title,handle){
   +drawingBlock('drawer-side','Seitenansicht Schubkasten',sideView)+drawingBlock('drawer-plan','Draufsicht Schubkasten',planView)
   +drawingBlock('drawer-notes','Schubkastenmaße und Hinweise',details.map((label,i)=>text(notes,noteY+i*lineStep,label)).join(''));
  return page(title,'Schubkasten mit Frontdoppel · M 1:'+denominator,body,
-  text(12,196,'Planungsentwurf · Holzverbindungen und Befestigung des Frontdoppels vor Fertigung festlegen.')
+  text(12,196,drawer.corner?drawerCornerOptions[drawer.corner.kind]+' · Frontdoppelbefestigung und Passung prüfen.':'Planungsentwurf · Holzverbindungen und Befestigung des Frontdoppels vor Fertigung festlegen.')
   +line(205,196,215,196,'hidden-edge')+text(218,197,'Verdeckte Kanten'));
 }
 
@@ -200,6 +203,57 @@ function tandemSheet(drawer,title){
   text(12,196,'Planungsentwurf · Montage- und Bohrmaße für den Beschlag siehe Blum-Planung.'));
 }
 
+// Finished wall projections: the geometry includes the floor rebate and
+// guide machining. Individual blank dimensions are carried into the cut list.
+function drawerWallSheet(drawer,title){
+ const joint=drawer.corner,side=drawer.parts.find(p=>p.id==='drawer-left'),front=drawer.parts.find(p=>p.id==='drawer-front'),rear=drawer.parts.find(p=>p.id==='drawer-back');
+ const {dimX,dimY,scale,text:tx,line:ln,rect:bx}=baseDrawing;
+ const denominator=scale(Math.max(drawer.width/145,drawer.depth/145,drawer.height/25,1)),s=1/denominator;
+ const x=27,edgeX=193,notesX=210;
+ const row=(part,y,isSide,label,key)=>{
+  const length=part.size[isSide?1:0],h=part.size[2],t=part.size[isSide?0:1],p=cabinetProjection([part]);
+  const z=v=>y+(part.max[2]+v)*s;
+  const face=p(isSide?'left':'front',(u,v)=>[x+(isSide?part.max[1]+u:u-part.origin[0])*s,z(v)]);
+  const narrow=p(isSide?'front':'left',(u,v)=>[edgeX+(isSide?u-part.origin[0]:part.max[1]+u)*s,z(v)]);
+  const by=y+h*s,w=length*s;
+  const yDim=dimY(x-9,y,by,x,h);
+  const tDimY=by+7,tEnd=edgeX+t*s,measure=de(t);
+  const tDim=ln(edgeX,by,edgeX,tDimY+2)+ln(tEnd,by,tEnd,tDimY+2)+ln(edgeX,tDimY,tEnd+9,tDimY)
+   +ln(edgeX-.85,tDimY+.85,edgeX+.85,tDimY-.85)+ln(tEnd-.85,tDimY+.85,tEnd+.85,tDimY-.85)+tx(tEnd+2,tDimY-1.6,measure,'measure');
+  let extra='';
+  if(part.id==='drawer-back'&&drawer.bottomInset){
+   const notch=t+33;
+   extra+=dimX(x,x+notch*s,by+7,by,notch)+dimX(x+w-notch*s,x+w,by+7,by,notch);
+  }
+  const mainY=by+(extra?15:7);
+  const role=joint.kind==='dovetail'?(isSide?'Schwalbenbrett':'Zinkenbrett'):'Fingerzinken';
+  const lines=[role,'Bodenfalz '+de(drawer.rebate)+' × '+de(drawer.bottomThickness),
+   ...(isSide&&drawer.bottomInset?['Teilungsbeginn: '+de(drawer.bottomInset)+' über UK']:[]),
+   ...(part.id==='drawer-back'&&drawer.bottomInset?['Ausklinkung: '+de(t+33)+' × '+de(drawer.bottomInset)]:[]),
+   ...(drawer.guide.groove?['Führungsnut siehe Querschnitt']:[])];
+  return drawingBlock('drawer-wall-'+key,label,tx(x,y-7,label+' · M 1:'+denominator,'heading')
+   +'<g data-drawer-wall="'+key+'">'+face+narrow+'</g>'+yDim+dimX(x,x+w,mainY,by,length)+tDim+extra
+   +lines.map((l,i)=>tx(notesX,y+4+i*5,l)).join(''));
+ };
+ const b=row(front,42,false,'Vorderstück · außen','front')+row(rear,96,false,'Hinterstück · innen','back')
+  +row(side,150,true,'Linke Seite · außen (rechts spiegelgleich)','side');
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><style>'
+  +technicalLineStyles+'text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.measure{paint-order:stroke;stroke:white;stroke-width:.55}</style>'
+  +bx(6,6,285,198,'border')+ln(6,26,291,26,'border')+tx(12,14,title,'heading')+tx(12,21,'Schubkasten · Einzelteile nach Bearbeitung · '+drawerCornerOptions[joint.kind])
+  +b+tx(12,201,'Maße in mm · Bodenfalz innen · Faser- und Werkstoffbezug gemäß Zuschnittliste.')+'</svg>';
+}
+function drawerJointSheet(drawer,title){
+ const j=drawer.corner,{line:ln,rect:bx,text:tx}=baseDrawing;
+ const p={depth:j.span,wangeThickness:j.thickness,pinLength:drawer.width,tailLength:drawer.depth,pinOpposite:true,tailOpposite:true};
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><defs>'
+  +'<pattern id="drawer-zinken-hatch" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 2.5L2.5 0" stroke="#777" stroke-width=".15"/></pattern></defs><style>'
+  +technicalLineStyles+'.axis,.section-axis{stroke:#181818;stroke-width:.25;stroke-dasharray:5 1 1 1;fill:none}text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.cut{fill:url(#drawer-zinken-hatch);stroke:#181818;stroke-width:.35}.measure{paint-order:stroke;stroke:white;stroke-width:.55}</style>'
+  +bx(6,6,285,198,'border')+ln(6,26,291,26,'border')+tx(12,14,title,'heading')
+  +tx(12,21,'Schubkasten · Zinken vor Bodenfalz / Führungsbearbeitung'+(j.bottomInset?' · Teilung ab '+de(j.bottomInset)+' über Seitenunterkante':''))
+  +zinkenDetail(p,j)+'</svg>';
+}
+
 export function cabinetDrawerPages(drawer,title,handle){
- return [drawerAssembly(drawer,title,handle),drawer.guide.kind==='underfloor'?tandemSheet(drawer,title):drawer.hardware?drawerBores(drawer,title):woodGuideSection(drawer,title)];
+ return [drawerAssembly(drawer,title,handle),drawer.guide.kind==='underfloor'?tandemSheet(drawer,title):drawer.hardware?drawerBores(drawer,title):woodGuideSection(drawer,title),
+  ...(drawer.corner?[drawerWallSheet(drawer,title),drawerJointSheet(drawer,title)]:[])];
 }

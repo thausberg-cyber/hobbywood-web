@@ -1,7 +1,7 @@
 name: dev05 Zeichnungsstandard
 on:
   push:
-    branches: [dev05-zeichenstandard, dev05-zinkendarstellung, dev05-formschluss]
+    branches: [dev05-zeichenstandard, dev05-zinkendarstellung, dev05-formschluss, dev05-schubkasten-zinken]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
       - run: |
           npm install --no-save playwright@1.62.1
           npx playwright install --with-deps ${{ matrix.browser }}
-      - run: node --test erprobung-dev05/tests/drawing-standard.test.mjs erprobung-dev05/tests/zinken-drawing.test.mjs
+      - run: node --test erprobung-dev05/tests/drawing-standard.test.mjs erprobung-dev05/tests/zinken-drawing.test.mjs erprobung-dev05/tests/drawer-corners.test.mjs
       - name: Alle zehn Konstruktionstypen, Import und Wiederöffnen
         run: node erprobung-dev05/tests/drawing-standard-browser.cjs "$PWD" "$PWD/before"
       - name: Detailzeichnungen

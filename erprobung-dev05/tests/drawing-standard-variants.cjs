@@ -333,7 +333,7 @@ async function filledProjects(browser,origin,name){
 async function detailedVariants(browser,origin,name){
  const {context,page}=await testContext(browser,origin);
  await login(page,origin);
- const variants=['Brett mit Auffangschale','Brett Saftnut','Rahmen mit Gehrungsdübeln','Rahmen Einschub-Überplattung','Offenes Untergestell Nutzapfen','Wangen mit Keilsteg und Schwalbenschwanz','Wangen Fingerzinken Anriss','Wangen Schwalbenschwanz Muster','Wangen Fingerzinken ungleiche Dicken','Korpus Fingerzinken','Korpus Fingerzinken Boden beginnt','Korpus Schwalbenschwanzzinken','Korpus Schwalbenschwanzzinken Hängeschrank','Leiterregal Zugkreuz','Leiterregal Seilkreuz','Korpus Griffbohrschablonen'];
+ const variants=['Brett mit Auffangschale','Brett Saftnut','Rahmen mit Gehrungsdübeln','Rahmen Einschub-Überplattung','Offenes Untergestell Nutzapfen','Wangen mit Keilsteg und Schwalbenschwanz','Wangen Fingerzinken Anriss','Wangen Schwalbenschwanz Muster','Wangen Fingerzinken ungleiche Dicken','Korpus Fingerzinken','Korpus Fingerzinken Boden beginnt','Korpus Schwalbenschwanzzinken','Korpus Schwalbenschwanzzinken Hängeschrank','Leiterregal Zugkreuz','Leiterregal Seilkreuz','Korpus Griffbohrschablonen','Schubkasten Fingerzinken KA','Schubkasten Schwalbenschwanzzinken KA','Schubkasten Fingerzinken TANDEM','Schubkasten Schwalbenschwanzzinken TANDEM','Schubkasten Fingerzinken Holzführung','Schubkasten Schwalbenschwanzzinken Holzführung'];
  try{for(const title of variants){
   try{
    const info=await page.evaluate(async title=>{
@@ -391,6 +391,20 @@ async function detailedVariants(browser,origin,name){
         throw Error('Formschluss bei Altrolle nicht berücksichtigt');
       }
      }
+    }else if(title.startsWith('Schubkasten')){
+     const c=await mod('cabinet-ui.mjs'),d=await mod('core/cabinet-drawer-drawing.mjs');
+     const corner=title.includes('Finger')?'finger':'dovetail',guide=title.includes('TANDEM')?'underfloor':title.includes('Holzführung')?'suspended':'mechanical';
+     const input={...c.defaults,drawer:{corner,guide,zinkenMethod:corner==='finger'&&guide==='mechanical'?'router':'hand',...(corner==='finger'&&guide==='mechanical'?{fingerRouterWidth:20,fingerStart:'sides'}:{})}};
+     const {result}=c.confirmCabinet(input);
+     const drawer=result.drawer;
+     pages=d.cabinetDrawerPages(drawer,title);
+     if(pages.length!==4||!pages[2].includes('data-drawer-wall="front"')||!pages[2].includes('data-drawer-wall="back"')||!pages[2].includes('data-drawer-wall="side"')||!pages[3].includes('data-cut-plane')||!pages[3].includes('data-zinken-view="pin-section"'))throw Error('Schubkasten-Einzelteile oder Zinkenschnitt fehlen');
+     const doc=new DOMParser().parseFromString(pages[3],'image/svg+xml');
+     if(doc.querySelectorAll('[data-zinken-view*="face"] .cut').length||!doc.querySelector('[data-zinken-view="pin-section"] .cut'))throw Error('Schnittschraffur falsch');
+     const hidden=doc.querySelectorAll('[data-zinken-view="pin-face-detail"] .hidden-edge').length;
+     if((corner==='dovetail')!==!!hidden)throw Error('Verdeckte Schwalbenschwanzflanken falsch');
+     if(corner==='dovetail'&&!pages[2].includes('Schwalbenbrett'))throw Error('Schwalben an Seitenteilen fehlen');
+     project={title,classicalCabinet:{input}};
     }else if(title.startsWith('Leiterregal')){
      const f=await mod('core/frame-construction.mjs'),l=await mod('core/ladder-assembly.mjs'),d=await mod('core/ladder-drawing.mjs'),q=await mod('core/drawing-sheet-layout.mjs');
      const input={...f.frameSample(),width:400,height:1200,bottomClearance:20,topRecess:title.includes('Seilkreuz')?100:19};

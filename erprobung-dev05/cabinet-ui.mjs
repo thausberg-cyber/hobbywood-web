@@ -15,11 +15,11 @@ import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=korpus-blattanor
 import {cabinetDoor,cabinetDoors,doorStackLimit,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=untere-tuerhoehe';
 import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=din919-details';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
-import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/cabinet-drawer.mjs?v=frontwerkstoff';
-import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=korpus-blattanordnung';
+import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides,drawerCornerOptions,drawerZinkenMethods} from './core/cabinet-drawer.mjs?v=drawer-zinken';
+import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=drawer-zinken';
 import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=korpus-blattanordnung';
 import {cabinetEdgeTypes,cabinetEdgeParts,cabinetDrawerEdgeParts,cabinetPlinthEdgeParts,cabinetDoorEdgeId,cabinetEdging,cabinetEdges,cabinetEdgeValue,cabinetStockParts} from './core/cabinet-edging.mjs?v=plattenkern';
-export const CABINET_STATUS_VIEW='cabinet-front-v4';
+export const CABINET_STATUS_VIEW='cabinet-front-v5';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
 export function cabinetStatusImage(result){
@@ -332,7 +332,13 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
     if(leafMaterials.some(Boolean))input.door.leafMaterials=leafMaterials;
    }
   }
-  if(drawerEnabled.checked)input.drawer={...state?.input.drawer,...Object.fromEntries(Object.entries(drawerFields).map(([key,control])=>[key,value(control)]))};
+  if(drawerEnabled.checked){
+   input.drawer={...state?.input.drawer,...Object.fromEntries(Object.entries(drawerFields).map(([key,control])=>[key,value(control)]))};
+   for(const key of ['zinkenMethod','zinkenRound','zinkenCount','fingerRouterWidth','fingerStart','dovetailSlope']){
+    const control=drawerFields[key];
+    if(control.parentElement.hidden||control.value==='')delete input.drawer[key];
+   }
+  }
   const activeGrips=Object.entries(gripFields).filter(([key,fields])=>fields.type.value&&
    (key==='door'?doorEnabled.checked:drawerEnabled.checked));
   if(activeGrips.length)input.handles=Object.fromEntries(activeGrips.map(([key,fields])=>[key,{
@@ -428,7 +434,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }
   if(drawer){
    const sheets=cabinetDrawerPages(drawer,heading,result.handles.find(h=>h.key==='drawer'));
-   const labels=['Schubkasten mit Frontdoppel · Werkzeichnung',drawer.guide.kind==='underfloor'?'Schubkasten · Blum TANDEM · Einbau und Bearbeitung':drawer.hardware?'Schubkasten · KA 5632 · Bohrblatt 1:1':'Schubkasten · Führungsquerschnitt'];
+   const labels=['Schubkasten mit Frontdoppel · Werkzeichnung',drawer.guide.kind==='underfloor'?'Schubkasten · Blum TANDEM · Einbau und Bearbeitung':drawer.hardware?'Schubkasten · KA 5632 · Bohrblatt 1:1':'Schubkasten · Führungsquerschnitt','Schubkasten · Einzelteilansichten','Schubkasten · Zinkenverbindung, Schnitt A–A und Teilung'];
    sheets.forEach((data,i)=>card.append(svg(data,labels[i])));
    card.append(guideDetails(drawer));
    pages.push(...sheets);
@@ -783,6 +789,23 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  field(drawerGrid,drawerFields,'guide','Schubkastenführung',drawerInput.guide,Object.entries(drawerGuides)).setAttribute('aria-label','Schubkastenführung');
  field(drawerGrid,drawerFields,'zone','Frontbereich ab Korpusoberkante (mm)',drawerInput.zone);
  field(drawerGrid,drawerFields,'height','Höhe des Schubkastens (mm)',drawerInput.height);
+ field(drawerGrid,drawerFields,'corner','Schubkasten-Eckverbindung',drawerInput.corner??'dowel',Object.entries(drawerCornerOptions));
+ field(drawerGrid,drawerFields,'zinkenMethod','Fertigungsart Schubkastenzinken',drawerInput.zinkenMethod??'', [['','Bitte wählen'],...drawerZinkenMethods('finger')]);
+ field(drawerGrid,drawerFields,'zinkenRound','Teilzahl Schubkastenzinken runden',drawerInput.zinkenRound??'nearest',rounding);
+ field(drawerGrid,drawerFields,'zinkenCount','Teilfelder Schubkastenzinken (optional)',drawerInput.zinkenCount);
+ field(drawerGrid,drawerFields,'fingerRouterWidth','Nutfräserbreite Schubkasten e (mm)',drawerInput.fingerRouterWidth);
+ field(drawerGrid,drawerFields,'fingerStart','Erstes Fingerfeld Schubkasten',drawerInput.fingerStart??'ends',[['ends','Vorder-/Hinterstück'],['sides','Seitenteile']]);
+ field(drawerGrid,drawerFields,'dovetailSlope','Schubkasten-Flankenneigung 1 : n',drawerInput.dovetailSlope??7);
+ function refreshDrawerJoinery(){
+  const kind=drawerFields.corner.value,isFinger=kind==='finger',isDovetail=kind==='dovetail';
+  const method=drawerFields.zinkenMethod,allowed=drawerZinkenMethods(kind).map(([key])=>key);
+  for(const option of method.options)option.hidden=option.disabled=!!option.value&&!allowed.includes(option.value);
+  if(!allowed.includes(method.value))method.value='';
+  const router=isFinger&&method.value==='router',chosen=!!method.value;
+  for(const [key,show] of Object.entries({zinkenMethod:isFinger||isDovetail,zinkenRound:chosen&&!router,zinkenCount:chosen&&!router,
+    fingerRouterWidth:router,fingerStart:isFinger&&chosen,dovetailSlope:isDovetail&&chosen}))drawerFields[key].parentElement.hidden=!show;
+ }
+
  field(drawerGrid,drawerFields,'frontMaterial','Werkstoff des Frontdoppels',drawerInput.frontMaterial??'',null,'text').placeholder='Korpuswerkstoff';
  field(drawerFront,drawerFields,'layout','Einbaulage des Frontdoppels',drawerInput.layout,Object.entries(doorLayouts));
  field(drawerFront,drawerFields,'opening','Schubkastenöffnung',drawerInput.opening,openingOptions(current));
@@ -815,6 +838,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  }
  function updateDrawerPreview(){
   drawerSettings.hidden=!drawerEnabled.checked;
+  refreshDrawerJoinery();
   if(!drawerEnabled.checked)return;
   drawerDetails.hidden=doorEnabled.checked;
   for(const key of ['rabbetReveal','rabbetDepth'])drawerFields[key].parentElement.hidden=drawerFields.layout.value!=='rabbet';
@@ -828,7 +852,9 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    input.drawer.opening=drawerFields.opening.value;
    const drawer=cabinetDrawer(input,classicalCarcass(input).result);
    drawerInfo.textContent='Frontdoppel '+drawer.frontCut.dimensions.map(deNumber).join(' × ')+' mm (B × H × D) · '+doorLayouts[drawer.settings.layout]+
-    (input.door?' wie die Drehtür':'')+' · '+drawer.frontCut.material+' · Schubkasten '+[drawer.width,drawer.depth,drawer.height].map(deNumber).join(' × ')+' mm (B × T × H).';
+    (input.door?' wie die Drehtür':'')+' · '+drawer.frontCut.material+' · Schubkasten '+[drawer.width,drawer.depth,drawer.height].map(deNumber).join(' × ')+' mm (B × T × H).'+
+    (drawer.corner?' '+drawerCornerOptions[drawer.corner.kind]+' · '+drawer.corner.count+' Teilfelder à '+deNumber(drawer.corner.pitch)+' mm.'+
+     (drawer.corner.kind==='dovetail'?' Schwalben an den Seiten, Zinken an Vorder- und Hinterstück (Formschluss).':''):'');
    drawerFields.height.parentElement.hidden=!!drawer.boards;
    drawerHardware.replaceChildren(guideDetails(drawer));
    if(drawer.guide.kind==='underfloor'){
