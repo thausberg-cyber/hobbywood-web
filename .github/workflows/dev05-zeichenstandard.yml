@@ -1,0 +1,45 @@
+name: dev05 Zeichnungsstandard
+on:
+  push:
+    branches: [dev05-zeichenstandard]
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: a7b1cfc40c5a5a089e8ab4dc67fa3d44f37a85ff
+          path: before
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node --test erprobung-dev05/tests/drawing-standard.test.mjs
+      - name: Alle zehn Konstruktionstypen, Import und Wiederöffnen
+        run: node erprobung-dev05/tests/drawing-standard-browser.cjs "$PWD" "$PWD/before"
+      - name: Detailzeichnungen
+        if: always()
+        run: node erprobung-dev05/tests/drawing-standard-variants.cjs "$PWD" "$PWD/before"
+      - name: PDF-Auswertung und Sichtprüfungsbilder
+        if: always()
+        run: |
+          python -m pip install --quiet PyMuPDF Pillow
+          python erprobung-dev05/tests/render-drawing-standard.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dev05-zeichenstandard-${{ matrix.browser }}
+          path: drawing-audit-results/
+          retention-days: 7

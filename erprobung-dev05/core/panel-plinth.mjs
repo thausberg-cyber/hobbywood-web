@@ -67,18 +67,18 @@ export function sockelPlan(m){
 }
 export function sockelPages(m,{title='Sockel aus Plattenmaterial',status='Entwurf',compact=false}={}){
  if(!m.ok)return [];const {width:W,depth:T,height:H,thickness:D,rearInset:R,blockWidth:B,blockDepth:L,blockHeight:K,blockChamfer:F}=m.p;
- const n=v=>+v.toFixed(3),fmt=v=>String(n(v)).replace('.',','),t=(x,y,s,cls='')=>'<text x="'+n(x)+'" y="'+n(y)+'" class="'+cls+'">'+esc(s)+'</text>',line=(x,y,X,Y,cls='')=>'<path d="M'+n(x)+','+n(y)+' L'+n(X)+','+n(Y)+'" class="'+cls+'"/>',poly=(a,cls='')=>'<polygon points="'+a.map(v=>v.map(n).join(',')).join(' ')+'" class="'+cls+'"/>',rect=(x,y,w,h,cls='')=>'<rect x="'+n(x)+'" y="'+n(y)+'" width="'+n(w)+'" height="'+n(h)+'" class="'+cls+'"/>',dim=(x,y,X,Y,label)=>line(x,y,X,Y,'dim')+line(x-1,y-1,x+1,y+1,'dim')+line(X-1,Y-1,X+1,Y+1,'dim')+(x===X?'<text x="'+n(x-1.5)+'" y="'+n((y+Y)/2)+'" text-anchor="middle" transform="rotate(-90 '+n(x-1.5)+' '+n((y+Y)/2)+')">'+esc(label)+'</text>':t((x+X)/2,(y+Y)/2-1.5,label,'center'));
+ const n=v=>+v.toFixed(3),fmt=v=>String(n(v)).replace('.',','),t=(x,y,s,cls='')=>'<text x="'+n(x)+'" y="'+n(y)+'" class="'+cls+'">'+esc(s)+'</text>',line=(x,y,X,Y,cls='')=>'<path d="M'+n(x)+','+n(y)+' L'+n(X)+','+n(Y)+'" class="'+cls+'"/>',poly=(a,cls='')=>'<polygon points="'+a.map(v=>v.map(n).join(',')).join(' ')+'" class="'+cls+'"/>',rect=(x,y,w,h,cls='')=>'<rect x="'+n(x)+'" y="'+n(y)+'" width="'+n(w)+'" height="'+n(h)+'" class="'+cls+'"/>',dim=(x,y,X,Y,label,ref)=>'<g class="dim">'+(ref===undefined?'':x===X?line(ref,y,x-1.5,y,'dim')+line(ref,Y,x-1.5,Y,'dim'):line(x,ref,x,y+1.5,'dim')+line(X,ref,X,y+1.5,'dim'))+line(x,y,X,Y,'dim')+line(x-1,y+1,x+1,y-1,'dim')+line(X-1,Y+1,X+1,Y-1,'dim')+(x===X?'<text class="measure" x="'+n(x-1.5)+'" y="'+n((y+Y)/2)+'" text-anchor="middle" transform="rotate(-90 '+n(x-1.5)+' '+n((y+Y)/2)+')">'+esc(label)+'</text>':t((x+X)/2,(y+Y)/2-1.5,label,'center'))+'</g>' ;
  const sheet=(body,k,caption)=>'<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><defs><pattern id="ph" patternUnits="userSpaceOnUse" width="3" height="3"><path d="M0 3L3 0" stroke="#888" stroke-width=".18"/></pattern></defs><style>text{font:3px Arial;fill:#161616}.heading{font:bold 4px Arial}.center{text-anchor:middle}path,rect,polygon{stroke:#222;stroke-width:.35;fill:none}.cut{fill:url(#ph)}.dim{stroke-width:.2}.connector{stroke-width:.28;fill:white;stroke-dasharray:1,0.6}'+technicalLineStyles+'</style><rect width="297" height="210" style="fill:white;stroke:none"/><rect x="6" y="6" width="285" height="198"/>'+t(11,14,title.slice(0,85),'heading')+t(11,20,caption+' · '+status.slice(0,85))+body+t(11,200,compact?'Sockeldetail · Maße in mm · Druck 100 %':'Alle Maße in mm · Blatt '+k+' / 2 · Druck 100 %')+'</svg>';
  // DIN-style front, left side on right, plan below; front of plan at bottom.
  const scale=v=>[1,.5,.2,.1,.05,.02,.01,.005,.002].find(a=>a<=v)||.001;const s=scale((compact?Math.min(1,100/(W+T),47/T,26/H):Math.min(1,174/W,72/T,40/H,85/T))),x=compact?16:22,y=34,X=v=>x+v*s,Y=v=>y+v*s,py=y+H*s+27,planY=v=>py+(T-v)*s;
  const project=cabinetProjection(plinthPreviewParts(m));
  const front=t(x,y-4,'Vorderansicht · M 1:'+fmt(1/s))+project('front',(u,z)=>[X(u),Y(H+z)])
-  +dim(x,y+H*s+6,X(W),y+H*s+6,fmt(W))+dim(x-5,y,x-5,Y(H),fmt(H));
+  +dim(x,y+H*s+6,X(W),y+H*s+6,fmt(W),Y(H))+dim(x-5,y,x-5,Y(H),fmt(H),x);
  const sideX=compact?X(W)+12:210;
  const side=t(sideX,y-4,'Seitenansicht von links · M 1:'+fmt(1/s))+project('left',(u,z)=>[sideX+(T+u)*s,Y(H+z)])
-  +dim(sideX,y+H*s+6,sideX+T*s,y+H*s+6,fmt(T));
+  +dim(sideX,y+H*s+6,sideX+T*s,y+H*s+6,fmt(T),Y(H));
  const plan=t(x,py-5,'Draufsicht · M 1:'+fmt(1/s)+' · Steckklötze')+project('plinthTop',(u,v)=>[X(u),py+v*s])
-  +dim(X(0),planY(0)+5,X(W),planY(0)+5,fmt(W))+dim(X(W)+6,planY(T),X(W)+6,planY(0),fmt(T))
+  +dim(X(0),planY(0)+5,X(W),planY(0)+5,fmt(W),planY(0))+dim(X(W)+6,planY(T),X(W)+6,planY(0),fmt(T),X(W))
   +t(X(0)-5,planY(0)-3,'A')+t(X(0)-5,planY(T-R)+3,'B');
  const noteX=compact?x:210,noteY=compact?planY(0)+18:py+5;
  const notes=t(noteX,noteY,'Plattendicke: '+fmt(D))+t(noteX,noteY+6,'Rücksprung hinten: '+fmt(R))+t(noteX,noteY+12,'Klötze: '+m.blocks.length+' Stück')

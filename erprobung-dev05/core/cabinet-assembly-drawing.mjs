@@ -75,7 +75,7 @@ export function cabinetAssemblyDrawingPages(result,title){
  .dim,.border{stroke:#181818;stroke-width:.2;fill:none}.measure{paint-order:stroke;stroke:white;stroke-width:.6}
  </style>
  <rect width="297" height="210" fill="white"/><rect x="7" y="6" width="283" height="198" class="border"/>
- ${line(7,26,290,26,'border')}${line(7,195,290,195,'border')}
+ ${line(7,26,290,26,'border')}
  <g data-label-area="8 7 289 25">${text(12,15,printedTitle,'title')}${text(12,22,'Schrankzeile · Gesamtzeichnung','heading')}</g>
  <g data-label-area="8 27 289 194">
  ${drawingBlock('assembly-front','Vorderansicht',text(front,top-4,'Vorderansicht · M 1:'+denominator,'heading')
@@ -96,7 +96,7 @@ export function cabinetAssemblyDrawingPages(result,title){
  const sheets=Array.from({length:noteSheets},(_,sheet)=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Montagehöhen der Hängeschränke">
  <style>${technicalLineStyles} text{font:3.5px Arial,sans-serif;fill:#181818}.title{font-size:4px;font-weight:bold}.border{stroke:#181818;stroke-width:.2;fill:none}</style>
  <rect width="297" height="210" fill="white"/><rect x="7" y="6" width="283" height="198" class="border"/>
- ${line(7,26,290,26,'border')}${line(7,195,290,195,'border')}
+ ${line(7,26,290,26,'border')}
  <g data-label-area="8 7 289 194">${text(12,15,printedTitle,'title')}${text(12,22,'Montagehöhen · Oberkante Korpus ab fertigem Fußboden','heading')}
  ${drawingBlock('assembly-heights','Montagehöhen',extraNotes.slice(sheet*26,(sheet+1)*26).map(({module,i},index)=>note(module,i,12,36+index*6)).join(''))}</g>
  <g data-label-area="8 196 289 204">${text(12,201,'Planungsentwurf · Maße in mm')}${text(285,201,'A4 · Blatt '+(sheet+2)+'/'+pageCount,'','end')}</g></svg>`);

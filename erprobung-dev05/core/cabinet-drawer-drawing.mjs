@@ -7,9 +7,9 @@ const text=(x,y,value,anchor='start')=>`<text x="${x}" y="${y}" text-anchor="${a
 const box=(x,y,w,h,cls='visible-edge')=>`<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
 const cross=(x,y)=>line(x-2,y,x+2,y)+line(x,y-2,x,y+2);
 const tick=(x,y)=>line(x-1,y+1,x+1,y-1);
-const dim=(x,X,y,from,label)=>line(x,from,x,y+2)+line(X,from,X,y+2)+line(x,y,X,y)+tick(x,y)+tick(X,y)+text((x+X)/2,y-2,label,'middle');
-const vdim=(x,y,Y,from,label)=>line(from,y,x+2,y)+line(from,Y,x+2,Y)+line(x,y,x,Y)+tick(x,y)+tick(x,Y)+
- `<g transform="translate(${x-1.6} ${(y+Y)/2}) rotate(-90)">${text(0,0,label,'middle')}</g>`;
+const dim=(x,X,y,from,label)=>'<g class="dim">'+line(x,from,x,y+2)+line(X,from,X,y+2)+line(x,y,X,y)+tick(x,y)+tick(X,y)+text((x+X)/2,y-2,label,'middle')+'</g>';
+const vdim=(x,y,Y,from,label)=>'<g class="dim">'+line(from,y,x+2,y)+line(from,Y,x+2,Y)+line(x,y,x,Y)+tick(x,y)+tick(x,Y)+
+ `<g transform="translate(${x-1.6} ${(y+Y)/2}) rotate(-90)">${text(0,0,label,'middle')}</g></g>`;
 const page=(title,heading,body,footer)=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
 <style>text{font:3.4px Arial;fill:#181818}.dim,.axis{stroke:#181818;stroke-width:.25}.axis{stroke-dasharray:6 1 1 1}.metal{fill:#e3e3e3;stroke:#181818;stroke-width:.35}${technicalLineStyles}</style>
 ${box(6,6,285,198)}${text(12,15,title)}${text(12,23,heading)}${body}${line(6,188,291,188)}${footer}</svg>`;

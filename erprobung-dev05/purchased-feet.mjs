@@ -49,9 +49,10 @@ export function purchasedFeetPages(model,{title=name}={}){
  const x=27,y=55,right=169;
  const foot=(cx,cy)=>rect(cx-B*s/2,cy-T*s/2,B*s,T*s)+line(cx-1.6,cy,cx+1.6,cy,'dim')+line(cx,cy-1.6,cx,cy+1.6,'dim');
  const plan=drawingBlock('feet-plan','Montageansicht von unten',
-  text(x,y-17,'Montageansicht von unten'+caption,'heading')+rect(x,y,W*s,D*s,'body')
+  text(x,y-17,'Montageansicht von unten'+caption,'heading')+rect(x,y,W*s,D*s,'reference-envelope')
   +[X,W-X].flatMap(u=>[Y,D-Y].map(v=>foot(x+u*s,y+v*s))).join('')
   +dimX(x,x+W*s,y+D*s+9,y+D*s,W)+dimY(x-8,y,y+D*s,x,D)
+  +dimX(x,x+X*s,y-7,y+Y*s,X)+dimY(x+W*s+8,y,y+Y*s,x+(W-X)*s,Y)
   +text(x,y+D*s+17,'Fußmitten ab Seitenkanten · je '+mm(X)+' mm')
   +text(x,y+D*s+22,'Fußmitten ab Vorder- und Hinterkante · je '+mm(Y)+' mm'));
  const side=drawingBlock('feet-elevation','Vorderansicht',text(right,y-17,'Vorderansicht'+caption,'heading')
@@ -66,7 +67,7 @@ export function purchasedFeetPages(model,{title=name}={}){
   +text(right,145,'Fußumriss schematisch.')
   +text(right,150,'Befestigungsbohrungen nach Herstellerangabe.'));
  return ['<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><style>'+technicalLineStyles+
-  'text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.body{stroke:#181818;stroke-width:.25;stroke-dasharray:3 1.4;fill:none}.measure{paint-order:stroke;stroke:white;stroke-width:.55}</style>'+
+  'text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.reference-envelope{stroke:#181818;stroke-width:.25;stroke-dasharray:3 1.4;fill:none}.measure{paint-order:stroke;stroke:white;stroke-width:.55}</style>'+
   rect(6,6,285,198,'border')+line(6,26,291,26,'border')+text(12,14,title,'heading')+plan+side+notes+'</svg>'];
 }
 export function mountPurchasedFeet(root,options){

@@ -308,6 +308,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 <dialog id="photoDialog"><div class="dialogbar"><button id="closeDialog">Schließen</button></div><img id="dialogImg" alt="Projektfoto"></dialog>
 <button id="backFloatBtn" class="backFloat hiddenBack" type="button" title="Zur vorherigen Ansicht" aria-label="Zur vorherigen Ansicht">‹ Zurück</button>
 <button id="speechFloatBtn" class="secondary speechFloat hiddenSpeech" type="button" title="Sprache an Cursorposition einfügen" aria-label="Sprache an Cursorposition einfügen">🎙</button>
+<script src="./core/drawing-standard.js?v=zeichenstandard-1"></script>
 <script>
 const API='https://look-n-build-dev-korpus.onrender.com';
 let secureCode=null;
@@ -1919,14 +1920,14 @@ function boardJuiceSection(g,title,inline=false){
  const X=u=>n(x+u*s),Y=v=>n(y+v*s);
  const near=g.offset,far=near+2*g.half,arc=n(g.radius*s);
  const top='M'+X(0)+','+Y(0)+' H'+X(near)+' A'+arc+','+arc+' 0 0 0 '+X(far)+','+Y(0)+' H'+X(run);
- const wave=Array.from({length:25},(_,i)=>' L'+(X(run)+.5*Math.sin(i*Math.PI/6)).toFixed(3)+','+Y(g.T*i/24)).join('');
+ const wave=Dev05DrawingStandard.waveTail([X(run),Y(0)],[X(run),Y(g.T)]);
  const bottom='M'+X(run)+','+Y(g.T)+' H'+X(0)+' V'+Y(0);
  const caption='S–S · Saftnut, örtlicher Querschnitt · M 1:'+f(1/s);
  const detail='<style>[data-section-detail="S-S"] text{stroke:none}[data-section-detail="S-S"] .axis{stroke-dasharray:3 1 1 1}</style><g data-section-detail="S-S" style="fill:none;stroke:#111;stroke-width:.2">'+
   '<defs><pattern id="juice-hatch" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0,3 L3,0" stroke="#777" stroke-width=".2"/></pattern></defs>'+
   '<path d="'+top+wave+' H'+X(0)+' Z" style="fill:url(#juice-hatch);stroke:none"/>'+
   '<path d="'+top+' '+bottom+'" style="stroke-width:.35"/>'+
-  '<path d="M'+X(run)+','+Y(0)+wave+'"/>'+
+  Dev05DrawingStandard.breakLine([X(run),Y(0)],[X(run),Y(g.T)])+
   line(X(g.axis),Y(-3),X(g.axis),Y(g.depth+1),'axis')+
   dh(X(0),X(near),Y(0),Y(0)-15,f(g.offset))+dh(X(near),X(far),Y(0),Y(0)-8,f(2*g.half))+
   dv(Y(0),Y(g.depth),X(far),X(run)+8,f(g.depth))+
@@ -2969,7 +2970,7 @@ function assemblyFinishingDetail(m,svgTools,space={}){
   out+=compact?text(243,y-3,numbers.join('/')+' · '+(t.plane==='plan'?'DV':'HV')+' · '+(t.shape==='round'?'R '+f(K):f(K)+'×'+f(K))+' · M 1:'+den,'small'):text(x-4,y-14,'ENDE · '+numbers.join('/')+' · M 1:'+den,'small')+text(x-4,y-10,(t.plane==='plan'?'Draufsicht':'Höhenansicht')+' · Fase '+f(C)+' × 45°','small');
   out+='<g clip-path="url(#'+id+')">'+assemblyRailCurvePath(L*3,H,t,0,(u,h)=>[X(u),Y(h)],n,'white');
   if(C)out+=assemblyRailCurvePath(L*3,H,t,C,(u,h)=>[X(u),Y(h)],n);
-  out+='</g><path d="M'+n(X(L))+','+n(Y(0))+' Q'+n(X(L)-1)+','+n(Y(H/4))+' '+n(X(L))+','+n(Y(H/2))+' T'+n(X(L))+','+n(Y(H))+'" class="break"/>';
+  out+='</g>'+Dev05DrawingStandard.breakLine([X(L),Y(0)],[X(L),Y(H)]);
   if(K&&!compact&&t.shape==='chamfer')out+=dh(X(0),X(K),Y(H),y-5,f(K))+dv(Y(H),Y(H-K),X(0),X(0)-4,f(K));
   if(K&&!compact&&t.shape==='round'){const c=[X(K),Y(H-K)],end=[X(K-K/Math.SQRT2),Y(H-K+K/Math.SQRT2)];const dx=end[0]-c[0],dy=end[1]-c[1],length=Math.hypot(dx,dy),ux=dx/length,uy=dy/length;out+=line(...c,...end)+'<path d="M'+n(end[0])+','+n(end[1])+' L'+n(end[0]-ux*1.4-uy*.35)+','+n(end[1]-uy*1.4+ux*.35)+' L'+n(end[0]-ux*1.4+uy*.35)+','+n(end[1]-uy*1.4-ux*.35)+' Z" fill="#111"/>'+text(c[0]+1,c[1]-1,'R '+f(K),'small');}
   out+='</g>';
@@ -3099,7 +3100,7 @@ function assemblyBattenDetails(m,svgTools,{mixed=false}={}){
   if(c.canonicalGroove)out+=text(X(-W),Y(-c.projection)+25,'Nut '+f(c.canonicalGroove.width)+' × '+f(c.canonicalGroove.depth)+'; ab Schulter '+f(c.canonicalGroove.offset),'small');
   out+=dh(X(G),X(R),Y(D),y-4,f(c.edgeDistance))+dh(X(-W),X(W),Y(-c.projection),Y(-c.projection)+6,f(c.cross));
   out+=dv(Y(c.depth),Y(-c.projection),X(-W),X(-G-22),f(c.height));
-  out+='<path d="M'+n(X(-G-15))+','+n(Y(D))+' L'+n(X(-G-15))+','+n(Y(0))+'" fill="none" stroke="white" stroke-width="1"/><path class="break" d="M'+n(X(-G-15))+','+n(Y(D))+' Q'+n(X(-G-15)-.8)+','+n(Y(D*.75))+' '+n(X(-G-15))+','+n(Y(D*.5))+' T'+n(X(-G-15))+','+n(Y(0))+'"/>';
+  out+='<path d="M'+n(X(-G-15))+','+n(Y(D))+' L'+n(X(-G-15))+','+n(Y(0))+'" fill="none" stroke="white" stroke-width="1"/>'+Dev05DrawingStandard.breakLine([X(-G-15),Y(D)],[X(-G-15),Y(0)]);
   out+=dv(Y(D),Y(0),X(R),X(R)+5,f(D))+dv(Y(c.depth),Y(0),X(G),X(G)+4,f(c.depth));
   if(rows<=2)out+=text(X(-W),Y(-c.projection)+12,'75° · Grat '+f(c.gratWidth)+' / Hals '+f(c.neck)+' mm','small');
   if(rows<=2)out+=text(X(-W),Y(-c.projection)+16,'Gesamthöhe '+f(c.height)+' mm einschließlich Grat','small');
@@ -3514,6 +3515,7 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
   let side='<g data-view="side" data-scale="'+n(es)+'" data-origin-x="'+n(sideX)+'" data-origin-y="58" data-projection="folded-depth">'+text(sideX,48,'SEITENANSICHT','bold')+text(sideX,52,'VON LINKS · M 1:'+denominator,'small');
   for(const g of [...known].sort((a,b)=>b.y-a.y))front+=g.kind==='sliding_batten'&&(p.battenFrontToBack||p.grain==='length')?assemblyBattenSection(g,m.battenConnections.find(c=>c.child===g.id),svgTools(),{view:'front',X,Z}):['front','back'].includes(g.edge)&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).plane==='elevation'&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).shape!=='none'?assemblyRailElevation(m,g,svgTools(),{view:'front',X,Z}):rect(X(g.x),Z(g.z+g.thickness),g.length*es,g.thickness*es);
   for(const g of [...known].sort((a,b)=>b.x-a.x))side+=g.kind==='sliding_batten'&&!p.battenFrontToBack&&p.grain==='width'?assemblyBattenSection(g,m.battenConnections.find(c=>c.child===g.id),svgTools(),{view:'side',SX,Y}):['left','right'].includes(g.edge)&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).plane==='elevation'&&assemblyEndTreatment(p,p.attachments.find(a=>a.id===g.id)).shape!=='none'?assemblyRailElevation(m,g,svgTools(),{view:'side',SX,Y}):rect(SX(g.z),Y(g.y+g.width),g.thickness*es,g.width*es);
+  if(known.length===1)front+=dv(Z(b.z+b.thickness),Z(b.z),X(b.x+b.length),X(b.x+b.length)+8,f(b.thickness));
   front+=assemblyFinishingSvg(m,svgTools(),{view:'front',X,Z});side+=assemblyFinishingSvg(m,svgTools(),{view:'side',SX,Y});
   for(const c of m.connections){
    const a=p.attachments.find(a=>a.id===c.child),F=p.thickness/3;
@@ -3626,15 +3628,7 @@ function assemblyWedgeDetail(m,svgTools,{compact=false}={}){
   return (fill.startsWith('url(')?'<path d="'+d+'" fill="white" stroke="none"/>':'')+'<path class="'+cls+'" d="'+d+'" fill="'+fill+'" stroke="#111" stroke-width=".25"/>';
  };
  // White masking removes the straight crop edge; the wave is the actual break boundary.
- const wave=(x1,y1,x2,y2)=>{
-  const len=Math.hypot(x2-x1,y2-y1),nx=-(y2-y1)/len,ny=(x2-x1)/len,steps=Math.max(2,Math.ceil(len/7));
-  let d='M'+n(x1)+','+n(y1);
-  for(let k=0;k<steps;k++){
-   const t0=k/steps,t1=(k+1)/steps,tm=(t0+t1)/2,sgn=k%2?-1:1;
-   d+=' Q'+n(x1+(x2-x1)*tm+nx*.8*sgn)+','+n(y1+(y2-y1)*tm+ny*.8*sgn)+' '+n(x1+(x2-x1)*t1)+','+n(y1+(y2-y1)*t1);
-  }
-  return '<path d="M'+n(x1)+','+n(y1)+' L'+n(x2)+','+n(y2)+'" stroke="white" stroke-width="1" fill="none"/><path class="break" d="'+d+'"/>';
- };
+ const wave=(x1,y1,x2,y2)=>'<path d="M'+n(x1)+','+n(y1)+' L'+n(x2)+','+n(y2)+'" stroke="white" stroke-width="1" fill="none"/>'+Dev05DrawingStandard.breakLine([x1,y1],[x2,y2]);
  out+=text(24,47,'HIRNLEISTEN · HORIZONTALER SCHNITT DURCH DEN ZAPFEN','bold');
  groups.forEach(({a,w,names,label},i)=>{
   const {x,y,s}=assemblyDetailLayout(a,i,groups.length,D,compact),C=15,V=a.tenonWidth/2+10;
@@ -3872,9 +3866,9 @@ function svgTools(){
  const rect=(x,y,w,h,kind='')=>`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" class="${kind}"/>`;
  const circle=(x,y,r,kind='')=>`<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" class="${kind}"/>`;
  const cross=(x,y,r)=>line(x-r-1,y,x+r+1,y,'axis')+line(x,y-r-1,x,y+r+1,'axis');
- const arrow=(x,y,d)=>`<path d="M ${n(x+d*1.7)} ${n(y-.55)} L ${n(x)} ${n(y)} L ${n(x+d*1.7)} ${n(y+.55)}"/>`;
- const dh=(x,X,o,y,t)=>line(x,o,x,y+2)+line(X,o,X,y+2)+line(x,y,X,y)+arrow(x,y,1)+arrow(X,y,-1)+text((x+X)/2,y-1.3,t,'measure','middle');
- const dv=(y,Y,o,x,t)=>line(o,y,x+2,y)+line(o,Y,x+2,Y)+line(x,y,x,Y)+`<path d="M ${n(x-.5)} ${n(y+1.6)} L ${n(x)} ${n(y)} L ${n(x+.5)} ${n(y+1.6)} M ${n(x-.5)} ${n(Y-1.6)} L ${n(x)} ${n(Y)} L ${n(x+.5)} ${n(Y-1.6)}"/>`+`<text transform="translate(${n(x-1.3)} ${n((y+Y)/2)}) rotate(-90)" text-anchor="middle" class="measure">${e(t)}</text>`;
+ const arrow=(x,y,d)=>`<path d="M ${n(x+d*1.7)} ${n(y-.55)} L ${n(x)} ${n(y)} L ${n(x+d*1.7)} ${n(y+.55)}" class="dim"/>`;
+ const dh=(x,X,o,y,t)=>line(x,o,x,y+2,'dim')+line(X,o,X,y+2,'dim')+line(x,y,X,y,'dim')+arrow(x,y,1)+arrow(X,y,-1)+text((x+X)/2,y-1.3,t,'measure','middle');
+ const dv=(y,Y,o,x,t)=>line(o,y,x+2,y,'dim')+line(o,Y,x+2,Y,'dim')+line(x,y,x,Y,'dim')+`<path class="dim" d="M ${n(x-.5)} ${n(y+1.6)} L ${n(x)} ${n(y)} L ${n(x+.5)} ${n(y+1.6)} M ${n(x-.5)} ${n(Y-1.6)} L ${n(x)} ${n(Y)} L ${n(x+.5)} ${n(Y-1.6)}"/>`+`<text transform="translate(${n(x-1.3)} ${n((y+Y)/2)}) rotate(-90)" text-anchor="middle" class="measure">${e(t)}</text>`;
  const warn=(x,y)=>`<path d="M ${x-2.5} ${y+2} L ${x+2.5} ${y+2} L ${x} ${y-2.5} Z" class="white"/>`+text(x,y+1,'!','bold','middle');
  return {f,e,n,line,text,rect,circle,cross,dh,dv,warn};
 }
@@ -3970,6 +3964,7 @@ function projectDrawingSheets(pages,project={},fallbackTitle='Werkzeichnung'){
    node('line',{x1:7,y1:26,x2:width-7,y2:26,style:'stroke:#181818;stroke-width:.2'});
   }
   svg.append(header);
+  Dev05DrawingStandard.styleSheet(svg);
   return serializer.serializeToString(svg);
  });
 }
@@ -4168,21 +4163,21 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
  b=text(25,41,'DETAIL-DRAUFSICHT · ÄUSSERE ECKVERBINDUNG · M 1:1','bold');
  b+=text(25,48,'Beispiel einer Ecke; gilt spiegelbildlich an allen vier äußeren Stoßfugen.','small');
  // Short end wall and adjoining long wall, each cut only at its exposed edges.
- b+=`<path class="body" d="M ${n(a+c)} ${top} H ${n(xx-j)} L ${n(xx)} ${n(top+j)} V ${n(top+dd)} H ${a} V ${n(top+c)} Z"/>`;
- b+=`<path class="body" d="M ${n(xx+j)} ${top} H ${n(a+dw)} V ${n(top+t)} H ${xx} V ${n(top+j)} Z"/>`;
+ b+=`<path class="body" d="M ${n(a+c)} ${top} H ${n(xx-j)} L ${n(xx)} ${n(top+j)} V ${n(top+dd)} M ${a} ${n(top+dd)} V ${n(top+c)} L ${n(a+c)} ${top}"/>`;
+ b+=`<path class="body" d="M ${n(xx+j)} ${top} H ${n(a+dw)} M ${n(a+dw)} ${n(top+t)} H ${xx} V ${n(top+j)} L ${n(xx+j)} ${top}"/>`;
  // Visible edges of the horizontal outer chamfer; no inside-edge chamfer.
  b+=line(a+c,top+c,xx-Math.max(j-c,0),top+c)+line(xx+Math.max(j-c,0),top+c,a+dw,top+c)+line(a+c,top+c,a+c,top+dd);
  // Joint remains tightly closed below the V; duplicate shared outline is intentional.
  b+=line(xx,top+j,xx,top+t,'body');
  // Cut-off edges denote that this is a local plan detail, not a short new part.
- const zig=(pts)=>`<path class="body" d="${pts.map(([x,y],i)=>(i?'L ':'M ')+n(x)+' '+n(y)).join(' ')}"/>`;
- b+=zig(Array.from({length:7},(_,i)=>[a-2+(t+4)*i/6,top+dd+(i%2?1:-1)]));
- b+=zig(Array.from({length:7},(_,i)=>[a+dw+(i%2?1:-1),top-2+(t+4)*i/6]));
+ b+=Dev05DrawingStandard.breakLine([a,top+dd],[xx,top+dd]);
+ b+=Dev05DrawingStandard.breakLine([a+dw,top],[a+dw,top+t]);
  b+=text(a+dw-2,top+t+7,'Langes Rahmenteil','small','end')+text(a-3,top+dd+24,'Kurzes Rahmenteil, durchgehend','small');
  b+=dv(top,top+t,a+dw,a+dw+8,f(t))+dh(a,xx,top+dd,top+dd+14,f(t));
  // V-groove opening is twice the per-part chamfer, its depth equals that chamfer.
  b+=dh(xx-j,xx+j,top,top-5,f(2*j));
- b+=line(xx,top+j,xx+19,top+19)+text(xx+21,top+19,j?f(j)+' tief · 90°':'ohne V-Nut','small');
+ if(j)b+=dv(top,top+j,xx,xx-12,f(j));
+ b+=line(xx,top+j,xx+19,top+19)+text(xx+21,top+19,j?'90°':'ohne V-Nut','small');
  b+=line(xx,top+t,xx+22,top+t+26)+text(xx+24,top+t+26,'Innenfuge ungefast','small');
  b+=text(160,49,'KANTENAUSBILDUNG','bold');
  const edgeNotes=[`Außenkanten: ${f(c)} × 45°.`, `Äußere Stoßkanten: je ${f(j)} × 45°.`, j?`Zusammen V-Nut: ${f(2*j)} breit, ${f(j)} tief, 90°.`:'Äußere Stoßfugen ohne V-Nut.', 'Alle vier äußeren Eckverbindungen gleich.', 'Innenfugen und Kanten mit Teigkontakt', 'bleiben ungefast und geschlossen.', 'Die übrigen anliegenden Verbindungsflächen', 'bleiben eben; keine offenen Innenfugen.', 'Fasen vor dem Zusammenbau anbringen.', 'Schrauben: Maße und Lagen siehe Blatt 1.', 'Stufenbohrer mit Senker passend zur Schraube;', 'Tiefe nach Hersteller; Reststück prüfen.'];

@@ -28,18 +28,20 @@ function openCabinetSheet(input,result,title,plinth){
  const base=Z(0),caseTop=Z(-height),caseX=front-left*s;
  const drawer=result.drawer;
  const project=cabinetProjection(result.parts,[...doors.flatMap(door=>mountedDoorDrills(input,door)),...handleDrills(handles)]);
- const horizontal=(x,w,y,edge)=>`<g class="dim">${line(x,edge,x,y+2)}${line(x+w*s,edge,x+w*s,y+2)}${line(x,y,x+w*s,y)}<text x="${x+w*s/2}" y="${y-1.6}" text-anchor="middle">${de(w)}</text></g>`;
- const vertical=`<g class="dim">${line(front-12,caseTop,caseX-2,caseTop)}${line(front-12,base,caseX-2,base)}${line(front-10,caseTop,front-10,base)}<text transform="translate(${front-12},${(caseTop+base)/2}) rotate(-90)" text-anchor="middle">${de(height)}</text></g>`;
+ const tick=(x,y)=>line(x-1,y+1,x+1,y-1);
+ const horizontal=(x,w,y,edge)=>`<g class="dim">${line(x,edge,x,y+2)}${line(x+w*s,edge,x+w*s,y+2)}${line(x,y,x+w*s,y)}${tick(x,y)}${tick(x+w*s,y)}<text x="${x+w*s/2}" y="${y-1.6}" text-anchor="middle">${de(w)}</text></g>`;
+ const vertical=`<g class="dim">${line(front-12,caseTop,caseX-2,caseTop)}${line(front-12,base,caseX-2,base)}${line(front-10,caseTop,front-10,base)}${tick(front-10,caseTop)}${tick(front-10,base)}<text transform="translate(${front-12},${(caseTop+base)/2}) rotate(-90)" text-anchor="middle">${de(height)}</text></g>`;
+ const viewScale=' · M 1:'+denominator;
  return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
- <style>text{font:4px Arial;fill:#222}rect,line{stroke:#222;stroke-width:.35;fill:none}.dim line{stroke-width:.25}${technicalLineStyles}</style>
+ <style>text{font:3.2px Arial;fill:#222}rect,line{stroke:#222;stroke-width:.35;fill:none}.dim line{stroke-width:.25}${technicalLineStyles}</style>
  ${rect(6,6,285,198)}
  ${text(12,15,title)}${text(12,23,'Korpus'+(doors.length>1?' mit '+doors.length+' Drehtüren übereinander':'')+(drawer?' mit Schubkasten':'')+(plinth?(drawer?' und Plattensockel':' mit Plattensockel'):'')+' · Gesamtzeichnung')}
- ${drawingBlock('front','Vorderansicht',text(front,top-5,drawer||doors.length?'Vorderansicht':'Vorderansicht · offener Korpus')
+ ${drawingBlock('front','Vorderansicht',text(front,top-5,'Vorderansicht'+viewScale)
   +project('front',(x,z)=>[caseX+x*s,Z(z)])
   +doors.map(door=>text(caseX+(door.outer[0]+door.outer[1])*s/2-2,Z(-(door.outer[2]+door.outer[3])/2)+1.4,'T'+door.number)).join('')+vertical)}
- ${drawingBlock('side','Seitenansicht von links',text(side,top-5,'Seitenansicht von links')
+ ${drawingBlock('side','Seitenansicht von links',text(side,top-5,'Ansicht von links'+viewScale)
   +project('left',(y,z)=>[side+(frontDepth+y)*s,Z(z)])+horizontal(side+(frontDepth-depth)*s,depth,bottom+7,base))}
- ${drawingBlock('plan','Draufsicht',text(planX,planTop-3,'Draufsicht')
+ ${drawingBlock('plan','Draufsicht',text(planX,planTop-3,'Draufsicht'+viewScale)
   +project('top',(x,y)=>[planX+(x-left)*s,planTop+(frontDepth+y)*s])+horizontal(planX-left*s,width,planBottom+7,planBottom))}
   <g data-drawing-block="notes" data-drawing-block-label="Korpusmaße und Hinweise">${worktop?text(notes,139,'Arbeitsplatte: '+[worktop.width,worktop.depth,worktop.thickness].map(de).join(' × ')+' mm (B × T × D)'):''}
  ${text(notes,148,'Korpus B × H × T: '+[width,height,depth].map(de).join(' × ')+' mm')}

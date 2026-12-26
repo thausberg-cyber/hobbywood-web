@@ -2,7 +2,7 @@ import {cabinetProjection} from './cabinet-projection.mjs';
 import {drawingBlock,technicalLineStyles,interruptedContour} from './drawing-lines.mjs?v=blattanordnung';
 
 const n=value=>Number(value.toFixed(5));
-const mm=value=>n(value).toLocaleString('de-DE',{maximumFractionDigits:5});
+const mm=value=>n(value).toLocaleString('de-DE',{maximumFractionDigits:2});
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const txt=(x,y,value,cls='',anchor='start',placement='')=>`<text ${placement?'data-label-placement="'+placement+'" ':''}x="${n(x)}" y="${n(y)}" class="${cls}" text-anchor="${anchor}">${escape(value)}</text>`;
 const line=(x,y,X,Y,cls='dim')=>`<path class="${cls}" d="M${n(x)},${n(y)} L${n(X)},${n(Y)}"/>`;
@@ -136,7 +136,7 @@ function sheet(title,subtitle,body,number,total){
  .pin{fill:#ccc;stroke:#181818;stroke-width:.22}.eye{fill:white;stroke:#181818;stroke-width:.35}
  </style><rect width="297" height="210" fill="white"/>${box(7,6,283,198,'border')}
  <g data-label-area="8 7 289 25">${txt(12,15,title,'title')}${txt(12,22,subtitle,'heading')}</g>${line(7,26,290,26)}
- <g data-label-area="8 27 289 194.5">${body}</g>${line(7,195,290,195)}
+ <g data-label-area="8 27 289 194.5">${body}</g>
  <g data-label-area="8 196 289 204">${txt(12,200.5,'Werkzeichnung · Druck 100 % · Maße in mm')}
  <text x="285" y="200.5" text-anchor="end" data-sheet-number="">Blatt ${number} / ${total}</text></g></svg>`;
 }

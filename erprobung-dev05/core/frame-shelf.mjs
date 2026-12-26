@@ -1,4 +1,4 @@
-import {interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
+import {breakLine,interruptedContour,technicalLineStyles} from './drawing-lines.mjs';
 
 const number = value=>String(value??'').trim()===''?NaN:Number(String(value).replace(',','.'));
 const format = value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -270,7 +270,7 @@ export function frameShelfLapSheet(frame,shelf,{title,page,total}) {
  const endX=sx(D+length);
  const brokenBoard=length<shelf.depth
   ?poly([[endX-.9,sy(0)+1],[endX+.6,sy(0)+1],[endX+1.6,sy(T)-1],[endX+.1,sy(T)-1]],'break-mask')+
-   line(endX-.9,sy(0)+1,endX+.1,sy(T)-1,'dim')
+   breakLine([endX-.9,sy(0)+1],[endX+.1,sy(T)-1])
   :'';
  const overhang=Math.min(shelf.overhang,Math.max(D,v));
  // Keep the two outlines visually separated along the actual insertion axis.

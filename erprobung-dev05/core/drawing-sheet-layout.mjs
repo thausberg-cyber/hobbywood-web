@@ -1,3 +1,4 @@
+import './drawing-standard.js?v=zeichenstandard-1';
 // SVG coordinates are in millimetres. Measure the actual browser glyphs so
 // the preview and the export use the same positions and font sizes.
 const clearance=.18;
@@ -141,7 +142,7 @@ export function drawingMeasureText(value){
 }
 
 function applyDrawingMeasureStandard(drawing){
- for(const text of drawing.querySelectorAll('text.measure, text.dim, .dim text, [data-connector-dimension] text')){
+ for(const text of drawing.querySelectorAll('text.measure, text.dim, text.dimtext, .dim text, [data-connector-dimension] text, text[data-label-placement=dimension]')){
   if(text.childElementCount)continue;
   const normalized=drawingMeasureText(text.textContent);
   if(normalized!==text.textContent)text.textContent=normalized;
@@ -159,6 +160,7 @@ export function createDrawingSheetLayout(document){
    this.problem='';
    shadow.innerHTML=svg;
    const drawing=shadow.firstElementChild;
+   globalThis.Dev05DrawingStandard.styleSheet(drawing);
    applyDrawingMeasureStandard(drawing);
    const inverse=drawing.getScreenCTM().inverse();
    const toSheet=element=>inverse.multiply(element.getScreenCTM());

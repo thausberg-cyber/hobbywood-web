@@ -1,3 +1,4 @@
+import {breakLine} from './drawing-lines.mjs?v=zeichenstandard-1';
 import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=blattkopf';
 import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=blattkopf';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs?v=blattkopf';
@@ -393,7 +394,7 @@ function frameSignature(input){const p=frameDerivedParams(input||{});return JSON
 
 function frameSheetRows(p,def,d){
  const f=ff,W=p.width,H=p.height,V=p.verticalWidth,B=p.horizontalWidth,D=p.thickness;
- const rows=['Außen '+f(W)+' × '+f(H)+' mm','Aufrecht B = '+f(V)+' · waagerecht B = '+f(B),'D = '+f(D)+' mm · '+p.material];
+ const rows=['Außen '+f(W)+' × '+f(H)+' mm','Aufrecht B = '+f(V)+' · waagerecht B = '+f(B),f(D)+' mm · '+p.material];
  if(p.topRecess)rows.push('Oberes Querholz '+f(p.topRecess)+' mm unter Pfostenoberkante');
  if(p.bottomClearance)rows.push('Bodenfreiheit '+f(p.bottomClearance)+' mm · Unterkante Querholz');
  if(def?.division)rows.push('Dickenteilung D/'+def.division+' = '+f(D/def.division)+' mm');
@@ -654,8 +655,8 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
  const dv=(y,Y,x,o,label)=>line(o,y,x+1,y,'dim')+line(o,Y,x+1,Y,'dim')+line(x,y,x,Y,'dim')+line(x-1,y-1,x+1,y+1,'dim')+line(x-1,Y-1,x+1,Y+1,'dim')+`<text transform="translate(${n(x-1.5)} ${n((y+Y)/2)}) rotate(-90)" class="measure" text-anchor="middle">${e(label)}</text>`;
  const anglePath=(pivot,R,diam,A,B)=>{const r=diam/2,O=R+r,I=R-r,c=pivot+R;return `M${n(pivot+A)},${n(pivot-r)} L${n(c)},${n(pivot-r)} A${n(O)},${n(O)} 0 0 0 ${n(pivot-r)},${n(c)} L${n(pivot-r)},${n(pivot+B)} L${n(pivot+r)},${n(pivot+B)} L${n(pivot+r)},${n(c)} A${n(I)},${n(I)} 0 0 1 ${n(c)},${n(pivot+r)} L${n(pivot+A)},${n(pivot+r)} Z`;};
  const arrow=(x,y,dx,dy)=>line(x-dx*4,y-dy*4,x,y,'cutmark')+`<path d="M${n(x)},${n(y)} L${n(x-dx*2-dy*.6)},${n(y-dy*2+dx*.6)} L${n(x-dx*2+dy*.6)},${n(y-dy*2-dx*.6)} Z" class="arrow"/>`;
- const waveH=(x,y,w)=>`<path d="M${n(x-1)},${n(y)} C${n(x+w*.15)},${n(y+1.1)} ${n(x+w*.22)},${n(y-1.1)} ${n(x+w*.35)},${n(y)} S${n(x+w*.62)},${n(y-.8)} ${n(x+w*.75)},${n(y)} S${n(x+w*.92)},${n(y-.7)} ${n(x+w+1)},${n(y)}" class="break"/>`;
- const waveV=(x,y,h)=>`<path d="M${n(x)},${n(y-1)} C${n(x-1)},${n(y+h*.15)} ${n(x+1)},${n(y+h*.22)} ${n(x)},${n(y+h*.35)} S${n(x+.8)},${n(y+h*.62)} ${n(x)},${n(y+h*.75)} S${n(x+.7)},${n(y+h*.92)} ${n(x)},${n(y+h+1)}" class="break"/>`;
+ const waveH=(x,y,w)=>breakLine([x,y],[x+w,y]);
+ const waveV=(x,y,h)=>breakLine([x,y],[x,y+h]);
  // Ownership in the joint for a section through the overlap. Profiles remain reviewable.
  function owner(x,y,z){
   let mode=def.mitre?'mitre':p.through==='vertical'?'vertical':'horizontal';
@@ -820,7 +821,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
  const sideGeometry=`<g transform="translate(${n(2*sideX+t)} 0) scale(-1 1)">${side}</g>`;
  side=viewTitle(sideX,viewTitleY,'Ansicht von rechts')+text(sideX,viewTitleY+6,'Vorderseite rechts','small')+sideGeometry;
  top+=viewTitle(x,belowY-4,'Draufsicht');
- const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(L.id==='compact'&&def.connector==='dowel'?[mitreBores?'D = '+f(D)+' mm · '+p.material:'Werkstoff · '+p.material,...data.slice(3)]:data,box.w);
+ const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(L.id==='compact'&&def.connector==='dowel'?[mitreBores?f(D)+' mm · '+p.material:'Werkstoff · '+p.material,...data.slice(3)]:data,box.w);
  let notes='';
  let dataY=box.y;for(const row of wrapped){notes+=text(box.x,dataY,row,'tiny');dataY+=box.step;}
  const [limitD,maxB,maxV]=L.detailLimits,maxD=d.filling?.ok?Math.min(limitD,L.width-7-L.ax-6):limitD,q=[1,.5,.2,.1,.05,.02,.01].find(q=>Math.max(D,d.filling?.beadBack||0)*q<=maxD&&V*q<=maxV&&B*q<=maxB)||.005;
@@ -999,8 +1000,8 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
   }
   // Dimension the actual section and the joint partition; never dimension cut placement.
   const widthDimensionGap=def.connector==='dowel'&&L.id!=='tall'?19:isInsert?15:7;
-  sections[1]+=dv(ay,ay+Y,ax-(isInsert?17:5),ax,'B = '+f(B));
-  sections[2]+=dh(bx,bx+X,by+Z+widthDimensionGap,by+Z,'B = '+f(V));
+  sections[1]+=dv(ay,ay+Y,ax-(isInsert?17:5),ax,f(B));
+  sections[2]+=dh(bx,bx+X,by+Z+widthDimensionGap,by+Z,f(V));
   const division=def.division&&!def.loose;
   if(division){
    const label=f(D/def.division),group=Z/def.division<Math.max(5,label.length*1.5);
@@ -1018,8 +1019,8 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
     sections[2]+=dv(by+Z*j/def.division,by+Z*(j+1)/def.division,bx+X+5,bx+X,label);
    }
   }
-  sections[1]+=dh(ax,ax+Z,ay+Y+ext+(division||isInsert?15:7),ay+Y+ext+2,'D = '+f(D));
-  sections[2]+=dv(by,by+Z,bx+X+(division?11:isInsert?13:5),bx+X,'D = '+f(D));
+  sections[1]+=dh(ax,ax+Z,ay+Y+ext+(division||isInsert?15:7),ay+Y+ext+2,f(D));
+  sections[2]+=dv(by,by+Z,bx+X+(division?11:isInsert?13:5),bx+X,f(D));
   if(d.profile){const [z0,z1]=interval,dd=d.profile.depth;
    sections[2]+=dh(bx,bx+dd*q,by+Z+11,by+Z,'a = '+f(dd))+dv(by+z0*q,by+z1*q,L.id==='compact'?289:bx+X+16,bx+X,(def.groove?'Nut ':'b = ')+f(z1-z0));
   }
