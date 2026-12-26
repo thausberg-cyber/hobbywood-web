@@ -95,7 +95,7 @@ function parameters(p,corner){
 // standing with its edge/end view, mating board perpendicular, assembled L.
 export function zinkenOverview(p,corner){
  const {D,B,C,kind,pins,tails,pinLength,tailLength,names,pinOpposite,tailOpposite}=parameters(p,corner);
- const den=scale(Math.max(D/48,pinLength/76,tailLength/110,B/12,C/7)),s=1/den,caption=' · M 1:'+den;
+ const den=scale(Math.max(D/70,pinLength/76,tailLength/110,B/12,C/11)),s=1/den,caption=' · M 1:'+den;
  const x=27,y=44,w=D*s,h=pinLength*s,e=x+w+20,edgeY=y+h+28;
  const part1=drawingBlock('zinken-overview-pin','Zinkenbrett · Einzelteil',
   text(x,35,'1 · '+names.pins+' · Zinkenbrett'+caption,'heading')
@@ -107,7 +107,7 @@ export function zinkenOverview(p,corner){
   +group('pin-end-full',pinEnd(pins,D,B,mapAt(x,edgeY,s)))
   +text(x,edgeY+B*s+8,'Innenfläche in der Brettflächenansicht.')
   +text(x,edgeY+B*s+13,'Weitere Bearbeitungen siehe übrige Werkzeichnung.'))
- const a=165,b=44,tailY=140,tailEnd=tailY+D*s,edgeTailY=tailEnd+6;
+ const a=165,b=44,tailY=115,tailEnd=tailY+D*s,edgeTailY=tailEnd+6;
  let cornerView=group('assembled-corner',assembly(pinLength,tailLength,B,C,pins,a,b,s));
  // Part labels outside the solid, with surface dots. Keep these out of the
  // projection and leave minor workpieces unnumbered rather than crowding.
@@ -119,7 +119,7 @@ export function zinkenOverview(p,corner){
  const assembled=drawingBlock('zinken-overview-assembly','Zusammengefügte Ecke',
   text(a,35,'Zusammengefügte Ecke · Vorderkante'+caption,'heading')+cornerView);
  const tail=drawingBlock('zinken-overview-tail','Gegenstück · Einzelteil',
-  text(a,126,'2 · '+names.tails+' · '+(kind==='dovetail'?'Schwalbenbrett':'Fingerzinken')+caption,'heading')
+  text(a,101,'2 · '+names.tails+' · '+(kind==='dovetail'?'Schwalbenbrett':'Fingerzinken')+caption,'heading')
   +group('tail-face-full',face(tails,D,B,tailLength,'tails',mapAt(a,tailY,s,true),false,tailOpposite))
   +ydim(a-9,tailY,tailEnd,a,D)+xdim(a,a+tailLength*s,tailY-7,tailY,tailLength)
   +group('tail-edge-full',edge(tails,D,B,tailLength,C,mapAt(a,edgeTailY,s,true),false,tailOpposite)));
@@ -130,14 +130,14 @@ export function zinkenOverview(p,corner){
 
 export function zinkenDetail(p,corner){
  const {D,B,C,kind,pins,tails,count,pinLength,tailLength,names}=parameters(p,corner);
- const {pitch,inputs,method,division}=corner;
+ const {inputs,method,division}=corner;
  const dovetail=kind==='dovetail',den=scale(Math.max(D/222,B/17,C/17)),s=1/den,w=D*s,x=27;
  const methods={hand:'Von Hand',tableSaw:'Tischkreissäge',router:'Oberfräse'};
  const pinY=44,tailY=94,sectionY=145,e=x+w+12;
  const pinExtent=Math.min(pinLength,C+14/s),tailExtent=Math.min(tailLength,B+14/s);
  const partialPin=pinExtent<pinLength-1e-6,partialTail=tailExtent<tailLength-1e-6;
  const plane=pinY+C*s/2,cutStart=x-3,cutEnd=x+w+3;
- const mark=(v)=>arrowTip([v,plane+2],[v,plane-4])+text(v,plane-5,'A','heading','middle');
+ const mark=(v)=>arrowTip([v,plane+2],[v,plane-4])+text(v,pinY-3,'A','heading','middle');
  const planeLine='<line data-cut-plane="" class="section-axis" style="stroke:#181818;stroke-width:.25;stroke-dasharray:5 1 1 1" x1="'+n(cutStart)+'" x2="'+n(cutEnd)+'" y1="'+n(plane)+'" y2="'+n(plane)+'"/>';
  const pin=drawingBlock('upper-zinken-pin','Zinkenbrett · Brettflächenansicht',
   text(x,35,'1 · '+names.pins+' · Innenfläche'+ ' · M 1:'+den,'heading')
@@ -164,7 +164,7 @@ export function zinkenDetail(p,corner){
   +text(x+w+5,sectionY-2,'außen')+text(x+w+5,sectionEnd+4,'innen')
   +xdim(x0,x1,sectionEnd+7,sectionEnd,step*spacing)
   +xdim(x,x+w,sectionEnd+16,sectionEnd,D)
-  +text(x+Math.max(55,(x1-x)+12),sectionEnd+6,step===1?'Teilungsmaß e':step+' Teilfelder · Teilungsmaß e '+mm(spacing)+' mm'));
+  +text(x,184,step===1?'Teilungsmaß e':step+' Teilfelder zwischen den Maßhilfslinien · e = '+mm(spacing)+' mm'));
  const info=drawingBlock('upper-zinken-spec','Teilung und Neigung',
   text(x,191,(dovetail?tails.length+' Schwalben · ':'')+count+' Teilfelder · e = '+mm(spacing)+' mm'+(dovetail?' · Flankenneigung 1:'+mm(inputs.tailSlope):''),'heading')
   +text(x,198,'Fertigungsart · '+(methods[method]??'offen')+(division?' · '+division.label:'')));
