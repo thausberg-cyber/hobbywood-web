@@ -46,3 +46,50 @@ test('Wangen: ungleiche Dicken sowie Anriss ab fester Vorderkante bleiben erhalt
  assert.match(pages[1],/data-zinken-view="pin-face-full"/);assert.match(pages[2],/data-zinken-view="pin-section"/);
  assert.match(pages[3],/Anrissmaße ab Vorderkante/);
 });
+
+test('Formschluss: Schwalben an den zugbelasteten Bauteilen; Altrollen nicht als Override verwenden',async()=>{
+ const {dovetailRoles}=await import('../core/dovetail-roles.mjs');
+ for(const [kind,tails,pins] of [['hanging','sides','boards'],['drawer','sides','ends'],['standing','boards','sides'],['uFrame','boards','sides']]){
+  for(const former of [undefined,tails,pins]){
+   const actual=dovetailRoles({kind,tailRole:former});
+   assert.equal(actual.tails,tails);assert.equal(actual.pins,pins);
+   assert.equal(actual.legacyRoleCorrected,former===pins);
+   assert.equal(actual.strengthVerified,false);
+  }
+ }
+ assert.throws(()=>dovetailRoles({kind:'drawer',tailRole:'boards'}),/Schwalbenbauteil/);
+});
+
+test('Altprojekt: Hängeschrank mit Gegenrolle und Aufstellungswechsel – Geometrie, Maße, Speicherung und Werkzeichnung',async()=>{
+ const {classicalCarcass}=await import('../core/classical-carcass.mjs');
+ const {dovetailViews}=await import('../core/dovetail-views.mjs');
+ const spec={...defaults,corner:'Schwalbenschwanzzinken',zinkenMethod:'hand',cabinetKind:'hanging',width:720,height:540,depth:300,dovetailCount:15,dovetailSlope:7};
+ const legacy={...spec,dovetailTailRole:'boards'},before=JSON.stringify(legacy);
+ const clean=confirmCabinet(spec);
+ const rawModel=classicalCarcass(legacy),raw=rawModel.result;
+ const corrected=confirmCabinet(legacy,{revision:5});
+ assert.equal(JSON.stringify(legacy),before);
+ assert.deepEqual(corrected.result.parameters,clean.result.parameters);
+ assert.deepEqual(raw.parameters,clean.result.parameters);
+ assert.equal(corrected.state.revision,6);assert.equal(corrected.state.input.dovetailTailRole,'sides');
+ for(const result of [raw,corrected.result]){
+  const view=dovetailViews(result);assert.equal(view.tailPart,'side-L');assert.equal(view.pinPart,'top');
+  for(const id of ['side-L','side-R','top','bottom']){
+   const part=result.parts.find(p=>p.id===id),sides=id.startsWith('side');
+   assert.ok(part.features.some(f=>f.id.startsWith(sides?'pin-':'tail-')));
+   assert.ok(!part.features.some(f=>f.id.startsWith(sides?'tail-':'pin-')));
+  }
+ }
+ const joins=rawModel.project.connections.filter(c=>c.method.includes('Schwalbenschwanz'));
+ assert.equal(joins.length,4);assert.ok(joins.every(c=>c.method.includes('Schwalben an Seiten, Zinken an Böden')));
+ const reopened=confirmCabinet(JSON.parse(JSON.stringify(corrected.state.input)));
+ assert.deepEqual(reopened.result.parameters,corrected.result.parameters);
+ assert.equal(dovetailViews(reopened.result).tailPart,'side-L');
+ const page=cabinetZinkenSheets(legacy,corrected.result,'Altprojekt')[0];
+ assert.match(page,/1 · Konstruktionsboden · Zinkenbrett/);
+ assert.match(page,/2 · Korpusseite · Schwalbenbrett/);
+ const standing=confirmCabinet({...corrected.state.input,cabinetKind:'standing'},corrected.state);
+ assert.equal(standing.state.input.dovetailTailRole,'boards');
+ assert.equal(dovetailViews(standing.result).tailPart,'top');
+ assert.deepEqual(standing.result.parameters,corrected.result.parameters);
+});

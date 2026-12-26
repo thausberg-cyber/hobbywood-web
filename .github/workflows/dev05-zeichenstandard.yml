@@ -1,7 +1,7 @@
 name: dev05 Zeichnungsstandard
 on:
   push:
-    branches: [dev05-zeichenstandard, dev05-zinkendarstellung]
+    branches: [dev05-zeichenstandard, dev05-zinkendarstellung, dev05-formschluss]
 permissions:
   contents: read
 jobs:

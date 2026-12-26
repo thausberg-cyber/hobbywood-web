@@ -1,5 +1,5 @@
 import {zinkenTeilung,oddZinkenCount} from './zinken-teilung.mjs';
-import {dovetailRoles} from './dovetail-roles.mjs';
+import {dovetailRoles} from './dovetail-roles.mjs?v=formschluss';
 import {evaluateModel,apply} from './kernel.mjs?v=linienregeln';
 // Parametric classical cabinet shell. Top and bottom arrangement independent of internal layout.
 export const carcassLayouts=Object.freeze({

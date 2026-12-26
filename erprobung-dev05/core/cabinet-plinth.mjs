@@ -1,4 +1,4 @@
-import {classicalCarcass} from './classical-carcass.mjs?v=linienregeln';
+import {classicalCarcass} from './classical-carcass.mjs?v=formschluss';
 import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=linienregeln';
 import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs?v=linienregeln';
 

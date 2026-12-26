@@ -294,6 +294,28 @@ async function filledProjects(browser,origin,name){
   const cabinetId=await page.evaluate(()=>current.id);
   await page.getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();await saved(cabinetId,'cabinet');await draw('Korpus');
   await reopen(cabinetId);assert.equal((await page.evaluate(id=>dbGetProject(id),cabinetId)).classicalCabinet.input.width,600);
+  // History fixture: an older confirmed hanging cabinet explicitly stored the wrong role.
+  const legacyId=await page.evaluate(async id=>{
+   const original=await dbGetProject(id),fixture=JSON.parse(JSON.stringify(original));
+   fixture.id=newId();fixture.title=fixture.customTitle='QA Hängeschrank Altrolle';
+   fixture.classicalCabinet.title=fixture.title;
+   Object.assign(fixture.classicalCabinet.input,{cabinetKind:'hanging',mountingHeight:1800,corner:'Schwalbenschwanzzinken',
+    zinkenMethod:'hand',dovetailCount:21,dovetailSlope:7,dovetailTailRole:'boards'});
+   fixture.statusImage=null;
+   await dbPutProject(fixture);return fixture.id;
+  },cabinetId);
+  const oldInput=(await page.evaluate(id=>dbGetProject(id),legacyId)).classicalCabinet.input;
+  await reopen(legacyId);await tab(page,'Projekt').click();
+  assert.ok(await screen(page).getByText('Schwalben an den Seitenteilen, Zinken an Ober- und Unterboden (Formschluss).',{exact:false}).isVisible());
+  await draw('Hängeschrank Altrolle');
+  await tab(page,'Projekt').click();
+  await page.getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();
+  await page.waitForFunction(async id=>(await dbGetProject(id))?.classicalCabinet?.input?.dovetailTailRole==='sides',legacyId);
+  await reopen(legacyId);
+  const fixedInput=(await page.evaluate(id=>dbGetProject(id),legacyId)).classicalCabinet.input;
+  for(const key of ['width','height','depth','thickness','dovetailCount','dovetailSlope','mountingHeight'])
+   assert.equal(fixedInput[key],oldInput[key],key+' changed during role correction');
+  console.log('FORMschluss',name,'saved legacy role corrected; re-opened confirmed dimensions retained');
   await open(page,cases[4]);await tab(page,'Projekt').click();
   const plinthId=await page.evaluate(()=>current.id);
   await page.getByRole('button',{name:'Fehlende Maße aus Beispiel ergänzen',exact:true}).click();

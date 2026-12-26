@@ -378,14 +378,18 @@ async function detailedVariants(browser,origin,name){
      }else{
       const input={...c.defaults,materialKind:'wood',corner:title.includes('Finger')?'Fingerzinken':'Schwalbenschwanzzinken',zinkenMethod:'hand',fingerRound:'upper',dovetailRound:'lower'};
       if(title.includes('Boden beginnt')){input.fingerStart='boards';input.fingerCount=12;}
-     if(title.includes('Hängeschrank'))input.cabinetKind='hanging';
+     if(title.includes('Hängeschrank')){input.cabinetKind='hanging';input.dovetailTailRole='boards';}
      if(title.includes('Finger')){
        input.material='Melaminharzbeschichtete MDF 19';
        input.materialKind='panel';
        project={title,classicalCabinet:{input}};
       }
-      const {result}=c.confirmCabinet(input);
+      const {result,state}=c.confirmCabinet(input);
       pages=[...d.cabinetDrawingPages(input,result,title),...z.cabinetZinkenSheets(input,result,title)];
+      if(title.includes('Hängeschrank')){
+       if(state.input.dovetailTailRole!=='sides'||!pages.some(p=>p.includes('2 · Korpusseite · Schwalbenbrett'))||!pages.some(p=>p.includes('1 · Konstruktionsboden · Zinkenbrett')))
+        throw Error('Formschluss bei Altrolle nicht berücksichtigt');
+      }
      }
     }else if(title.startsWith('Leiterregal')){
      const f=await mod('core/frame-construction.mjs'),l=await mod('core/ladder-assembly.mjs'),d=await mod('core/ladder-drawing.mjs'),q=await mod('core/drawing-sheet-layout.mjs');

@@ -5,7 +5,8 @@ import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnu
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=seitenlayout-1';
-import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=korpus-zinken';
+import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=formschluss';
+import {dovetailRoles} from './core/dovetail-roles.mjs?v=formschluss';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
@@ -18,7 +19,7 @@ import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides} from './core/
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=korpus-blattanordnung';
 import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=korpus-blattanordnung';
 import {cabinetEdgeTypes,cabinetEdgeParts,cabinetDrawerEdgeParts,cabinetPlinthEdgeParts,cabinetDoorEdgeId,cabinetEdging,cabinetEdges,cabinetEdgeValue,cabinetStockParts} from './core/cabinet-edging.mjs?v=plattenkern';
-export const CABINET_STATUS_VIEW='cabinet-front-v3';
+export const CABINET_STATUS_VIEW='cabinet-front-v4';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
 export function cabinetStatusImage(result){
@@ -59,6 +60,9 @@ export function confirmCabinet(input,previous=null){
  }
  const edging=cabinetEdging(input,cabinetStockParts(result,plinth));
  const {edgeBanding,...construction}=input;
+ if(input.corner==='Schwalbenschwanzzinken'){
+  construction.dovetailTailRole=dovetailRoles({kind:input.cabinetKind??'standing'}).tails;
+ }
  if(edging.schedule.length)construction.edgeBanding=edging.selection;
  result.edgeBanding=edging.schedule;
  result.stockCuts=edging.stockCuts;
@@ -69,7 +73,7 @@ export function confirmCabinet(input,previous=null){
 export function allowedJoints(kind){return Object.entries(interiorJointTypes).filter(([id])=>interiorJointAllowed(id,kind,kind));}
 export function acceptCabinetProposal(state,response){
  if(!state||response?.protocol!==1||response.baseRevision!==state.revision||!response.proposal?.input)throw Error('Vorschlag fehlt oder ist veraltet.');
- const joinery=['zinkenMethod','fingerCount','fingerRound','fingerRouterWidth','fingerStart','dovetailCount','dovetailSlope','dovetailRound','dovetailTailRole'];
+ const joinery=['zinkenMethod','fingerCount','fingerRound','fingerRouterWidth','fingerStart','dovetailCount','dovetailSlope','dovetailRound'];
  const proposed={...response.proposal.input};
  if(proposed.corner===state.input.corner){
   for(const key of joinery)if(Object.hasOwn(state.input,key))proposed[key]=state.input[key];
@@ -166,7 +170,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  field(form,fields,'cabinetKind','Aufstellung',current.cabinetKind,[['standing','Stehmöbel'],['hanging','Hängemöbel']]);
  const mountingHeight=field(form,fields,'mountingHeight','Montagehöhe · Oberkante Korpus ab fertigem Fußboden (mm)',current.mountingHeight);
  mountingHeight.parentElement.hidden=current.cabinetKind!=='hanging';
- fields.cabinetKind.onchange=()=>{mountingHeight.parentElement.hidden=fields.cabinetKind.value!=='hanging';updateHandleFields();};
+ fields.cabinetKind.onchange=()=>{mountingHeight.parentElement.hidden=fields.cabinetKind.value!=='hanging';updateHandleFields();refreshJoineryFields();};
  field(form,fields,'backMode','Rückwand',current.backMode,[['none','Ohne'],['applied','Aufgesetzt'],['rebate','Gefälzt'],['groove','Eingenutet']]);
  for(const [key,label] of [['backThickness','Rückwanddicke'],['backGrooveDepth','Nuttiefe'],['backGrooveWidth','Nutbreite'],['backRearLip','Rückwandrücksprung']])field(form,fields,key,label+' (mm)',current[key]);
  const joineryFields={},joineryPanel=el('div',{class:'card'});
@@ -193,7 +197,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const visible={fingerRound:finger&&chosen&&!router,fingerCount:finger&&chosen&&!router,fingerRouterWidth:finger&&router,
    dovetailRound:dovetail&&chosen,dovetailCount:dovetail&&chosen,dovetailSlope:dovetail&&chosen};
   for(const [key,show] of Object.entries(visible))joineryFields[key].parentElement.hidden=!show;
-  joineryHint.textContent='';
+  const roleHint=dovetail?(dovetailRoles({kind:fields.cabinetKind.value}).tails==='sides'
+   ?'Schwalben an den Seitenteilen, Zinken an Ober- und Unterboden (Formschluss).'
+   :'Schwalben an Ober- und Unterboden, Zinken an den Seitenteilen (Formschluss).'):'';
+  joineryHint.textContent=roleHint;
   if(!chosen)return;
   const width=Number(fields.depth.value)-(fields.backMode.value==='applied'?Number(fields.backThickness.value):0);
   const thickness=Number(fields.thickness.value);
@@ -205,10 +212,10 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const ratio=width/thickness,round=joineryFields[finger?'fingerRound':'dovetailRound'].value;
   const explicit=Number(joineryFields[finger?'fingerCount':'dovetailCount'].value);
   const count=explicit>0?explicit:round?oddZinkenCount(ratio,round):Math.max(3,Math.min(80,Math.round(ratio)));
-  joineryHint.textContent=deNumber(width)+' mm ÷ '+deNumber(thickness)+' mm = '+deNumber(ratio)+
+  joineryHint.textContent=(roleHint?roleHint+' ':'')+deNumber(width)+' mm ÷ '+deNumber(thickness)+' mm = '+deNumber(ratio)+
    ' · '+count+' Teilfelder à '+deNumber(width/count)+' mm';
  }
- const extraKeys=['dowelDiameter','dowelLength','dowelCount','dowelMargin','biscuitSpec','mitreSpec','cornerRebateDepth','fingerCount','fingerStart','dovetailCount','dovetailSlope','dovetailRound','dovetailTailRole','backMaterial','backFitClearance'];
+ const extraKeys=['dowelDiameter','dowelLength','dowelCount','dowelMargin','biscuitSpec','mitreSpec','cornerRebateDepth','fingerCount','fingerStart','dovetailCount','dovetailSlope','dovetailRound','backMaterial','backFitClearance'];
  const constructionDetails=Object.fromEntries(extraKeys.filter(key=>Object.hasOwn(current,key)).map(key=>[key,current[key]]));
  const interiors=el('div',{class:'card'},[el('h3',{text:'Innenaufteilung'})]), partitionList=el('div'),shelfList=el('div');
  const edgingFields=el('div');
