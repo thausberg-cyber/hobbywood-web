@@ -1,7 +1,7 @@
 name: dev05 Zeichnungsstandard
 on:
   push:
-    branches: [dev05-zeichenstandard, dev05-zinkendarstellung, dev05-formschluss, dev05-schubkasten-zinken, dev05-korpus-einstieg]
+    branches: [dev05-zeichenstandard, dev05-zinkendarstellung, dev05-formschluss, dev05-schubkasten-zinken, dev05-korpus-einstieg, dev05-plattensockel-layout]
 permissions:
   contents: read
 jobs:

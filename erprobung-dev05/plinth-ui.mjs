@@ -112,12 +112,14 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
      :[field(key+'Size','Flachdübelgröße '+label.toLowerCase(),{'':'Bitte wählen','0':'0','10':'10','20':'20'})])]);
   };
   form.replaceChildren(el('h3',{text:'Plattensockel'}),el('p',{text:'Vorne auf Gehrung, hinten stumpf und zurückgesetzt. Der Sockel wird über innenliegende Klötze lose aufgesteckt.'}),
-   grid([...['width','height','depth','thickness','rearInset'].map(k=>field(k)),field('material','Plattenmaterial')]),
+   el('h4',{text:'Außenmaße'}),grid(['width','depth','height'].map(k=>field(k))),
+   el('h4',{text:'Querschnitte und Werkstoff'}),grid([field('thickness'),field('rearInset'),field('material','Plattenmaterial')]),
    button('Fehlende Maße aus Beispiel ergänzen',()=>{
     const draft=currentParams();
     for(const [key,value] of Object.entries(sample))if(draft[key]==='')draft[key]=value;
     edit(draft,true);
    }),
+   el('h4',{text:'Befestigung und Eckverbindungen'}),
    details('blocks','Positionierungsklötze',[...['blockWidth','blockDepth','blockHeight','blockChamfer','clearance'].map(k=>field(k)),field('blockMaterial','Holzart der Klötze')]),
    corner('front','Vordere Gehrung'),corner('rear','Hinterer Anschluss'),
    el('p',{class:'hint',text:'Ein einzelner Verbinder sitzt mittig. Ab zwei Verbindern wird die äußere Achse ab der Oberkante angegeben.'}),
@@ -144,7 +146,7 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
   finally{send.disabled=false;}
  });
  drawForm();refresh();showHistory();
- shell=workshopShell(root,{version:'0.10.0-dev05 · Plattensockel',summary,status,talkBox:el('div',{class:'card'}),
+ shell=workshopShell(root,{version:'0.10.0-dev05 · Untergestell',summary,status,talkBox:el('div',{class:'card'}),
   projectPane:form,output,materialPane:materials,purchasePane:purchase,guidePane:guide,exit:button('Zurück zur App',back,'ghost'),
   transcript,proposalBox:el('div'),question,send,initial,references,
   available:()=>({talk:true,project:true,drawing:model.ok,material:model.ok,purchase:model.ok,guide:model.ok}),

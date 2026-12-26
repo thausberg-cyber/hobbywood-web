@@ -14,7 +14,7 @@ const cases=[
  ['Korpus',['#chooseCorpusConstruction'],true],
  // Legacy fixture: only used against the old version in migration().
  ['Backrahmen',['#chooseCorpusConstruction','#openBreadFrame'],true],
- ['Plattensockel',['#openPlinthConstruction','#choosePanelPlinth'],true],
+ ['Plattensockel',['#openPlinthConstruction','#choosePanelPlinth']],
  ['Offenes Untergestell',['#openPlinthConstruction','#chooseOpenBase']],
  ['Wangenuntergestell',['#openPlinthConstruction','#chooseWangenBase']],
  ['Zukauffüße',['#openPlinthConstruction','#choosePurchasedFeet']],
@@ -254,10 +254,25 @@ async function filledProjects(browser,origin,name){
   await page.getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();await saved(cabinetId,'cabinet');await draw('Korpus');
   await reopen(cabinetId);assert.equal((await page.evaluate(id=>dbGetProject(id),cabinetId)).classicalCabinet.input.width,600);
   await open(page,cases[4]);await tab(page,'Projekt').click();
+  assert.equal(await screen(page).getAttribute('id'),'record','Plattensockel directly opens workshop');
+  assert.equal(await screen(page).locator('#plinthWorkshop .kc-tabs [aria-selected="true"]').innerText(),'Projekt');
+  for(const heading of ['Außenmaße','Querschnitte und Werkstoff','Befestigung und Eckverbindungen'])
+   assert.ok(await screen(page).getByRole('heading',{name:heading,exact:true}).isVisible());
+  for(const view of viewports)await layout(page,view,'Plattensockel');
+  await page.setViewportSize({width:1280,height:900});
   const plinthId=await page.evaluate(()=>current.id);
   await page.getByRole('button',{name:'Fehlende Maße aus Beispiel ergänzen',exact:true}).click();
   await page.getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();await saved(plinthId,'plinth');await draw('Plattensockel');
   await reopen(plinthId);assert.equal(Number((await page.evaluate(id=>dbGetProject(id),plinthId)).woodDrawing.params.width),580);
+  const plinthBefore=(await page.evaluate(id=>dbGetProject(id),plinthId)).woodDrawing;
+  await tab(page,'Werkstatt-Talk').click();
+  await screen(page).getByRole('button',{name:'Foto oder Skizze ergänzen',exact:true}).click();
+  await page.locator('#constructionReference.screen.active').waitFor();
+  await screen(page).getByRole('button',{name:'Zurück zur Auswahl',exact:true}).click();
+  await activeWork(page).waitFor();
+  assert.equal(await page.evaluate(()=>current.id),plinthId);
+  assert.deepEqual((await page.evaluate(id=>dbGetProject(id),plinthId)).woodDrawing,plinthBefore);
+  console.log('PLINTH_ENTRY',name,'direct project entry / grouped form / responsive layout / existing reference access / confirmed data retained');
   for(const [index,title,add,count] of [[8,'QA Schrankzeile','Korpus hinzufügen',1],[9,'QA Leiterregal','Rahmen hinzufügen',2]]){
    await open(page,cases[index]);await tab(page,'Projekt').click();
    await screen(page).locator('.side').getByLabel('Titel',{exact:true}).fill(title);

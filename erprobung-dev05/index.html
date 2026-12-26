@@ -6655,7 +6655,7 @@ var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null;
 const PLINTH_DRAWING_KIND='panel-plinth-v1',OPEN_BASE_DRAWING_KIND='open-base-v1',WANGEN_BASE_DRAWING_KIND='wangen-base-v1',PURCHASED_FEET_DRAWING_KIND='purchased-feet-v1';
 const plinthVariants=new Map([
  [PLINTH_DRAWING_KIND,{label:'Plattensockel',fileLabel:'Sockel',view:'plinth-assembly',load:async()=>{
-  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=seitenlayout-1');
+  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=einheitlicher-sockeleinstieg');
   return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage,previewParts:plinthPreviewParts};
  }}],
  [OPEN_BASE_DRAWING_KIND,{label:'Offenes Untergestell',fileLabel:'Untergestell',view:'open-base-assembly',load:async()=>{
@@ -6996,7 +6996,7 @@ async function openConstructionReferenceDraft(kind,project){
 }
 
 $('#openPlinthConstruction').onclick=()=>show('plinthChoice');
-$('#choosePanelPlinth').onclick=()=>startConstructionReference('plinth');
+$('#choosePanelPlinth').onclick=()=>openPlinthWorkshop(null,'project',PLINTH_DRAWING_KIND).catch(plinthError);
 $('#chooseOpenBase').onclick=()=>openPlinthWorkshop(null,'project',OPEN_BASE_DRAWING_KIND).catch(plinthError);
 $('#chooseWangenBase').onclick=()=>openPlinthWorkshop(null,'project',WANGEN_BASE_DRAWING_KIND).catch(plinthError);
 $('#choosePurchasedFeet').onclick=()=>openPlinthWorkshop(null,'project',PURCHASED_FEET_DRAWING_KIND).catch(plinthError);
