@@ -88,4 +88,6 @@ test('Zeichnung enthält Gesamtansicht, Korpusmaße ohne Blenden und echte Einze
  assert.ok(pages[2].includes('>720</text>'));assert.ok(pages[2].includes('>50</text>'));
  assert.ok(pages[3].includes('>8</text>'));assert.ok(pages[4].includes('>680</text>'));
  assert.ok(pages[4].includes('Hinterlegte Befestigungsleiste'));
+ assert.match(pages[3],/\.dim,\.border\{stroke:#181818;stroke-width:\.25;fill:none\}/);
+ assert.match(pages[3],/\.axis\{stroke:#181818;stroke-width:\.25;stroke-dasharray:6 1 1 1;fill:none\}/);
 });

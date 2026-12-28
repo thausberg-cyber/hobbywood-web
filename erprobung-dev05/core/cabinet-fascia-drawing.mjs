@@ -36,7 +36,7 @@ export function fasciaDetailPages(fascias,title,{prefix='cabinet',moduleLabel=''
    +dimH(side,side+thickness,bottom+8,bottom,de(d))
    +(backset?dimH(ref,side,bottom+17,bottom,de(backset)):'');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="${esc(part.name)}">
-  <style>${technicalLineStyles} text{font:3.3px Arial,sans-serif;fill:#181818}.title{font-weight:bold;font-size:4px}.heading{font-weight:bold}.border{stroke:#181818;stroke-width:.2;fill:none}.measure{paint-order:stroke;stroke:white;stroke-width:.6}</style>
+  <style>${technicalLineStyles} text{font:3.3px Arial,sans-serif;fill:#181818}.title{font-weight:bold;font-size:4px}.heading{font-weight:bold}.dim,.border{stroke:#181818;stroke-width:.25;fill:none}.axis{stroke:#181818;stroke-width:.25;stroke-dasharray:6 1 1 1;fill:none}.measure{paint-order:stroke;stroke:white;stroke-width:.6}</style>
   <rect width="297" height="210" fill="white"/>${rect(7,6,283,198,'border')}${line(7,26,290,26,'border')}
   ${text(12,15,short(title,66),'title')}${text(12,22,(moduleLabel?moduleLabel+' · ':'')+part.name+' · Einzelteilzeichnung','heading')}
   ${drawingBlock(id+'-front','Vorderansicht',face)}${drawingBlock(id+'-side','Seitenansicht',profile)}
