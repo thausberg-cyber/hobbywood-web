@@ -474,7 +474,7 @@ async function fasciaProjects(browser,origin,name){
   await tab(page,'Material').click();material=await activeWork(page).innerText();
   assert.ok(material.includes('2 × 720 × 50 × 19')&&material.includes('690 × 80 × 19')&&material.includes('Weiß'));
   const groupSheets=await draw('Schrankzeile mit Blenden');
-  assert.ok(groupSheets.some(s=>s.includes('>1370</text>')));
+  assert.ok(groupSheets.some(s=>s.includes('>1.370</text>')));
   assert.ok(groupSheets.some(s=>s.includes('Korpus 2')&&s.includes('Obere Blende')&&s.includes('>690</text>')));
   await reopen(groupId);
   assert.deepEqual((await read(groupId)).assembly,saved);
