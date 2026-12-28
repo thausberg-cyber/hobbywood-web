@@ -116,7 +116,7 @@ export function cabinetDoorSheet(input,door,title,plinth=null,result={parts:[]})
    plinth?text(notes,182,'Gesamthöhe mit Sockel '+de(plinth.totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):'');
  const body=drawingBlock('front','Vorderansicht',frontView)+drawingBlock('side','Seitenansicht von links',sideView)
   +drawingBlock('plan','Draufsicht',planView)+drawingBlock('notes','Tür- und Korpusmaße',notesBlock);
- return page(title,'Korpus mit '+door.name+' · '+door.hand+(result.drawer?' · mit Schubkasten':'')+' · Gesamtzeichnung · A4 · M 1:'+n,body,
+ return page(title,'Korpus mit '+door.name+' · '+door.hand+(result.drawer?' · mit Schubkasten':'')+(result.withoutFascias?' · Korpusmaße ohne Blenden':' · Gesamtzeichnung')+' · A4 · M 1:'+n,body,
   text(12,196,b.issue?(b.zAxes?.length?'Bandachsen eingezeichnet · Bohrmaße unter Anbauteile ergänzen.':'Bandpositionen und Bohrmaße unter Anbauteile prüfen.'):'A–A durch Band B1 · Bohrblätter zeigen die Lage aller Bandachsen.')
   +text(12,201,'Maße in mm · Planungsentwurf · Schnittdarstellung an DIN 919-1 orientiert')
   +line(165,196,175,196,'hidden-edge')+text(178,197,'Verdeckte Kanten und Umrisse'));

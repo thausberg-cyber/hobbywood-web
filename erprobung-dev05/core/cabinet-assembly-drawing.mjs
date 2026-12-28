@@ -1,4 +1,5 @@
 import {cabinetProjection} from './cabinet-projection.mjs';
+import {fasciaDetailPages} from './cabinet-fascia-drawing.mjs?v=blenden-1';
 import {technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
 import {drawingBlock} from './drawing-lines.mjs?v=blattanordnung';
 
@@ -55,7 +56,7 @@ function vertical(y,end,x,edge,label){
   `<g transform="translate(${n(x-1.6)} ${n(labelY)}) rotate(-90)">${text(0,0,label,'measure',outside?'start':'middle')}</g>`;
 }
 
-export function cabinetAssemblyDrawingPages(result,title){
+export function cabinetAssemblyDrawingPages(result,title,{caption='Schrankzeile · Gesamtzeichnung',prefix='assembly'}={}){
  const {extentWidth:width,height,extentDepth:depth,minX,maxY,parts}=result;
  const hanging=result.modules.map((module,i)=>({module,i:i+1})).filter(({module})=>module.mountingHeight!=null);
  const noteLabel=(module,i)=>'Korpus '+i+' · OK Korpus ab FFB: '+mm(module.mountingHeight)+' mm';
@@ -67,8 +68,11 @@ export function cabinetAssemblyDrawingPages(result,title){
  const shortTitle=Array.from(title);
  const printedTitle=shortTitle.length>66?shortTitle.slice(0,65).join('')+'…':title;
  const noteSheets=Math.ceil(extraNotes.length/26);
- const pageCount=1+noteSheets;
- const first=`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Gesamtzeichnung der Schrankzeile">
+ const extraFasciaSheets=result.modules.flatMap((module,i)=>fasciaDetailPages(module.fascias,title,{
+  prefix:prefix+'-korpus-'+(module.id??i+1),moduleLabel:'Korpus '+(i+1),offset:[module.x,module.rear,module.base],groupMinX:minX
+ }));
+ const pageCount=1+noteSheets+extraFasciaSheets.length;
+ const first=`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="${escape(caption)}">
  <style>
  ${technicalLineStyles}
  text{font:3px Arial,sans-serif;fill:#181818}.title{font-size:4px;font-weight:bold}.heading{font-weight:bold}
@@ -76,14 +80,14 @@ export function cabinetAssemblyDrawingPages(result,title){
  </style>
  <rect width="297" height="210" fill="white"/><rect x="7" y="6" width="283" height="198" class="border"/>
  ${line(7,26,290,26,'border')}
- <g data-label-area="8 7 289 25">${text(12,15,printedTitle,'title')}${text(12,22,'Schrankzeile · Gesamtzeichnung','heading')}</g>
+ <g data-label-area="8 7 289 25">${text(12,15,printedTitle,'title')}${text(12,22,caption,'heading')}</g>
  <g data-label-area="8 27 289 194">
- ${drawingBlock('assembly-front','Vorderansicht',text(front,top-4,'Vorderansicht · M 1:'+denominator,'heading')
+ ${drawingBlock(prefix+'-front','Vorderansicht',text(front,top-4,'Vorderansicht · M 1:'+denominator,'heading')
   +project('front',(x,z)=>[front+(x-minX)*s,bottom+z*s])+horizontal(front,front+width*s,bottom+6,bottom,mm(width))
   +vertical(top,bottom,front-8,front,mm(height)))}
- ${drawingBlock('assembly-side','Seitenansicht von links',text(side,top-4,'Seitenansicht von links · M 1:'+denominator,'heading')
+ ${drawingBlock(prefix+'-side','Seitenansicht von links',text(side,top-4,'Seitenansicht von links · M 1:'+denominator,'heading')
   +project('left',(y,z)=>[side+(maxY+y)*s,bottom+z*s])+horizontal(side,side+depth*s,bottom+6,bottom,mm(depth)))}
- ${drawingBlock('assembly-plan','Draufsicht',text(planX,planTop-4,'Draufsicht · M 1:'+denominator,'heading')
+ ${drawingBlock(prefix+'-plan','Draufsicht',text(planX,planTop-4,'Draufsicht · M 1:'+denominator,'heading')
   +project('top',(x,y)=>[planX+(x-minX)*s,planTop+(maxY+y)*s]))}
  ${firstNotes.length?drawingBlock('assembly-heights','Montagehöhen',firstNotes.map(({module,i},index)=>note(module,i,notes.x,notes.y+index*5)).join('')):''}
  <g data-arrange-fixed="">${line(12,186,22,186,'hidden-edge')}${text(25,187,'Verdeckte Kanten und Umrisse')}</g>
@@ -92,7 +96,7 @@ export function cabinetAssemblyDrawingPages(result,title){
  ${text(12,201,'Planungsentwurf · Maßstab 1:'+denominator+' · Maße in mm')}
  ${text(285,201,'A4 · Blatt 1/'+pageCount,'','end')}
  </g></svg>`;
- if(!noteSheets)return [first];
+ if(!noteSheets)return [first,...extraFasciaSheets];
  const sheets=Array.from({length:noteSheets},(_,sheet)=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Montagehöhen der Hängeschränke">
  <style>${technicalLineStyles} text{font:3.5px Arial,sans-serif;fill:#181818}.title{font-size:4px;font-weight:bold}.border{stroke:#181818;stroke-width:.2;fill:none}</style>
  <rect width="297" height="210" fill="white"/><rect x="7" y="6" width="283" height="198" class="border"/>
@@ -100,5 +104,5 @@ export function cabinetAssemblyDrawingPages(result,title){
  <g data-label-area="8 7 289 194">${text(12,15,printedTitle,'title')}${text(12,22,'Montagehöhen · Oberkante Korpus ab fertigem Fußboden','heading')}
  ${drawingBlock('assembly-heights','Montagehöhen',extraNotes.slice(sheet*26,(sheet+1)*26).map(({module,i},index)=>note(module,i,12,36+index*6)).join(''))}</g>
  <g data-label-area="8 196 289 204">${text(12,201,'Planungsentwurf · Maße in mm')}${text(285,201,'A4 · Blatt '+(sheet+2)+'/'+pageCount,'','end')}</g></svg>`);
- return [first,...sheets];
+ return [first,...sheets,...extraFasciaSheets];
 }

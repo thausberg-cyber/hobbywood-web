@@ -6361,7 +6361,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=drawer-zinken');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=blenden-1');}
 async function mountingFeetPresets(){
  const projects=await dbGetProjects();
  return projects.filter(project=>project.woodDrawing?.confirmed&&project.woodDrawing?.params?.kind==='purchased-feet-v1')
@@ -6393,7 +6393,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  }
  const [editor,projects]=await Promise.all([
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=din919-details'):Promise.all([
-   import('./assembly-ui.mjs?v=seitenlayout-1'),cabinetModule()
+   import('./assembly-ui.mjs?v=blenden-1'),cabinetModule()
   ]),
   dbGetProjects()
  ]);

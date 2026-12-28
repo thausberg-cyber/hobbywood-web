@@ -1,8 +1,8 @@
 import {checkedMountingFeet,feetEditor,mountingFeetSheet} from './mounting-feet.mjs?v=fusszuordnung';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
 import {assemblyWorkspace} from './assembly-workspace.mjs?v=seitenlayout-1';
-import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=baugruppe-sockel-anordnen';
-import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=haenger-wand-v2';
+import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=blenden-1';
+import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=blenden-1';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {bauhausDecorOptions} from './core/preview-decor.mjs?v=bauhaus-dekore';
@@ -147,7 +147,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    return el('div',{class:'card'},[
     el('h3',{text:(i+1)+'. '+unit.title}),el('p',{class:'hint',text:'Projektstand '+unit.revision}),
     ...doorFields,
-    ...(i&&!unit.aboveUnitId?[field('Abstand zum linken Korpus (mm)',number(unit.gap,'Abstand vor Korpus '+(i+1),n=>{unit.gap=n;}))]:[]),
+    ...(i&&!unit.aboveUnitId?[field('Freier Abstand nach linker Außenkante inkl. Blenden (mm)',number(unit.gap,'Abstand vor Korpus '+(i+1),n=>{unit.gap=n;}))]:[]),
     el('div',{class:'miniActions'},controls),
     ...(unit.mountingFeet||unit.input.cabinetKind!=='hanging'&&!unit.input.plinth?[
      feetEditor({current:unit.mountingFeet,body:unit.input,commonPlinth:!!draft.plinth,presets:feetPresets,
@@ -404,7 +404,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
  projectPane.append(quickEdit,
   el('div',{class:'card'},[el('h2',{text:'Korpusse'}),field('Korpus aus „Meine Projekte“',source),add,
    ...(!sources.length?[el('p',{class:'hint',text:'Speichere zuerst einen klassischen Korpus unter „Meine Projekte“. Daten bereits gespeicherter Korpusse werden als Projektstand übernommen.'})]:
-    [el('p',{class:'hint',text:'Stehende Korpusse werden an der fertigen Vorderkante ausgerichtet. Hängeschränke hängen mit ihrer Rückseite an der Wand und können über einem stehenden Korpus links bündig platziert werden.'})]),rows]),
+    [el('p',{class:'hint',text:'Stehende Korpusse werden an der fertigen Vorderkante ausgerichtet. Seitenblenden werden bei der Breite mitgerechnet; der freie Abstand kommt zusätzlich hinzu. Hängeschränke hängen mit ihrer Rückseite an der Wand und können über einem stehenden Korpus an der linken Korpuskante ausgerichtet werden.'})]),rows]),
   attachmentBox,bulkBox);
  const workspace=assemblyWorkspace(root,{
   type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,projectName:field('Titel',name),

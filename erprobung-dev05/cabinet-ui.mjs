@@ -4,6 +4,7 @@ import {checkedMountingFeet,feetEditor,mountingFeetSheet,mountingFeetPurchase} f
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
+import {cabinetFascias,fasciaPositions,fasciaDefaults,fasciaMounting} from './core/cabinet-fascia.mjs?v=blenden-1';
 import {workshopShell,workshopElement} from './workshop-shell.mjs?v=seitenlayout-1';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=formschluss';
 import {dovetailRoles} from './core/dovetail-roles.mjs?v=formschluss';
@@ -11,14 +12,14 @@ import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {interiorJointTypes,interiorJointAllowed} from './core/interior-joints.mjs';
 import {mitreSectionSvg} from './core/mitre-section.mjs?v=linienregeln';
 import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthProposal,cabinetPlinthDefaults} from './core/cabinet-plinth.mjs?v=oberflaechen-getrennt';
-import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=korpus-blattanordnung';
+import {cabinetDrawingPages} from './core/cabinet-drawing.mjs?v=blenden-1';
 import {cabinetDoor,cabinetDoors,doorStackLimit,doorDefaults,doorHinges,doorLayouts,doorOpenings,rabbetHingeChoice} from './core/cabinet-door.mjs?v=untere-tuerhoehe';
 import {cabinetDoorDrillSheets,cabinetDoorHardwareSheet} from './core/cabinet-door-drawing.mjs?v=din919-details';
 import {doorBoreDefaults} from './core/cabinet-door-bores.mjs?v=salice-planung';
 import {cabinetDrawer,drawerDefaults,drawerFrontZone,drawerGuides,drawerCornerOptions,drawerZinkenMethods} from './core/cabinet-drawer.mjs?v=drawer-zinken';
 import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=drawer-zinken';
 import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=korpus-blattanordnung';
-import {cabinetEdgeTypes,cabinetEdgeParts,cabinetDrawerEdgeParts,cabinetPlinthEdgeParts,cabinetDoorEdgeId,cabinetEdging,cabinetEdges,cabinetEdgeValue,cabinetStockParts} from './core/cabinet-edging.mjs?v=plattenkern';
+import {cabinetEdgeTypes,cabinetEdgeParts,cabinetDrawerEdgeParts,cabinetPlinthEdgeParts,cabinetDoorEdgeId,cabinetEdging,cabinetEdges,cabinetEdgeValue,cabinetStockParts} from './core/cabinet-edging.mjs?v=blenden-1';
 export const CABINET_STATUS_VIEW='cabinet-front-v5';
 export const VERSION='0.10.0-dev05 · Korpus';
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
@@ -49,6 +50,8 @@ export function confirmCabinet(input,previous=null){
  if(result.worktop)result.parts.push(result.worktop.part);
  result.handles=cabinetHandles(input,doors,drawer);
  result.parts.push(...result.handles.flatMap(h=>h.parts));
+ result.fascias=cabinetFascias(input,result);
+ result.parts.push(...result.fascias.parts);
  const plinth=cabinetPlinth(input);
  if(plinth)result.parts=[...result.parts,...cabinetPlinthParts(plinth)];
  for(const part of result.parts){
@@ -81,7 +84,7 @@ export function acceptCabinetProposal(state,response){
   const issue=cabinetZinkenMethodIssue(proposed);
   if(issue)throw Error(issue);
  }
- const next=confirmCabinet({...proposed,plinth:response.proposal.input.plinth??state.input.plinth,door:state.input.door,drawer:state.input.drawer,handles:state.input.handles,worktop:state.input.worktop,edgeBanding:state.input.edgeBanding,mountingHeight:response.proposal.input.mountingHeight??state.input.mountingHeight},state);
+ const next=confirmCabinet({...proposed,plinth:response.proposal.input.plinth??state.input.plinth,door:state.input.door,drawer:state.input.drawer,handles:state.input.handles,worktop:state.input.worktop,fascias:state.input.fascias,edgeBanding:state.input.edgeBanding,mountingHeight:response.proposal.input.mountingHeight??state.input.mountingHeight},state);
  next.state.title=state.title;return next;
 }
 export function cabinetLayoutProposal(state,message){
@@ -235,6 +238,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   if(drawerEnabled.checked)parts.push(...cabinetDrawerEdgeParts);
   if(worktopEnabled.checked)parts.push({id:'cabinet-worktop',name:'Arbeitsplatte',thicknessAxis:'Z'});
   if(plinthEnabled.checked)parts.push(...cabinetPlinthEdgeParts);
+  for(const [key,controls] of Object.entries(fasciaControls))if(controls.enabled.checked)parts.push({id:'fascia-'+key,name:fasciaPositions[key],thicknessAxis:'Y'});
   const structure=JSON.stringify(parts);
   if(structure===edgingStructure)return;
   edgingStructure=structure;
@@ -322,6 +326,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    else if(!(r.type==='partition'&&k==='height'&&r.fields.kind.value==='full'))o[k]=value(x);
   }input.interior[r.type==='partition'?'partitions':'shelves'].push(o);}
   if(worktopEnabled.checked)input.worktop={...Object.fromEntries(Object.entries(worktopFields).map(([key,control])=>[key,value(control)])),previewDecor:state?.input.worktop?.previewDecor};
+  const fascias=Object.fromEntries(Object.entries(fasciaControls).filter(([,c])=>c.enabled.checked).map(([key,c])=>[key,Object.fromEntries(Object.entries(c.fields).map(([name,control])=>[name,value(control)]))]));
+  if(Object.keys(fascias).length)input.fascias=fascias;
   if(doorEnabled.checked){
    input.door={...state?.input.door,...Object.fromEntries(Object.entries(doorFields).map(([key,control])=>[key,control.value===''&&(Object.hasOwn(doorBoreDefaults,key)||key==='lowerDoorHeight')?null:value(control)])),
     blumCheck:checkedKey};
@@ -393,11 +399,15 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   };
   const plinth=cabinetPlinth(state.input),doors=result.doors,door=result.door,drawer=result.drawer,heading=state.title||title();
   const pages=cabinetDrawingPages(state.input,result,heading,plinth);
-  card.append(svg(pages[0],door?'Korpus mit Drehtür · Vorderansicht, Seitenansicht und Draufsicht':'Korpus · technische Vorderansicht und Seitenansicht'));
+  const fasciaCount=result.fascias.parts.length,bodyIndex=fasciaCount?1:0;
+  if(fasciaCount)card.append(svg(pages[0],'Korpus mit Blenden · Gesamtansichten'));
+  card.append(svg(pages[bodyIndex],fasciaCount?'Korpus ohne Blenden · Korpusmaße':door?'Korpus mit Drehtür · Vorderansicht, Seitenansicht und Draufsicht':'Korpus · technische Vorderansicht und Seitenansicht'));
   if(plinth){
    card.append(el('h3',{text:'Plattensockel · Gesamthöhe '+deNumber(plinth.totalHeight)+' mm'}),
-    ...pages.slice(1).map((data,index)=>svg(data,'Plattensockel · Detailblatt '+(index+1))));
+    ...pages.slice(bodyIndex+1,pages.length-fasciaCount).map((data,index)=>svg(data,'Plattensockel · Detailblatt '+(index+1))));
   }
+  if(fasciaCount)card.append(el('h3',{text:'Blenden · Einzelteile und Montagemaße'}),
+   ...pages.slice(-fasciaCount).map((data,index)=>svg(data,result.fascias.parts[index].name+' · Einzelteilzeichnung')));
   let joineryIssue=cabinetZinkenMethodIssue(state.input);
   if(cabinetZinkenKind(state.input.corner))try{
    const details=cabinetZinkenSheets(state.input,result,heading);
@@ -523,7 +533,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const size=p.dimensions?p.dimensions.map(deNumber).join(' × ')+' mm ('+p.order+')':
     'Plattenkernmaß offen · Belagstärke: '+p.pendingEdges.join(', ');
    const finished=p.nominalDimensions?' · Fertigmaß '+p.nominalDimensions.map(deNumber).join(' × ')+' mm':'';
-   list.append(el('li',{text:(p.quantity??1)+' × '+p.name+' · '+size+' · '+p.material+finished}));
+   list.append(el('li',{text:(p.quantity??1)+' × '+p.name+' · '+size+' · '+p.material+(p.decor?' · Oberfläche: '+p.decor:'')+finished}));
   }
   cut.append(list);materialPane.append(cut);
   if(result.edgeBanding.length)materialPane.append(el('div',{class:'card'},[
@@ -585,21 +595,23 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const plinthShortcut=/^(?:(?:ein(?:en)?|der|den)\s+)?(?:plattensockel|sockel(?:höhe)?)(?:\s*[:=]?\s*\d+(?:[,.]\d+)?\s*(?:mm|cm)?)?(?:\s+bitte)?[.!?]?$/iu.test(message);
   const drawerShortcut=/^(?:(?:ein(?:en)?|der|den)\s+)?schubkasten(?:\s+(?:hinzufügen|einbauen|bitte))?[.!?]?$/iu.test(message);
   const worktopShortcut=/^(?:(?:eine|die)\s+)?arbeitsplatte(?:\s+(?:hinzufügen|einbauen|bitte))?[.!?]?$/iu.test(message);
-  if(!plinthShortcut&&!drawerShortcut&&!worktopShortcut&&(!state||dirty)){setStatus('Bitte zuerst die aktuellen Korpusdaten bestätigen.');return;}
+  const fasciaShortcut=/^(?:(?:eine?|die)\s+)?(?:(?:seitliche|obere|linke|rechte)\s+)?(?:blende[n]?|passleiste[n]?)(?:\s+(?:hinzufügen|einbauen|bitte))?[.!?]?$/iu.test(message);
+  if(!plinthShortcut&&!drawerShortcut&&!worktopShortcut&&!fasciaShortcut&&(!state||dirty)){setStatus('Bitte zuerst die aktuellen Korpusdaten bestätigen.');return;}
   busy=true;send.disabled=update.disabled=true;
   const base=state?.revision,context=history.slice(-20);
   proposalBox.replaceChildren();
   try{
    await record('user',message);question.value='';
-   if(plinthShortcut||drawerShortcut||worktopShortcut){
-    const attachment=worktopShortcut?'die Arbeitsplatte':drawerShortcut?'den Schubkasten':'den Plattensockel';
+   if(plinthShortcut||drawerShortcut||worktopShortcut||fasciaShortcut){
+    const attachment=fasciaShortcut?'die seitlichen und oberen Blenden':worktopShortcut?'die Arbeitsplatte':drawerShortcut?'den Schubkasten':'den Plattensockel';
     await record('assistant','Unter „Projekt → Anbauteile“ findest du '+attachment+'. Dort kannst du die Maße einstellen.');
     if(!isActive())return;
     const link=el('button',{class:'secondary',type:'button',text:'Projekt · Anbauteile öffnen'});
     link.onclick=()=>{
      shell.select('project');
      attachments.open=true;
-     (worktopShortcut?worktopEnabled:drawerShortcut?drawerEnabled:plinthEnabled).focus({preventScroll:true});
+     if(fasciaShortcut)fasciaGroup.open=true;
+     (fasciaShortcut?fasciaControls.left.enabled:worktopShortcut?worktopEnabled:drawerShortcut?drawerEnabled:plinthEnabled).focus({preventScroll:true});
      attachments.scrollIntoView({block:'center'});
     };
     proposalBox.append(link);
@@ -607,7 +619,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    }
    if(!isActive()||dirty||state.revision!==base)return;
    const local=cabinetLayoutProposal(state,message)||cabinetPlinthProposal(state,message);
-   const {plinth,door,drawer,handles,worktop,edgeBanding,zinkenMethod,fingerRouterWidth,fingerRound,...cabinetInput}=state.input;
+   const {plinth,door,drawer,handles,worktop,fascias,edgeBanding,zinkenMethod,fingerRouterWidth,fingerRound,...cabinetInput}=state.input;
    if(cabinetInput.corner==='Fingerzinken'&&(zinkenMethod==='router'||fingerRound))cabinetInput.fingerCount=classicalCarcass(state.input).result.parameters.fingerCount;
    const response=local||await talk({protocol:1,input:cabinetInput,revision:base,message,history:context});
    if(!isActive()||dirty||state.revision!==base)return;
@@ -650,6 +662,26 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    worktopInfo.textContent='Arbeitsplatte '+[plate.width,plate.depth,plate.thickness].map(deNumber).join(' × ')+' mm (B × T × D) · '+plate.material;
   }catch(error){worktopInfo.textContent=error.message;}
  }
+ const fasciaControls={};
+ const fasciaGroup=el('details',{class:'card'},[el('summary',{text:'Seitliche und obere Blenden'}),
+  el('p',{class:'hint',text:'Blenden ergänzen den Korpus außen. Seitenblenden gehen über die Korpushöhe; die obere Blende reicht über die gesamte Breite einschließlich der gewählten Seitenblenden. Der Rücksprung bezieht sich auf die fertige Front ohne Griffe.'})]);
+ for(const [key,label] of Object.entries(fasciaPositions)){
+  const settings={...fasciaDefaults(key,current.thickness),...current.fascias?.[key]};
+  const enabled=el('input',{type:'checkbox','aria-label':label}),controls=el('div',{class:'kc-project-grid'}),group={enabled,fields:{}};
+  fasciaControls[key]=group;
+  enabled.checked=!!current.fascias?.[key];controls.hidden=!enabled.checked;
+  enabled.onchange=()=>{controls.hidden=!enabled.checked;changed();};
+  fasciaGroup.append(el('label',{class:'field'},[enabled,' '+label]),controls);
+  const F=(name,caption,value,options,type)=>{const labelText=label+' · '+caption;
+   const control=field(controls,group.fields,name,labelText,value,options,type);control.setAttribute('aria-label',labelText);return control;};
+  F('size',key==='top'?'Höhe (mm)':'Breite (mm)',settings.size);
+  F('thickness','Materialdicke (mm)',settings.thickness);
+  F('setback','Rücksprung ab fertiger Front (mm)',settings.setback);
+  F('material','Werkstoff',settings.material,null,'text').placeholder='Korpuswerkstoff';
+  F('previewDecor','Dekor',settings.previewDecor??'',[['','Wie Werkstoff / Korpus'],...Object.entries(decorNames)]);
+  F('mounting','Befestigungsart',settings.mounting,Object.entries(fasciaMounting));
+ }
+ attachments.append(fasciaGroup);
  const doorEnabled=el('input',{type:'checkbox'}),doorFields={},doorGrid=el('div',{class:'kc-project-grid'}),doorSettings=el('div',{},[doorGrid]);
  const doorInfo=el('div',{class:'hint','aria-live':'polite'}),doorHardware=el('div');
  const doorNote=el('p',{class:'hint',text:'Fugen beziehen sich auf die Korpuskanten oder auf die Mitte einer Mittelwand. Bei überfälzten Türen wird der Falzkern aus der lichten Öffnung und der Falzluft berechnet.'});

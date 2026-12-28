@@ -1,3 +1,4 @@
+import {fasciaStockCuts} from './cabinet-fascia.mjs?v=blenden-1';
 export const cabinetEdgeTypes=Object.freeze({
  solid:'Massivholzkante',
  thick:'Dickschichtkante',
@@ -105,6 +106,7 @@ export function cabinetStockParts(result,plinth){
   const w=result.worktop;
   cuts.push({id:'cabinet-worktop',name:w.part.name,material:w.material,dimensions:[w.width,w.depth,w.thickness],axes:'XYZ',order:'B × T × D'});
  }
+ cuts.push(...fasciaStockCuts(result.fascias));
  if(plinth)cuts.push(...cabinetPlinthStock(plinth));
  return cuts;
 }

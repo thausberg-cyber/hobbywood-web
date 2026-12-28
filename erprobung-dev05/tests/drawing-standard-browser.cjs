@@ -403,13 +403,95 @@ async function filledProjects(browser,origin,name){
  }catch(error){const feedback=await page.evaluate(()=>document.querySelector('.screen.active')?.innerText.slice(0,2000));throw Error(error.message+'; visible text '+feedback+'; errors '+JSON.stringify(errors)+'; alerts '+JSON.stringify(alerts));}finally{await context.close();}
 }
 
+// Exercise the real selection, stored projects, grouping, and PDF workflow.
+async function fasciaProjects(browser,origin,name){
+ const {context,page,errors,alerts}=await testContext(browser,origin);
+ const reopen=async id=>{await page.locator('#navProjects').click();await page.locator('.openP[data-id="'+id+'"]').click();await screen(page).locator('.kc-tabs:visible button').first().waitFor();};
+ const label=(title)=>screen(page).getByLabel(title,{exact:true});
+ const draw=async title=>{
+  await tab(page,'Werkzeichnung').click();
+  await activeWork(page).locator('img[src^="data:image/svg+xml"]:visible').first().waitFor();
+  await pdf(page,activeWork(page).getByRole('button',{name:'A4-PDF herunterladen',exact:true}),name+' '+title);
+  return page.evaluate(()=>window.__drawingAuditSheets);
+ };
+ const openFascias=async()=>{
+  await screen(page).getByText('Anbauteile',{exact:true}).click();
+  await screen(page).getByText('Seitliche und obere Blenden',{exact:true}).click();
+ };
+ const read=async id=>page.evaluate(id=>dbGetProject(id),id);
+ try{
+  await login(page,origin);
+  await open(page,cases[2]);await tab(page,'Projekt').click();
+  const id=await page.evaluate(()=>current.id);
+  await openFascias();
+  for(const [title,size] of [['Seitenblende links',50],['Seitenblende rechts',30],['Obere Blende',80]]){
+   await label(title).check();
+   await label(title+' · '+(title==='Obere Blende'?'Höhe':'Breite')+' (mm)').fill(String(size));
+   await label(title+' · Werkstoff').fill('MDF');
+   await label(title+' · Dekor').selectOption('white');
+   await label(title+' · Befestigungsart').selectOption('cleat');
+  }
+  await label('Seitenblende rechts · Rücksprung ab fertiger Front (mm)').fill('8');
+  await label('Drehtür').check();
+  await screen(page).getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();
+  await page.waitForFunction(async id=>(await dbGetProject(id))?.classicalCabinet?.input?.fascias?.top?.size===80,id);
+  const old=(await read(id)).classicalCabinet.input;
+  assert.equal(old.width,600);assert.equal(old.height,720);assert.equal(old.depth,429);assert.equal(old.fascias.right.setback,8);
+  const sheets=await draw('Korpus mit drei Blenden');
+  assert.ok(sheets.some(s=>s.includes('Gesamtzeichnung mit Blenden')));
+  assert.ok(sheets.some(s=>s.includes('Seitenblende links')&&s.includes('>720</text>')));
+  assert.ok(sheets.some(s=>s.includes('Obere Blende')&&s.includes('>680</text>')));
+  await tab(page,'Material').click();
+  let material=await activeWork(page).innerText();
+  assert.ok(material.includes('720 × 50 × 19')&&material.includes('680 × 80 × 19')&&material.includes('Weiß'));
+  await reopen(id);await tab(page,'Projekt').click();await openFascias();
+  assert.equal(await label('Seitenblende rechts · Rücksprung ab fertiger Front (mm)').inputValue(),'8');
+  assert.equal(await label('Obere Blende · Höhe (mm)').inputValue(),'80');
+  assert.deepEqual((await read(id)).classicalCabinet.input,old);
+  // Import actual exported file as a copy.
+  const exported=page.waitForEvent('download',{timeout:30000});await page.locator('#exportCurrentProject').click();
+  const portable=await fs.readFile(await (await exported).path());
+  await page.locator('#navProjects').click();
+  await page.locator('#importProjectInput').setInputFiles({name:'blenden.ltnb',mimeType:'application/json',buffer:portable});
+  await page.locator('#confirmImportProject').click();
+  await page.waitForFunction(async id=>(await dbGetProjects()).some(p=>p.transferMeta?.sourceProjectId===id),id);
+  const copy=await page.evaluate(async id=>(await dbGetProjects()).find(p=>p.transferMeta?.sourceProjectId===id),id);
+  assert.deepEqual(copy.classicalCabinet.input,old);
+  await open(page,cases[8]);await tab(page,'Projekt').click();
+  const groupId=await page.evaluate(()=>current.id);
+  await label('Gespeicherter Korpus').selectOption(id);
+  await screen(page).getByRole('button',{name:'Korpus hinzufügen',exact:true}).click();
+  await screen(page).getByRole('button',{name:'Korpus hinzufügen',exact:true}).click();
+  // Edit the second copy directly in the assembly, without modifying its source.
+  await screen(page).getByRole('button',{name:'Korpus 2 bearbeiten',exact:true}).click();await openFascias();
+  await label('Seitenblende rechts · Breite (mm)').fill('40');
+  await screen(page).getByRole('button',{name:'Konstruktion prüfen und übernehmen',exact:true}).click();
+  await screen(page).getByRole('button',{name:'Baugruppe speichern',exact:true}).click();
+  await page.waitForFunction(async id=>(await dbGetProject(id))?.assembly?.units?.[1]?.input?.fascias?.right?.size===40,groupId);
+  const saved=(await read(groupId)).assembly;
+  assert.equal(saved.units[0].input.fascias.right.size,30);
+  assert.equal((await read(id)).classicalCabinet.input.fascias.right.size,30);
+  await tab(page,'Material').click();material=await activeWork(page).innerText();
+  assert.ok(material.includes('2 × 720 × 50 × 19')&&material.includes('690 × 80 × 19')&&material.includes('Weiß'));
+  const groupSheets=await draw('Schrankzeile mit Blenden');
+  assert.ok(groupSheets.some(s=>s.includes('>1370</text>')));
+  assert.ok(groupSheets.some(s=>s.includes('Korpus 2')&&s.includes('Obere Blende')&&s.includes('>690</text>')));
+  await reopen(groupId);
+  assert.deepEqual((await read(groupId)).assembly,saved);
+  await tab(page,'Material').click();assert.ok((await activeWork(page).innerText()).includes('690 × 80 × 19'));
+  assert.deepEqual(errors,[]);
+  assert.ok(alerts.every(x=>/Projekt wurde als neues Projekt importiert|Projekt gespeichert/.test(x)),JSON.stringify(alerts));
+  console.log('FASCIA',name,'single / import / assembly edit / grouped cuts / complete PDF / reopened');
+ }catch(error){const feedback=await page.evaluate(()=>document.querySelector('.screen.active')?.innerText.slice(0,2000));throw Error(error.message+'; visible text '+feedback+'; errors '+JSON.stringify(errors)+'; alerts '+JSON.stringify(alerts));}finally{await context.close();}
+}
+
 (async()=>{
  const origin=await startServer();
  try{
   for(const [name,engine] of (process.env.BROWSER==='webkit'?[['WebKit',webkit]]:[['Chromium',chromium]])){
    const browser=await engine.launch({headless:true});
    try{
-    for(const [label,fn] of [['migration',migration],['underframes',basePreviews],['filled project pages',filledProjects]]){
+    for(const [label,fn] of [['migration',migration],['underframes',basePreviews],['filled project pages',filledProjects],['cabinet and assembly fascias',fasciaProjects]]){
      try{await fn(browser,origin,name);}catch(error){failures.push(name+' '+label+': '+error.stack);console.error('FAIL',name,label,error.stack);}
     }
    }finally{await browser.close();}
