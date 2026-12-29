@@ -124,7 +124,7 @@ async function pdf(page,title){
   await button(p,'Ohne Vorlage zum Entwurf').click();await tab(p,'Projekt').click();
   const id=await p.evaluate(()=>current.id);
   for(const [k,v] of [['Korpusbreite (mm)',600],['Korpushöhe (mm)',720],['Korpustiefe (mm)',429],['Materialdicke (mm)',19]])await label(p,k).fill(String(v));
-  for(const [field,value] of [['Korpusanordnung','KO-02'],['Eckverbindung','Flachdübel'],['Rückwand','groove']])await screen(p).locator('xpath=.//label[normalize-space(text()[1])=+field+]/select').selectOption(value);
+  for(const [field,value] of [['Korpusanordnung','KO-02'],['Eckverbindung','Flachdübel'],['Rückwand','groove']])await screen(p).locator('xpath=.//label[normalize-space(text()[1])='+JSON.stringify(field)+']/select').selectOption(value);
   await openAttachments(p);
   for(const k of ['Plattensockel','Arbeitsplatte','Drehtür','Schubkasten mit Frontdoppel'])await label(p,k).check();
   for(const [k,v] of [['Sockelhöhe (mm)',100],['Rücksprung umlaufend (mm)',10],['Zusätzlicher Rücksprung hinten (mm)',20],['Plattendicke (mm)',30],['Überstand links (mm)',0],['Überstand rechts (mm)',0],['Überstand hinten (mm)',5],['Überstand vor der fertigen Front (mm)',20],['Frontbereich ab Korpusoberkante (mm)',200],['Höhe des Schubkastens (mm)',150]])await label(p,k).fill(String(v));
