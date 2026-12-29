@@ -103,7 +103,7 @@ async function pdf(page,title){
   await button(p,'Ohne Vorlage zum Entwurf').click();await tab(p,'Projekt').click();
   const id=await p.evaluate(()=>current.id);
   for(const [k,v] of [['Korpusbreite (mm)',600],['Korpushöhe (mm)',720],['Korpustiefe (mm)',429],['Materialdicke (mm)',19]])await label(p,k).fill(String(v));
-  await label(p,'Korpusanordnung').selectOption('KO-02');await label(p,'Eckverbindung').selectOption('Flachdübel');await label(p,'Rückwand').selectOption('groove');
+  for(const [field,value] of [['Korpusanordnung','KO-02'],['Eckverbindung','Flachdübel'],['Rückwand','groove']])await screen(p).getByLabel(field,{exact:false}).selectOption(value);
   await openAttachments(p);
   for(const k of ['Plattensockel','Arbeitsplatte','Drehtür','Schubkasten mit Frontdoppel'])await label(p,k).check();
   for(const [k,v] of [['Sockelhöhe (mm)',100],['Rücksprung umlaufend (mm)',10],['Zusätzlicher Rücksprung hinten (mm)',20],['Plattendicke (mm)',30],['Überstand links (mm)',0],['Überstand rechts (mm)',0],['Überstand hinten (mm)',5],['Überstand vor der fertigen Front (mm)',20],['Frontbereich ab Korpusoberkante (mm)',200],['Höhe des Schubkastens (mm)',100]])await label(p,k).fill(String(v));
@@ -124,7 +124,26 @@ async function pdf(page,title){
   await q.waitForFunction(async id=>(await dbGetProjects()).some(p=>p.transferMeta?.sourceProjectId===id),id);
   const imported=await q.evaluate(async id=>(await dbGetProjects()).find(p=>p.transferMeta?.sourceProjectId===id),id);
   assert.notEqual(imported.id,id);assert.deepEqual(imported.classicalCabinet,old.classicalCabinet);
-  const copyId=imported.id;await reopen(q,copyId);
+  const copyId=imported.id;
+  // Actual native IndexedDB migration: a conflicting older record and an
+  // invalid source must remain recoverable, while the independent record moves.
+  phase='legacy IndexedDB migration';
+  const migration=await q.evaluate(async copyId=>{
+   const original=await dbGetProject(copyId),conflict=structuredClone(original);
+   conflict.classicalCabinet.input.width=555;const fresh=structuredClone(original);fresh.id=newId();
+   const bad={...fresh,id:null};localStorage.setItem(LEGACY_STORAGE,JSON.stringify([conflict,fresh,bad]));
+   await migrateLegacyProjects();
+   const result={original:await dbGetProject(copyId),fresh:await dbGetProject(fresh.id),pending:JSON.parse(localStorage.getItem(LEGACY_STORAGE)||'[]'),freshId:fresh.id};
+   localStorage.removeItem(LEGACY_STORAGE);await dbDeleteProject(fresh.id);
+   return result;
+  },copyId);
+  assert.deepEqual(migration.original.classicalCabinet,old.classicalCabinet);
+  assert.deepEqual(migration.fresh.classicalCabinet,old.classicalCabinet);
+  assert.equal(migration.pending.length,2);
+  assert.equal(migration.pending[0].classicalCabinet.input.width,555);
+  assert.equal(migration.pending[1].id,null);
+  console.log('LEGACY native IndexedDB: current record retained; new record moved; conflict and invalid record preserved');
+  phase='import reopen';await reopen(q,copyId);
   assert.deepEqual((await read(q,copyId)).classicalCabinet,old.classicalCabinet);
   assert.deepEqual(await derived(q,input),oldGeometry,'unchanged existing component geometry and cuts');
   console.log('IMPORT complete original input/revision and geometry preserved');
@@ -150,7 +169,7 @@ async function pdf(page,title){
   console.log('PASS reference cabinet migration, new fascia, drawing and assembly');
  }catch(e){
   console.error('FAIL',phase,e);
-  for(const ctx of [a,b])console.error('UI',await ctx.page.locator('.screen.active').innerText().catch(()=>''),'errors',ctx.errors,'alerts',ctx.alerts);
+  for(const ctx of [a,b])console.error('UI',await ctx.page.locator('.screen.active').count()?await ctx.page.locator('.screen.active').innerText().catch(()=>''):'','errors',ctx.errors,'alerts',ctx.alerts);
   process.exitCode=1;
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

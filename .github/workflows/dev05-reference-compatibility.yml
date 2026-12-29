@@ -29,7 +29,7 @@ jobs:
       - run: |
           npm install --no-save playwright@1.62.1
           npx playwright install --with-deps ${{ matrix.browser }}
-      - run: node --test erprobung-dev05/tests/reference-cabinet-model.test.mjs
+      - run: node --test erprobung-dev05/tests/*.test.mjs
       - run: node erprobung-dev05/tests/reference-cabinet-browser.cjs "$PWD" "$PWD/before"
       - uses: actions/upload-artifact@v4
         if: always()

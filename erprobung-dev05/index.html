@@ -596,7 +596,46 @@ async function dbRemoveCollection(id){
  });
 }
 
-async function migrateLegacyProjects(){let legacy=[];try{legacy=JSON.parse(localStorage.getItem(LEGACY_STORAGE)||'[]')}catch{}if(!legacy.length)return;for(const p of legacy){try{await dbPutProject(p)}catch(e){console.warn('Legacy-Projekt konnte nicht migriert werden',e)}}try{localStorage.removeItem(LEGACY_STORAGE)}catch{}}
+// Insert only, in a single read/write transaction: an older project can never
+// replace a confirmed IndexedDB project with the same identifier.
+async function dbInsertLegacyProject(project){
+  if(!project||typeof project.id!=='string'||!project.id.trim())throw Error('Legacy-Projekt ohne gültige Projekt-ID.');
+  const stored=await projectForStorage(project);
+  const task=projectWriteQueue.catch(()=>{}).then(async()=>{
+    const db=await openDb();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(PROJECT_STORE,'readwrite'),store=tx.objectStore(PROJECT_STORE);
+      let inserted=false;
+      const request=store.getKey(stored.id);
+      request.onsuccess=()=>{if(request.result===undefined){store.add(stored);inserted=true;}};
+      tx.oncomplete=()=>{db.close();resolve(inserted);};
+      tx.onabort=()=>{const error=tx.error||Error('Legacy-Migration abgebrochen.');db.close();reject(error);};
+    });
+  });
+  projectWriteQueue=task;return task;
+}
+async function migrateLegacyProjects(){
+  let source,legacy;
+  try{source=localStorage.getItem(LEGACY_STORAGE);legacy=JSON.parse(source||'[]');}
+  catch(error){console.warn('Legacy-Ablage konnte nicht gelesen werden; Original bleibt erhalten.',error);return;}
+  if(!Array.isArray(legacy)||!legacy.length)return;
+  const pending=[];
+  for(const p of legacy){
+    try{
+      if(!await dbInsertLegacyProject(p)){
+        pending.push(p);
+        console.warn('Legacy-Projekt mit vorhandener ID bleibt zur Wiederherstellung erhalten.',p.id);
+      }
+    }catch(error){pending.push(p);console.warn('Legacy-Projekt konnte nicht migriert werden; Original bleibt erhalten.',error);}
+  }
+  // Discard only records whose transaction committed. Do not write over a legacy
+  // source that was changed by another tab while migration was in progress.
+  try{
+    if(localStorage.getItem(LEGACY_STORAGE)!==source)return;
+    if(pending.length)localStorage.setItem(LEGACY_STORAGE,JSON.stringify(pending));
+    else localStorage.removeItem(LEGACY_STORAGE);
+  }catch(error){console.warn('Legacy-Ablage bleibt als Sicherung erhalten.',error);}
+}
 async function copyPreviousProjects(){
   if(!secureCode)return alert('Bitte zuerst anmelden.');
   if(!confirm('Projekte aus der bisherigen gemeinsamen Browserablage in den Entwicklerbereich kopieren? Bereits vorhandene Projekte werden nicht überschrieben. Die ursprüngliche Ablage bleibt erhalten.'))return;
