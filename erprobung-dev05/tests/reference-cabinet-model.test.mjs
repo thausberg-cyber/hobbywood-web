@@ -8,7 +8,7 @@ import {cabinetPlinth} from '../core/cabinet-plinth.mjs';
 const reference={...defaults,corner:'Flachdübel',plinth:{height:100,inset:10,rearInset:20,thickness:19},
  worktop:{thickness:30,left:0,right:0,rear:5,front:20,material:''},
  door:{layout:'overlay',opening:'whole',hingeSide:'left',thickness:19,gap:2,count:1},
- drawer:{guide:'mechanical',layout:'overlay',opening:'whole',zone:200,height:100,thickness:19,gap:2,rabbetReveal:7,rabbetDepth:6},
+ drawer:{guide:'mechanical',layout:'overlay',opening:'whole',zone:200,height:150,thickness:19,gap:2,rabbetReveal:7,rabbetDepth:6},
  handles:{door:{type:'pull',spacing:128,edge:'auto',fromEdge:35,fromTop:50,orientation:'vertical',diameter:5,reference:'first'},
  drawer:{type:'pull',spacing:128,edge:'left',fromEdge:null,fromTop:null,orientation:'horizontal',diameter:5,reference:'first'}}};
 const snapshot=r=>({

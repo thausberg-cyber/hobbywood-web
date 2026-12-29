@@ -96,17 +96,38 @@ async function pdf(page,title){
  const origin='http://127.0.0.1:'+server.address().port,engine=process.env.BROWSER==='webkit'?webkit:chromium;
  const browser=await engine.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE&&engine===chromium?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
  const a=await contextFor(browser,origin),b=await contextFor(browser,origin);
- let phase='legacy';
+ let phase='legacy IndexedDB migration';
  try{
-  const p=a.page;await login(p,origin,'before');
+  // Exercise native IndexedDB independently of the older UI. A bad locator
+  // later in this suite must not mask this durability check.
+  const q=b.page;await login(q,origin,'after');
+  const migration=await q.evaluate(async()=>{
+   const original={id:newId(),title:'QA confirmed',mode:'Korpus',photos:[],sketches:[],classicalCabinet:{revision:2,input:{width:640,height:720,depth:429}}};
+   await dbPutProject(original);
+   const conflict=structuredClone(original);conflict.classicalCabinet.input.width=600;
+   const fresh=structuredClone(conflict);fresh.id=newId();
+   const bad={...fresh,id:null};
+   localStorage.setItem(LEGACY_STORAGE,JSON.stringify([conflict,fresh,bad]));
+   await migrateLegacyProjects();
+   const result={original:await dbGetProject(original.id),fresh:await dbGetProject(fresh.id),pending:JSON.parse(localStorage.getItem(LEGACY_STORAGE)||'[]')};
+   localStorage.removeItem(LEGACY_STORAGE);await dbDeleteProject(original.id);await dbDeleteProject(fresh.id);
+   return result;
+  });
+  assert.equal(migration.original.classicalCabinet.input.width,640);
+  assert.equal(migration.fresh.classicalCabinet.input.width,600);
+  assert.equal(migration.pending.length,2);
+  assert.equal(migration.pending[0].classicalCabinet.input.width,600);
+  assert.equal(migration.pending[1].id,null);
+  console.log('LEGACY native IndexedDB: current record retained; new record moved; conflict and invalid record preserved');
+  phase='legacy';const p=a.page;await login(p,origin,'before');
   await p.locator('#navStart').click();await p.locator('#startConstruction').click();await p.locator('#chooseCorpusConstruction').click();await p.locator('#openClassicalCabinet').click();
   await button(p,'Ohne Vorlage zum Entwurf').click();await tab(p,'Projekt').click();
   const id=await p.evaluate(()=>current.id);
   for(const [k,v] of [['Korpusbreite (mm)',600],['Korpushöhe (mm)',720],['Korpustiefe (mm)',429],['Materialdicke (mm)',19]])await label(p,k).fill(String(v));
-  for(const [field,value] of [['Korpusanordnung','KO-02'],['Eckverbindung','Flachdübel'],['Rückwand','groove']])await screen(p).getByLabel(field,{exact:false}).selectOption(value);
+  for(const [field,value] of [['Korpusanordnung','KO-02'],['Eckverbindung','Flachdübel'],['Rückwand','groove']])await screen(p).locator('xpath=.//label[normalize-space(text()[1])=+field+]/select').selectOption(value);
   await openAttachments(p);
   for(const k of ['Plattensockel','Arbeitsplatte','Drehtür','Schubkasten mit Frontdoppel'])await label(p,k).check();
-  for(const [k,v] of [['Sockelhöhe (mm)',100],['Rücksprung umlaufend (mm)',10],['Zusätzlicher Rücksprung hinten (mm)',20],['Plattendicke (mm)',30],['Überstand links (mm)',0],['Überstand rechts (mm)',0],['Überstand hinten (mm)',5],['Überstand vor der fertigen Front (mm)',20],['Frontbereich ab Korpusoberkante (mm)',200],['Höhe des Schubkastens (mm)',100]])await label(p,k).fill(String(v));
+  for(const [k,v] of [['Sockelhöhe (mm)',100],['Rücksprung umlaufend (mm)',10],['Zusätzlicher Rücksprung hinten (mm)',20],['Plattendicke (mm)',30],['Überstand links (mm)',0],['Überstand rechts (mm)',0],['Überstand hinten (mm)',5],['Überstand vor der fertigen Front (mm)',20],['Frontbereich ab Korpusoberkante (mm)',200],['Höhe des Schubkastens (mm)',150]])await label(p,k).fill(String(v));
   await label(p,'Türanschlag von vorn').selectOption('left');await label(p,'Schubkastenführung').selectOption('mechanical');
   await screen(p).getByText('Griffe',{exact:true}).click();
   for(const title of ['Drehtür','Frontdoppel']){
@@ -115,35 +136,17 @@ async function pdf(page,title){
   }
   await button(p,'Konstruktion prüfen und übernehmen').click();await waitSaved(p,id,1);
   const old=await read(p,id),input=old.classicalCabinet.input;
-  contains(input,{width:600,height:720,depth:429,thickness:19,layout:'KO-02',corner:'Flachdübel',backMode:'groove',plinth:{height:100,inset:10,rearInset:20},worktop:{thickness:30,left:0,right:0,rear:5,front:20},door:{hingeSide:'left',thickness:19,gap:2},drawer:{guide:'mechanical',zone:200,height:100},handles:{door:{spacing:128},drawer:{spacing:128}}});
+  contains(input,{width:600,height:720,depth:429,thickness:19,layout:'KO-02',corner:'Flachdübel',backMode:'groove',plinth:{height:100,inset:10,rearInset:20},worktop:{thickness:30,left:0,right:0,rear:5,front:20},door:{hingeSide:'left',thickness:19,gap:2},drawer:{guide:'mechanical',zone:200,height:150},handles:{door:{spacing:128},drawer:{spacing:128}}});
   const oldGeometry=await derived(p,input);
   console.log('OLD confirmed revision',old.classicalCabinet.revision,JSON.stringify(input));
   const bytes=await exportProject(p);const portable=JSON.parse(bytes);assert.deepEqual(portable.project.classicalCabinet,old.classicalCabinet);
-  phase='import';const q=b.page;await login(q,origin,'after');
+  phase='import';await login(q,origin,'after');
   await q.locator('#navProjects').click();await q.locator('#importProjectInput').setInputFiles({name:'reference-cabinet-old.ltnb',mimeType:'application/json',buffer:bytes});await q.locator('#confirmImportProject').click();
   await q.waitForFunction(async id=>(await dbGetProjects()).some(p=>p.transferMeta?.sourceProjectId===id),id);
   const imported=await q.evaluate(async id=>(await dbGetProjects()).find(p=>p.transferMeta?.sourceProjectId===id),id);
   assert.notEqual(imported.id,id);assert.deepEqual(imported.classicalCabinet,old.classicalCabinet);
   const copyId=imported.id;
-  // Actual native IndexedDB migration: a conflicting older record and an
-  // invalid source must remain recoverable, while the independent record moves.
-  phase='legacy IndexedDB migration';
-  const migration=await q.evaluate(async copyId=>{
-   const original=await dbGetProject(copyId),conflict=structuredClone(original);
-   conflict.classicalCabinet.input.width=555;const fresh=structuredClone(original);fresh.id=newId();
-   const bad={...fresh,id:null};localStorage.setItem(LEGACY_STORAGE,JSON.stringify([conflict,fresh,bad]));
-   await migrateLegacyProjects();
-   const result={original:await dbGetProject(copyId),fresh:await dbGetProject(fresh.id),pending:JSON.parse(localStorage.getItem(LEGACY_STORAGE)||'[]'),freshId:fresh.id};
-   localStorage.removeItem(LEGACY_STORAGE);await dbDeleteProject(fresh.id);
-   return result;
-  },copyId);
-  assert.deepEqual(migration.original.classicalCabinet,old.classicalCabinet);
-  assert.deepEqual(migration.fresh.classicalCabinet,old.classicalCabinet);
-  assert.equal(migration.pending.length,2);
-  assert.equal(migration.pending[0].classicalCabinet.input.width,555);
-  assert.equal(migration.pending[1].id,null);
-  console.log('LEGACY native IndexedDB: current record retained; new record moved; conflict and invalid record preserved');
-  phase='import reopen';await reopen(q,copyId);
+  await reopen(q,copyId);
   assert.deepEqual((await read(q,copyId)).classicalCabinet,old.classicalCabinet);
   assert.deepEqual(await derived(q,input),oldGeometry,'unchanged existing component geometry and cuts');
   console.log('IMPORT complete original input/revision and geometry preserved');
