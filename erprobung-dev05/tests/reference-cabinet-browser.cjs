@@ -1,0 +1,156 @@
+/* Reference cabinet migration against a real older app build.
+ * Usage: node erprobung-dev05/tests/reference-cabinet-browser.cjs CURRENT_DOCROOT OLD_DOCROOT
+ * BROWSER=webkit or CHROMIUM_EXECUTABLE=/usr/bin/chromium optional.
+ * Disposable test project: not a user's actual exported project.
+ */
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const http=require('node:http');
+const path=require('node:path');
+const roots={after:path.resolve(process.argv[2]||'.'),before:path.resolve(process.argv[3]||'.')};
+assert.notEqual(roots.after,roots.before,'Provide the older app independently');
+const server=http.createServer(async(req,res)=>{
+ try{
+  const [,version,relative]=decodeURIComponent(new URL(req.url,'http://localhost').pathname).match(/^\/(before|after)\/(.*)$/)||[];
+  const root=roots[version],file=path.resolve(root,relative);
+  if(!file.startsWith(root+path.sep))throw Error('not found');
+  res.setHeader('content-type',({'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png'})[path.extname(file)]||'application/octet-stream');
+  res.setHeader('cache-control','no-store');res.end(await fs.readFile(file));
+ }catch(e){res.writeHead(404);res.end('Not found');}
+});
+const screen=page=>page.locator('.screen.active');
+const label=(page,text)=>screen(page).getByLabel(text,{exact:true});
+const button=(page,text)=>screen(page).getByRole('button',{name:text,exact:true});
+const tab=(page,text)=>screen(page).locator('.tabs:visible button,.kc-tabs:visible button').filter({hasText:new RegExp('^'+text+'$')});
+const read=(page,id)=>page.evaluate(id=>dbGetProject(id),id);
+const waitSaved=(page,id,revision)=>page.waitForFunction(async({id,revision})=>(await dbGetProject(id))?.classicalCabinet?.revision>=revision,{id,revision});
+const json=x=>JSON.parse(JSON.stringify(x));
+function contains(actual,expected,location='input'){
+ if(expected===null||typeof expected!=='object'||Array.isArray(expected))return assert.deepEqual(actual,expected,location);
+ assert.ok(actual&&typeof actual==='object',location);
+ for(const [key,value] of Object.entries(expected))contains(actual[key],value,location+'.'+key);
+}
+async function contextFor(browser,origin){
+ const context=await browser.newContext({viewport:{width:1280,height:900},acceptDownloads:true});
+ const errors=[],alerts=[];await context.route('**/*',route=>{
+  const url=route.request().url();
+  if(url.startsWith(origin+'/'))return route.continue();
+  if(url.endsWith('/__auth_probe'))return route.fulfill({status:200,body:'{}',headers:{'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'*'}});
+  return route.abort();
+ });
+ const page=await context.newPage();page.setDefaultTimeout(15000);
+ page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{alerts.push(d.message());await d.dismiss();});
+ return {context,page,errors,alerts};
+}
+async function login(page,origin,version){
+ await page.goto(origin+'/'+version+'/erprobung-dev05/index.html');
+ await page.locator('#secureCode').fill('offline-browser-test');await page.locator('#secureSubmit').click();await page.locator('#secureGate').waitFor({state:'hidden'});
+}
+async function reopen(page,id){
+ await page.locator('#navProjects').click();await page.locator('.openP[data-id="'+id+'"]').click();await screen(page).locator('.kc-tabs:visible button').first().waitFor();
+}
+async function openAttachments(page){
+ const summary=screen(page).getByText('Anbauteile',{exact:true});
+ if(!await label(page,'Drehtür').isVisible())await summary.click();
+}
+async function exportProject(page){
+ const download=page.waitForEvent('download');await page.locator('#exportCurrentProject').click();return fs.readFile(await (await download).path());
+}
+async function derived(page,input){
+ return page.evaluate(async input=>{
+  const {confirmCabinet}=await import(new URL('./cabinet-ui.mjs',location.href));
+  const {result}=confirmCabinet(input);
+  const parts=result.parts.map(({id,origin,size})=>({id,origin,size}));
+  const cuts=result.stockCuts.map(({id,dimensions,finishedDimensions,material})=>({id,dimensions,finishedDimensions,material}));
+  return {parts,cuts,door:result.door?.hinge?.id,runner:result.drawer?.hardware?.length};
+ },input);
+}
+async function pdf(page,title){ 
+ await tab(page,'Werkzeichnung').click();
+ await screen(page).locator('img[src^="data:image/svg+xml"]:visible').first().waitFor();
+ await page.evaluate(()=>{
+  if(!window.__referencePdfAudit){
+   const original=window.checkedDrawingSheets;
+   if(typeof original!=='function')throw Error('PDF check missing');
+   window.checkedDrawingSheets=async(...args)=>{const fitted=await original(...args);window.__referencePdfSheets=fitted;return fitted};
+   window.__referencePdfAudit=true;
+  }
+  window.__referencePdfSheets=null;
+ });
+ const download=page.waitForEvent('download',{timeout:30000});
+ await button(page,'A4-PDF herunterladen').click();
+ const file=await (await download).path(),bytes=await fs.readFile(file);
+ assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>1000);
+ const sheets=await page.evaluate(()=>window.__referencePdfSheets);
+ assert.ok(sheets?.length,'checked actual PDF sheets');
+ if(process.env.REFERENCE_AUDIT_DIR){
+  const dir=process.env.REFERENCE_AUDIT_DIR;await fs.mkdir(dir,{recursive:true});
+  await fs.writeFile(path.join(dir,title+'.pdf'),bytes);
+  for(const [i,s] of sheets.entries())await fs.writeFile(path.join(dir,title+'-'+(i+1)+'.svg'),s);
+ }
+ console.log('PDF',title,sheets.length,bytes.length);return sheets;
+}
+(async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port,engine=process.env.BROWSER==='webkit'?webkit:chromium;
+ const browser=await engine.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE&&engine===chromium?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
+ const a=await contextFor(browser,origin),b=await contextFor(browser,origin);
+ let phase='legacy';
+ try{
+  const p=a.page;await login(p,origin,'before');
+  await p.locator('#navStart').click();await p.locator('#startConstruction').click();await p.locator('#chooseCorpusConstruction').click();await p.locator('#openClassicalCabinet').click();
+  await button(p,'Ohne Vorlage zum Entwurf').click();await tab(p,'Projekt').click();
+  const id=await p.evaluate(()=>current.id);
+  for(const [k,v] of [['Korpusbreite (mm)',600],['Korpushöhe (mm)',720],['Korpustiefe (mm)',429],['Materialdicke (mm)',19]])await label(p,k).fill(String(v));
+  await label(p,'Korpusanordnung').selectOption('KO-02');await label(p,'Eckverbindung').selectOption('Flachdübel');await label(p,'Rückwand').selectOption('groove');
+  await openAttachments(p);
+  for(const k of ['Plattensockel','Arbeitsplatte','Drehtür','Schubkasten mit Frontdoppel'])await label(p,k).check();
+  for(const [k,v] of [['Sockelhöhe (mm)',100],['Rücksprung umlaufend (mm)',10],['Zusätzlicher Rücksprung hinten (mm)',20],['Plattendicke (mm)',30],['Überstand links (mm)',0],['Überstand rechts (mm)',0],['Überstand hinten (mm)',5],['Überstand vor der fertigen Front (mm)',20],['Frontbereich ab Korpusoberkante (mm)',200],['Höhe des Schubkastens (mm)',100]])await label(p,k).fill(String(v));
+  await label(p,'Türanschlag von vorn').selectOption('left');await label(p,'Schubkastenführung').selectOption('mechanical');
+  await screen(p).getByText('Griffe',{exact:true}).click();
+  for(const title of ['Drehtür','Frontdoppel']){
+   await label(p,title+' · Griffart').selectOption('pull');
+   await label(p,title+' · Lochabstand (mm)').fill('128');
+  }
+  await button(p,'Konstruktion prüfen und übernehmen').click();await waitSaved(p,id,1);
+  const old=await read(p,id),input=old.classicalCabinet.input;
+  contains(input,{width:600,height:720,depth:429,thickness:19,layout:'KO-02',corner:'Flachdübel',backMode:'groove',plinth:{height:100,inset:10,rearInset:20},worktop:{thickness:30,left:0,right:0,rear:5,front:20},door:{hingeSide:'left',thickness:19,gap:2},drawer:{guide:'mechanical',zone:200,height:100},handles:{door:{spacing:128},drawer:{spacing:128}}});
+  const oldGeometry=await derived(p,input);
+  console.log('OLD confirmed revision',old.classicalCabinet.revision,JSON.stringify(input));
+  const bytes=await exportProject(p);const portable=JSON.parse(bytes);assert.deepEqual(portable.project.classicalCabinet,old.classicalCabinet);
+  phase='import';const q=b.page;await login(q,origin,'after');
+  await q.locator('#navProjects').click();await q.locator('#importProjectInput').setInputFiles({name:'reference-cabinet-old.ltnb',mimeType:'application/json',buffer:bytes});await q.locator('#confirmImportProject').click();
+  await q.waitForFunction(async id=>(await dbGetProjects()).some(p=>p.transferMeta?.sourceProjectId===id),id);
+  const imported=await q.evaluate(async id=>(await dbGetProjects()).find(p=>p.transferMeta?.sourceProjectId===id),id);
+  assert.notEqual(imported.id,id);assert.deepEqual(imported.classicalCabinet,old.classicalCabinet);
+  const copyId=imported.id;await reopen(q,copyId);
+  assert.deepEqual((await read(q,copyId)).classicalCabinet,old.classicalCabinet);
+  assert.deepEqual(await derived(q,input),oldGeometry,'unchanged existing component geometry and cuts');
+  console.log('IMPORT complete original input/revision and geometry preserved');
+  phase='new fascia';
+  await tab(q,'Projekt').click();await openAttachments(q);await screen(q).getByText('Seitliche und obere Blenden',{exact:true}).click();
+  await label(q,'Seitenblende links').check();await label(q,'Seitenblende links · Breite (mm)').fill('50');await label(q,'Seitenblende links · Werkstoff').fill('MDF');
+  await button(q,'Konstruktion prüfen und übernehmen').click();await waitSaved(q,copyId,old.classicalCabinet.revision+1);
+  const withFascia=await read(q,copyId);contains(withFascia.classicalCabinet.input,input);assert.equal(withFascia.classicalCabinet.input.fascias.left.size,50);
+  const newGeometry=await derived(q,withFascia.classicalCabinet.input);
+  assert.deepEqual(newGeometry.parts.filter(x=>oldGeometry.parts.some(y=>y.id===x.id)),oldGeometry.parts);
+  assert.deepEqual(newGeometry.cuts.filter(x=>oldGeometry.cuts.some(y=>y.id===x.id)),oldGeometry.cuts);
+  await reopen(q,copyId);assert.deepEqual((await read(q,copyId)).classicalCabinet,withFascia.classicalCabinet);
+  const sheets=await pdf(q,'reference-fascia');assert.ok(sheets.some(s=>s.includes('Seitenblende links')));
+  await tab(q,'Material').click();assert.ok((await screen(q).innerText()).includes('720 × 50 × 19'));
+  console.log('FASCIA all legacy inputs/components preserved after actual UI confirmation and reopen');
+  phase='assembly';await q.locator('#navStart').click();await q.locator('#startConstruction').click();await q.locator('#openAssembly').click();await q.locator('#chooseCabinetAssembly').click();await tab(q,'Projekt').click();
+  const groupId=await q.evaluate(()=>current.id);await label(q,'Gespeicherter Korpus').selectOption(copyId);await button(q,'Korpus hinzufügen').click();await button(q,'Baugruppe speichern').click();
+  await q.waitForFunction(async id=>(await dbGetProject(id))?.assembly?.units?.length===1,groupId);
+  const group=await read(q,groupId);assert.deepEqual(group.assembly.units[0].input,withFascia.classicalCabinet.input);
+  await reopen(q,groupId);assert.deepEqual((await read(q,groupId)).assembly,group.assembly);
+  await pdf(q,'reference-assembly');assert.deepEqual((await read(q,copyId)).classicalCabinet,withFascia.classicalCabinet);
+  assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);assert.ok([...a.alerts,...b.alerts].every(x=>/Projekt wurde als neues Projekt importiert|Projekt gespeichert/.test(x)),JSON.stringify([...a.alerts,...b.alerts]));
+  console.log('PASS reference cabinet migration, new fascia, drawing and assembly');
+ }catch(e){
+  console.error('FAIL',phase,e);
+  for(const ctx of [a,b])console.error('UI',await ctx.page.locator('.screen.active').innerText().catch(()=>''),'errors',ctx.errors,'alerts',ctx.alerts);
+  process.exitCode=1;
+ }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

@@ -1,0 +1,39 @@
+name: dev05 Referenzschrank-Kompatibilität
+on:
+  push:
+    branches: [dev05-referenzschrank-kompatibilitaet]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BROWSER: ${{ matrix.browser }}
+      REFERENCE_OLD_ROOT: ${{ github.workspace }}/before
+      REFERENCE_AUDIT_DIR: ${{ github.workspace }}/reference-audit-results
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: a7b1cfc40c5a5a089e8ab4dc67fa3d44f37a85ff
+          path: before
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node --test erprobung-dev05/tests/reference-cabinet-model.test.mjs
+      - run: node erprobung-dev05/tests/reference-cabinet-browser.cjs "$PWD" "$PWD/before"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reference-cabinet-${{ matrix.browser }}
+          path: reference-audit-results/
+          retention-days: 7
