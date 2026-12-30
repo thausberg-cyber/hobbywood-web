@@ -247,24 +247,30 @@ async function checkArrangement(page,{id,property,key,originSheet,viewId,viewLab
   phase='cabinet sheet arrangement';
   await reopen(q,copyId);
   await checkArrangement(q,{id:copyId,property:'cabinetSheetArrangement',key:'plan/1',originSheet:1,
-   viewId:'cabinet-2-plan',viewLabel:'Draufsicht',beforeDimension:600,afterDimension:650,title:'reference-cabinet-arrangement',
+   viewId:'cabinet-2-plan',viewLabel:'Draufsicht',beforeDimension:600,afterDimension:550,title:'reference-cabinet-arrangement',
    edit:async()=>{
-    await tab(q,'Projekt').click();await label(q,'Korpusbreite (mm)').fill('650');
-    await button(q,'Konstruktion prüfen und übernehmen').click();await waitSaved(q,copyId,withFascia.classicalCabinet.revision+1);
+    await tab(q,'Projekt').click();
+    // Increasing to 650 mm exceeds the configured Hettich drawer width.
+    // The rejection is correct, not a layout failure; do not weaken that rule.
+    await label(q,'Korpusbreite (mm)').fill('650');await button(q,'Konstruktion prüfen und übernehmen').click();
+    await screen(q).getByText(/Hettich empfiehlt höchstens 550 mm Schubkastenbreite/).first().waitFor();
+    assert.deepEqual((await read(q,copyId)).classicalCabinet,withFascia.classicalCabinet,'rejected edit must retain confirmed geometry');
+    await label(q,'Korpusbreite (mm)').fill('550');await button(q,'Konstruktion prüfen und übernehmen').click();
+    await q.waitForFunction(async id=>(await dbGetProject(id))?.classicalCabinet?.input?.width===550,copyId);
     const changed=await read(q,copyId);
-    assert.deepEqual(changed.classicalCabinet.input,{...withFascia.classicalCabinet.input,width:650},'only the intended cabinet width changed');
+    assert.deepEqual(changed.classicalCabinet.input,{...withFascia.classicalCabinet.input,width:550},'only the intended cabinet width changed');
    }});
   phase='assembly sheet arrangement';
   await reopen(q,groupId);
   await checkArrangement(q,{id:groupId,property:'assemblySheetArrangement',key:'assembly-front/1',originSheet:0,
-   viewId:'cabinet-1-assembly-front',viewLabel:'Vorderansicht',beforeDimension:650,afterDimension:700,title:'reference-assembly-arrangement',
+   viewId:'cabinet-1-assembly-front',viewLabel:'Vorderansicht',beforeDimension:650,afterDimension:600,title:'reference-assembly-arrangement',
    edit:async()=>{
     await tab(q,'Projekt').click();await screen(q).getByRole('button',{name:'Korpus 1 bearbeiten',exact:true}).click();
-    await label(q,'Korpusbreite (mm)').fill('650');await button(q,'Konstruktion prüfen und übernehmen').click();
+    await label(q,'Korpusbreite (mm)').fill('550');await button(q,'Konstruktion prüfen und übernehmen').click();
     await button(q,'Baugruppe speichern').click();
-    await q.waitForFunction(async id=>(await dbGetProject(id))?.assembly?.units?.[0]?.input?.width===650,groupId);
+    await q.waitForFunction(async id=>(await dbGetProject(id))?.assembly?.units?.[0]?.input?.width===550,groupId);
     const changed=await read(q,groupId);
-    assert.deepEqual(changed.assembly.units[0].input,{...group.assembly.units[0].input,width:650},'only intended assembly unit width changed');
+    assert.deepEqual(changed.assembly.units[0].input,{...group.assembly.units[0].input,width:550},'only intended assembly unit width changed');
    }});
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);assert.ok([...a.alerts,...b.alerts].every(x=>/Projekt wurde als neues Projekt importiert|Projekt gespeichert/.test(x)),JSON.stringify([...a.alerts,...b.alerts]));
   console.log('PASS reference cabinet migration, new fascia, drawing and assembly');
