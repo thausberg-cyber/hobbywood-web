@@ -91,6 +91,82 @@ async function pdf(page,title){
  }
  console.log('PDF',title,sheets.length,bytes.length);return sheets;
 }
+// The actual drawing editor must create the arrangement, not a seeded DB value.
+async function moveDrawingView(page,originSheet,id,viewLabel){
+ await tab(page,'Werkzeichnung').click();
+ await button(page,'Blatt anordnen').click();
+ const dialog=page.getByRole('dialog',{name:'Blatt anordnen'});
+ const sheet=dialog.getByLabel('Blatt',{exact:true}),item=dialog.getByLabel('Zeichnungselement',{exact:true});
+ await dialog.waitFor();
+ const originalCount=await sheet.locator('option').count();
+ await sheet.selectOption(String(originSheet));await item.selectOption(id);
+ await dialog.getByRole('button',{name:'Leeres A4-Blatt hinzufügen',exact:true}).click();
+ await dialog.getByRole('button',{name:'Auf anderes Blatt verschieben',exact:true}).click();
+ assert.equal(await sheet.inputValue(),String(originalCount),'view transferred to the new sheet');
+ const handle=dialog.getByRole('button',{name:viewLabel+' verschieben',exact:true});
+ // Move away from the border after transfer; keyboard is an actual supported UI.
+ await handle.press('Shift+ArrowRight');await handle.press('Shift+ArrowDown');
+ await dialog.getByRole('button',{name:'Anordnung übernehmen',exact:true}).click();
+ try{await dialog.waitFor({state:'hidden',timeout:15000});}
+ catch(e){throw Error('Anordnung nicht übernommen: '+await dialog.getByRole('status').innerText());}
+ return originalCount;
+}
+async function inspectView(page,svgs,key){
+ return page.evaluate(({svgs,key})=>{
+  const sources=svgs??[...document.querySelectorAll('.screen.active img[src^="data:image/svg+xml"]')].filter(img=>img.getClientRects().length).map(img=>decodeURIComponent(img.getAttribute('src').split(',').slice(1).join(',')));
+  const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;visibility:hidden';
+  const shadow=host.attachShadow({mode:'closed'});document.body.append(host);
+  const found=[];
+  try{sources.forEach((source,index)=>{
+   const svg=new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
+   shadow.replaceChildren(svg);
+   for(const node of svg.querySelectorAll('[data-arrange-key]'))if(node.dataset.arrangeKey===key){
+    const bounds=node.getBBox(),matrix=node.transform.baseVal.consolidate()?.matrix;
+    found.push({index,count:sources.length,transform:node.getAttribute('transform'),from:node.dataset.arrangeFrom??null,
+     anchor:[bounds.x+(matrix?.e??0),bounds.y+(matrix?.f??0)],
+     texts:[...node.querySelectorAll('text')].map(t=>t.textContent.trim()),
+     geometry:node.querySelectorAll('path,line,rect,polygon,circle,ellipse').length});
+   }
+  });return found;}finally{host.remove();}
+ },{svgs,key});
+}
+async function assertMovedView(page,svgs,key,sheet,dimension){
+ const views=await inspectView(page,svgs,key);
+ assert.equal(views.length,1,key+' occurs exactly once in the entire drawing set');
+ const view=views[0];assert.equal(view.index,sheet,key+' sheet index');
+ assert.equal(view.count,sheet+1,'additional A4 sheet retained');
+ assert.ok(view.from&&view.transform&&view.geometry>0,key+' translated geometry present');
+ assert.ok(view.texts.includes(String(dimension)),key+' current dimension '+dimension+' not found: '+JSON.stringify(view.texts));
+ return view;
+}
+async function assertArrangement(page,id,property,key,sheet){
+ const record=await read(page,id),layout=record[property];
+ assert.ok(layout,property+' in actual IndexedDB record');
+ assert.equal(layout.extraSheets,1);
+ assert.equal(layout.originalCount,sheet);
+ const anchors=Object.values(layout.anchors??{}).filter(anchor=>anchor.key===key);
+ assert.equal(anchors.length,1);assert.equal(anchors[0].sheet,sheet);
+ return layout;
+}
+async function checkArrangement(page,{id,property,key,originSheet,viewId,viewLabel,beforeDimension,afterDimension,edit,title}){
+ const sheet=await moveDrawingView(page,originSheet,viewId,viewLabel);
+ const stored=await assertArrangement(page,id,property,key,sheet);
+ const moved=await assertMovedView(page,null,key,sheet,beforeDimension);
+ await reopen(page,id);await tab(page,'Werkzeichnung').click();
+ assert.deepEqual(await assertArrangement(page,id,property,key,sheet),stored);
+ assert.deepEqual(await assertMovedView(page,null,key,sheet,beforeDimension),moved);
+ await edit();
+ await reopen(page,id);await tab(page,'Werkzeichnung').click();
+ const after=await assertArrangement(page,id,property,key,sheet);
+ assert.deepEqual(after,stored,'saved original arrangement retained across dimension edit');
+ const changed=await assertMovedView(page,null,key,sheet,afterDimension);
+ assert.ok(!changed.texts.includes(String(beforeDimension)),key+' no obsolete width dimension remains');
+ assert.ok(changed.anchor.every((v,i)=>Math.abs(v-moved.anchor[i])<=3),'visible view anchor retained within 3 mm (including label fitting): '+JSON.stringify([moved.anchor,changed.anchor]));
+ assert.equal(await button(page,'A4-PDF herunterladen').isEnabled(),true,'no placement warning for this valid position');
+ const exported=await pdf(page,title);
+ await assertMovedView(page,exported,key,sheet,afterDimension);
+ console.log('ARRANGEMENT PASS',title,JSON.stringify({key,sheet:sheet+1,before:beforeDimension,after:afterDimension,anchor:Object.values(stored.anchors)[0],transformBefore:moved.transform,transformAfter:changed.transform}));
+}
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port,engine=process.env.BROWSER==='webkit'?webkit:chromium;
@@ -168,6 +244,28 @@ async function pdf(page,title){
   const group=await read(q,groupId);assert.deepEqual(group.assembly.units[0].input,withFascia.classicalCabinet.input);
   await reopen(q,groupId);assert.deepEqual((await read(q,groupId)).assembly,group.assembly);
   await pdf(q,'reference-assembly');assert.deepEqual((await read(q,copyId)).classicalCabinet,withFascia.classicalCabinet);
+  phase='cabinet sheet arrangement';
+  await reopen(q,copyId);
+  await checkArrangement(q,{id:copyId,property:'cabinetSheetArrangement',key:'plan/1',originSheet:1,
+   viewId:'cabinet-2-plan',viewLabel:'Draufsicht',beforeDimension:600,afterDimension:650,title:'reference-cabinet-arrangement',
+   edit:async()=>{
+    await tab(q,'Projekt').click();await label(q,'Korpusbreite (mm)').fill('650');
+    await button(q,'Konstruktion prüfen und übernehmen').click();await waitSaved(q,copyId,withFascia.classicalCabinet.revision+1);
+    const changed=await read(q,copyId);
+    assert.deepEqual(changed.classicalCabinet.input,{...withFascia.classicalCabinet.input,width:650},'only the intended cabinet width changed');
+   }});
+  phase='assembly sheet arrangement';
+  await reopen(q,groupId);
+  await checkArrangement(q,{id:groupId,property:'assemblySheetArrangement',key:'assembly-front/1',originSheet:0,
+   viewId:'cabinet-1-assembly-front',viewLabel:'Vorderansicht',beforeDimension:650,afterDimension:700,title:'reference-assembly-arrangement',
+   edit:async()=>{
+    await tab(q,'Projekt').click();await screen(q).getByRole('button',{name:'Korpus 1 bearbeiten',exact:true}).click();
+    await label(q,'Korpusbreite (mm)').fill('650');await button(q,'Konstruktion prüfen und übernehmen').click();
+    await button(q,'Baugruppe speichern').click();
+    await q.waitForFunction(async id=>(await dbGetProject(id))?.assembly?.units?.[0]?.input?.width===650,groupId);
+    const changed=await read(q,groupId);
+    assert.deepEqual(changed.assembly.units[0].input,{...group.assembly.units[0].input,width:650},'only intended assembly unit width changed');
+   }});
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);assert.ok([...a.alerts,...b.alerts].every(x=>/Projekt wurde als neues Projekt importiert|Projekt gespeichert/.test(x)),JSON.stringify([...a.alerts,...b.alerts]));
   console.log('PASS reference cabinet migration, new fascia, drawing and assembly');
  }catch(e){
