@@ -167,6 +167,56 @@ async function checkArrangement(page,{id,property,key,originSheet,viewId,viewLab
  await assertMovedView(page,exported,key,sheet,afterDimension);
  console.log('ARRANGEMENT PASS',title,JSON.stringify({key,sheet:sheet+1,before:beforeDimension,after:afterDimension,anchor:Object.values(stored.anchors)[0],transformBefore:moved.transform,transformAfter:changed.transform}));
 }
+// Deliberately put the view against the right drawing boundary. A subsequent
+// permissible width increase must not silently shift, clip or export the view.
+async function moveAssemblyViewToEdge(page,sheet){
+ await button(page,'Blatt anordnen').click();
+ const dialog=page.getByRole('dialog',{name:'Blatt anordnen'});
+ await dialog.getByLabel('Blatt',{exact:true}).selectOption(String(sheet));
+ const handle=dialog.getByRole('button',{name:'Vorderansicht verschieben',exact:true});
+ await handle.focus();
+ for(let i=0;i<60;i++)await page.keyboard.press('Shift+ArrowRight');
+ await dialog.getByRole('button',{name:'Anordnung übernehmen',exact:true}).click();
+ try{await dialog.waitFor({state:'hidden',timeout:15000});}
+ catch(e){throw Error('Randposition nicht übernommen: '+await dialog.getByRole('status').innerText());}
+}
+async function checkAssemblyPlacementWarning(page,id){
+ const record=await read(page,id),layout=record.assemblySheetArrangement;
+ const sheet=layout.originalCount,key='assembly-front/1';
+ await moveAssemblyViewToEdge(page,sheet);
+ const edge=await assertArrangement(page,id,'assemblySheetArrangement',key,sheet);
+ const edgeView=await assertMovedView(page,null,key,sheet,600);
+ assert.ok(edgeView.anchor[0]>100,'view actually placed toward the right edge');
+ assert.equal(await button(page,'A4-PDF herunterladen').isEnabled(),true,'edge position initially valid');
+ await tab(page,'Projekt').click();
+ await screen(page).getByRole('button',{name:'Korpus 1 bearbeiten',exact:true}).click();
+ await label(page,'Korpusbreite (mm)').fill('600');
+ await button(page,'Konstruktion prüfen und übernehmen').click();
+ await button(page,'Baugruppe speichern').click();
+ await page.waitForFunction(async id=>(await dbGetProject(id))?.assembly?.units?.[0]?.input?.width===600,id);
+ await reopen(page,id);await tab(page,'Werkzeichnung').click();
+ assert.deepEqual(await assertArrangement(page,id,'assemblySheetArrangement',key,sheet),edge,'edge placement not silently overwritten');
+ await assertMovedView(page,null,key,sheet,650);
+ const warning=screen(page).getByRole('status').filter({hasText:'Blatt '+(sheet+1)+' · „Vorderansicht“ passt an dieser Position nicht mehr auf das Blatt.'});
+ await warning.waitFor();
+ assert.equal(await button(page,'A4-PDF herunterladen').isEnabled(),false,'PDF blocked for the out-of-bounds view');
+ console.log('ARRANGEMENT WARNING PASS',await warning.innerText());
+ await button(page,'Blatt anordnen').click();
+ const dialog=page.getByRole('dialog',{name:'Blatt anordnen'});
+ await dialog.getByLabel('Blatt',{exact:true}).selectOption(String(sheet));
+ const handle=dialog.getByRole('button',{name:'Vorderansicht verschieben',exact:true});
+ await handle.focus();
+ for(let i=0;i<4;i++)await page.keyboard.press('Shift+ArrowLeft');
+ await dialog.getByRole('button',{name:'Anordnung übernehmen',exact:true}).click();
+ try{await dialog.waitFor({state:'hidden',timeout:15000});}
+ catch(e){throw Error('Korrigierte Position nicht übernommen: '+await dialog.getByRole('status').innerText());}
+ await reopen(page,id);await tab(page,'Werkzeichnung').click();
+ const corrected=await assertArrangement(page,id,'assemblySheetArrangement',key,sheet);
+ assert.notDeepEqual(corrected,edge,'corrected position stored');
+ assert.equal(await button(page,'A4-PDF herunterladen').isEnabled(),true,'PDF available after correction');
+ await assertMovedView(page,await pdf(page,'reference-assembly-warning-corrected'),key,sheet,650);
+ console.log('ARRANGEMENT WARNING RECOVERY PASS',sheet+1);
+}
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port,engine=process.env.BROWSER==='webkit'?webkit:chromium;
@@ -272,6 +322,8 @@ async function checkArrangement(page,{id,property,key,originSheet,viewId,viewLab
     const changed=await read(q,groupId);
     assert.deepEqual(changed.assembly.units[0].input,{...group.assembly.units[0].input,width:550},'only intended assembly unit width changed');
    }});
+  phase='assembly sheet placement warning';
+  await checkAssemblyPlacementWarning(q,groupId);
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);assert.ok([...a.alerts,...b.alerts].every(x=>/Projekt wurde als neues Projekt importiert|Projekt gespeichert/.test(x)),JSON.stringify([...a.alerts,...b.alerts]));
   console.log('PASS reference cabinet migration, new fascia, drawing and assembly');
  }catch(e){
