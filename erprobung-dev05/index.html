@@ -57,7 +57,7 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 #secureGate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:#ecf2f6}#secureGate.hidden{display:none}#secureGate .cardGate{background:white;padding:32px;border-radius:22px;width:min(100%,520px);box-shadow:0 18px 60px #21354420}#secureGate h1{color:#293f50}#secureGate p{color:#4b626e}#secureGate label{display:block;font-weight:bold;margin-top:20px}#secureGate input{margin:8px 0}#secureGate .gateStatus{font-weight:650}#secureGate .gateError{color:#a43624}
 .projectPhotoCard{min-width:0}.projectPhotoCard img{display:block}.projectPhotoCard button{font-size:12px;min-height:44px;padding:8px;margin-top:6px}.projectPhotoCard.selected{outline:2px solid var(--accent);outline-offset:3px;border-radius:12px}.projectPhotoCard .photoBadge{font-size:12px;font-weight:700;margin-top:5px;color:var(--accent)}
 .cpFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cpFields label{font-size:13px;font-weight:700}.cpFields input{margin-top:5px}.cpTable{overflow:auto}.cpTable table{min-width:610px}.cpTable input{min-width:65px;padding:8px}.cpTable td:first-child{min-width:150px}.cpActions{display:flex;gap:8px;flex-wrap:wrap}.cpActions button{width:auto;min-height:44px}.cpConfirm{display:flex;gap:10px;align-items:center;margin:16px 0}.cpConfirm input{width:24px;height:24px;flex:none}.cpDrawing svg{width:100%;height:auto;background:white;border:1px solid var(--line)}.cpRemove{min-height:44px;padding:8px!important}#cpMessage{font-weight:700}@media(max-width:460px){.cpFields{grid-template-columns:1fr}}
-.wdFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.wdField{font-size:13px}.wdField span{display:block;margin-bottom:5px}.wdField input,.wdField select{width:100%;min-width:0}.wdConfirm{display:flex;align-items:flex-start;gap:10px;margin:16px 0}.wdConfirm input{width:20px;flex:none}.wdPreview{margin-top:18px}.wdSheet{background:#fff;border:1px solid #ccc;margin:15px 0}.wdSheet .wdDrawingImage{display:block;width:100%;height:auto}.wdSheet text{color:#111}details summary{cursor:pointer;padding:12px 0;font-weight:700}@media(max-width:480px){.wdFields{grid-template-columns:1fr}}
+.wdFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.wdField{font-size:13px}.wdField span{display:block;margin-bottom:5px}.wdField input,.wdField select{width:100%;min-width:0}.wdConfirm{display:flex;align-items:flex-start;gap:10px;margin:16px 0}.wdConfirm input{width:20px;flex:none}.wdPreview{margin-top:18px} .wdPreview>img{display:block;width:100%;max-width:100%;height:auto;margin:0 auto 12px}.stockDrawingPreview>img{max-height:max(180px,calc(100dvh - 345px));object-fit:contain;object-position:center top}.wdSheet{background:#fff;border:1px solid #ccc;margin:15px 0}.wdSheet .wdDrawingImage{display:block;width:100%;height:auto}.wdSheet text{color:#111}details summary{cursor:pointer;padding:12px 0;font-weight:700}@media(max-width:480px){.wdFields{grid-template-columns:1fr}}
 /* Gemeinsame Projektanlage: bestehende Farbwelt, keine Änderung der übrigen Oberfläche. */
 .entryChoices .choice{display:flex;flex-direction:column;justify-content:flex-start;gap:8px;min-height:190px}
 .entryChoices .choice strong{margin:0}.entryChoices .choice p{font-weight:400;font-size:15px;line-height:1.45}
@@ -353,7 +353,7 @@ const confirmedPartsModule=import('./core/confirmed-parts.mjs?v=20261231-parts')
  confirmedPartsDrawing=module;
  if(current?.id&&$('#record')?.classList.contains('active')&&module.acceptsConfirmedParts(current))renderRecord();
 }).catch(error=>console.error('Zeichnungsmodul für bestätigte Bauteile konnte nicht geladen werden.',error));
-const ulmerHockerModule=import('./core/ulmer-hocker.mjs?v=20261231').then(module=>{
+const ulmerHockerModule=import('./core/ulmer-hocker.mjs?v=zeichnung-abnahme-1').then(module=>{
  ulmerHockerDrawing=module;
  if(current?.id&&$('#record')?.classList.contains('active')&&module.ulmerHockerModel(current))renderRecord();
 }).catch(error=>console.error('Zeichnungsmodul für den Ulmer Hocker konnte nicht geladen werden.',error));
@@ -5696,16 +5696,15 @@ async function cTalk({openAnswers=[],message=null,reopenQuestion=null}={}){
    }catch(error){reply='Die Führungsnuten konnten nicht übernommen werden: '+error.message;}
   }
   project.chat.push({role:'user',text},{role:'assistant',text:reply,drawingChange:changed});
-  if(message===null)$('#chatInput').value='';
-  autoGrowChatInput();renderRecord();switchTab('talkPane');await cPersist(project);return;
+  keepTalkPosition(()=>{if(message===null)$('#chatInput').value='';autoGrowChatInput();renderRecord();});await cPersist(project);return;
  }
  const q=constructionCompute(project.construction).questions;
- if(answers.length&&!text&&answers.every(a=>isDeferralAnswer(a.answer))){const commands=answers.map(a=>q.find(item=>item.text===a.question)).filter(Boolean).map(a=>({action:'defer_question',id:a.id}));if(commands.length){await cCommit(commands,{project,source:'talk',text:'Später klären'});project.chat.push({role:'assistant',text:'Die Punkte sind vorgemerkt. Bekannte Maße bleiben erhalten; die betroffenen Arbeiten bleiben bis zur Klärung offen.'});renderRecord();await cPersist(project);return;}}
+ if(answers.length&&!text&&answers.every(a=>isDeferralAnswer(a.answer))){const commands=answers.map(a=>q.find(item=>item.text===a.question)).filter(Boolean).map(a=>({action:'defer_question',id:a.id}));if(commands.length){await cCommit(commands,{project,source:'talk',text:'Später klären'});project.chat.push({role:'assistant',text:'Die Punkte sind vorgemerkt. Bekannte Maße bleiben erhalten; die betroffenen Arbeiten bleiben bis zur Klärung offen.'});keepTalkPosition(renderRecord);await cPersist(project);return;}}
  if(reopenQuestion){const question=q.find(item=>item.text===reopenQuestion);if(question)await cCommit([{action:'reopen_question',id:question.id}],{project,source:'talk'});}
  const userText=[text,...answers.map(a=>a.question+'\nDeine Antwort: '+a.answer)].filter(Boolean).join('\n\n')||(pics.length?'Bitte die bemaßten Bilder auswerten und erkannte Angaben zur Übernahme vorschlagen.':'');
  if(pics.length){project.photos.push(...pics);pendingTalkPhotos=[];}
- project.chat.push({role:'user',text:userText,photoIds:pics.map(p=>p.id)});if(message===null)$('#chatInput').value='';autoGrowChatInput();
- const request=JSON.parse(JSON.stringify(project.construction)),revision=request.revision;setTalkBusy(true);renderTalk();
+ project.chat.push({role:'user',text:userText,photoIds:pics.map(p=>p.id)});keepTalkPosition(()=>{if(message===null)$('#chatInput').value='';autoGrowChatInput();});
+ const request=JSON.parse(JSON.stringify(project.construction)),revision=request.revision;keepTalkPosition(()=>{setTalkBusy(true);renderTalk();});
  try{
   const response=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({construction:request,images:project.photos.map(p=>p.dataUrl),chat:project.chat.slice(-12),openAnswers:answers,profile:projectProfile(project)})});if(!response.ok)throw Error(await response.text());const d=await response.json();
   if(d.constructionProtocol!==1)throw Error('Für den gemeinsamen Konstruktionsstand muss auch der Entwickler-Server auf dev41 aktualisiert werden. Die bisherigen Maße bleiben erhalten.');
@@ -5714,7 +5713,7 @@ async function cTalk({openAnswers=[],message=null,reopenQuestion=null}={}){
   project.construction=result;project.constructionProposals=Array.isArray(d.proposals)?d.proposals:[];cSync(project);
   project.chat.push({role:'assistant',text:d.reply||'Stand unverändert.',drawingChange:d.changeStatus==='applied'});
  }catch(e){project.chat.push({role:'assistant',text:'Nicht übernommen: '+e.message});}
- finally{await cPersist(project);setTalkBusy(false);if(current===project){renderRecord();switchTab('talkPane');}await updateSaved();}
+ finally{await cPersist(project);setTalkBusy(false);if(current===project)keepTalkPosition(renderRecord);await updateSaved();}
 }
 async function cRefresh(){cSync();renderRecord();show('record');await cPersist();}
 document.addEventListener('change',e=>{const el=e.target;if(!cHas()||!el.dataset?.cPositions)return;const rows=el.value.trim()?el.value.split(/\n|;/).map(s=>s.trim()).filter(Boolean):[];
@@ -5940,19 +5939,21 @@ function projectStockDrawing(project){
  const title=project.customTitle||project.title||'Werkzeichnung';
  const hocker=ulmerHockerDrawing?.ulmerHockerModel(project);
  if(hocker&&!project.confirmedPartText)return {model:hocker,
-  sheets:()=>[ulmerHockerDrawing.ulmerHockerSheet(hocker,title)].filter(Boolean),
+  sheets:()=>ulmerHockerDrawing.ulmerHockerSheets(hocker,title),
   arrangement:'ulmerSheetArrangement',pdfAttribute:'data-ulmer-pdf'};
  const model=confirmedPartsDrawing?.confirmedPartModel(project);
  return model?{model,sheets:()=>confirmedPartsDrawing.confirmedPartSheets(model),arrangement:'confirmedPartArrangement',pdfAttribute:'data-parts-pdf'}:null;
 }
 function renderStockDrawing(project,box,{model,sheets,arrangement:arrangementKey,pdfAttribute}){
  const pages=sheets();
+ const isHocker=arrangementKey==='ulmerSheetArrangement';
  const title=project.customTitle||project.title||'Werkzeichnung';
  box.innerHTML='<h3>Werkzeichnung · '+esc(title)+'</h3>'
-  +'<p class="notice">Bestätigte Plattenzuschnitte. Bearbeitung und Montage sind offen.</p>'
-  +(pages.length?'<div class="wdPreview"></div><div class="composerActions"><button type="button" class="secondary" '+pdfAttribute+'>A4-PDF herunterladen</button>'
+  +'<p class="notice">Bestätigte Plattenzuschnitte. Offene Bearbeitungen stehen unter der Zeichnung.</p>'
+  +(pages.length?'<div class="wdPreview stockDrawingPreview"></div><div class="composerActions"><button type="button" class="secondary" '+pdfAttribute+'>A4-PDF herunterladen</button>'
     +'<button type="button" class="ghost" data-ulmer-arrange>Blatt anordnen</button><span class="hint" role="status"></span></div>':'')
   +stockOpenMarkup(model);
+ if(isHocker)renderHockerDetailDecisions(project,box,model);
  if(!pages.length)return;
  const download=box.querySelector('['+pdfAttribute+']'),arrange=box.querySelector('[data-ulmer-arrange]');
  const status=box.querySelector('[role=status]'),preview=box.querySelector('.wdPreview');
@@ -5998,6 +5999,35 @@ function renderStockDrawing(project,box,{model,sheets,arrangement:arrangementKey
    link.textContent='PDF öffnen oder speichern';link.target='_blank';link.rel='noopener';
    status.replaceChildren(link);link.click();setTimeout(()=>URL.revokeObjectURL(url),120000);
   }catch(error){status.textContent=error.message;}finally{download.disabled=false;}
+ };
+}
+function renderHockerDetailDecisions(project,box,model){
+ const details=document.createElement('details');
+ details.className='card';
+ details.innerHTML='<summary>Ulmer Hocker – Ausführung festlegen</summary>'
+  +'<form class="wdFields"><label class="wdField"><span>Fingerzinkenteilung</span><select name="zinken"><option value="">Offen</option>'
+  +'<option value="lower">Klassisch · nächstkleinere ungerade Teilzahl</option><option value="upper">Klassisch · nächstgrößere ungerade Teilzahl</option></select></label>'
+  +'<label class="wdField"><span>Buchen-Rundsteg</span><select name="steg"><option value="">Einbindung offen</option>'
+  +'<option value="buendig">Durch beide Seiten, außen bündig · '+esc(model.width)+' mm</option></select></label>'
+  +'<label class="wdField"><span>Stegachse ab Vorderkante (mm)</span><input name="stegachse" type="number" step="any"></label>'
+  +'<label class="wdField"><span>Mittige Aussparung</span><select name="aussparung"><option value="">Einbau der Leisten offen</option>'
+  +'<option value="buche">Aussparung in den Buchenleisten</option></select></label>'
+  +'<div><button class="secondary" type="submit">Ausführung bestätigen</button><p class="hint" role="status"></p></div></form>';
+ box.append(details);
+ const form=details.querySelector('form'),status=details.querySelector('[role=status]');
+ for(const field of form.elements)if(field.name)field.value=project.ulmerDetailDecisions?.[field.name]??'';
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const values=Object.fromEntries(new FormData(form));
+  if(values.stegachse&&(!model.rodDiameter||Number(values.stegachse)<model.rodDiameter/2||Number(values.stegachse)>model.depth-model.rodDiameter/2)){
+   status.textContent='Die Stegachse muss mit vollem Durchmesser innerhalb der Seitenplatte liegen.';return;
+  }
+  const button=form.querySelector('button');button.disabled=true;
+  const next={...project,ulmerDetailDecisions:values};
+  try{
+   await dbPutProject(next);project.ulmerDetailDecisions=values;
+   if(current===project)renderRecord();
+  }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
  };
 }
 function stockOpenMarkup(model){
@@ -6137,13 +6167,35 @@ if(refreshBtn){
   const cutlistHtml=renderCutlist(wdCutlistForProject(current));
   const stock=projectStockDrawing(current);
   const materialHtml=renderTable(r.materials||[]);
-  $('#materialBox').innerHTML=stock?cutlistHtml+stockOpenMarkup(stock.model):(cutlistHtml?`${cutlistHtml}<h3>Material / Einkauf</h3>`:'')+materialHtml+'<p class="hint">Vor dem Einkauf unter „Zukaufteile“ den Bestand prüfen. Dort steht die bereinigte Einkaufsliste.</p>';renderPurchasedParts();if(drawingSave){cutPlannerNeedsRefresh=true}else{renderCutPlanner();cutPlannerNeedsRefresh=false}
+  const roundStock=stock?.model.rodFlush?'<h3>Rundholz</h3><p>1 × Buchen-Rundsteg · Ø '+esc(drawingFormat(stock.model.rodDiameter))+' × '+esc(drawingFormat(stock.model.rodLength))+' mm</p>':'';
+  $('#materialBox').innerHTML=stock?cutlistHtml+roundStock+stockOpenMarkup(stock.model):(cutlistHtml?`${cutlistHtml}<h3>Material / Einkauf</h3>`:'')+materialHtml+'<p class="hint">Vor dem Einkauf unter „Zukaufteile“ den Bestand prüfen. Dort steht die bereinigte Einkaufsliste.</p>';renderPurchasedParts();if(drawingSave){cutPlannerNeedsRefresh=true}else{renderCutPlanner();cutPlannerNeedsRefresh=false}
   $('#toolsBox').innerHTML=(r.tools||[]).map(x=>`<p>• ${escGerman(x)}</p>`).join('')||'<p>Noch keine Angaben.</p>';
   $('#stepsBox').innerHTML=wdSheetGeometry(current)+wdSolidGlueNote(current)+((sheetState(current).current&&!sheetState(current).open.length?(r.steps||[]):[]).map((s,i)=>`<div class="step"><div class="stepnum">${i+1}</div><p>${escGerman(s)}</p></div>`).join('')||'<p>Vor der Bauanleitung bitte die offenen Punkte im Werkstatt-Talk klären und den Entwurf aktualisieren.</p>');
   $('#safetyBox').innerHTML=(r.safety_notes||[]).map(x=>`<div class="notice">${escGerman(x)}</div>`).join('')||'<div class="ok notice">Keine besonderen Hinweise ermittelt.</div>';
   $('#projectStatus').textContent=`${current.photos.length} Foto${current.photos.length===1?'':'s'} · ${(current.sketches||[]).length} Skizze${(current.sketches||[]).length===1?'':'n'} · ${sheetState(current).open.length} offene Punkte · ${current.chat.length} Talk-Beiträge`;cAfterRecord();updateProjectTabs();renderProjectDrawingAction();if(boardShell&&boardShellProject===current)refreshBoardShell();
 }
-function switchTab(id){if(boardShell&&cHas(current)&&boardShellProject===current){const key=({talkPane:'talk',overview:'project',woodDrawingPane:'drawing',material:'material',purchased:'purchase',steps:'guide'})[id];if(key){boardShell.select(key);return;}restoreBoardShell();}if(current?.id&&projectTabAvailability(current)[id]===false)return;if(id==='material'&&cutPlannerNeedsRefresh){renderCutPlanner();cutPlannerNeedsRefresh=false;}$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.pane===id));$$('.pane').forEach(x=>x.classList.toggle('on',x.id===id));const ww=$('#workWindow');if(!ww)return;ww.scrollTo({top:0,behavior:'auto'});if(id==='talkPane')requestAnimationFrame(()=>{const log=$('#chatLog');if(log)log.scrollTop=log.scrollHeight;})}document.addEventListener('click',e=>{const t=e.target.closest?.('.tab[data-pane]');if(t) switchTab(t.dataset.pane)});
+function switchTab(id){
+ if(boardShell&&cHas(current)&&boardShellProject===current){
+  const key=({talkPane:'talk',overview:'project',woodDrawingPane:'drawing',material:'material',purchased:'purchase',steps:'guide'})[id];
+  if(key){boardShell.select(key);return;}restoreBoardShell();
+ }
+ if(current?.id&&projectTabAvailability(current)[id]===false)return;
+ if($('.tab.on')?.dataset.pane===id)return;
+ if(id==='material'&&cutPlannerNeedsRefresh){renderCutPlanner();cutPlannerNeedsRefresh=false;}
+ $$('.tab').forEach(tab=>tab.classList.toggle('on',tab.dataset.pane===id));
+ $$('.pane').forEach(pane=>pane.classList.toggle('on',pane.id===id));
+ $('#workWindow')?.scrollTo({top:0,behavior:'instant'});
+}
+function keepTalkPosition(render){
+ const transcript=$('#chatLog');
+ const scroller=transcript?.closest('.workWindow,.workshopArea');
+ const top=scroller?.scrollTop;
+ const outerTop=window.scrollY;
+ render();
+ if(scroller?.isConnected&&scroller.scrollTop!==top)scroller.scrollTop=top;
+ if(window.scrollY!==outerTop)window.scrollTo({top:outerTop,behavior:'instant'});
+}
+document.addEventListener('click',e=>{const t=e.target.closest?.('.tab[data-pane]');if(t) switchTab(t.dataset.pane)});
 function calcView(c){if(!c)return'';if(c.status&&c.status!=='ok')return `<div class="notice">${esc(c.message||'Rechnung bitte prüfen.')}</div>`;if(c.type==='linear_layout')return `<div class="calc"><strong>Werkstattrechnung</strong><br>${esc(c.count)} Plätze · Brettlänge ${esc(c.length_mm)} mm<br>Mitte zu Mitte: ${esc(c.spacing_mm)} mm · freier Zwischenraum: ${esc(c.edge_gap_mm)} mm<br>Freier Endrand: ${esc(c.end_margin_mm)} mm · Mittelpunkte ab links: ${esc(c.positions_mm?.join(' / '))} mm</div>`;if(c.type==='circle_pattern')return `<div class="calc"><strong>Werkstattrechnung</strong><br>Teilkreis Ø ${c.pitch_diameter_mm} mm · Umfang ${c.circumference_mm} mm<br><strong>${c.count} Bohrungen</strong> · tatsächliche Teilung ${c.actual_center_pitch_mm} mm · Winkel ${c.angle_deg}°${c.actual_edge_gap_mm!=null?` · freier Abstand ${c.actual_edge_gap_mm} mm`:''}</div>`;if(c.type==='equal_spacing')return `<div class="calc"><strong>Werkstattrechnung</strong><br>${esc(c.count)} Positionen · Abstand der äußeren Mittelpunkte ${esc(c.length_mm)} mm → ${esc(c.spacing_mm)} mm Mitte zu Mitte${c.mode!=='center_span'?' · Altrechnung: Bezug prüfen':''}</div>`;if(c.type==='rectangle')return `<div class="calc"><strong>Werkstattrechnung</strong><br>Fläche ${c.area_m2} m²${c.volume_l!=null?` · Volumen ${c.volume_l} l`:''}</div>`;return''}
 function deferredPanel(project=current,interactive=true){
  const items=deferredItems(project.analysis?.deferred);
@@ -6264,7 +6316,7 @@ if($('#backFloatBtn'))$('#backFloatBtn').onclick=goBackView;
 let busy=false;
 document.addEventListener('click',e=>{if(e.target?.closest?.('[data-talk-drawing]'))switchTab('woodDrawingPane')});
 function setTalkBusy(on){busy=on;if(on&&speechRecording)stopSpeech();const w=$('#talkWorking'),send=$('#sendChat'),accept=$('#acceptOpenAnswers'),speech=$('#speechBtn'),speechFloat=$('#speechFloatBtn');if(w)w.classList.toggle('on',on);if(send){send.disabled=on;send.textContent=on?'Wird geprüft …':'Beitrag senden'}if(accept)accept.disabled=on;$$('.reopenDeferred,.deferOpen').forEach(el=>el.disabled=on);$$('.openAnswer').forEach(el=>el.readOnly=on);if(speech)speech.disabled=on;if(speechFloat)speechFloat.disabled=on;['talkCameraInput','talkLibraryInput','talkSketchInput','talkSketchCamera'].forEach(id=>$('#'+id).disabled=on);const create=$('#projectCreateDrawing');if(create)create.disabled=on}
-async function talk({openAnswers=[],message=null,reopenQuestion=null}={}){if(sketchBusy)return;if(cHas(current))return cTalk({openAnswers,message,reopenQuestion});if(busy||reconstructionBusy)return;const project=current;const t=message===null?$('#chatInput').value.trim():String(message).trim(),pics=message===null?[...pendingTalkPhotos]:[];if(!t&&!pics.length&&!openAnswers.length)return alert('Bitte Text, Foto oder Antwort ergänzen.');const photoIds=pics.map(p=>p.id);if(pics.length){project.photos.push(...pics);pendingTalkPhotos=[];renderAllPhotos()}captureOpenAnswerDrafts(project);project.projectDirty=true;const answerText=openAnswers.map(x=>x.question+'\nDeine Antwort: '+x.answer).join('\n\n');const userText=[t,answerText].filter(Boolean).join('\n\n')||(pics.length?'Foto als Antwort hinzugefügt.':'Antworten zu offenen Punkten.');project.chat.push({role:'user',text:userText,photoIds});const drawingChange=wdApplyTalkDrawing(project,userText);if(message===null)$('#chatInput').value='';autoGrowChatInput();setTalkBusy(true);renderTalk();setTalkBusy(true);try{const r=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:project.photos.map(p=>p.dataUrl),knowledge:wdKnowledge(project),analysis:project.analysis||{},chat:project.chat,openAnswers,reopenQuestion,profile:projectProfile(project),sketches:sketchContext(),purchasedParts:project.purchasedParts||[]})});if(!r.ok)throw Error(await r.text());const d=await r.json();checkFreeWorkshopResponse(d,project);if(d.analysis?.stateVersion!==2||d.analysis?.deferralVersion!==1)throw Error('Entwickler-Server benötigt dev17; bisherige Projektdaten bleiben erhalten.');project.stateHistory=[...(project.stateHistory||[]),{analysis:project.analysis,at:new Date().toISOString()}].slice(-10);const filtered=applyWorkshopRules(d.analysis,d.reply);const resolved=ulmerHockerDrawing?.ulmerHockerTalkState(project,filtered.analysis,filtered.reply)??filtered;project.analysis=resolved.analysis;project.sketchRequest=validSketchRequest(d);project.openAnswerDrafts=(project.openAnswerDrafts||[]).filter(draft=>!openAnswers.some(sent=>sent.question===draft.question&&sent.answer===draft.answer.trim()));if(Array.isArray(d.purchased_parts_updates))mergePurchasedParts(d.purchased_parts_updates,project);project.chat.push({role:'assistant',text:resolved.reply||'Projektstand aktualisiert.',calculation:d.calculation||null});if(project.reconstruction?.decision_support)project.reconstruction.decision_support=[];project.projectDirty=true;if(current===project)switchTab('talkPane')}catch(e){alert('Werkstatt-Talk fehlgeschlagen: '+e.message)}finally{wdFinalizeTalkDrawing(project,drawingChange);if(current===project)renderRecord();try{await dbPutProject(project);await updateSaved()}catch(e){alert('Gespräch konnte nicht gespeichert werden. Bitte erneut speichern.')}setTalkBusy(false)}}
+async function talk({openAnswers=[],message=null,reopenQuestion=null}={}){if(sketchBusy)return;if(cHas(current))return cTalk({openAnswers,message,reopenQuestion});if(busy||reconstructionBusy)return;const project=current;const t=message===null?$('#chatInput').value.trim():String(message).trim(),pics=message===null?[...pendingTalkPhotos]:[];if(!t&&!pics.length&&!openAnswers.length)return alert('Bitte Text, Foto oder Antwort ergänzen.');const photoIds=pics.map(p=>p.id);if(pics.length){project.photos.push(...pics);pendingTalkPhotos=[];renderAllPhotos()}captureOpenAnswerDrafts(project);project.projectDirty=true;const answerText=openAnswers.map(x=>x.question+'\nDeine Antwort: '+x.answer).join('\n\n');const userText=[t,answerText].filter(Boolean).join('\n\n')||(pics.length?'Foto als Antwort hinzugefügt.':'Antworten zu offenen Punkten.');project.chat.push({role:'user',text:userText,photoIds});const drawingChange=wdApplyTalkDrawing(project,userText);keepTalkPosition(()=>{if(message===null)$('#chatInput').value='';autoGrowChatInput();setTalkBusy(true);renderTalk();setTalkBusy(true);});try{const r=await secureFetch(API+'/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...freeWorkshopOptions(project),images:project.photos.map(p=>p.dataUrl),knowledge:await ruleBasedKnowledge(wdKnowledge(project)),analysis:project.analysis||{},chat:project.chat,openAnswers,reopenQuestion,profile:projectProfile(project),sketches:sketchContext(),purchasedParts:project.purchasedParts||[]})});if(!r.ok)throw Error(await r.text());const d=await r.json();checkFreeWorkshopResponse(d,project);if(d.analysis?.stateVersion!==2||d.analysis?.deferralVersion!==1)throw Error('Entwickler-Server benötigt dev17; bisherige Projektdaten bleiben erhalten.');project.stateHistory=[...(project.stateHistory||[]),{analysis:project.analysis,at:new Date().toISOString()}].slice(-10);const filtered=applyWorkshopRules(d.analysis,d.reply);const resolved=ulmerHockerDrawing?.ulmerHockerTalkState(project,filtered.analysis,filtered.reply)??filtered;project.analysis=resolved.analysis;project.sketchRequest=validSketchRequest(d);project.openAnswerDrafts=(project.openAnswerDrafts||[]).filter(draft=>!openAnswers.some(sent=>sent.question===draft.question&&sent.answer===draft.answer.trim()));if(Array.isArray(d.purchased_parts_updates))mergePurchasedParts(d.purchased_parts_updates,project);project.chat.push({role:'assistant',text:resolved.reply||'Projektstand aktualisiert.',calculation:d.calculation||null});if(project.reconstruction?.decision_support)project.reconstruction.decision_support=[];project.projectDirty=true}catch(e){alert('Werkstatt-Talk fehlgeschlagen: '+e.message)}finally{wdFinalizeTalkDrawing(project,drawingChange);if(current===project)keepTalkPosition(renderRecord);try{await dbPutProject(project);await updateSaved()}catch(e){alert('Gespräch konnte nicht gespeichert werden. Bitte erneut speichern.')}setTalkBusy(false)}}
 document.addEventListener('click',e=>{const button=e.target.closest?.('.deferOpen');if(!button||busy||reconstructionBusy)return;const question=current.analysis?.unknown?.[Number(button.dataset.open)];if(question)talk({openAnswers:[{question,answer:'Wird später geklärt.'}],message:''})});
 document.addEventListener('click',e=>{const button=e.target.closest?.('.reopenDeferred');if(!button||busy||reconstructionBusy)return;const item=deferredItems(current.analysis?.deferred)[Number(button.dataset.deferred)];if(item)talk({message:'Ich möchte diesen vorgemerkten Punkt erneut besprechen: '+item.question,reopenQuestion:item.question})});
 document.addEventListener('click',e=>{if(e.target?.closest?.('#projectCreateDrawing,[data-refresh-project-drawing]'))createProjectDrawing();if(e.target?.closest?.('[data-return-talk]'))switchTab('talkPane');});
