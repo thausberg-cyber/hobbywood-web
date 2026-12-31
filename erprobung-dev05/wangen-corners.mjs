@@ -124,9 +124,9 @@ export function cornerSolidParts(p,corner){
  return [stile(false),stile(true),solid('obere-platte','Z',['X','Y'],[layer(H-C,H,[r(B,W-B),...at(corner.tails,false),...at(corner.tails,true)])],plate)];
 }
 
-export function cornerElevations(p,corner,{x,y,sideX,planY,s}){
+export function cornerElevations(p,corner,{x,y,sideX,planY,s,bottomRebate=0}){
  const {width:W,depth:D,height:H,wangeThickness:B}=p,C=corner.thickness;
- const w=W*s,d=D*s,h=H*s,b=B*s,c=C*s;
+ const w=W*s,d=D*s,h=(H-bottomRebate)*s,b=B*s,c=C*s;
  const frame=polygon([[x,y],[x+w,y],[x+w,y+h],[x+w-b,y+h],[x+w-b,y+c],[x+b,y+c],[x+b,y+h],[x,y+h]],'visible-edge');
  const front=frame+(corner.geometry?line(x,y,x+b,y+c,'visible-edge')+line(x+w,y,x+w-b,y+c,'visible-edge'):
   line(x+b,y,x+b,y+c,'visible-edge')+line(x+w-b,y,x+w-b,y+c,'visible-edge'));

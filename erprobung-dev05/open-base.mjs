@@ -175,7 +175,7 @@ export function mountOpenBase(root,options){
 }
 
 export function mountBaseWorkshop(root,{load,save,download,back,title,onStatus,formatSheets,loadArrangement,saveArrangement,initial='project'},
- {name,initialParams,buildModel,buildPages,statusImage,drawingSignature,fields:buildFields,materialNote,purchaseItem}){
+ {name,initialParams,buildModel,buildPages,statusImage,drawingSignature,overallHeight=model=>model.p.height,fields:buildFields,materialNote,purchaseItem}){
  const form=el('div',{class:'card'}),output=el('div'),materials=el('div',{class:'card'});
  const purchasePane=purchaseItem?el('div',{class:'card'}):null;
  const summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'});
@@ -222,7 +222,7 @@ export function mountBaseWorkshop(root,{load,save,download,back,title,onStatus,f
   }
   const saved=load(),confirmed=saved.saved&&JSON.stringify(saved.saved)===JSON.stringify(saved.params);
   const label=model.ok?(confirmed?'Bestätigte Revision '+saved.revision:'Entwurf · Maße vollständig'):'Entwurf · Maße und Querschnitte eingeben';
-  summary.textContent=title()+(model.ok?' · '+[model.p.width,model.p.height,model.p.depth].map(mm).join(' × ')+' mm':'');
+  summary.textContent=title()+(model.ok?' · '+[model.p.width,overallHeight(model),model.p.depth].map(mm).join(' × ')+' mm':'');
   status.textContent=label;onStatus(label,image);
   issues.replaceChildren(...model.errors.map(text=>el('li',{text})));
   issues.hidden=!model.errors.length;
@@ -236,7 +236,7 @@ export function mountBaseWorkshop(root,{load,save,download,back,title,onStatus,f
     el('img',{class:'wdDrawingImage',alt:name+' · Werkzeichnung Blatt '+(i+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})
    ])));
    materials.replaceChildren(el('h3',{text:'Bauteile'}),el('ul',{},model.parts.map(part=>el('li',{text:part.quantity+' × '+part.name+' · '+
-    [part.length,part.width,part.thickness].map(mm).join(' × ')+' mm'}))),
+    (part.diameter?'Ø '+mm(part.diameter)+' × '+mm(part.length):[part.length,part.width,part.thickness].map(mm).join(' × '))+' mm'}))),
     el('p',{text:materialNote(model)}));
   }
   if(purchasePane&&model.ok){
