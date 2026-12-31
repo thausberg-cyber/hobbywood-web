@@ -1,5 +1,5 @@
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-behalten';
-import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=seitenlayout-1';
+import {workshopElement as el,workshopShell,preserveTalkPosition} from './workshop-shell.mjs?v=werkstattansicht-1';
 import {render} from './core/renderer.mjs';
 import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=baugruppe-sockel-anordnen';
 
@@ -127,7 +127,6 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
  }
  function showHistory(){
   transcript.replaceChildren(...load().history.map(({role,text})=>el('div',{class:'kc-message'+(role==='user'?' kc-user':'')},[el('p',{text})])));
-  transcript.scrollTop=transcript.scrollHeight;
  }
  const send=button('Fachsimpeln',async()=>{
   const text=question.value.trim();
@@ -141,7 +140,7 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
   if(key)answer=value!==''?SOCKEL_FIELDS[key]+' laut Eingabe: '+format(value)+' mm.':'Das Maß ist im Projekt noch offen.';
   else if(/kl[oö]tz|befestig|montier|aufsteck/.test(q))answer='Die Klötze sitzen unter dem Korpusboden. Der Sockel wird lose über sie gesteckt.'+(model.ok?' Geplant sind '+model.blocks.length+' Klötze.':'');
   send.disabled=true;
-  try{await saveChat([...load().history,{role:'user',text},{role:'assistant',text:answer}].slice(-30));question.value='';showHistory();}
+  try{await saveChat([...load().history,{role:'user',text},{role:'assistant',text:answer}].slice(-30));preserveTalkPosition(transcript,()=>{question.value='';showHistory();});}
   catch(error){activity.textContent=error.message;}
   finally{send.disabled=false;}
  });
@@ -149,8 +148,7 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
  shell=workshopShell(root,{version:'0.10.0-dev05 · Untergestell',summary,status,talkBox:el('div',{class:'card'}),
   projectPane:form,output,materialPane:materials,purchasePane:purchase,guidePane:guide,exit:button('Zurück zur App',back,'ghost'),
   transcript,proposalBox:el('div'),question,send,initial,references,
-  available:()=>({talk:true,project:true,drawing:model.ok,material:model.ok,purchase:model.ok,guide:model.ok}),
-  onSelect:key=>{if(key==='talk')transcript.scrollTop=transcript.scrollHeight;}});
+  available:()=>({talk:true,project:true,drawing:model.ok,material:model.ok,purchase:model.ok,guide:model.ok})});
  shell.select(initial);
  return {select:shell.select,refresh};
 }

@@ -5,7 +5,7 @@ import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnu
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
 import {cabinetFascias,fasciaPositions,fasciaDefaults,fasciaMounting} from './core/cabinet-fascia.mjs?v=blenden-1';
-import {workshopShell,workshopElement} from './workshop-shell.mjs?v=seitenlayout-1';
+import {workshopShell,workshopElement,preserveTalkPosition} from './workshop-shell.mjs?v=werkstattansicht-1';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=formschluss';
 import {dovetailRoles} from './core/dovetail-roles.mjs?v=formschluss';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
@@ -393,7 +393,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   const images=new Map();
   const svgUrl=data=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data);
   const svg=(data,alt)=>{
-   const image=el('img',{src:svgUrl(data),alt,style:'width:100%'});
+   const image=el('img',{src:svgUrl(data),alt,class:'wdDrawingImage'});
    images.set(data,image);
    return image;
   };
@@ -496,7 +496,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    });
    extraPages.replaceChildren(...sheets.slice(pages.length).map(sheet=>{
     visible.push(sheet);
-    return el('img',{src:svgUrl(sheet),alt:'Werkzeichnung · Blatt '+visible.length,style:'width:100%'});
+    return el('img',{src:svgUrl(sheet),alt:'Werkzeichnung · Blatt '+visible.length,class:'wdDrawingImage'});
    }));
    return visible;
   };
@@ -564,8 +564,8 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  const update=el('button',{class:'primary',type:'button',text:'Konstruktion prüfen und übernehmen'}),exit=el('button',{class:'ghost',type:'button',text:backLabel});exit.onclick=()=>{if(!dirty||confirm('Nicht übernommene Änderungen verwerfen?'))back();};
  update.onclick=async()=>{if(busy||!isActive())return;proposal=null;proposalBox.replaceChildren();busy=true;update.disabled=true;try{const input=read();const issue=cabinetZinkenMethodIssue(input);if(issue)throw Error(issue);const next=confirmCabinet(input,state);next.state.title=title();await save(next.state,next.result,drawingArrangement?.stored());state=next.state;dirty=false;if(!isActive())return;shell.select(talk?'talk':'project');present(next.result);setStatus('Bestätigte Revision '+state.revision+' · Planungsentwurf.');}catch(e){output.hidden=true;setStatus('Prüfung / Darstellung: '+e.message);}finally{busy=false;update.disabled=false;}};
  const talkBox=el('div',{class:'card'}), transcript=el('div'), proposalBox=el('div'), question=el('textarea',{rows:'3',placeholder:'Was möchtest du ändern oder besprechen?'}), send=el('button',{class:'primary',type:'button',text:'Fachsimpeln'});
- const paintHistory=()=>{transcript.replaceChildren(...history.map(h=>el('div',{class:'kc-message '+(h.role==='user'?'kc-user':'kc-assistant')},[el('strong',{text:h.role==='user'?'Du':'Werkstatt-Talk'}),el('p',{text:h.text})])));transcript.scrollTop=transcript.scrollHeight;};
- const record=async(role,text)=>{history=[...history,{role,text}].slice(-20);paintHistory();await historySave(history);};
+ const paintHistory=()=>{transcript.replaceChildren(...history.map(h=>el('div',{class:'kc-message '+(h.role==='user'?'kc-user':'kc-assistant')},[el('strong',{text:h.role==='user'?'Du':'Werkstatt-Talk'}),el('p',{text:h.text})])));};
+ const record=async(role,text)=>{history=[...history,{role,text}].slice(-20);preserveTalkPosition(transcript,paintHistory);await historySave(history);};
  
  function showProposal(){
   proposalBox.replaceChildren();if(!proposal)return;
@@ -582,7 +582,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    const next=acceptCabinetProposal(state,proposal);next.state.title=title();await save(next.state,next.result,drawingArrangement?.stored());state=next.state;proposal=null;
    await record('assistant','Änderung übernommen. Bestätigte Revision '+state.revision+'.');
    if(!isActive())return;
-   mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,download,formatSheets,loadArrangement,saveArrangement,title,onStatus,references,mountingFeet});
+   preserveTalkPosition(transcript,()=>mountCabinet(root,{load,save,back,talk,historyLoad,historySave,active,download,formatSheets,loadArrangement,saveArrangement,title,onStatus,references,mountingFeet}),()=>root.querySelector('.kc-transcript'));
   }catch(e){setStatus('Übernahme: '+e.message);}finally{busy=false;yes.disabled=no.disabled=send.disabled=update.disabled=false;}};
   proposalBox.append(yes,no);
  }
@@ -599,9 +599,9 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   if(!plinthShortcut&&!drawerShortcut&&!worktopShortcut&&!fasciaShortcut&&(!state||dirty)){setStatus('Bitte zuerst die aktuellen Korpusdaten bestätigen.');return;}
   busy=true;send.disabled=update.disabled=true;
   const base=state?.revision,context=history.slice(-20);
-  proposalBox.replaceChildren();
+  preserveTalkPosition(transcript,()=>proposalBox.replaceChildren());
   try{
-   await record('user',message);question.value='';
+   await record('user',message);preserveTalkPosition(transcript,()=>{question.value='';});
    if(plinthShortcut||drawerShortcut||worktopShortcut||fasciaShortcut){
     const attachment=fasciaShortcut?'die seitlichen und oberen Blenden':worktopShortcut?'die Arbeitsplatte':drawerShortcut?'den Schubkasten':'den Plattensockel';
     await record('assistant','Unter „Projekt → Anbauteile“ findest du '+attachment+'. Dort kannst du die Maße einstellen.');
@@ -614,7 +614,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
      (fasciaShortcut?fasciaControls.left.enabled:worktopShortcut?worktopEnabled:drawerShortcut?drawerEnabled:plinthEnabled).focus({preventScroll:true});
      attachments.scrollIntoView({block:'center'});
     };
-    proposalBox.append(link);
+    preserveTalkPosition(transcript,()=>proposalBox.append(link));
     return;
    }
    if(!isActive()||dirty||state.revision!==base)return;
@@ -630,7 +630,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
     if(!local){
      delete response.proposal.input.plinth;
     }
-    acceptCabinetProposal(state,response);proposal=response;showProposal();
+    acceptCabinetProposal(state,response);proposal=response;preserveTalkPosition(transcript,showProposal);
    }
   }catch(e){setStatus('Werkstatt-Talk: '+e.message);}finally{busy=false;send.disabled=update.disabled=false;}};
  const summary=el('p',{class:'kc-summary',text:'Neuer Korpus · Grunddaten festlegen'}),materialPane=el('div'),projectPane=el('div'),purchasePane=el('div',{class:'card'});
@@ -987,7 +987,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,joineryPanel,interiorDetails,edgingDetails,attachments,update,...(mountingFeet?[feetPanel]:[]));
  const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,references,available:()=>({talk:!!talk,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(mountingFeet?.load()||state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:initial??(state?'talk':'project'),onSelect:key=>{if(key==='talk')paintHistory();if(key==='drawing')refreshDrawingSheets();}});
  function refreshTabs(){shell.refresh();}
- refreshJoineryFields();refreshFeetEditor();refreshTabs();paintHistory();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();renderEdgingFields();
+ refreshJoineryFields();refreshFeetEditor();paintHistory();refreshTabs();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();renderEdgingFields();
  root.readReferenceDraft=()=>{if(busy)throw Error('Bitte die laufende Korpusanfrage abschließen.');return read();};
  if(state&&!dirty)try{present(confirmCabinet(state.input).result);setStatus('Gespeicherte Revision '+state.revision);}catch(e){setStatus('Gespeicherte Daten nicht auswertbar: '+e.message);}
 }

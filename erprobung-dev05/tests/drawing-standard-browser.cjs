@@ -106,7 +106,29 @@ async function layout(page,view,kind){
  console.log('LAYOUT',kind,view.name,JSON.stringify({side:report.side,work:report.work,viewport:report.viewport}));
  return report;
 }
+async function checkWholeSheet(page,label){
+ const oldViewport=page.viewportSize();
+ const images=activeWork(page).locator('img:is(.wdDrawingImage,.wdPreview img):visible');
+ await images.first().waitFor();
+ for(const viewport of viewports){
+  await page.setViewportSize({width:viewport.width,height:viewport.height});
+  await images.first().evaluate(image=>image.decode());
+  const issues=await images.evaluateAll(nodes=>nodes.flatMap(image=>{
+   const full=image.getBoundingClientRect(),style=getComputedStyle(image);
+   const area=image.closest('.workshopArea,.workWindow');
+   if(!area)return ['missing workshop'];
+   const bounds=area.getBoundingClientRect();
+   return style.objectFit!=='contain'||full.width<=0||full.left<bounds.left-1||full.right>bounds.right+1||full.height>area.clientHeight
+    ?[image.alt+' '+JSON.stringify({fit:style.objectFit,width:full.width,height:full.height,area:area.clientHeight,left:full.left,right:full.right})]:[];
+  }));
+  assert.deepEqual(issues,[],label+' '+viewport.name+' · ganzes Blatt');
+ }
+ await page.setViewportSize(oldViewport);
+ console.log('PREVIEW_FIT',label);
+}
+
 async function pdf(page,button,label){
+ await checkWholeSheet(page,label);
  await button.waitFor();assert.equal(await button.isEnabled(),true,label+': PDF enabled');
  await page.evaluate(()=>{
   if(!window.__drawingAuditInstalled){
@@ -290,6 +312,40 @@ async function filledProjects(browser,origin,name){
  },{id,predicate});
  const draw=async label=>{await tab(page,'Werkzeichnung').click();await activeWork(page).locator('img[src^="data:image/svg+xml"]:visible').first().waitFor();await pdf(page,activeWork(page).getByRole('button',{name:'A4-PDF herunterladen',exact:true}),name+' '+label);};
  const reopen=async id=>{await page.locator('#navProjects').click();await page.locator('.openP[data-id="'+id+'"]').click();await screen(page).locator('.kc-tabs:visible button').first().waitFor();};
+ const checkTalk=async(id,key,label,question)=>{
+  await page.evaluate(async({id,key})=>{
+   const project=await dbGetProject(id);
+   project[key]=Array.from({length:18},(_,index)=>({role:index%2?'assistant':'user',
+    text:'Prüfbeitrag '+(index+1)+' · '+('Längerer Gesprächsverlauf zur Prüfung der Position. ').repeat(9)}));
+   await dbPutProject(project);
+  },{id,key});
+  await reopen(id);
+  await tab(page,'Werkstatt-Talk').click();
+  const work=activeWork(page),log=work.locator('.kc-transcript'),input=work.getByRole('textbox',{name:'Nachricht an den Werkstatt-Talk'});
+  const send=work.getByRole('button',{name:label==='Brett'?'Beitrag senden':'Fachsimpeln',exact:true});
+  for(const later of [false,true]){
+   await input.fill(question);
+   await send.scrollIntoViewIfNeeded();
+   const before=await log.evaluate((el,later)=>{
+    el.scrollTop=later?el.scrollHeight:Math.floor((el.scrollHeight-el.clientHeight)/3);
+    return {top:el.scrollTop,area:el.closest('.workshopArea').scrollTop};
+   },later);
+   assert.ok(before.top>100,label+' · langer Gesprächsverlauf');
+   await send.click();
+   await page.waitForFunction(()=>[...document.querySelectorAll('.kc-compose textarea,#chatInput')]
+    .some(input=>input.getClientRects().length&&input.value===''));
+   const minCount=later?20:19;
+   await page.waitForFunction(({id,key,minCount})=>dbGetProject(id).then(p=>p?.[key]?.length>=minCount&&p[key].at(-1)?.role==='assistant'),{id,key,minCount});
+   await page.waitForFunction(({question,later})=>{
+    const log=[...document.querySelectorAll('.kc-transcript')].find(node=>node.getClientRects().length);
+    return log&&[...log.children].filter(node=>node.textContent.includes(question)).length>=(later?2:1);
+   },{question,later});
+   const after=await log.evaluate(el=>({top:el.scrollTop,area:el.closest('.workshopArea').scrollTop,end:el.scrollHeight-el.clientHeight-el.scrollTop}));
+   assert.ok(later?after.end<4:Math.abs(before.top-after.top)<4,label+' · Gesprächsposition '+JSON.stringify({before,after,later}));
+   assert.ok(Math.abs(before.area-after.area)<4,label+' · Eingabestelle '+JSON.stringify({before,after}));
+  }
+  console.log('TALK_POSITION',label);
+ };
  try{
   await login(page,origin);
   await open(page,cases[0]);await tab(page,'Projekt').click();
@@ -350,6 +406,11 @@ async function filledProjects(browser,origin,name){
   assert.equal(await page.evaluate(()=>current.id),plinthId);
   assert.deepEqual((await page.evaluate(id=>dbGetProject(id),plinthId)).woodDrawing,plinthBefore);
   console.log('PLINTH_ENTRY',name,'direct project entry / grouped form / responsive layout / existing reference access / confirmed data retained');
+  await checkTalk(boardId,'chat','Brett','Was ist noch offen?');
+  await checkTalk(frameId,'frameTalkHistory','Rahmen','Welche Maße hat der Rahmen?');
+  await checkTalk(cabinetId,'cabinetTalkHistory','Korpus','Plattensockel');
+  await checkTalk(plinthId,'plinthTalkHistory','Plattensockel','Wie hoch ist der Sockel?');
+
   for(const [index,title,add,count] of [[8,'QA Schrankzeile','Korpus hinzufügen',1],[9,'QA Leiterregal','Rahmen hinzufügen',2]]){
    await open(page,cases[index]);await tab(page,'Projekt').click();
    await screen(page).locator('.side').getByLabel('Titel',{exact:true}).fill(title);
@@ -489,7 +550,7 @@ async function fasciaProjects(browser,origin,name){
  const origin=await startServer();
  try{
   for(const [name,engine] of (process.env.BROWSER==='webkit'?[['WebKit',webkit]]:[['Chromium',chromium]])){
-   const browser=await engine.launch({headless:true});
+   const browser=await engine.launch({headless:true,executablePath:process.env.WORKSHOP_BROWSER_EXECUTABLE||undefined});
    try{
     for(const [label,fn] of [['migration',migration],['underframes',basePreviews],['filled project pages',filledProjects],['cabinet and assembly fascias',fasciaProjects]]){
      try{await fn(browser,origin,name);}catch(error){failures.push(name+' '+label+': '+error.stack);console.error('FAIL',name,label,error.stack);}

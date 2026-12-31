@@ -1,5 +1,5 @@
 import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
-import {workshopShell, workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
+import {workshopShell, preserveTalkPosition, workshopElement as el} from './workshop-shell.mjs?v=werkstattansicht-1';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
  FRAME_JOINTS, FCON_FIELDS, FRAME_ROUND_SIZES, FRAME_MEMBER_TERMS,
@@ -491,7 +491,6 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    ...(entry.role==='assistant'&&entry.frameHangerSearch===true?[frameHangerLinks(),...hangerPurchaseForm(entry)]:[]),
    ...(entry.role==='assistant'&&entry.frameHangerSelection===true?hangerPurchaseForm(entry):[])
   ])));
-  transcript.scrollTop = transcript.scrollHeight;
  };
  let pendingFixing = null;
  function showFixingProposal({label,detail,patch}, previousShelf) {
@@ -550,11 +549,13 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    if(hangerReply)Object.assign(reply,{frameHangerSearch:true,frameHangerProducts:hangerReply.products});
    if(selection?.products)Object.assign(reply,{frameHangerSelection:true,frameHangerProducts:selection.products,frameHangerQuantity:selection.quantity});
    await saveChat([...history,{role:'user',text},reply]);
-   if (question.value.trim()===text) question.value='';
-   renderMessages();
-   talkStatus.textContent='';
-   const proposal=shelfReply?.proposal??missedFixing;
-   if(proposal)showFixingProposal(proposal,params.shelf);
+    preserveTalkPosition(transcript,()=>{
+    if(question.value.trim()===text)question.value='';
+    renderMessages();
+    talkStatus.textContent='';
+    const proposal=shelfReply?.proposal??missedFixing;
+    if(proposal)showFixingProposal(proposal,params.shelf);
+   });
   } catch(error) { talkStatus.textContent=error.message; }
   finally { send.disabled = false; }
  },'primary');
@@ -988,8 +989,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   version:'0.10.0-dev05 · Rahmen',summary,status,talkBox:el('div',{class:'card'}),
   projectPane:form,output,materialPane:material,purchasePane:purchase,guidePane:guide,
   exit:button('Zurück zur App',back),transcript,proposalBox,question,send,initial,references,
-  composer:el('div',{},[el('div',{class:'kc-compose'},[question,send]),talkStatus]),available:tabsAvailable,
-  onSelect:key=>{if(key==='talk')transcript.scrollTop=transcript.scrollHeight;}
+  composer:el('div',{},[el('div',{class:'kc-compose'},[question,send]),talkStatus]),available:tabsAvailable
  });
  return {select:shell.select,refresh};
 }

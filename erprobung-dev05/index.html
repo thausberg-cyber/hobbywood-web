@@ -57,7 +57,9 @@ dialog{border:0;border-radius:16px;padding:0;max-width:min(92vw,900px);backgroun
 #secureGate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:#ecf2f6}#secureGate.hidden{display:none}#secureGate .cardGate{background:white;padding:32px;border-radius:22px;width:min(100%,520px);box-shadow:0 18px 60px #21354420}#secureGate h1{color:#293f50}#secureGate p{color:#4b626e}#secureGate label{display:block;font-weight:bold;margin-top:20px}#secureGate input{margin:8px 0}#secureGate .gateStatus{font-weight:650}#secureGate .gateError{color:#a43624}
 .projectPhotoCard{min-width:0}.projectPhotoCard img{display:block}.projectPhotoCard button{font-size:12px;min-height:44px;padding:8px;margin-top:6px}.projectPhotoCard.selected{outline:2px solid var(--accent);outline-offset:3px;border-radius:12px}.projectPhotoCard .photoBadge{font-size:12px;font-weight:700;margin-top:5px;color:var(--accent)}
 .cpFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cpFields label{font-size:13px;font-weight:700}.cpFields input{margin-top:5px}.cpTable{overflow:auto}.cpTable table{min-width:610px}.cpTable input{min-width:65px;padding:8px}.cpTable td:first-child{min-width:150px}.cpActions{display:flex;gap:8px;flex-wrap:wrap}.cpActions button{width:auto;min-height:44px}.cpConfirm{display:flex;gap:10px;align-items:center;margin:16px 0}.cpConfirm input{width:24px;height:24px;flex:none}.cpDrawing svg{width:100%;height:auto;background:white;border:1px solid var(--line)}.cpRemove{min-height:44px;padding:8px!important}#cpMessage{font-weight:700}@media(max-width:460px){.cpFields{grid-template-columns:1fr}}
-.wdFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.wdField{font-size:13px}.wdField span{display:block;margin-bottom:5px}.wdField input,.wdField select{width:100%;min-width:0}.wdConfirm{display:flex;align-items:flex-start;gap:10px;margin:16px 0}.wdConfirm input{width:20px;flex:none}.wdPreview{margin-top:18px} .wdPreview>img{display:block;width:100%;max-width:100%;height:auto;margin:0 auto 12px}.stockDrawingPreview>img{max-height:max(180px,calc(100dvh - 345px));object-fit:contain;object-position:center top}.wdSheet{background:#fff;border:1px solid #ccc;margin:15px 0}.wdSheet .wdDrawingImage{display:block;width:100%;height:auto}.wdSheet text{color:#111}details summary{cursor:pointer;padding:12px 0;font-weight:700}@media(max-width:480px){.wdFields{grid-template-columns:1fr}}
+.wdFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.wdField{font-size:13px}.wdField span{display:block;margin-bottom:5px}.wdField input,.wdField select{width:100%;min-width:0}.wdConfirm{display:flex;align-items:flex-start;gap:10px;margin:16px 0}.wdConfirm input{width:20px;flex:none}.wdPreview{margin-top:18px} .wdSheet{background:#fff;border:1px solid #ccc;margin:15px 0;min-width:0}
+.wdDrawingImage,.wdPreview img{display:block;width:100%;max-width:100%;height:auto;max-height:max(180px,calc(100dvh - 345px));object-fit:contain;object-position:center top;margin:0 auto}
+.wdPreview>img{margin-bottom:12px}.wdSheet text{color:#111}details summary{cursor:pointer;padding:12px 0;font-weight:700}@media(max-width:480px){.wdFields{grid-template-columns:1fr}}
 /* Gemeinsame Projektanlage: bestehende Farbwelt, keine Änderung der übrigen Oberfläche. */
 .entryChoices .choice{display:flex;flex-direction:column;justify-content:flex-start;gap:8px;min-height:190px}
 .entryChoices .choice strong{margin:0}.entryChoices .choice p{font-weight:400;font-size:15px;line-height:1.45}
@@ -6187,6 +6189,7 @@ function switchTab(id){
  $('#workWindow')?.scrollTo({top:0,behavior:'instant'});
 }
 function keepTalkPosition(render){
+ if(boardShell&&boardShellProject===current)return boardShell.preserveTalk(render);
  const transcript=$('#chatLog');
  const scroller=transcript?.closest('.workWindow,.workshopArea');
  const top=scroller?.scrollTop;
@@ -6551,7 +6554,7 @@ async function openBoardShell(project,initial='talk'){
  if(current!==project)return;
  if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
  const [{workshopShell,workshopElement:el}]=await Promise.all([
-  import('./workshop-shell.mjs?v=seitenlayout-1'),
+  import('./workshop-shell.mjs?v=werkstattansicht-1'),
   loadBoardSheetEditor().catch(error=>console.warn('Blattanordnung:',error))
  ]);
  if(current!==project)return;if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
@@ -6564,12 +6567,12 @@ async function openBoardShell(project,initial='talk'){
  projectPane.append(form);exit.onclick=()=>goStart();root.hidden=false;$('#workWindow').hidden=true;
  const tabs=$('#record .tabs');if(tabs)tabs.hidden=true;
  boardShellProject=project;boardShellParts={summary,status,output};
- try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,references:()=>startConstructionReference('board',project),available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};},onSelect:key=>{if(key==='talk')log.scrollTop=log.scrollHeight;}});
+ try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,references:()=>startConstructionReference('board',project),available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};}});
  refreshBoardShell();}catch(e){restoreBoardShell();throw e;}
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=blenden-1');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=werkstattansicht-1');}
 async function mountingFeetPresets(){
  const projects=await dbGetProjects();
  return projects.filter(project=>project.woodDrawing?.confirmed&&project.woodDrawing?.params?.kind==='purchased-feet-v1')
@@ -6720,7 +6723,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=din919-details').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=werkstattansicht-1').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -6863,7 +6866,7 @@ var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null;
 const PLINTH_DRAWING_KIND='panel-plinth-v1',OPEN_BASE_DRAWING_KIND='open-base-v1',WANGEN_BASE_DRAWING_KIND='wangen-base-v1',PURCHASED_FEET_DRAWING_KIND='purchased-feet-v1';
 const plinthVariants=new Map([
  [PLINTH_DRAWING_KIND,{label:'Plattensockel',fileLabel:'Sockel',view:'plinth-assembly',load:async()=>{
-  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=einheitlicher-sockeleinstieg');
+  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=werkstattansicht-1');
   return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage,previewParts:plinthPreviewParts};
  }}],
  [OPEN_BASE_DRAWING_KIND,{label:'Offenes Untergestell',fileLabel:'Untergestell',view:'open-base-assembly',load:async()=>{
