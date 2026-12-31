@@ -355,7 +355,7 @@ const confirmedPartsModule=import('./core/confirmed-parts.mjs?v=20261231-parts')
  confirmedPartsDrawing=module;
  if(current?.id&&$('#record')?.classList.contains('active')&&module.acceptsConfirmedParts(current))renderRecord();
 }).catch(error=>console.error('Zeichnungsmodul für bestätigte Bauteile konnte nicht geladen werden.',error));
-const ulmerHockerModule=import('./core/ulmer-hocker.mjs?v=zeichnung-abnahme-1').then(module=>{
+const ulmerHockerModule=import('./core/ulmer-hocker.mjs?v=talk-vorlage-1').then(module=>{
  ulmerHockerDrawing=module;
  if(current?.id&&$('#record')?.classList.contains('active')&&module.ulmerHockerModel(current))renderRecord();
 }).catch(error=>console.error('Zeichnungsmodul für den Ulmer Hocker konnte nicht geladen werden.',error));
@@ -6007,13 +6007,16 @@ function renderHockerDetailDecisions(project,box,model){
  const details=document.createElement('details');
  details.className='card';
  details.innerHTML='<summary>Ulmer Hocker – Ausführung festlegen</summary>'
-  +'<form class="wdFields"><label class="wdField"><span>Fingerzinkenteilung</span><select name="zinken"><option value="">Offen</option>'
-  +'<option value="lower">Klassisch · nächstkleinere ungerade Teilzahl</option><option value="upper">Klassisch · nächstgrößere ungerade Teilzahl</option></select></label>'
+  +'<form class="wdFields"><label class="wdField"><span>Fingerzinkenteilung</span><select name="zinken" aria-label="Fingerzinkenteilung"><option value="">Offen</option>'
+  +['lower','upper'].map(direction=>{
+   const layout=workshopConstruction?.classicFingerDivision(model.depth,model.thickness,direction);
+   return layout?'<option value="'+direction+'">'+esc(layout.count+' Teilfelder · '+drawingFormat(layout.step)+' mm')+'</option>':'';
+  }).join('')+'</select></label>'
   +'<label class="wdField"><span>Buchen-Rundsteg</span><select name="steg"><option value="">Einbindung offen</option>'
   +'<option value="buendig">Durch beide Seiten, außen bündig · '+esc(model.width)+' mm</option></select></label>'
   +'<label class="wdField"><span>Stegachse ab Vorderkante (mm)</span><input name="stegachse" type="number" step="any"></label>'
-  +'<label class="wdField"><span>Mittige Aussparung</span><select name="aussparung"><option value="">Einbau der Leisten offen</option>'
-  +'<option value="buche">Aussparung in den Buchenleisten</option></select></label>'
+  +(model.batten?'<label class="wdField"><span>Mittige Aussparung</span><select name="aussparung"><option value="">Einbau der Leisten offen</option>'
+   +'<option value="buche">Aussparung in den Buchenleisten</option></select></label>':'')
   +'<div><button class="secondary" type="submit">Ausführung bestätigen</button><p class="hint" role="status"></p></div></form>';
  box.append(details);
  const form=details.querySelector('form'),status=details.querySelector('[role=status]');
@@ -6147,7 +6150,12 @@ if(refreshBtn){
   const generatedTitle=r.title||current.analysis?.object||current.title||'Projekt';
   const generatedSummary=(current.projectDirty&&current.analysis?.summary)||r.summary||current.analysis?.summary||'';
   $('#recordTitle').textContent=current.customTitle||generatedTitle;
-  $('#recordSummary').textContent=germanDisplayText(projectSummary(current));
+  const hocker=ulmerHockerDrawing?.ulmerHockerModel(current);
+  const hockerSummary=hocker?.ready&&hocker.classicFromTalk?
+   [hocker.width+' × '+hocker.height+' × '+hocker.depth+' mm',
+    hocker.division?hocker.division.count+' gleich breite Zinkenteilfelder':'Klassische Zinkenteilung · Teilzahl auswählen',
+    hocker.rodFlush?'Buchen-Rundsteg Ø '+hocker.rodDiameter+' × '+hocker.rodLength+' mm':''].filter(Boolean).join(' · '):'';
+  $('#recordSummary').textContent=germanDisplayText(hockerSummary?(current.customDescription||hockerSummary):projectSummary(current));
   const titleEdit=$('#projectTitleEdit'),descEdit=$('#projectDescriptionEdit');
   if(titleEdit)titleEdit.value=current.customTitle||generatedTitle;
   if(descEdit)descEdit.value=current.customDescription||generatedSummary;
