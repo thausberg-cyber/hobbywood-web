@@ -4,6 +4,9 @@ import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=zeiche
 const selector='[data-arrange-id]';
 const svgNamespace='http://www.w3.org/2000/svg';
 const parseSvg=source=>new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
+const keyOf=element=>element.dataset.arrangeKey||element.dataset.arrangeId;
+const hasSectionLinks=svg=>svg.matches('[data-board-sheet],[data-wangen-sheet]');
+const omittedKeys=values=>new Set(Array.isArray(values)?values.filter(key=>typeof key==='string'&&key):[]);
 
 function translate(block,x,y){
  if(x||y)block.setAttribute('transform',`translate(${x} ${y})`);
@@ -22,8 +25,10 @@ function scopeRules(css,scope,filter=''){
   selectors.split(',').map(selector=>scope+selector.trim()+filter).join(',')+'{'+rules+'}');
 }
 
-export function arrangeFramePages(pages,positions,{hiddenSheets=[],keepHidden=false}={}){
- if(!Object.keys(positions??{}).length&&!hiddenSheets.length)return pages;
+export function arrangeFramePages(pages,positions,{hiddenSheets=[],excludedKeys=[],keepHidden=false}={}){
+ const excluded=omittedKeys(excludedKeys);
+ if(!Object.keys(positions??{}).length&&!hiddenSheets.length&&!excluded.size)return pages;
+ const omittedSections=new Set(),omittedSources=new Set();
  const sheets=new Map();
  for(const [index,source] of pages.entries()){
   if(!source.includes('data-arrange-area='))continue;
@@ -35,6 +40,15 @@ export function arrangeFramePages(pages,positions,{hiddenSheets=[],keepHidden=fa
  }
  for(const [origin,source] of sheets){
   for(const block of source.blocks){
+   if(excluded.has(keyOf(block))){
+    if(hasSectionLinks(source.svg)){
+     for(const node of block.querySelectorAll('[data-section-detail]'))omittedSections.add(node.dataset.sectionDetail);
+     for(const node of block.querySelectorAll('[data-section-source]'))omittedSources.add(node.dataset.sectionSource);
+    }
+    block.remove();
+    source.changed=true;
+    continue;
+   }
    const id=block.dataset.arrangeId;
    const {sheet,x,y}=positionFor(positions,id,origin,sheets);
    if(origin===sheet&&!x&&!y)continue;
@@ -77,15 +91,27 @@ export function arrangeFramePages(pages,positions,{hiddenSheets=[],keepHidden=fa
  }
  const sectionLocations=new Map(),detailLocations=new Map();
  for(const [index,{svg}] of sheets){
-  if(!svg.hasAttribute('data-board-sheet'))continue;
+  if(!hasSectionLinks(svg))continue;
   for(const node of svg.querySelectorAll('[data-section-source]'))sectionLocations.set(node.dataset.sectionSource,index);
   for(const node of svg.querySelectorAll('[data-section-detail]'))detailLocations.set(node.dataset.sectionDetail,index);
  }
  for(const sheet of sheets.values()){
-  if(!sheet.svg.hasAttribute('data-board-sheet'))continue;
+  if(!hasSectionLinks(sheet.svg))continue;
   for(const group of sheet.svg.querySelectorAll('[data-section-source],[data-section-detail]')){
    const index=group.dataset.sectionSource?detailLocations.get(group.dataset.sectionSource):sectionLocations.get(group.dataset.sectionDetail);
-   if(index===undefined)continue;
+   if(index===undefined){
+    if(group.dataset.sectionSource&&omittedSections.has(group.dataset.sectionSource)){
+     group.remove();
+     sheet.changed=true;
+    }else if(group.dataset.sectionDetail&&omittedSources.has(group.dataset.sectionDetail)){
+     for(const label of group.querySelectorAll('text'))if(/\bBlatt \d+\b/u.test(label.textContent)){
+      if(/Schnittlage|Blickrichtung/u.test(label.textContent))label.remove();
+      else label.textContent=label.textContent.replace(/\s*[·,]?\s*Blatt \d+\b[.]?/u,'');
+      sheet.changed=true;
+     }
+    }
+    continue;
+   }
    for(const label of group.querySelectorAll('text')){
     const next=label.textContent.replace(/\bBlatt \d+\b/u,'Blatt '+order.get(index));
     if(next!==label.textContent){label.textContent=next;sheet.changed=true;}
@@ -131,12 +157,12 @@ function findPosition(bounds,area,occupied){
 const extraSheetLimit=100;
 export const extraFrameSheetCount=count=>Number.isInteger(count)?Math.max(0,Math.min(count,extraSheetLimit)):0;
 
-export function openFrameSheetArrangement(buildPages,{positions,extraSheets:storedCount,extraFormats:storedFormats,hiddenSheets=[]},save,{chooseFormat=false,checkBounds=false}={}){
+export function openFrameSheetArrangement(buildPages,{positions,extraSheets:storedCount,extraFormats:storedFormats,hiddenSheets=[],excludedKeys=[]},save,{chooseFormat=false,checkBounds=false}={}){
  let extraSheets=extraFrameSheetCount(storedCount);
  const extraFormats=Array.from({length:extraSheets},(_,i)=>storedFormats?.[i]);
  let pages=buildPages(extraSheets,extraFormats);
  if(!pages.some(source=>source.includes('data-arrange-area=')))return;
- const draft={...positions};
+ const draft={...positions},excluded=omittedKeys(excludedKeys);
  const hidden=new Set(hiddenSheets.filter(index=>Number.isInteger(index)&&index>=0&&index<pages.length-extraSheets));
  const sheets=new Map(),blocks=[];
  const visible=()=>Array.from(sheets.keys()).filter(index=>!hidden.has(index));
@@ -163,7 +189,11 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  const item=el('select',{'aria-label':'Zeichnungselement'});
  const target=el('select',{'aria-label':'Zielblatt'});
  const transfer=el('button',{type:'button',text:'Auf anderes Blatt verschieben'});
- const transferRow=el('div',{class:'frame-arrange-transfer'},[item,target,transfer]);
+ const removeItem=el('button',{type:'button',text:'Zeichnungselement entfernen'});
+ const restoreItem=el('select',{'aria-label':'Entferntes Zeichnungselement'});
+ const restoreButton=el('button',{type:'button',text:'Element wieder anzeigen'});
+ const restoration=el('div',{class:'frame-arrange-transfer'},[restoreItem,restoreButton]);
+ const transferRow=el('div',{class:'frame-arrange-transfer'},[item,target,transfer,removeItem]);
  const preview=el('div',{class:'frame-arrange-preview'});
  const shadow=preview.attachShadow({mode:'open'});
  const message=el('p',{class:'frame-arrange-status',role:'status'});
@@ -173,7 +203,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  dialog.append(style,el('header',{},[el('h2',{text:'Blatt anordnen'}),select,format,addSheet,removeSheet]),
   el('p',{text:'Ansichten, Schnitte und Bohrbilder ziehen oder mit den Pfeiltasten verschieben. Die Bemaßung bewegt sich mit.'}),
   transferRow,
-  preview,message,el('footer',{},[reset,restoreSheets,cancel,apply]));
+  preview,message,restoration,el('footer',{},[reset,restoreSheets,cancel,apply]));
  document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.addEventListener('cancel',event=>{if(apply.disabled)event.preventDefault();});
@@ -204,17 +234,17 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
    });
    sheets.set(index,{area,fixed,retained});
    for(const element of svg.querySelectorAll(selector))blocks.push({
-    id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,key:element.dataset.arrangeKey||element.dataset.arrangeId,bounds:bbox(element),origin:index
+    id:element.dataset.arrangeId,label:element.dataset.arrangeLabel,key:keyOf(element),bounds:bbox(element),origin:index
    });
   }
   for(const index of hidden)if(!sheets.has(index)||onSheet(index).length)hidden.delete(index);
   select.replaceChildren(...visible().map(index=>option(index,'Blatt '+number(index))));
   if(visible().includes(selected))select.value=String(selected);
-  transferRow.hidden=visible().length<2;
+  target.hidden=transfer.hidden=visible().length<2;
  }
 
  function positionOf(block){return positionFor(draft,block.id,block.origin,sheets);}
- function onSheet(index){return blocks.filter(block=>positionOf(block).sheet===index);}
+ function onSheet(index){return blocks.filter(block=>!excluded.has(block.key)&&positionOf(block).sheet===index);}
  function updatePosition(block,position){
   const {sheet,x,y}=position;
   if(sheet!==block.origin)draft[block.id]=position;
@@ -237,20 +267,28 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
   }
   return '';
  }
- function updateTransfer(){transfer.disabled=apply.disabled||!item.value||!target.value;}
+ function updateControls(){
+  transfer.disabled=apply.disabled||!item.value||!target.value;
+  removeItem.disabled=apply.disabled||!item.value;
+  restoreButton.disabled=apply.disabled||!restoreItem.value;
+ }
  function populateControls(index,selected){
   item.replaceChildren(option('','Zeichnungselement wählen'),...onSheet(index).map(block=>option(block.id,block.label)));
   item.value=onSheet(index).some(block=>block.id===selected)?selected:'';
   target.replaceChildren(option('','Zielblatt wählen'),...visible().filter(sheet=>sheet!==index).map(sheet=>option(sheet,'Blatt '+number(sheet))));
-  updateTransfer();
   addSheet.disabled=apply.disabled||extraSheets>=extraSheetLimit;
   removeSheet.hidden=visible().length<=1||onSheet(index).length>0;
   removeSheet.disabled=apply.disabled||sheets.get(index).retained;
   restoreSheets.hidden=!hidden.size;
   restoreSheets.disabled=apply.disabled;
+  const removed=blocks.filter(block=>excluded.has(block.key));
+  restoration.hidden=!removed.length;
+  restoreItem.replaceChildren(option('','Entferntes Zeichnungselement wählen'),...removed.map(block=>option(block.key,block.label)));
+  restoreItem.disabled=apply.disabled;
+  updateControls();
  }
  select.onchange=()=>render();
- item.onchange=target.onchange=updateTransfer;
+ item.onchange=target.onchange=restoreItem.onchange=updateControls;
  cancel.onclick=()=>dialog.close();
  addSheet.onclick=()=>{
   const origin=Number(select.value),selected=item.value;
@@ -259,7 +297,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
   readSheets(selected?origin:pages.length-1);
   render(selected);
   if(selected)target.value=String(pages.length-1);
-  updateTransfer();
+  updateControls();
   message.textContent='Leeres A4-Blatt als Blatt '+number(pages.length-1)+' hinzugefügt.';
   (selected?transfer:select).focus();
  };
@@ -311,15 +349,34 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
   render(block.id);
   if(!message.textContent)message.textContent=block.label+' auf Blatt '+number(sheet)+' verschoben.';
  };
+ removeItem.onclick=()=>{
+  const block=blocks.find(block=>block.id===item.value);
+  if(!block)return;
+  excluded.add(block.key);
+  render();
+  message.textContent='„'+block.label+'“ wird aus der Werkzeichnung entfernt.';
+  item.focus();
+ };
+ restoreButton.onclick=()=>{
+  const block=blocks.find(block=>block.key===restoreItem.value);
+  if(!block)return;
+  const position=positionOf(block);
+  excluded.delete(block.key);
+  hidden.delete(position.sheet);
+  readSheets(position.sheet);
+  render(block.id);
+  if(!message.textContent)message.textContent='„'+block.label+'“ wird wieder angezeigt.';
+  item.focus();
+ };
  apply.onclick=async()=>{
-  [select,item,target,transfer,addSheet,removeSheet,restoreSheets,reset,cancel,apply].forEach(control=>control.disabled=true);
+  [select,item,target,transfer,removeItem,restoreItem,restoreButton,addSheet,removeSheet,restoreSheets,reset,cancel,apply].forEach(control=>control.disabled=true);
   try{
    for(const index of visible()){
     const issue=collision(index);
     if(issue)throw Error('Blatt '+number(index)+' · '+issue);
    }
    const hiddenSheets=[...hidden].sort((a,b)=>a-b);
-   const arranged=arrangeFramePages(pages,draft,{hiddenSheets,keepHidden:true}),layout=createDrawingSheetLayout(document);
+   const arranged=arrangeFramePages(pages,draft,{hiddenSheets,excludedKeys:[...excluded],keepHidden:true}),layout=createDrawingSheetLayout(document);
    try{
     arranged.forEach((source,index)=>{
      if(!hidden.has(index)&&source!==pages[index]&&!layout.fit(source))throw Error('Auf Blatt '+number(index)+' ist „'+layout.problem+'“ an dieser Position nicht lesbar.');
@@ -327,7 +384,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
    }finally{layout.close();}
    const placement=checkBounds?snapshotPlacement(blocks,sheets,draft,pages.length-extraSheets):{};
    const formats=checkBounds||chooseFormat?{extraFormats:sheetFormats(pages.slice(pages.length-extraSheets))}:{};
-   await save({positions:draft,extraSheets,hiddenSheets,...placement,...formats});
+   await save({positions:draft,extraSheets,hiddenSheets,excludedKeys:[...excluded],...placement,...formats});
    dialog.close();
   }catch(error){message.textContent=error.message;}
   finally{
@@ -338,7 +395,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  };
 
  function render(selected){
-  const index=Number(select.value),svg=parseSvg(arrangeFramePages(pages,draft,{hiddenSheets:[...hidden],keepHidden:true})[index]);
+  const index=Number(select.value),svg=parseSvg(arrangeFramePages(pages,draft,{hiddenSheets:[...hidden],excludedKeys:[...excluded],keepHidden:true})[index]);
   const styles=el('style',{text:`
    svg{display:block;width:100%;height:auto;margin:auto;min-width:340px;max-width:${svg.viewBox.baseVal.width===210?'680px':'none'}}
    .arrange-handle{cursor:grab;touch-action:none;fill:#286f4410;stroke:#286f44;stroke-width:.4;stroke-dasharray:1.1 .7}
@@ -379,7 +436,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
     paint(position);
     message.textContent=collision(index);
    };
-   handle.addEventListener('focus',()=>{item.value=block.id;updateTransfer();});
+   handle.addEventListener('focus',()=>{item.value=block.id;updateControls();});
    handle.addEventListener('pointerdown',event=>{
     if(event.button!==0||apply.disabled)return;
     const origin=point(event),{x,y}=positionOf(block);
@@ -563,7 +620,7 @@ function measureArrangement(pages){
    sheets.set(origin,{area:svg.dataset.arrangeArea.split(' ').map(Number),
     fixed:Array.from(svg.children).filter(node=>node.localName==='text'||node.hasAttribute('data-arrange-fixed')).map(bbox)});
    for(const node of svg.querySelectorAll(selector))blocks.push({
-    origin,id:node.dataset.arrangeId,key:node.dataset.arrangeKey||node.dataset.arrangeId,label:node.dataset.arrangeLabel,bounds:bbox(node)
+    origin,id:node.dataset.arrangeId,key:keyOf(node),label:node.dataset.arrangeLabel,bounds:bbox(node)
    });
   });
   return {sheets,blocks};
@@ -574,11 +631,12 @@ function adaptArrangement(value,pages,originalCount){
  const {sheets,blocks}=measureArrangement(pages);
  const byKey=new Map(blocks.map(block=>[block.key,block])),byId=new Map(blocks.map(block=>[block.id,block]));
  const previousCount=value.originalCount??originalCount;
- const positions={},issues=[];
+ const positions={},issues=[],excluded=omittedKeys(value.excludedKeys);
  for(const [id,delta] of Object.entries(value.positions??{})){
   const anchor=value.anchors?.[id];
   const block=anchor?byKey.get(anchor.key):byId.get(id);
   if(!block){
+   if(anchor&&excluded.has(anchor.key))continue;
    issues.push(anchor?'„'+anchor.label+'“ ist in der aktuellen Werkzeichnung nicht mehr vorhanden.':'Eine gespeicherte Ansicht lässt sich der aktuellen Werkzeichnung nicht mehr zuordnen.');
    continue;
   }
@@ -588,18 +646,19 @@ function adaptArrangement(value,pages,originalCount){
   if(!Number.isInteger(sourceSheet)||sourceSheet<0)continue;
   const sheet=sourceSheet>=previousCount?originalCount+sourceSheet-previousCount:sourceSheet;
   if(!sheets.has(sheet)||(sourceSheet<previousCount&&sheet>=originalCount)){
+   if(excluded.has(block.key))continue;
    issues.push('Blatt '+(sourceSheet+1)+' für „'+block.label+'“ fehlt im neuen Zeichnungssatz.');
    continue;
   }
   const x=anchor?anchor.x-block.bounds[0]:Array.isArray(delta)?delta[0]:delta.x;
   const y=anchor?anchor.y-block.bounds[1]:Array.isArray(delta)?delta[1]:delta.y;
   if([x,y].every(offset=>Number.isFinite(offset)&&Math.abs(offset)<=297))positions[block.id]={sheet,x,y};
-  else issues.push('Die gespeicherte Position von „'+block.label+'“ liegt außerhalb von Blatt '+(sheet+1)+'.');
+  else if(!excluded.has(block.key))issues.push('Die gespeicherte Position von „'+block.label+'“ liegt außerhalb von Blatt '+(sheet+1)+'.');
  }
- const onSheet=index=>blocks.filter(block=>positionFor(positions,block.id,block.origin,sheets).sheet===index);
+ const onSheet=index=>blocks.filter(block=>!excluded.has(block.key)&&positionFor(positions,block.id,block.origin,sheets).sheet===index);
  const hiddenSheets=(value.hiddenSheets??[]).filter(index=>index<originalCount&&sheets.has(index)&&!onSheet(index).length);
  const sheetNumber=index=>index+1-hiddenSheets.filter(hidden=>hidden<index).length;
- for(const block of blocks.filter(block=>positions[block.id])){
+ for(const block of blocks.filter(block=>positions[block.id]&&!excluded.has(block.key))){
   const pos=positions[block.id],sheet=sheets.get(pos.sheet),name='Blatt '+sheetNumber(pos.sheet)+' · „'+block.label+'“';
   if(!fitsOnSheet(block,pos,sheet.area)){
    issues.push(name+' passt an dieser Position nicht mehr auf das Blatt.');
@@ -640,7 +699,7 @@ export function createProjectSheetArrangement({
   const source=build(raw,value.extraSheets,value.extraFormats);
   const layout=legacySignature(value)===signature()?value:adaptArrangement(value,source,raw.length);
   const hiddenSheets=layout.hiddenSheets??[];
-  return {pages:arrangeFramePages(source,layout.positions,{hiddenSheets,keepHidden}),issue:layout.issue??'',hiddenSheets};
+  return {pages:arrangeFramePages(source,layout.positions,{hiddenSheets,excludedKeys:value.excludedKeys,keepHidden}),issue:layout.issue??'',hiddenSheets};
  };
  const open=changed=>{
   const key=signature(),raw=rawPages(),value=stored();
@@ -648,7 +707,7 @@ export function createProjectSheetArrangement({
   const adapted=value&&legacySignature(value)!==key?adaptArrangement(value,buildDraft(value.extraSheets,value.extraFormats),raw.length):null;
   openFrameSheetArrangement(buildDraft,{...value,...adapted},async draft=>{
    if(key!==signature())throw Error('Die Konstruktion wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-   const next=draft.extraSheets||draft.hiddenSheets.length||Object.keys(draft.positions).length?{...draft,signature:key}:null;
+   const next=draft.extraSheets||draft.hiddenSheets.length||draft.excludedKeys.length||Object.keys(draft.positions).length?{...draft,signature:key}:null;
    await save(next);
    changed();
   },{chooseFormat,checkBounds:true});

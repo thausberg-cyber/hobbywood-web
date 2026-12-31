@@ -1,6 +1,6 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=seitenlayout-1';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=zeichnungselemente';
 import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=din919-details';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=seitenlayout-1';

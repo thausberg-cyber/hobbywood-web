@@ -1,4 +1,4 @@
-import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=anordnung-alle-werkzeichnungen';
+import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
 import {workshopShell, preserveTalkPosition, workshopElement as el} from './workshop-shell.mjs?v=werkstattansicht-1';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {

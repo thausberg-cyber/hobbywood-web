@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
 import {drawingBlock,technicalLineStyles,arrowTip,interruptedContour} from './core/drawing-lines.mjs?v=din919-details';
-import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=wangen-gesamthoehe';
+import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=zeichnungselemente';
 import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail,wangenAnriss,zinkenOverview} from './wangen-corners.mjs?v=wangen-rundsteg';
 
 export const WANGEN_BASE_KIND='wangen-base-v1';
@@ -21,7 +21,7 @@ const round=value=>Number(value.toFixed(5));
 const polygon=(points,cls)=>'<polygon class="'+cls+'" points="'+points.map(pair=>pair.map(round).join(',')).join(' ')+'"/>';
 const variant=model=>model.p.variant==='keyed';
 const style=technicalLineStyles+'.axis,.section-axis{stroke:#181818;stroke-width:.25;stroke-dasharray:5 1 1 1;fill:none}text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.cut{fill:url(#wange-hatch);stroke:#181818;stroke-width:.35}.wood-cross{fill:url(#wange-cross-hatch)}.keil{fill:#cab899;stroke:#181818;stroke-width:.35}.connector{fill:#e2ecf2;stroke:#385c70;stroke-width:.35;stroke-dasharray:1.2 .7}.measure{paint-order:stroke;stroke:white;stroke-width:.55}';
-const sheet=(title,body)=>'<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">'+
+const sheet=(title,body)=>'<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" data-wangen-sheet="">'+
  '<defs><pattern id="wange-hatch" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 2.5L2.5 0" stroke="#777" stroke-width=".15"/></pattern><pattern id="wange-cross-hatch" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 0L2.5 2.5" stroke="#777" stroke-width=".15"/></pattern></defs>'+
  '<style>'+style+'</style>'+rect(6,6,285,198,'border')+line(6,26,291,26,'border')+text(12,14,title,'heading')+body+'</svg>';
 
@@ -232,8 +232,8 @@ export function wangenBasePages(model,{title=name}={}){
  const concealedRod=rod&&rod.joint!=='through';
  const cutY=planY+(concealedRod?rod.front:D/2)*s;
  const cutEnds=[x-ext*s-4,x+(B+Math.min(85,model.shoulderLength/2))*s];
- const cut=keyed||concealedRod?line(cutEnds[0],cutY,cutEnds[1],cutY,'section-axis')+cutEnds.map(at=>
-  line(at,cutY-3,at,cutY,'cutmark')+arrowTip([at,cutY],[at,cutY-3])+text(at-1.6,cutY-3.5,'C','measure','end')).join(''):'';
+ const cut=keyed||concealedRod?'<g data-section-source="C-C">'+line(cutEnds[0],cutY,cutEnds[1],cutY,'section-axis')+cutEnds.map(at=>
+  line(at,cutY-3,at,cutY,'cutmark')+arrowTip([at,cutY],[at,cutY-3])+text(at-1.6,cutY-3.5,'C','measure','end')).join('')+'</g>':'';
  const top=drawingBlock('plan','Draufsicht',text(x-ext*s,planY-7,'Draufsicht'+caption,'heading')+views.plan+planSteg+cut
   +line(x,planY+D*s,x,planY+D*s+10,'dim')+line(x+B*s,planY+D*s,x+B*s,planY+D*s+10,'dim')
   +line(x,planY+D*s+8,x+B*s+9,planY+D*s+8,'dim')
@@ -301,11 +301,11 @@ function footworkSheet(model,title){
   const fden=scale(Math.max(d/(rod?107:210),h/30)),k=1/fden;
   const fy=137,end=x+d*k,fx=x+f*k,ex=end-f*k,base=fy+h*k,relief=base-a*k,mid=(fx+ex)/2;
   const profile=polygon([[x,fy],[end,fy],[end,base],[ex,base],[ex,relief],[fx,relief],[fx,base],[x,base]],'visible-edge');
-  const sectionMark=line(mid,fy-5,mid,base+4,'section-axis')+arrowTip([mid,fy-5],[mid+3,fy-5])
-   +arrowTip([mid,base+4],[mid+3,base+4])+text(mid-2,fy-5,'B','measure','end')+text(mid-2,base+5,'B','measure','end');
-  content+=drawingBlock('nut-strip-section','Nut und Feder',text(x,36,'Vertikalschnitt B–B · Nutleiste · M 1:'+den,'heading')
+  const sectionMark='<g data-section-source="B-B">'+line(mid,fy-5,mid,base+4,'section-axis')+arrowTip([mid,fy-5],[mid+3,fy-5])
+   +arrowTip([mid,base+4],[mid+3,base+4])+text(mid-2,fy-5,'B','measure','end')+text(mid-2,base+5,'B','measure','end')+'</g>';
+  content+=drawingBlock('nut-strip-section','Nut und Feder','<g data-section-detail="B-B">'+text(x,36,'Vertikalschnitt B–B · Nutleiste · M 1:'+den,'heading')
    +railProfile+tongue+dimX(gx,gz,floor+8,grooveFloor,g)+dimY(x-7,top,grooveFloor,x,n)
-   +text(x,Math.max(108,floor+14),'Feder mittig an der Wangenunterkante.'));
+   +text(x,Math.max(108,floor+14),'Feder mittig an der Wangenunterkante.')+'</g>');
   content+=drawingBlock('nut-strip-relief','Ausfräsung zwischen den Standflächen',text(x,122,'Nutleiste von der Seite · M 1:'+fden,'heading')
    +profile+sectionMark+dimY(x-8,fy,base,x,h)
    +dimX(x,fx,base+11,base,f)+dimX(ex,end,base+11,base,f)+dimX(fx,ex,base+11,relief,d-2*f)
@@ -329,12 +329,12 @@ function roundRodSection(model,x,compact){
  const rodSection=interruptedContour(profile,showEnd<model.shoulderLength?[1]:[],'wood-cross');
  const play=rod.dowel?(rod.boreDepth+rod.dowel.endDepth-rod.dowel.length)*s/2:0;
  const pin=rod.dowel?rect(back+play,y-b,rod.dowel.length*s,2*b,'keil'):'';
- return drawingBlock('round-rod-joint-section','Anschluss des Rundstegs',text(x,compact?132:36,'Frontalschnitt C–C · '+(rod.dowel?'Verdübelung':'Sackloch')+' · M 1:'+den,'heading')
+ return drawingBlock('round-rod-joint-section','Anschluss des Rundstegs','<g data-section-detail="C-C">'+text(x,compact?132:36,'Frontalschnitt C–C · '+(rod.dowel?'Verdübelung':'Sackloch')+' · M 1:'+den,'heading')
   +wange+rodSection+pin+line(x-4,y,end+5,y,'axis')
   +dimX(back,joint,y+r+(compact?14:17),y+b,rod.boreDepth)
   +(rod.dowel?dimX(joint,endBore,y-r-(compact?11:15),y-b,rod.dowel.endDepth)
    +text(x,y+r+(compact?21:27),'2 × Holzdübel Ø '+mm(rod.boreDiameter)+' × '+mm(rod.dowel.length)+' mm'):'')
-  +(compact?'':text(x,y+r+33,'Anschluss an beiden Enden gleich.')));
+  +(compact?'':text(x,y+r+33,'Anschluss an beiden Enden gleich.'))+'</g>');
 }
 
 function connectionSheet(model,title){
@@ -346,11 +346,11 @@ function connectionSheet(model,title){
  const tenon=rect(x-15*s,y,(15+B)*s,Z*s,'cut')+polygon([[kTop,y],[end,y],[end,z],[kBottom,z]],'cut');
  const wange=rect(x,y-(E+7)*s,B*s,(E+7)*s,'cut')+rect(x,z,B*s,(E+7)*s,'cut');
  const b=y+(Z+E+7)*s+9;
- const joint=drawingBlock('joint','Schnitt durch den verkeilten Anschluss',text(x-15,37,'Frontalschnitt C–C · Verkeilter Anschluss · M 1:'+den,'heading')
+ const joint=drawingBlock('joint','Schnitt durch den verkeilten Anschluss','<g data-section-detail="C-C">'+text(x-15,37,'Frontalschnitt C–C · Verkeilter Anschluss · M 1:'+den,'heading')
   +wange+tenon+bearing+dimX(x,outer,b,z+(E+7)*s,B)+dimX(outer,end,b+7,z,P)
   +text(x-15,157,'Zapfenüberstand je Seite · '+mm(P)+' mm')+text(x-15,162,'Keilöffnung in Zapfenrichtung · oben '+mm(U)+' / unten '+mm(N)+' mm')
   +text(x-15,167,'Keil · Neigung 1:8, von oben eingesetzt')+text(x-15,172,'Keildicke und Schlitzbreite quer · '+mm(K)+' mm')
-  +text(x-15,177,'Keilüberstand über und unter Zapfen · je '+mm(E)+' mm'));
+  +text(x-15,177,'Keilüberstand über und unter Zapfen · je '+mm(E)+' mm')+'</g>');
  const faceX=178,faceY=56,fx=faceX+T*s,fz=faceY+Z*s;
  const mortise=drawingBlock('mortise','Zapfenloch in der Wange',text(faceX,37,'Zapfenloch in der Wange · M 1:'+den,'heading')
   +'<path class="cut" fill-rule="evenodd" d="M'+[faceX-7,faceY-7]+'H'+round(fx+7)+'V'+round(fz+7)+'H'+(faceX-7)+'Z M'+[faceX,faceY]+'H'+round(fx)+'V'+round(fz)+'H'+faceX+'Z"/>'

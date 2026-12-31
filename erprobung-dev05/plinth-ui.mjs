@@ -1,4 +1,4 @@
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-behalten';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
 import {workshopElement as el,workshopShell,preserveTalkPosition} from './workshop-shell.mjs?v=werkstattansicht-1';
 import {render} from './core/renderer.mjs';
 import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=baugruppe-sockel-anordnen';

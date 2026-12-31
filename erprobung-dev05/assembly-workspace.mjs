@@ -1,6 +1,6 @@
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=seitenlayout-1';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=anordnung-behalten';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
 import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 
 export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,planPane=null,materialPane,
