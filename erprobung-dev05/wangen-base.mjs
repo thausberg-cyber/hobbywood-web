@@ -151,8 +151,12 @@ export function wangenBasePreviewParts(model){
    const angle=index*Math.PI/24;
    return [radius*Math.cos(angle),radius*Math.sin(angle)];
   })];
-  parts.push({id:rod.joint==='through'?'flush-round-rod':'round-rod',origin:[rod.start,rod.front,rod.height],previewColor:steg,
-   solid:{axis:'X',uvAxes:['Y','Z'],layers:[{low:0,high:rod.length,cells}]}});
+  const through=rod.joint==='through';
+  const roundSteg={id:through?'flush-round-rod':'round-rod',origin:[rod.start,rod.front,rod.height],previewColor:steg,
+   solid:{axis:'X',uvAxes:['Y','Z'],layers:[{low:0,high:rod.length,cells}]}};
+  // At equal depth the renderer keeps the first surface, so give the flush end grain priority.
+  if(through)parts.unshift(roundSteg);
+  else parts.push(roundSteg);
  }
  if(variant(model)){
   const mid=(D-T)/2, tenonBottom=L+(A-Z)/2;

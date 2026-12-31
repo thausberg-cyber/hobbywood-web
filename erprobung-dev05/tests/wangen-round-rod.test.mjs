@@ -146,3 +146,21 @@ test('Verkeilter Steg: die Unterkante bleibt bei anderer Nutleistenhöhe auf dem
   assert.match(pages[1],/Lochunterkante ab Standfläche · 150 mm/);
  }
 });
+
+test('Statusbild zeigt bündige Rundstegenden auf beiden Außenseiten',async()=>{
+ const {render}=await import('../core/renderer.mjs');
+ const choices=[
+  {rodJoint:'through',visible:true},
+  {rodJoint:'socket',rodSocketDepth:12,visible:false},
+  {rodJoint:'dowel',rodDowelDiameter:8,rodDowelLength:30,rodDowelWangeDepth:12,rodDowelEndDepth:20,visible:false}
+ ];
+ for(const {visible,...choice} of choices){
+  const model=wangenBaseModel({...base,...flush,...feet,...choice});
+  const parts=wangenBasePreviewParts(model),rod=parts.findIndex(part=>part.id.endsWith('round-rod'))+1;
+  for(const view of ['side','left']){
+   const {owners}=render({parts},{width:480,height:300,view});
+   assert.equal(owners.includes(rod),visible,choice.rodJoint+' · '+view);
+  }
+  if(visible)assert.ok(render({parts},{width:480,height:300}).owners.includes(rod));
+ }
+});

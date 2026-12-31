@@ -914,10 +914,11 @@ async function projectPreview(p){
       if(validStatusImage(image))return image;
     }catch(error){console.warn('Korpusvorschau:',error);}
   }
-  if(generated)return generated;
-  if(isPlinthProject(p)){
+  const plinth=plinthVariant(p);
+  if(generated&&(plinthParams(p)?.kind!==WANGEN_BASE_DRAWING_KIND||p.statusImage?.view===plinth.view))return generated;
+  if(plinth){
     try{
-      const adapter=await plinthVariant(p).load();
+      const adapter=await plinth.load();
       const image=adapter.preview(adapter.model(plinthParams(p)));
       if(image)return image;
     }catch(error){console.warn('Sockelvorschau:',error);}
@@ -6931,8 +6932,8 @@ const plinthVariants=new Map([
   const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=din919-details');
   return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage,previewParts:openBasePreviewParts};
  }}],
- [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly',load:async()=>{
-  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=standflaeche');
+ [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly-v2',load:async()=>{
+  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=sichtbare-stegenden');
   return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage,previewParts:wangenBasePreviewParts};
  }}],
  [PURCHASED_FEET_DRAWING_KIND,{label:'Zukauffüße',fileLabel:'Zukauffuesse',view:'purchased-feet-layout',load:async()=>{
