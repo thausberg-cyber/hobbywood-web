@@ -34,3 +34,20 @@ test('Rundsteg und Nutleisten sind unabhängig und prüfen die Bearbeitungsgrenz
  assert.match(wangenBaseModel({...base,...feet,grooveDepth:27}).errors.join(),/zwischen Nutgrund/i);
  assert.match(wangenBaseModel({...base,...feet,footLength:200}).errors.join(),/Standflächen/);
 });
+
+test('Bündiger Rundsteg: Keile sind optional und erscheinen nur schematisch in der Zeichnung',()=>{
+ const plain=wangenBaseModel({...base,...flush,...feet});
+ const keyed=wangenBaseModel({...base,...flush,...feet,rodWedges:'yes'});
+ assert.equal(plain.rod.wedged,false);
+ assert.equal(keyed.rod.wedged,true);
+ assert.equal(keyed.rod.length,base.width);
+ assert.deepEqual(keyed.parts,plain.parts);
+ const plainDetail=wangenBasePages(plain).at(-1);
+ const keyedDetail=wangenBasePages(keyed).at(-1);
+ assert.doesNotMatch(plainDetail,/round-rod-wedges/);
+ assert.match(keyedDetail,/Rundstegenden · schematisch/);
+ const group=keyedDetail.split('data-drawing-block="round-rod-wedges"')[1].split('</g>')[0];
+ assert.equal((group.match(/class="keil"/g)??[]).length,2);
+ assert.doesNotMatch(group,/class="(?:dim|measure)"/);
+ assert.match(keyedDetail,/2 × Ø 30 durchgehend/);
+});

@@ -23,7 +23,7 @@ const sheet=(title,body)=>'<svg xmlns="http://www.w3.org/2000/svg" width="297mm"
  '<style>'+style+'</style>'+rect(6,6,285,198,'border')+line(6,26,291,26,'border')+text(12,14,title,'heading')+body+'</svg>';
 
 export function wangenBaseNew(){
- return {kind:WANGEN_BASE_KIND,variant:'plain',withRails:'no',railMaterial:'',material:'',...cornerDefaults,...Object.fromEntries(
+ return {kind:WANGEN_BASE_KIND,variant:'plain',rodWedges:'no',withRails:'no',railMaterial:'',material:'',...cornerDefaults,...Object.fromEntries(
   Object.keys({...wangenFields,...stegFields,...roundFields,...railFields}).map(key=>[key,''])
  )};
 }
@@ -45,7 +45,7 @@ export function wangenBaseModel(input){
  let corner=null;
  try{corner=wangenCorner(p);}catch(error){errors.push(error.message);}
  const clearance=H-(corner?.thickness??0);
- const rod=roundRod?{diameter:p.rodDiameter,front:p.rodFront,height:p.rodHeight,length:W}:null;
+ const rod=roundRod?{diameter:p.rodDiameter,front:p.rodFront,height:p.rodHeight,length:W,wedged:p.rodWedges==='yes'}:null;
  const rail=withRails?{height:p.railHeight,width:B,grooveWidth:p.grooveWidth,grooveDepth:p.grooveDepth,
   foot:p.footLength,relief:p.reliefDepth,rise:p.railHeight-p.grooveDepth,length:D,material:p.railMaterial}:null;
  if(rail){
@@ -162,7 +162,8 @@ export function wangenBasePages(model,{title=name}={}){
   frontSteg=rect(x+B*s,axisY-r,model.shoulderLength*s,2*r)
    +[x,x+(W-B)*s].map(at=>line(at,axisY-r,at+B*s,axisY-r,'hidden-edge')+line(at,axisY+r,at+B*s,axisY+r,'hidden-edge')).join('')
    +line(x-2,axisY,x+W*s+2,axisY,'axis');
-  endSteg=circle(face,axisY,r)+axes(face,axisY,r+2);
+  endSteg=circle(face,axisY,r)+axes(face,axisY,r+2)
+   +(rod.wedged&&r>=1.5?rodEndWedge(face,axisY,r):'');
   const segments=corner?[[x,x+W*s]]:[[x,x+B*s],[x+(W-B)*s,x+W*s]];
   planSteg=(corner?'':rect(x+B*s,planAxis-r,model.shoulderLength*s,2*r))
    +segments.map(([a,b])=>line(a,planAxis-r,b,planAxis-r,'hidden-edge')+line(a,planAxis+r,b,planAxis+r,'hidden-edge')).join('');
@@ -209,6 +210,11 @@ export function wangenBasePages(model,{title=name}={}){
  return pages;
 }
 
+function rodEndWedge(x,y,r){
+ return line(x-r*.83,y,x+r*.83,y,'visible-edge')
+  +polygon([[x-r*.57,y-r*.19],[x+r*.5,y-r*.08],[x+r*.5,y+r*.08],[x-r*.57,y+r*.19]],'keil');
+}
+
 function footworkSheet(model,title){
  const {rod,rail,p}=model;
  let content='';
@@ -224,6 +230,12 @@ function footworkSheet(model,title){
    +dimX(x,at,y+h+7,y+h,rod.front)+dimY(x-8,ah,y+h,x,rod.height)
    +text(x,Math.max(164,y+h+16),'2 × Ø '+mm(rod.diameter)+' durchgehend · Steg außen bündig')
    +text(x,Math.max(170,y+h+22),'Achsmaße ab Vorderkante und Wangenunterkante.'));
+  if(rod.wedged){
+   const ends=[{at:x+11,label:'Links'},{at:x+37,label:'Rechts'}];
+   const schematic=ends.map(({at,label})=>circle(at,190,4.6)+rodEndWedge(at,190,4.6)+text(at,199,label,'','middle')).join('');
+   content+=drawingBlock('round-rod-wedges','Keile und Keilschlitze',text(x,181,'Rundstegenden · schematisch','heading')
+    +schematic+text(x+50,189,'Je ein Keil im Keilschlitz.')+text(x+50,194,'Beide Enden außen bündig.'));
+  }
  }
  if(rail){
   const x=rod?163:25,y=56;
@@ -284,6 +296,7 @@ export function mountWangenBase(root,options){
   drawingSignature:model=>{
    const measures=Object.keys(model.fields).map(key=>model.p[key]);
    if(model.rail)measures.push(model.rail.material);
+   if(model.rod?.wedged)measures.push('beidseitig-verkeilt');
    if(model.rod||model.rail)measures.push(model.p.variant,model.p.withRails);
    if(!model.corner)return JSON.stringify(measures);
    const {kind,inputs,method,direction,division}=model.corner;
@@ -294,6 +307,7 @@ export function mountWangenBase(root,options){
    const steg=el('div',{},[el('h4',{text:'Steg und durchgehende Zapfen'}),grid(stegFields,Object.keys(stegFields)),
     el('p',{class:'hint',text:'Der Steg sitzt mittig zwischen Vorder- und Hinterkante der Wangen. Der Keil wird mit einer Neigung von 1:8 abgeleitet.'})]);
    const rod=el('div',{},[el('h4',{text:'Rundsteg durch beide Wangen'}),grid(roundFields,Object.keys(roundFields)),
+    select('rodWedges','Verkeilung des Rundstegs',[['no','Ohne Keile'],['yes','Beidseitig verkeilt']]),
     el('p',{class:'hint',text:'Die Steglänge entspricht der Außenbreite über die Wangen. Der Steg schließt an beiden Außenseiten bündig ab.'})]);
    const rails=el('div',{},[el('h4',{text:'Zwei Nutleisten an den Wangenunterkanten'}),grid(railFields,Object.keys(railFields)),
     field('railMaterial','Holzart der Nutleisten (optional)',{numeric:false}),
