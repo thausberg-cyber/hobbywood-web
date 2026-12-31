@@ -175,13 +175,13 @@ export function mountOpenBase(root,options){
 }
 
 export function mountBaseWorkshop(root,{load,save,download,back,title,onStatus,formatSheets,loadArrangement,saveArrangement,initial='project'},
- {name,initialParams,buildModel,buildPages,statusImage,drawingSignature,overallHeight=model=>model.p.height,fields:buildFields,materialNote,purchaseItem}){
+ {name,initialParams,buildModel,buildPages,statusImage,drawingSignature,normalizeParams=current=>({...initialParams(),...current}),fields:buildFields,materialNote,purchaseItem}){
  const form=el('div',{class:'card'}),output=el('div'),materials=el('div',{class:'card'});
  const purchasePane=purchaseItem?el('div',{class:'card'}):null;
  const summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'});
  const issues=el('ul'),feedback=el('p',{class:'hint',role:'status'}),pdfStatus=el('p',{class:'hint',role:'status'});
  let shell,model,toggleFields,image='',imageKey='',pending=false;
- const params=()=>({...initialParams(),...load().params});
+ const params=()=>normalizeParams(load().params);
  const arrangement=createProjectSheetArrangement({
   rawPages:()=>buildPages(model,{title:title()}),formatSheets,
   signature:()=>drawingSignature(model),load:loadArrangement,save:saveArrangement
@@ -213,7 +213,7 @@ export function mountBaseWorkshop(root,{load,save,download,back,title,onStatus,f
  });
  function refresh(){
   model=buildModel(params());
-  toggleFields?.(model.p);
+  toggleFields?.(model.p,model);
   const key=model.ok?drawingSignature(model):'';
   if(key!==imageKey){
    try{image=statusImage(model);}
@@ -222,7 +222,7 @@ export function mountBaseWorkshop(root,{load,save,download,back,title,onStatus,f
   }
   const saved=load(),confirmed=saved.saved&&JSON.stringify(saved.saved)===JSON.stringify(saved.params);
   const label=model.ok?(confirmed?'Bestätigte Revision '+saved.revision:'Entwurf · Maße vollständig'):'Entwurf · Maße und Querschnitte eingeben';
-  summary.textContent=title()+(model.ok?' · '+[model.p.width,overallHeight(model),model.p.depth].map(mm).join(' × ')+' mm':'');
+  summary.textContent=title()+(model.ok?' · '+[model.p.width,model.p.height,model.p.depth].map(mm).join(' × ')+' mm':'');
   status.textContent=label;onStatus(label,image);
   issues.replaceChildren(...model.errors.map(text=>el('li',{text})));
   issues.hidden=!model.errors.length;

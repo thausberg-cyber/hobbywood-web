@@ -81,3 +81,29 @@ test('Verdübelung: Rundsteg auf lichte Weite, zwei separate Dübel und getrennt
   assert.equal(wangenBaseModel({...params,...change}).ok,false);
  }
 });
+
+test('Gesamthöhe bestimmt Wangenhöhe einschließlich Feder, auch nach Änderungen',()=>{
+ const params={...base,...flush,...feet,height:490,heightBasis:'overall'};
+ const model=wangenBaseModel(params);
+ assert.equal(model.p.height,490);
+ assert.equal(model.wangeHeight,465);
+ assert.equal(model.parts[0].length,465);
+ assert.match(wangenBasePages(model)[0],/>490<\/text>/);
+ const changed=wangenBaseModel({...params,railHeight:35});
+ assert.equal(changed.p.height,490);
+ assert.equal(changed.parts[0].length,460);
+ assert.match(wangenBasePages(changed)[0],/2 × Wange · 460 × 400 × 18 mm/);
+ assert.equal(wangenBaseModel({...params,withRails:'no'}).parts[0].length,490);
+ assert.match(wangenBaseModel({...params,height:25}).errors.join(),/Gesamthöhe/);
+});
+
+test('Altstand mit gespeicherter Wangenhöhe behält Geometrie, Zuschnitt und Werkzeichnung',()=>{
+ const legacy=wangenBaseModel({...base,...flush,...feet});
+ assert.equal(legacy.p.height,490);
+ assert.equal(legacy.wangeHeight,465);
+ assert.equal(legacy.p.heightBasis,'overall');
+ const reopened=wangenBaseModel({...legacy.p});
+ assert.deepEqual(reopened.parts,legacy.parts);
+ assert.deepEqual(wangenBasePreviewParts(reopened),wangenBasePreviewParts(legacy));
+ assert.deepEqual(wangenBasePages(reopened),wangenBasePages(legacy));
+});

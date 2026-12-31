@@ -6932,7 +6932,7 @@ const plinthVariants=new Map([
   return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage,previewParts:openBasePreviewParts};
  }}],
  [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly',load:async()=>{
-  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=din919-details');
+  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=gesamthoehe');
   return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage,previewParts:wangenBasePreviewParts};
  }}],
  [PURCHASED_FEET_DRAWING_KIND,{label:'Zukauffüße',fileLabel:'Zukauffuesse',view:'purchased-feet-layout',load:async()=>{
@@ -6945,7 +6945,14 @@ const plinthVariant=project=>plinthVariants.get(plinthParams(project)?.kind);
 function isPlinthProject(project){return plinthVariant(project)!==undefined;}
 function plinthTitle(project){return plinthParams(project)?.kind===PLINTH_DRAWING_KIND?'Neuer Plattensockel':plinthVariant(project).label;}
 function plinthProjectSummary(project){
- const p=plinthParams(project),dims=[p.width,p.height,p.depth];
+ const p=plinthParams(project);
+ const asNumber=value=>String(value??'').trim()?Number(String(value).replace(',','.')):NaN;
+ let height=p.height;
+ if(p.kind===WANGEN_BASE_DRAWING_KIND&&p.heightBasis!=='overall'&&p.withRails==='yes'){
+  const [wange,rail,groove]=[p.height,p.railHeight,p.grooveDepth].map(asNumber);
+  if([wange,rail,groove].every(Number.isFinite))height=new Intl.NumberFormat('de-DE',{maximumFractionDigits:2,useGrouping:false}).format(wange+rail-groove);
+ }
+ const dims=[p.width,height,p.depth];
  return [plinthVariant(project).label,dims.every(v=>Number(String(v??'').replace(',','.'))>0)?dims.join(' × ')+' mm':'Grunddaten festlegen',p.material].filter(Boolean).join(' · ');
 }
 function plinthError(error){alert(error.message);}
