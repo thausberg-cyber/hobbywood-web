@@ -9,6 +9,10 @@ const wangenFields={width:'Außenbreite über Wangen',height:'Wangenhöhe',depth
 const stegFields={stegHeight:'Steghöhe',stegThickness:'Stegdicke',stegBottom:'Stegunterkante ab Boden',tenonHeight:'Zapfenhöhe',projection:'Zapfenüberstand je Seite'};
 const {line,rect,text,dimX,dimY,scale,mm,number}=baseDrawing;
 const roundFields={rodDiameter:'Rundstegdurchmesser Ø',rodFront:'Achsabstand ab Vorderkante',rodHeight:'Achshöhe ab Unterkante der Wange'};
+const rodJoints={through:'Durchgangsbohrung · außen bündig',socket:'Sackloch in beiden Wangen',dowel:'Verdübelung an beiden Enden'};
+const socketFields={rodSocketDepth:'Sacklochtiefe je Wange'};
+const dowelFields={rodDowelDiameter:'Dübeldurchmesser Ø',rodDowelLength:'Dübellänge',
+ rodDowelWangeDepth:'Bohrtiefe in der Wange',rodDowelEndDepth:'Bohrtiefe im Rundsteg'};
 const railFields={railHeight:'Nutleistenhöhe',grooveWidth:'Nutbreite',grooveDepth:'Nuttiefe',footLength:'Standfläche je Ende',reliefDepth:'Ausfräsung ab Standfläche'};
 const circle=(x,y,r,cls='visible-edge')=>'<circle class="'+cls+'" cx="'+round(x)+'" cy="'+round(y)+'" r="'+round(r)+'"/>';
 const axes=(x,y,r)=>line(x-r,y,x+r,y,'axis')+line(x,y-r,x,y+r,'axis');
@@ -23,14 +27,17 @@ const sheet=(title,body)=>'<svg xmlns="http://www.w3.org/2000/svg" width="297mm"
  '<style>'+style+'</style>'+rect(6,6,285,198,'border')+line(6,26,291,26,'border')+text(12,14,title,'heading')+body+'</svg>';
 
 export function wangenBaseNew(){
- return {kind:WANGEN_BASE_KIND,variant:'plain',rodWedges:'no',withRails:'no',railMaterial:'',material:'',...cornerDefaults,...Object.fromEntries(
-  Object.keys({...wangenFields,...stegFields,...roundFields,...railFields}).map(key=>[key,''])
+ return {kind:WANGEN_BASE_KIND,variant:'plain',rodJoint:'through',rodWedges:'no',withRails:'no',railMaterial:'',material:'',...cornerDefaults,...Object.fromEntries(
+  Object.keys({...wangenFields,...stegFields,...roundFields,...socketFields,...dowelFields,...railFields}).map(key=>[key,''])
  )};
 }
 export function wangenBaseModel(input){
  const p={...wangenBaseNew(),...input},errors=[];
  const keyed=variant({p}),roundRod=p.variant==='round',withRails=p.withRails==='yes';
- const fields={...wangenFields,...(keyed?stegFields:{}),...(roundRod?roundFields:{}),...(withRails?railFields:{})};
+ const joint=Object.hasOwn(rodJoints,p.rodJoint)?p.rodJoint:'through';
+ const socket=roundRod&&joint==='socket',dowel=roundRod&&joint==='dowel';
+ const fields={...wangenFields,...(keyed?stegFields:{}),...(roundRod?roundFields:{}),
+  ...(socket?socketFields:{}),...(dowel?dowelFields:{}),...(withRails?railFields:{})};
  for(const [key,label] of Object.entries(fields)){
   const value=number(p[key]);
   if(!Number.isFinite(value)||value<1||value>10000){
@@ -45,7 +52,13 @@ export function wangenBaseModel(input){
  let corner=null;
  try{corner=wangenCorner(p);}catch(error){errors.push(error.message);}
  const clearance=H-(corner?.thickness??0);
- const rod=roundRod?{diameter:p.rodDiameter,front:p.rodFront,height:p.rodHeight,length:W,wedged:p.rodWedges==='yes'}:null;
+ const shoulderLength=round(W-2*B);
+ const boreDepth=socket?p.rodSocketDepth:dowel?p.rodDowelWangeDepth:B;
+ const rodInset=dowel?0:boreDepth;
+ const rod=roundRod?{joint,diameter:p.rodDiameter,front:p.rodFront,height:p.rodHeight,
+  length:round(shoulderLength+2*rodInset),start:round(B-rodInset),
+  boreDiameter:dowel?p.rodDowelDiameter:p.rodDiameter,boreDepth,wedged:joint==='through'&&p.rodWedges==='yes',
+  dowel:dowel?{length:p.rodDowelLength,endDepth:p.rodDowelEndDepth}:null}:null;
  const rail=withRails?{height:p.railHeight,width:B,grooveWidth:p.grooveWidth,grooveDepth:p.grooveDepth,
   foot:p.footLength,relief:p.reliefDepth,rise:p.railHeight-p.grooveDepth,length:D,material:p.railMaterial}:null;
  if(rail){
@@ -56,6 +69,14 @@ export function wangenBaseModel(input){
  }
  if(rod){
   const radius=rod.diameter/2;
+  if(joint!=='through'&&boreDepth>=B)errors.push('Die Bohrung in der Wange muss vor der Außenseite enden.');
+  if(dowel){
+   if(rod.boreDiameter>=rod.diameter)errors.push('Der Dübel muss dünner als der Rundsteg sein.');
+   if(2*rod.dowel.endDepth>=shoulderLength)errors.push('Die Dübelbohrungen im Rundsteg dürfen sich nicht treffen.');
+   const {length,endDepth}=rod.dowel;
+   if(length<=Math.max(boreDepth,endDepth)||length>round(boreDepth+endDepth))
+    errors.push('Die Dübellänge muss größer als jede einzelne Bohrtiefe sein und in beide Bohrungen zusammen passen.');
+  }
   if(rod.front-radius<=0||rod.front+radius>=D)errors.push('Die Rundstegbohrung muss innerhalb der Wangentiefe liegen.');
   if(rod.height-radius<=(rail?.grooveDepth??0)||rod.height+radius>=clearance)errors.push('Die Rundstegbohrung muss oberhalb der Feder und unterhalb der oberen Plattenverbindung liegen.');
  }
@@ -73,10 +94,11 @@ export function wangenBaseModel(input){
  if(keyed&&keyTop>=P)errors.push('Der Zapfenüberstand muss größer als die obere Keilöffnung ('+mm(keyTop)+' mm) sein.');
  if(keyed&&keyExtension<=0)errors.push('Oberhalb und unterhalb des Zapfens muss Platz für den Keil bleiben.');
  if(errors.length)return {ok:false,errors,p};
- const shoulderLength=round(W-2*B),stegLength=keyed?round(W+2*P):0;
+ const stegLength=keyed?round(W+2*P):0;
  const parts=[{name:'Wange',quantity:2,length:H,width:D,thickness:B}];
  if(corner)parts.push({name:'Obere Platte',quantity:1,length:W,width:D,thickness:corner.thickness});
  if(rod)parts.push({name:'Rundsteg',quantity:1,length:rod.length,diameter:rod.diameter});
+ if(rod?.dowel)parts.push({name:'Holzdübel',quantity:2,length:rod.dowel.length,diameter:rod.boreDiameter});
  if(rail)parts.push({name:'Nutleiste'+(rail.material?' · '+rail.material:''),quantity:2,
   length:rail.length,width:rail.width,thickness:rail.height});
  if(keyed)parts.push(
@@ -115,8 +137,8 @@ export function wangenBasePreviewParts(model){
    const angle=index*Math.PI/24;
    return [radius*Math.cos(angle),radius*Math.sin(angle)];
   })];
-  parts.push({id:'flush-round-rod',origin:[0,rod.front,rod.height+(rail?.rise??0)],previewColor:steg,
-   solid:{axis:'X',uvAxes:['Y','Z'],layers:[{low:0,high:W,cells}]}});
+  parts.push({id:rod.joint==='through'?'flush-round-rod':'round-rod',origin:[rod.start,rod.front,rod.height+(rail?.rise??0)],previewColor:steg,
+   solid:{axis:'X',uvAxes:['Y','Z'],layers:[{low:0,high:rod.length,cells}]}});
  }
  if(variant(model)){
   const mid=(D-T)/2, tenonBottom=L+(A-Z)/2;
@@ -159,14 +181,19 @@ export function wangenBasePages(model,{title=name}={}){
  }
  if(rod){
   const r=rod.diameter*s/2,axisY=y+(H-rod.height)*s,face=sideX+rod.front*s,planAxis=planY+rod.front*s;
-  frontSteg=rect(x+B*s,axisY-r,model.shoulderLength*s,2*r)
-   +[x,x+(W-B)*s].map(at=>line(at,axisY-r,at+B*s,axisY-r,'hidden-edge')+line(at,axisY+r,at+B*s,axisY+r,'hidden-edge')).join('')
+  const left=x+B*s,right=x+(W-B)*s,boreR=rod.boreDiameter*s/2,bore=rod.boreDepth*s;
+  const concealed=(a,b,z,rad)=>line(a,z-rad,b,z-rad,'hidden-edge')+line(a,z+rad,b,z+rad,'hidden-edge');
+  const bearings=z=>concealed(left-bore,left,z,boreR)+concealed(right,right+bore,z,boreR)
+   +(rod.joint==='through'?'':line(left-bore,z-boreR,left-bore,z+boreR,'hidden-edge')
+    +line(right+bore,z-boreR,right+bore,z+boreR,'hidden-edge'))
+   +(rod.dowel?concealed(left,left+rod.dowel.endDepth*s,z,boreR)
+    +concealed(right-rod.dowel.endDepth*s,right,z,boreR):'');
+  frontSteg=rect(left,axisY-r,model.shoulderLength*s,2*r)+bearings(axisY)
    +line(x-2,axisY,x+W*s+2,axisY,'axis');
-  endSteg=circle(face,axisY,r)+axes(face,axisY,r+2)
+  endSteg=circle(face,axisY,boreR,rod.joint==='through'?'visible-edge':'hidden-edge')+axes(face,axisY,Math.max(r,boreR)+2)
    +(rod.wedged&&r>=1.5?rodEndWedge(face,axisY,r):'');
-  const segments=corner?[[x,x+W*s]]:[[x,x+B*s],[x+(W-B)*s,x+W*s]];
-  planSteg=(corner?'':rect(x+B*s,planAxis-r,model.shoulderLength*s,2*r))
-   +segments.map(([a,b])=>line(a,planAxis-r,b,planAxis-r,'hidden-edge')+line(a,planAxis+r,b,planAxis+r,'hidden-edge')).join('');
+  planSteg=(corner?concealed(left,right,planAxis,r):rect(left,planAxis-r,model.shoulderLength*s,2*r))+bearings(planAxis);
+
  }
 
  if(keyed){
@@ -183,9 +210,10 @@ export function wangenBasePages(model,{title=name}={}){
   +dimY(x-ext*s-8,y,bottom,x,total)+dimX(x,x+W*s,bottom+8,bottom,W));
  const side=drawingBlock('side','Seitenansicht von links',text(sideX,y-8,'Seitenansicht von links'+caption,'heading')+(rod||rail?text(sideX,y-3,'Vorderseite links'):'')+views.side+sideRail+endSteg
   +dimX(sideX,sideX+D*s,bottom+8,bottom,D));
- const cutY=planY+D*s/2;
+ const concealedRod=rod&&rod.joint!=='through';
+ const cutY=planY+(concealedRod?rod.front:D/2)*s;
  const cutEnds=[x-ext*s-4,x+(B+Math.min(85,model.shoulderLength/2))*s];
- const cut=keyed?line(cutEnds[0],cutY,cutEnds[1],cutY,'section-axis')+cutEnds.map(at=>
+ const cut=keyed||concealedRod?line(cutEnds[0],cutY,cutEnds[1],cutY,'section-axis')+cutEnds.map(at=>
   line(at,cutY-3,at,cutY,'cutmark')+arrowTip([at,cutY],[at,cutY-3])+text(at-1.6,cutY-3.5,'C','measure','end')).join(''):'';
  const top=drawingBlock('plan','Draufsicht',text(x-ext*s,planY-7,'Draufsicht'+caption,'heading')+views.plan+planSteg+cut
   +line(x,planY+D*s,x,planY+D*s+10,'dim')+line(x+B*s,planY+D*s,x+B*s,planY+D*s+10,'dim')
@@ -219,17 +247,19 @@ function footworkSheet(model,title){
  const {rod,rail,p}=model;
  let content='';
  if(rod){
-  const den=scale(Math.max(p.depth/114,p.height/101)),s=1/den;
-  const x=27,y=49,w=p.depth*s,h=p.height*s,at=x+rod.front*s,ah=y+h-rod.height*s,r=rod.diameter*s/2;
+  const compactSection=rod.joint!=='through'&&!!rail;
+  const den=scale(Math.max(p.depth/114,p.height/(compactSection?52:101))),s=1/den;
+  const x=27,y=49,w=p.depth*s,h=p.height*s,at=x+rod.front*s,ah=y+h-rod.height*s,r=rod.boreDiameter*s/2;
   const shoulder=y+h-(rail?.grooveDepth??0)*s;
-  content+=drawingBlock('round-rod-bore','Bohrbild Rundsteg',text(x,36,'Bohrbild beider Wangen · M 1:'+den,'heading')
+  content+=drawingBlock('round-rod-bore','Bohrbild Rundsteg',text(x,36,(rod.joint==='through'?'Bohrbild beider Wangen':'Bohrbild beider Wangen · Innenseite')+' · M 1:'+den,'heading')
    +rect(x,y,w,shoulder-y)
    +(rail?rect(x,shoulder,w,y+h-shoulder):'')
    +circle(at,ah,r)+axes(at,ah,r+2)
    +line(x,ah,at-r-2,ah,'axis')+line(at,ah+r+2,at,y+h,'axis')
    +dimX(x,at,y+h+7,y+h,rod.front)+dimY(x-8,ah,y+h,x,rod.height)
-   +text(x,Math.max(164,y+h+16),'2 × Ø '+mm(rod.diameter)+' durchgehend · Steg außen bündig')
-   +text(x,Math.max(170,y+h+22),'Achsmaße ab Vorderkante und Wangenunterkante.'));
+   +text(x,Math.max(compactSection?105:164,y+h+16),'2 × Ø '+mm(rod.boreDiameter)+(rod.joint==='through'?' durchgehend · Steg außen bündig':' · Bohrtiefe '+mm(rod.boreDepth)+' mm'))
+   +text(x,Math.max(compactSection?111:170,y+h+22),'Achsmaße ab Vorderkante und Wangenunterkante.'));
+  if(rod.joint!=='through')content+=roundRodSection(model,compactSection?27:165,compactSection);
   if(rod.wedged){
    const ends=[{at:x+11,label:'Links'},{at:x+37,label:'Rechts'}];
    const schematic=ends.map(({at,label})=>circle(at,190,4.6)+rodEndWedge(at,190,4.6)+text(at,199,label,'','middle')).join('');
@@ -265,6 +295,28 @@ function footworkSheet(model,title){
  return sheet(title,content);
 }
 
+function roundRodSection(model,x,compact){
+ const {rod,p}=model,B=p.wangeThickness;
+ const showEnd=Math.min(model.shoulderLength,Math.max(rod.diameter,rod.dowel?.endDepth??0)+8);
+ const den=scale(Math.max((B+showEnd)/102,rod.diameter/(compact?30:48))),s=1/den;
+ const y=compact?163:82,w=B*s,joint=x+w,end=joint+showEnd*s,back=joint-rod.boreDepth*s;
+ const r=rod.diameter*s/2,b=rod.boreDiameter*s/2,margin=compact?5:8;
+ const endBore=joint+(rod.dowel?.endDepth??0)*s;
+ const wange=interruptedContour([[x,y-r-margin],[joint,y-r-margin],[joint,y-b],[back,y-b],
+  [back,y+b],[joint,y+b],[joint,y+r+margin],[x,y+r+margin]],[0,6],'cut');
+ const profile=rod.dowel?[[joint,y-r],[end,y-r],[end,y+r],[joint,y+r],[joint,y+b],
+  [endBore,y+b],[endBore,y-b],[joint,y-b]]:[[back,y-r],[end,y-r],[end,y+r],[back,y+r]];
+ const rodSection=interruptedContour(profile,showEnd<model.shoulderLength?[1]:[],'wood-cross');
+ const play=rod.dowel?(rod.boreDepth+rod.dowel.endDepth-rod.dowel.length)*s/2:0;
+ const pin=rod.dowel?rect(back+play,y-b,rod.dowel.length*s,2*b,'keil'):'';
+ return drawingBlock('round-rod-joint-section','Anschluss des Rundstegs',text(x,compact?132:36,'Frontalschnitt C–C · '+(rod.dowel?'Verdübelung':'Sackloch')+' · M 1:'+den,'heading')
+  +wange+rodSection+pin+line(x-4,y,end+5,y,'axis')
+  +dimX(back,joint,y+r+(compact?14:17),y+b,rod.boreDepth)
+  +(rod.dowel?dimX(joint,endBore,y-r-(compact?11:15),y-b,rod.dowel.endDepth)
+   +text(x,y+r+(compact?21:27),'2 × Holzdübel Ø '+mm(rod.boreDiameter)+' × '+mm(rod.dowel.length)+' mm'):'')
+  +(compact?'':text(x,y+r+33,'Anschluss an beiden Enden gleich.')));
+}
+
 function connectionSheet(model,title){
  const {wangeThickness:B,stegThickness:T,tenonHeight:Z,projection:P,stegBottom:L,stegHeight:A,depth:D}=model.p;
  const {keyTop:U,keyBottom:N,keyExtension:E,keyThickness:K}=model;
@@ -297,6 +349,7 @@ export function mountWangenBase(root,options){
    const measures=Object.keys(model.fields).map(key=>model.p[key]);
    if(model.rail)measures.push(model.rail.material);
    if(model.rod?.wedged)measures.push('beidseitig-verkeilt');
+   if(model.rod&&model.rod.joint!=='through')measures.push(model.rod.joint);
    if(model.rod||model.rail)measures.push(model.p.variant,model.p.withRails);
    if(!model.corner)return JSON.stringify(measures);
    const {kind,inputs,method,direction,division}=model.corner;
@@ -306,9 +359,11 @@ export function mountWangenBase(root,options){
   fields:({grid,field,select,setVisibility})=>{
    const steg=el('div',{},[el('h4',{text:'Steg und durchgehende Zapfen'}),grid(stegFields,Object.keys(stegFields)),
     el('p',{class:'hint',text:'Der Steg sitzt mittig zwischen Vorder- und Hinterkante der Wangen. Der Keil wird mit einer Neigung von 1:8 abgeleitet.'})]);
-   const rod=el('div',{},[el('h4',{text:'Rundsteg durch beide Wangen'}),grid(roundFields,Object.keys(roundFields)),
-    select('rodWedges','Verkeilung des Rundstegs',[['no','Ohne Keile'],['yes','Beidseitig verkeilt']]),
-    el('p',{class:'hint',text:'Die Steglänge entspricht der Außenbreite über die Wangen. Der Steg schließt an beiden Außenseiten bündig ab.'})]);
+   const wedges=select('rodWedges','Verkeilung des Rundstegs',[['no','Ohne Keile'],['yes','Beidseitig verkeilt']]);
+   const socket=grid(socketFields,Object.keys(socketFields)),dowel=grid(dowelFields,Object.keys(dowelFields));
+   const rodHint=el('p',{class:'hint'});
+   const rod=el('div',{},[el('h4',{text:'Rundsteg'}),grid(roundFields,Object.keys(roundFields)),
+    select('rodJoint','Anschluss des Rundstegs',Object.entries(rodJoints)),wedges,socket,dowel,rodHint]);
    const rails=el('div',{},[el('h4',{text:'Zwei Nutleisten an den Wangenunterkanten'}),grid(railFields,Object.keys(railFields)),
     field('railMaterial','Holzart der Nutleisten (optional)',{numeric:false}),
     el('p',{class:'hint',text:'Die Leisten sind seitlich bündig. Ihre mittige Nut nimmt die Feder der Wange auf. Die Ausfräsung liegt zwischen gleich langen Standflächen. Die Wangenhöhe enthält die Feder.'})]);
@@ -324,6 +379,12 @@ export function mountWangenBase(root,options){
    setVisibility(p=>{
     steg.hidden=p.variant!=='keyed';
     rod.hidden=p.variant!=='round';
+    wedges.hidden=p.rodJoint!=='through';
+    socket.hidden=p.rodJoint!=='socket';
+    dowel.hidden=p.rodJoint!=='dowel';
+    rodHint.textContent=p.rodJoint==='socket'?'Die Steglänge enthält beide Einstecktiefen.':
+     p.rodJoint==='dowel'?'Der Rundsteg liegt zwischen den Wangen. Je ein mittiger Holzdübel verbindet jedes Stegende mit der Wange.':
+     'Die Steglänge entspricht der Außenbreite über die Wangen. Der Steg schließt an beiden Außenseiten bündig ab.';
     rails.hidden=p.withRails!=='yes';
     const selected=Object.hasOwn(cornerOptions,p.corner)?cornerOptions[p.corner]:cornerOptions.none;
     const activeFields=activeCornerFields(p),methods=zinkenMethodOptions(p.corner).map(([value])=>value);
@@ -345,13 +406,14 @@ export function mountWangenBase(root,options){
     plateHint.textContent=selected.mitre?'Platte vorn und hinten bündig. Für 45° erhalten Platte und Wangen dieselbe Dicke.':
      'Platte vorn und hinten bündig. Die Wangen laufen außen bis zur Plattenoberkante.';
    });
-   return [select('variant','Ausführung',[['plain','Ohne Steg'],['keyed','Mit verkeiltem Steg'],['round','Mit Rundsteg, außen bündig']]),
+   return [select('variant','Ausführung',[['plain','Ohne Steg'],['keyed','Mit verkeiltem Steg'],['round','Mit Rundsteg']]),
     el('h4',{text:'Wangen und Gestellbreite'}),grid(wangenFields,Object.keys(wangenFields)),
     el('h4',{text:'Obere Platte und Eckverbindungen'}),
     select('corner','Obere Eckverbindung',Object.entries(cornerOptions).map(([value,{label}])=>[value,label])),
     plateHint,method,division,methodHint,el('div',{class:'kc-project-grid'},Object.values(cornerFields)),steg,rod,
     select('withRails','Wangenunterkanten',[['no','Ohne Nutleisten'],['yes','Mit zwei Nutleisten und Ausfräsung']]),rails];
   },
-  materialNote:model=>model.rod?'Rundsteg und Durchgangsbohrungen haben denselben Nenndurchmesser.':variant(model)?'Die Steglänge enthält beide Zapfen. Keil und Zapfenloch auf Passung abstimmen.':model.corner?'Außenmaße von Wange und Platte, jeweils einschließlich der Eckverbindung.':'Die Höhe reicht bis zur Oberkante der Wangen.'
+  materialNote:model=>model.rod?(model.rod.dowel?'Die Zuschnittlänge des Rundstegs entspricht der lichten Weite.':
+   model.rod.joint==='socket'?'In der Zuschnittlänge sind beide Einstecktiefen enthalten.':'Rundsteg und Durchgangsbohrungen haben denselben Nenndurchmesser.'):variant(model)?'Die Steglänge enthält beide Zapfen. Keil und Zapfenloch auf Passung abstimmen.':model.corner?'Außenmaße von Wange und Platte, jeweils einschließlich der Eckverbindung.':'Die Höhe reicht bis zur Oberkante der Wangen.'
  });
 }

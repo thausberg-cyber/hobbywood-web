@@ -51,3 +51,33 @@ test('Bündiger Rundsteg: Keile sind optional und erscheinen nur schematisch in 
  assert.doesNotMatch(group,/class="(?:dim|measure)"/);
  assert.match(keyedDetail,/2 × Ø 30 durchgehend/);
 });
+
+test('Sacklöcher verlängern den Steg um beide Einstecktiefen',()=>{
+ const model=wangenBaseModel({...base,...flush,rodJoint:'socket',rodSocketDepth:12,rodWedges:'yes'});
+ assert.equal(model.ok,true);
+ assert.equal(model.rod.length,418);
+ assert.equal(model.rod.start,6);
+ assert.equal(model.rod.wedged,false);
+ const [summary,details]=wangenBasePages(model);
+ assert.match(summary,/Ø 30 × 418 mm/);
+ assert.match(details,/2 × Ø 30 · Bohrtiefe 12 mm/);
+ assert.match(details,/Frontalschnitt C–C/);
+ assert.doesNotMatch(details,/round-rod-wedges/);
+ assert.match(wangenBaseModel({...model.p,rodSocketDepth:18}).errors.join(),/vor der Außenseite/);
+});
+
+test('Verdübelung: Rundsteg auf lichte Weite, zwei separate Dübel und getrennte Bohrtiefen',()=>{
+ const params={...base,...flush,...feet,rodJoint:'dowel',rodDowelDiameter:8,rodDowelLength:30,rodDowelWangeDepth:12,rodDowelEndDepth:20};
+ const model=wangenBaseModel(params);
+ assert.equal(model.ok,true);
+ assert.deepEqual(model.parts.slice(1,3),[
+  {name:'Rundsteg',quantity:1,length:394,diameter:30},{name:'Holzdübel',quantity:2,length:30,diameter:8}
+ ]);
+ const pages=wangenBasePages(model);
+ assert.match(pages.at(-1),/2 × Ø 8 · Bohrtiefe 12 mm/);
+ assert.match(pages.at(-1),/2 × Holzdübel Ø 8 × 30 mm/);
+ assert.match(pages.at(-1),/>20<\/text>/);
+ for(const change of [{rodDowelLength:33},{rodDowelDiameter:30},{rodDowelWangeDepth:18},{rodDowelEndDepth:197}]){
+  assert.equal(wangenBaseModel({...params,...change}).ok,false);
+ }
+});
