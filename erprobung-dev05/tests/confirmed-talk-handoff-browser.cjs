@@ -28,6 +28,7 @@ async function run(){
  assert.equal(original.rodHeight,115);
  assert.equal(original.rodDepth,200);
  assert.equal(original.axisFromSide,true);
+ assert.equal(original.rodStandHeight,145);
  assert.equal(original.jointEndsOpen,true);
  assert.equal(original.division.count,21);
  assert.deepEqual(original.cuts.map(part=>[part.length_mm,part.width_mm,part.thickness_mm]),[[430,400,18],[460,400,18],[400,30,18]]);
@@ -94,7 +95,7 @@ async function run(){
    assert.equal(fit,true,'Das vollständige Blatt muss in die Vorschau passen: '+JSON.stringify(viewport));
   }
   const sources=(await preview.evaluateAll(images=>images.map(img=>decodeURIComponent(img.getAttribute('src'))))).join('');
-  for(const value of ['21 gleich breite Teilfelder','19,05','430','200','115','Unterkante des Seitenteils','Randbelegung'])assert.ok(sources.includes(value),value);
+  for(const value of ['21 gleich breite Teilfelder','19,05','430','200','145','Achshöhe ab Standfläche','Randbelegung'])assert.ok(sources.includes(value),value);
   await page.locator('.tab[data-pane=material]').click();
   assert.match(await page.locator('#materialBox').innerText(),/Seitenplatte.*460 mm.*400 mm.*18 mm/s);
   assert.match(await page.locator('#materialBox').innerText(),/Rundsteg · Ø 30 × 430 mm/);

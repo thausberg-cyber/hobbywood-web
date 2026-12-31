@@ -366,7 +366,7 @@ const confirmedPartsModule=import('./core/confirmed-parts.mjs?v=talk-bestaetigt-
  confirmedPartsDrawing=module;
  if(current?.id&&$('#record')?.classList.contains('active')&&module.acceptsConfirmedParts(current))renderRecord();
 }).catch(error=>console.error('Zeichnungsmodul für bestätigte Bauteile konnte nicht geladen werden.',error));
-const ulmerHockerModule=import('./core/ulmer-hocker.mjs?v=talk-bestaetigt-1').then(module=>{
+const ulmerHockerModule=import('./core/ulmer-hocker.mjs?v=standflaeche').then(module=>{
  ulmerHockerDrawing=module;
  if(current?.id&&$('#record')?.classList.contains('active')&&module.ulmerHockerModel(current))renderRecord();
 }).catch(error=>console.error('Zeichnungsmodul für den Ulmer Hocker konnte nicht geladen werden.',error));
@@ -6932,7 +6932,7 @@ const plinthVariants=new Map([
   return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage,previewParts:openBasePreviewParts};
  }}],
  [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly',load:async()=>{
-  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=gesamthoehe');
+  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=standflaeche');
   return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage,previewParts:wangenBasePreviewParts};
  }}],
  [PURCHASED_FEET_DRAWING_KIND,{label:'Zukauffüße',fileLabel:'Zukauffuesse',view:'purchased-feet-layout',load:async()=>{

@@ -107,3 +107,42 @@ test('Altstand mit gespeicherter Wangenhöhe behält Geometrie, Zuschnitt und We
  assert.deepEqual(wangenBasePreviewParts(reopened),wangenBasePreviewParts(legacy));
  assert.deepEqual(wangenBasePages(reopened),wangenBasePages(legacy));
 });
+
+test('Rundsteg: Standfläche ist bei allen Anschlüssen und geänderter Nutleiste die Bezugsebene',()=>{
+ const choices=[
+  {rodJoint:'through'},
+  {rodJoint:'socket',rodSocketDepth:12},
+  {rodJoint:'dowel',rodDowelDiameter:8,rodDowelLength:30,rodDowelWangeDepth:12,rodDowelEndDepth:20}
+ ];
+ for(const choice of choices){
+  for(const railHeight of [30,35]){
+   const model=wangenBaseModel({...base,...flush,...feet,...choice,height:490,heightBasis:'overall',
+    rodHeightBasis:'standing-surface',railHeight});
+   assert.equal(model.ok,true);
+   const preview=wangenBasePreviewParts(model).find(part=>part.id.endsWith('round-rod'));
+   assert.deepEqual(preview.origin,[model.rod.start,200,115]);
+   assert.match(wangenBasePages(model).at(-1),/>115<\/text>/);
+   assert.match(wangenBasePages(model).at(-1),/Bohrungsmitte ab Vorderkante und Standfläche/);
+  }
+ }
+});
+
+test('Altstand rechnet das Achsmaß bei gleichbleibender physischer Steglage einmal um',()=>{
+ const legacy=wangenBaseModel({...base,...flush,...feet,height:490,heightBasis:'overall'});
+ assert.equal(legacy.rod.height,140);
+ const reopened=wangenBaseModel({...legacy.p,railHeight:35});
+ assert.equal(reopened.rod.height,140);
+});
+
+test('Verkeilter Steg: die Unterkante bleibt bei anderer Nutleistenhöhe auf demselben Standmaß',()=>{
+ const params={...base,...feet,height:490,heightBasis:'overall',variant:'keyed',
+  stegHeight:90,stegThickness:24,stegBottom:130,tenonHeight:50,projection:35};
+ for(const railHeight of [30,35]){
+  const model=wangenBaseModel({...params,railHeight});
+  assert.equal(model.ok,true);
+  assert.equal(wangenBasePreviewParts(model).find(part=>part.id==='bridge').origin[2],130);
+  const pages=wangenBasePages(model);
+  assert.match(pages[0],/Stegunterkante ab Standfläche · 130 mm/);
+  assert.match(pages[1],/Lochunterkante ab Standfläche · 150 mm/);
+ }
+});

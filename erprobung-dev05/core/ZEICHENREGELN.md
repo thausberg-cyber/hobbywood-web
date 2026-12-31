@@ -52,6 +52,7 @@ Für alle Werkzeichnungen in dev05 gelten die folgenden Projektregeln. Grundlage
 - Die Maßlinie und ihre Bezugskanten kennzeichnen das Maß. Füllwörter wie „Tiefe“, „Breite“, „Länge“, „tief“, „breit“ und „lang“ entfallen an der Maßzahl. Technische Kennzeichen wie Ø, Radien, Winkel, Toleranzen und notwendige Bezugszeichen bleiben erhalten. Erläuternde Montage- und Bearbeitungshinweise stehen im zugehörigen Textblock.
 - Bei kurzen Maßstrecken steht die Maßzahl neben der Strecke mit eindeutigem Bezug. Die Verbindung mit der Maßlinie bleibt erkennbar. Schriftgröße und Maßstab werden dabei beibehalten. Die gemeinsame Layoutprüfung prüft sämtliche A4-PDF-Blätter unabhängig vom Zeichnungstyp.
 - Lichte Öffnungen bleiben in der Ansicht frei. Eine Füllung erscheint nur, wenn sie im Modell vorgesehen ist.
+- Die Höhe von Gestellstegen wird von der Standfläche des fertigen Gestells aus gemessen. Maßpunkt ist beim Rundsteg die Achse, beim rechteckigen Steg die Stegunterkante. Eine Änderung der Nutleistenhöhe verändert dieses Höhenmaß nicht.
 
 ## Bearbeitungsdetails und Hinweise
 

@@ -98,7 +98,8 @@ function confirmedHocker(project){
  const rod=fact(/^(?:Buchen-)?Rundsteg:.*Ø\s*([\d.,]+)\s*(?:mm)?\s*×\s*([\d.,]+)\s*mm/iu);
  const rodLength=Number(choice(/(?:Rundsta[br]|Rundsteg).*?([\d.,]+)\s*mm\s*lang/iu)?.[1]?.replace(',','.'));
  const rodConfirmed=rod&&rodLength===Number(rod[2].replace(',','.'))&&history.some(entry=>/durchgebohrt.*außen bündig/iu.test(entry.answer));
- const bore=choice(/Bohrung mittig.*?(?:Mitte Bohrung|Bohrlochmitte).*?([\d.,]+)\s*mm/iu);
+ const bore=choice(/Bohrung mittig.*?(?:Mitte Bohrung|Bohrlochmitte)(.*?)\s*([\d.,]+)\s*mm([^.!?]*)/iu);
+ const boreFromStand=bore&&/(?:Standfläche|\bBoden\b)/iu.test(bore[1]+bore[3]);
  const margin=fact(/Untere Ausklinkung:\s*([\d.,]+)\s*mm Randabstand/iu);
  const cut=fact(/Untere Ausklinkung:\s*([\d.,]+)\s*mm Tiefe/iu);
  const value=match=>match?Number(match[1].replace(',','.')):null;
@@ -106,7 +107,7 @@ function confirmedHocker(project){
  return {seat,side,batten,material:sideRow.material||seatRow.material,
   bottomBatten:!!bottomBatten,height:side[0]+(bottomBatten?batten[1]:0),
   rodDiameter:rodConfirmed?value(rod):null,rodLength:rodConfirmed?rodLength:null,through:!!rodConfirmed,
-  rodHeight:value(bore),rodDepth:bore?seat[1]/2:null,axisFromSide:!!bore,
+  rodHeight:bore?Number(bore[2].replace(',','.')):null,rodDepth:bore?seat[1]/2:null,axisFromSide:!!bore&&!boreFromStand,
   count:Number.isInteger(count)?count:null,classic:Number.isInteger(count),showJoint,
   margin:value(margin),clearance:value(cut),radius:null,source:'confirmed-talk'};
 }
@@ -131,6 +132,7 @@ export function ulmerHockerModel(project){
   {width:seat[0],height:reference.height??side[0],depth:seat[1],thickness:seat[2],rodDiameter:reference.rodDiameter,
    rodLength:reference.rodLength,rodHeight:reference.rodHeight,recessMargin:reference.margin,recessDepth:null}:measurements;
  const batten=reference?.batten??partDimensions(dimensions,'Buchenleiste');
+ const rodStandHeight=rodHeight?rodHeight+(reference?.axisFromSide&&reference.bottomBatten?batten[1]:0):null;
  const facts=(project.analysis?.recognized||[]).map(normalize);
  const panelMaterial=reference?.material||facts.find(s=>/^(?:Plattenmaterial|Material):\s*.+/iu.test(s))?.replace(/^(?:Plattenmaterial|Material):\s*/iu,'').replace(/\.$/u,'');
  const notes=[];
@@ -181,7 +183,7 @@ export function ulmerHockerModel(project){
  if(!rodFlush&&rodLength&&clearWidth>0&&rodThrough&&rodLength<width){
   notes.push('Rundsteg · '+format(rodLength)+' mm Länge bei '+format(clearWidth)+' mm lichter Weite. Durch beide Seiten bis außen wären '+format(width)+' mm erforderlich. Einbindetiefe und Ausführung klären.');
  }
- if(rodDiameter&&rodHeight)notes.push('Rundsteg · Ø '+format(rodDiameter)+' mm, Achse '+format(rodHeight)+' mm über '+(reference?.axisFromSide?'Seitenteilunterkante.':'Boden.')
+ if(rodDiameter&&rodStandHeight)notes.push('Rundsteg · Ø '+format(rodDiameter)+' mm, Achse '+format(rodStandHeight)+' mm über der Standfläche.'
   +(rodDepth===null?' Tiefenlage offen.':' Achse '+format(rodDepth)+' mm ab Vorderkante.')+' Bohrungsmaß klären.');
  if(rodFlush)notes.push('Rundsteg · außen bündiger Durchgang bestätigt, Gesamtlänge '+format(rodLength)+' mm.');
  if(deferredKeil)notes.push('Keilgeometrie · zur späteren Klärung vorgemerkt.');
@@ -195,7 +197,7 @@ export function ulmerHockerModel(project){
    millimetres(reference.radius)?'Übergang R'+format(reference.radius):''].filter(Boolean).join(' · ');
   notes.push('Fußaussparung · '+details+(reference.source==='confirmed-talk'?'. Lage im Nutleistenanschluss und Übergang offen.':'. Die genaue Tiefe und der Verlauf des Übergangs sind offen.'));
  }
- return {width,height,depth,thickness,rodDiameter,rodLength,rodHeight,clearWidth,batten,fingerValues,
+ return {width,height,depth,thickness,rodDiameter,rodLength,rodHeight,rodStandHeight,clearWidth,batten,fingerValues,
   fields:fields?.slice(1),recessDepth,recessMargin,recess,recessInBatten,ready,cuts,notes,openQuestionLabels,
   rodFlush,rodDepth,fingerReady,boundaries,division,footProfileOpen:!!reference&&millimetres(reference.margin),
   nominalRecess:reference?.clearance,footRadius:reference?.radius,classicFromTalk:!!reference?.classic,
@@ -231,15 +233,13 @@ export function ulmerHockerSheet(model,title){
    line(b+recessMargin/scale,bottom,b,bottom)+line(b,bottom,b,y)+line(b,y,b+d,y)
     +line(b+d,y,b+d,bottom)+line(b+d,bottom,b+d-recessMargin/scale,bottom)
    :rect(b,y,d,h);
- const sideBottom=bottom-(model.bottomBatten?model.batten[1]/scale:0);
- const rodDatum=model.axisFromSide?sideBottom:bottom;
- const rodAxis=model.rodHeight?rodDatum-model.rodHeight/scale:null;
+ const rodAxis=model.rodStandHeight?bottom-model.rodStandHeight/scale:null;
  const r=model.rodDiameter?model.rodDiameter/scale/2:null;
  const rodDrawn=rodAxis!==null&&r&&model.rodFlush;
  const rodFront=rodDrawn?
   line(a+t,rodAxis-r,a+w-t,rodAxis-r)+line(a+t,rodAxis+r,a+w-t,rodAxis+r)
   +line(a-2,rodAxis,a+w+2,rodAxis,'axis')
-  +vertical(rodAxis,rodDatum,a+t,60,model.rodHeight):'';
+  +vertical(rodAxis,bottom,a+t,60,model.rodStandHeight):'';
  const rodSide=rodDrawn&&model.rodDepth!==null?
   '<circle class="visible-edge" cx="'+(b+d-model.rodDepth/scale)+'" cy="'+rodAxis+'" r="'+r+'"/>'
   +horizontal(b+d-model.rodDepth/scale,b+d,rodAxis,rodAxis+11,model.rodDepth):'';
@@ -271,10 +271,10 @@ export function ulmerHockerSheet(model,title){
   +drawingBlock('ulmer-open','Offene Bearbeitungen',text(158,165,'Offene Bearbeitungen · Bezugswerte aus dem Projekt')
    +text(158,173,model.fingerReady?'Fingerzinken · '+model.division.count+' Felder à '+format(model.division.step)+' · Anrissblatt':model.fingerValues.length?'Fingerzinken · Skizze '+model.fingerValues.map(format).join(' / ')+' mm'+
     (model.fields?' · Talk '+model.fields[1]+' mm je Feld':''):'Fingerzinkenteilung offen.')
-   +text(158,179,model.rodDiameter&&model.rodLength&&model.rodHeight?
-    'Rundsteg · Ø '+format(model.rodDiameter)+' · L '+format(model.rodLength)+' · Achse '+format(model.rodHeight):'Rundsteg · Einbaumaße abgleichen.')
+   +text(158,179,model.rodDiameter&&model.rodLength&&model.rodStandHeight?
+    'Rundsteg · Ø '+format(model.rodDiameter)+' · L '+format(model.rodLength)+' · Achse '+format(model.rodStandHeight):'Rundsteg · Einbaumaße abgleichen.')
    +(model.batten?text(158,185,'2 × Buchenleiste · '+model.batten.map(format).join(' × ')+(model.recessInBatten?' · Aussparung in Leiste':' · Einbau offen')):'')
-   +text(158,model.batten?191:185,model.axisFromSide?'Achshöhe ab Unterkante des Seitenteils.':'Ausführung vor der Bearbeitung klären.'))
+   +text(158,model.batten?191:185,model.rodStandHeight?'Achshöhe ab Standfläche.':'Ausführung vor der Bearbeitung klären.'))
   +'</svg>';
 }
 
