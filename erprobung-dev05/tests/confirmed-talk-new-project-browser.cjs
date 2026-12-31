@@ -82,6 +82,22 @@ async function run(){
   assert.match(file.suggestedFilename(),/Flurkonsole.*A4\.pdf/i);
   assert.deepEqual(errors,[]);
   console.log('Neue Flurkonsole: im Talk bestätigte Bauteile erzeugen Werkzeichnung, A4-PDF und Zuschnittliste auch nach Wiederöffnen.');
+  const id=await page.evaluate(()=>current.id);
+  await page.locator('#navProjects').click();
+  const card=page.locator('.projectCard[data-id="'+id+'"]');
+  const dialog=page.getByRole('dialog',{name:'Projekt löschen?'});
+  await card.getByRole('button',{name:'Löschen',exact:true}).click();
+  await dialog.getByText('Flurkonsole',{exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Abbrechen',exact:true}).click();
+  await dialog.waitFor({state:'hidden'});
+  assert.ok(await card.isVisible());
+  assert.ok(await page.evaluate(id=>dbGetProject(id),id));
+  await card.getByRole('button',{name:'Löschen',exact:true}).click();
+  await dialog.getByRole('button',{name:'Projekt löschen',exact:true}).click();
+  await card.waitFor({state:'detached'});
+  assert.equal(await page.evaluate(id=>dbGetProject(id),id),null);
+  console.log('Löschdialog geprüft: Abbrechen erhält das Projekt; Bestätigen entfernt Karte und gespeicherten Eintrag.');
+
  }finally{await browser.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>server.close());

@@ -298,6 +298,17 @@ body:has(#develop.active) #speechFloatBtn{display:none}
   <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.10.0-dev05 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
 </section>
 </main>
+<dialog id="deleteProjectDialog" aria-labelledby="deleteProjectTitle" aria-describedby="deleteProjectDescription" style="background:var(--paper,#fff);color:var(--text,#18201b);width:min(90vw,440px);padding:20px">
+ <form id="deleteProjectForm">
+  <h2 id="deleteProjectTitle" style="margin-top:0">Projekt löschen?</h2>
+  <p id="deleteProjectDescription">„<strong id="deleteProjectName"></strong>“ wird aus „Meine Projekte“ entfernt.</p>
+  <p id="deleteProjectStatus" class="hint" role="status"></p>
+  <div class="composerActions">
+   <button id="cancelProjectDeletion" class="secondary" type="button" autofocus>Abbrechen</button>
+   <button id="confirmProjectDeletion" class="primary" type="submit">Projekt löschen</button>
+  </div>
+ </form>
+</dialog>
 <dialog id="photoDialog"><div class="dialogbar"><button id="closeDialog">Schließen</button></div><img id="dialogImg" alt="Projektfoto"></dialog>
 <button id="backFloatBtn" class="backFloat hiddenBack" type="button" title="Zur vorherigen Ansicht" aria-label="Zur vorherigen Ansicht">‹ Zurück</button>
 <button id="speechFloatBtn" class="secondary speechFloat hiddenSpeech" type="button" title="Sprache an Cursorposition einfügen" aria-label="Sprache an Cursorposition einfügen">🎙</button>
@@ -6467,6 +6478,44 @@ $('#saveProject').onclick=async()=>{
   if($('#projectDescriptionEdit'))current.customDescription=$('#projectDescriptionEdit').value.trim();
   await saveCurrent();renderRecord();
 };$('#exportCurrentProject').onclick=async()=>{if(await saveCurrent(true))await exportProject(current)};$('#newProject').onclick=()=>show('start');
+const deleteProjectDialog=$('#deleteProjectDialog');
+const deleteProjectSubmit=$('#confirmProjectDeletion'),deleteProjectCancel=$('#cancelProjectDeletion');
+let deleteProjectId=null;
+function openDeleteProjectDialog(button){
+ if(deleteProjectDialog.open||!button.dataset.id)return;
+ deleteProjectId=button.dataset.id;
+ $('#deleteProjectName').textContent=button.closest('.projectCard')?.querySelector('.projectText strong')?.textContent||'Projekt';
+ $('#deleteProjectStatus').textContent='';
+ deleteProjectDialog.showModal();
+}
+deleteProjectCancel.onclick=()=>deleteProjectDialog.close();
+deleteProjectDialog.addEventListener('cancel',event=>{if(deleteProjectSubmit.disabled)event.preventDefault();});
+deleteProjectDialog.addEventListener('close',()=>{deleteProjectId=null;});
+$('#deleteProjectForm').onsubmit=async event=>{
+ event.preventDefault();
+ const id=deleteProjectId;
+ if(!id||deleteProjectSubmit.disabled)return;
+ const status=$('#deleteProjectStatus');
+ if(current.id===id&&(busy||reconstructionBusy||sketchBusy||universalDrawingBusy)){
+  status.textContent='Dieses Projekt wird gerade bearbeitet. Bitte den laufenden Vorgang abwarten.';
+  return;
+ }
+ deleteProjectSubmit.disabled=deleteProjectCancel.disabled=true;
+ status.textContent='Projekt wird gelöscht …';
+ try{
+  await cpFlushDraft(current);
+  await projectWriteQueue.catch(()=>{});
+  await dbDeleteProject(id);
+  for(const [project,record] of cpDraftPending){
+   if(project.id===id){clearTimeout(record.timer);cpDraftPending.delete(project);}
+  }
+  if(current.id===id)resetProject();
+  deleteProjectDialog.close();
+  await updateSaved();
+  await renderProjects();
+ }catch(error){status.textContent='Projekt konnte nicht gelöscht werden. Bitte erneut versuchen.';}
+ finally{deleteProjectSubmit.disabled=deleteProjectCancel.disabled=false;}
+};
 document.addEventListener('click',async e=>{
   if(e.target?.classList.contains('openP'))await loadProject(e.target.dataset.id);
   if(e.target?.classList.contains('duplicateAssemblyP')){
@@ -6481,7 +6530,8 @@ document.addEventListener('click',async e=>{
   if(e.target?.classList.contains('exportP')){const p=await dbGetProject(e.target.dataset.id);if(p)await exportProject(p)}
   if(e.target?.id==='confirmImportProject')await importPendingProject();
   if(e.target?.id==='cancelImportProject'){pendingImport=null;$('#importPreview').classList.add('hidden');$('#importProjectInput').value='';$('#testerProjectInput').value=''}
-  if(e.target?.classList.contains('delP')){if(confirm('Projekt wirklich löschen?')){const id=e.target.dataset.id;try{await cpFlushDraft(current);await projectWriteQueue.catch(()=>{});await dbDeleteProject(id);for(const [project,record] of cpDraftPending){if(project.id===id){clearTimeout(record.timer);cpDraftPending.delete(project)}}if(current.id===id)resetProject();await updateSaved();await renderProjects()}catch(error){alert('Projekt konnte nicht gelöscht werden. Bitte erneut versuchen.')}}}
+  const deleteButton=e.target?.closest?.('.delP');
+  if(deleteButton)openDeleteProjectDialog(deleteButton);
 });
 (async()=>{await loadProfile();await migrateLegacyProjects();await updateSaved()})();updateSpeechFloatVisibility();autoGrowChatInput();
 // Korpus 01: gemeinsame Projektablage, separate bestätigte Konstruktionsrevision.
