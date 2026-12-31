@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-app-version="0.10.0-dev05.001">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -117,7 +117,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 </style>
 </head>
 <body>
-<section id="secureGate" aria-label="Anmeldung"><div class="cardGate"><div class="eyebrow">Erprobung · 0.10.0-dev05</div><h1>look,<br>talk ’n<br>build</h1><form id="secureLogin" autocomplete="off"><label for="secureCode">Passwort oder Entwicklercode</label><input id="secureCode" type="password" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" class="primary" id="secureSubmit">Anmelden</button></form><p id="secureStatus" class="gateStatus" role="status" aria-live="polite"></p></div></section>
+<section id="secureGate" aria-label="Anmeldung"><div class="cardGate"><div class="eyebrow">Erprobung · <span data-version-label></span></div><h1>look,<br>talk ’n<br>build</h1><form id="secureLogin" autocomplete="off"><label for="secureCode">Passwort oder Entwicklercode</label><input id="secureCode" type="password" maxlength="256" required autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" class="primary" id="secureSubmit">Anmelden</button></form><p id="secureStatus" class="gateStatus" role="status" aria-live="polite"></p></div></section>
 
 <header><div class="headerRow"><img class="headerLogo" src="./look-talk-n-build-logo-final.png" width="390" height="155" alt="look, talk ’n build · Sehen, Fachsimpeln, Bauen · Konzeption und Umsetzung: me. Thomas Hausberg, Meister im Tischlerhandwerk"><nav class="topNav" aria-label="Hauptnavigation"><button id="navStart" class="navBtn on" type="button">Start</button><button id="navProjects" class="navBtn" type="button">Meine Projekte</button><button id="navProfile" class="navBtn" type="button">Meine Werkstatt</button><button id="navTalk" class="navBtn" type="button" disabled>Werkstatt-Talk</button></nav></div></header>
 <main>
@@ -295,7 +295,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
       <div id="woodDrawingPane" class="pane"><div class="card" id="woodDrawingBox"></div><div id="legacyDrawingPreview" hidden></div></div><div id="material" class="pane"><div class="card" id="materialBox"></div><div class="card" id="cutPlanner"></div></div><div id="purchased" class="pane"><div class="card"><h3 style="margin-top:0">Zukaufteile</h3><p class="hint">Hier auch Dübel, Schrauben, Beschläge und Verbrauchsgüter wie Leim, Öl, Wachs oder Lack ergänzen. Vor dem Einkauf prüfen, was in ausreichender Menge vorhanden ist.</p><div id="inventoryBox"></div><div id="purchasedPartsList" class="purchaseGrid"></div><h3>Teil ergänzen</h3><div class="purchaseForm"><div><label class="field" for="purchaseItem">Bezeichnung</label><input id="purchaseItem" placeholder="z. B. Holzleim, Schrauben oder Metallschüssel"></div><div><label class="field" for="purchaseSupplier">Hersteller / Händler</label><input id="purchaseSupplier" placeholder="z. B. IKEA"></div><div><label class="field" for="purchaseProduct">Produkt / Artikel</label><input id="purchaseProduct" placeholder="optional"></div><div><label class="field" for="purchaseQty">Menge</label><input id="purchaseQty" placeholder="z. B. 1 Stück"></div><div><label class="field" for="purchaseDimensions">Wichtige Maße</label><input id="purchaseDimensions" placeholder="z. B. Ø 28 cm"></div><div><label class="field" for="purchaseUse">Verwendung</label><input id="purchaseUse" placeholder="z. B. Dach, umgedreht"></div><div class="wide"><label class="field" for="purchaseLink">Produktlink</label><input id="purchaseLink" type="url" placeholder="https://…"></div></div><button class="secondary" id="addPurchasedPart">Zukaufteil hinzufügen</button></div></div><div id="tools" class="pane"><div class="card" id="toolsBox"></div></div><div id="steps" class="pane"><div class="card" id="stepsBox"></div></div><div id="safety" class="pane"><div id="safetyBox"></div></div>
     </div>
   </div>
-  <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion 0.10.0-dev05 · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
+  <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion <span data-version-label></span> · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
 </section>
 </main>
 <dialog id="deleteProjectDialog" aria-labelledby="deleteProjectTitle" aria-describedby="deleteProjectDescription" style="background:var(--paper,#fff);color:var(--text,#18201b);width:min(90vw,440px);padding:20px">
@@ -347,7 +347,8 @@ async function secureFetch(url,options={}){
 }
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const APP_VERSION='0.10.0-dev05';
+const APP_VERSION=document.documentElement.dataset.appVersion;
+for(const label of $$('[data-version-label]'))label.textContent=APP_VERSION;
 let projectFilter='all';
 const openCollections=new Set();
 const LEGACY_STORAGE='ltnb_developer_legacy_dev05', PROFILE='ltnb_developer_profile_dev05', TESTER_ID='ltnb_developer_id_dev05';
@@ -6613,7 +6614,7 @@ async function openBoardShell(project,initial='talk'){
  if(current!==project)return;
  if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
  const [{workshopShell,workshopElement:el}]=await Promise.all([
-  import('./workshop-shell.mjs?v=werkstattansicht-1'),
+  import('./workshop-shell.mjs?v=detailschritt'),
   loadBoardSheetEditor().catch(error=>console.warn('Blattanordnung:',error))
  ]);
  if(current!==project)return;if(boardShell&&boardShellProject===project){show('record');boardShell.select(initial);return;}
@@ -6626,12 +6627,12 @@ async function openBoardShell(project,initial='talk'){
  projectPane.append(form);exit.onclick=()=>goStart();root.hidden=false;$('#workWindow').hidden=true;
  const tabs=$('#record .tabs');if(tabs)tabs.hidden=true;
  boardShellProject=project;boardShellParts={summary,status,output};
- try{boardShell=workshopShell(root,{version:'0.10.0-dev05 · Brett',summary,status,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,references:()=>startConstructionReference('board',project),available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};}});
+ try{boardShell=workshopShell(root,{section:'Brett',summary,status,talkBox,projectPane,output,materialPane:material,purchasePane:purchase,guidePane:guide,exit,transcript:log,proposalBox,question:$('#chatInput'),send:$('#sendChat'),composer,initial,references:()=>startConstructionReference('board',project),available:()=>{const c=project.construction,o=constructionCompute(c),confirmed=o.ready&&c.confirmedRevision===c.revision;return {talk:true,project:true,drawing:!!$('#cPreview .wdDrawingImage'),material:confirmed,purchase:confirmed,guide:confirmed};}});
  refreshBoardShell();}catch(e){restoreBoardShell();throw e;}
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=zeichnungselemente');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=detailschritt');}
 async function mountingFeetPresets(){
  const projects=await dbGetProjects();
  return projects.filter(project=>project.woodDrawing?.confirmed&&project.woodDrawing?.params?.kind==='purchased-feet-v1')
@@ -6662,8 +6663,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=zeichnungselemente'):Promise.all([
-   import('./assembly-ui.mjs?v=zeichnungselemente'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=detailschritt'):Promise.all([
+   import('./assembly-ui.mjs?v=detailschritt'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -6782,7 +6783,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=zeichnungselemente').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=detailschritt').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -6925,19 +6926,19 @@ var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null;
 const PLINTH_DRAWING_KIND='panel-plinth-v1',OPEN_BASE_DRAWING_KIND='open-base-v1',WANGEN_BASE_DRAWING_KIND='wangen-base-v1',PURCHASED_FEET_DRAWING_KIND='purchased-feet-v1';
 const plinthVariants=new Map([
  [PLINTH_DRAWING_KIND,{label:'Plattensockel',fileLabel:'Sockel',view:'plinth-assembly',load:async()=>{
-  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=zeichnungselemente');
+  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=detailschritt');
   return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage,previewParts:plinthPreviewParts};
  }}],
  [OPEN_BASE_DRAWING_KIND,{label:'Offenes Untergestell',fileLabel:'Untergestell',view:'open-base-assembly',load:async()=>{
-  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=zeichnungselemente');
+  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=detailschritt');
   return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage,previewParts:openBasePreviewParts};
  }}],
  [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly-v2',load:async()=>{
-  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=zeichnungselemente');
+  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=detailschritt');
   return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage,previewParts:wangenBasePreviewParts};
  }}],
  [PURCHASED_FEET_DRAWING_KIND,{label:'Zukauffüße',fileLabel:'Zukauffuesse',view:'purchased-feet-layout',load:async()=>{
-  const {mountPurchasedFeet,purchasedFeetNew,purchasedFeetModel,purchasedFeetStatusImage,purchasedFeetPreviewParts,purchasedFootItem}=await import('./purchased-feet.mjs?v=zeichnungselemente');
+  const {mountPurchasedFeet,purchasedFeetNew,purchasedFeetModel,purchasedFeetStatusImage,purchasedFeetPreviewParts,purchasedFootItem}=await import('./purchased-feet.mjs?v=detailschritt');
   return {mount:mountPurchasedFeet,create:purchasedFeetNew,model:purchasedFeetModel,preview:purchasedFeetStatusImage,previewParts:purchasedFeetPreviewParts,purchaseItem:purchasedFootItem};
  }}]
 ]);

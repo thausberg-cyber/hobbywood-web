@@ -5,7 +5,7 @@ import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnu
 import {cabinetWorktop,worktopDefaults} from './core/cabinet-worktop.mjs';
 import {decorNames} from './core/preview-decor.mjs?v=bauhaus-dekore';
 import {cabinetFascias,fasciaPositions,fasciaDefaults,fasciaMounting} from './core/cabinet-fascia.mjs?v=blenden-1';
-import {workshopShell,workshopElement,preserveTalkPosition} from './workshop-shell.mjs?v=werkstattansicht-1';
+import {workshopShell,workshopElement,preserveTalkPosition,workshopVersion} from './workshop-shell.mjs?v=detailschritt';
 import {classicalCarcass,carcassLayouts} from './core/classical-carcass.mjs?v=formschluss';
 import {dovetailRoles} from './core/dovetail-roles.mjs?v=formschluss';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
@@ -21,7 +21,7 @@ import {cabinetDrawerPages} from './core/cabinet-drawer-drawing.mjs?v=drawer-zin
 import {cabinetHandles,handleSettings,handleTypes,handleDrawing} from './core/cabinet-handles.mjs?v=korpus-blattanordnung';
 import {cabinetEdgeTypes,cabinetEdgeParts,cabinetDrawerEdgeParts,cabinetPlinthEdgeParts,cabinetDoorEdgeId,cabinetEdging,cabinetEdges,cabinetEdgeValue,cabinetStockParts} from './core/cabinet-edging.mjs?v=blenden-1';
 export const CABINET_STATUS_VIEW='cabinet-front-v5';
-export const VERSION='0.10.0-dev05 · Korpus';
+export const VERSION=workshopVersion('Korpus');
 export const defaults={width:600,height:720,depth:429,thickness:19,material:'Eiche',materialKind:'wood',layout:'KO-02',corner:'Runddübel',cabinetKind:'standing',backMode:'groove',backThickness:6,backGrooveDepth:8,backGrooveWidth:6.5,backRearLip:13.5,interior:{partitions:[],shelves:[]}};
 export function cabinetStatusImage(result){
  const canvas=document.createElement('canvas');canvas.width=360;canvas.height=260;
@@ -985,7 +985,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   }
  }
  form.classList.add('kc-project-grid');const interiorDetails=el('details',{class:'card'},[el('summary',{text:'Innenaufteilung bearbeiten'}),interiors]);projectPane.append(form,joineryPanel,interiorDetails,edgingDetails,attachments,update,...(mountingFeet?[feetPanel]:[]));
- const shell=workshopShell(root,{version:VERSION,summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,references,available:()=>({talk:!!talk,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(mountingFeet?.load()||state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:initial??(state?'talk':'project'),onSelect:key=>{if(key==='talk')paintHistory();if(key==='drawing')refreshDrawingSheets();}});
+ const shell=workshopShell(root,{section:'Korpus',summary,status,talkBox,projectPane,output,materialPane,purchasePane,exit,transcript,proposalBox,question,send,references,available:()=>({talk:!!talk,project:true,drawing:!!state&&!dirty,material:!!state&&!dirty,purchase:!!(mountingFeet?.load()||state?.input.plinth||state?.input.door||state?.input.drawer&&['mechanical','underfloor'].includes(state.input.drawer.guide??'mechanical')||state?.input.handles)&&!dirty}),initial:initial??(state?'talk':'project'),onSelect:key=>{if(key==='talk')paintHistory();if(key==='drawing')refreshDrawingSheets();}});
  function refreshTabs(){shell.refresh();}
  refreshJoineryFields();refreshFeetEditor();paintHistory();refreshTabs();updateDoorPreview();updateDrawerPreview();updateWorktopPreview();updateHandleFields();renderEdgingFields();
  root.readReferenceDraft=()=>{if(busy)throw Error('Bitte die laufende Korpusanfrage abschließen.');return read();};

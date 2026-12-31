@@ -1,4 +1,4 @@
-import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=seitenlayout-1';
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=detailschritt';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
 import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
@@ -70,7 +70,7 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   finally{downloading=false;exportButton.disabled=!result||!!checked?.issue;arrangeButton.disabled=!result;}
  };
  const shell=workshopShell(overview,{
-  version:'0.10.0-dev05 · '+type,projectPane,planPane,materialPane,output,exit,initial:'project',
+  section:type,projectPane,planPane,materialPane,output,exit,initial:'project',
   available:()=>({project:true,plan:!!result&&!!planPane,drawing:!!result,material:!!result}),
   onSelect:key=>{
    if(key!==selectedTab)area.scrollTop=0;

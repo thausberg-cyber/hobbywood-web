@@ -1,5 +1,5 @@
 import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
-import {workshopShell, preserveTalkPosition, workshopElement as el} from './workshop-shell.mjs?v=werkstattansicht-1';
+import {workshopShell, preserveTalkPosition, workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
  FRAME_JOINTS, FCON_FIELDS, FRAME_ROUND_SIZES, FRAME_MEMBER_TERMS,
@@ -986,7 +986,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   if(recovered&&!recovered.patch.connection)showFixingProposal(recovered,shelf);
  }
  shell=workshopShell(root,{
-  version:'0.10.0-dev05 · Rahmen',summary,status,talkBox:el('div',{class:'card'}),
+  section:'Rahmen',summary,status,talkBox:el('div',{class:'card'}),
   projectPane:form,output,materialPane:material,purchasePane:purchase,guidePane:guide,
   exit:button('Zurück zur App',back),transcript,proposalBox,question,send,initial,references,
   composer:el('div',{},[el('div',{class:'kc-compose'},[question,send]),talkStatus]),available:tabsAvailable

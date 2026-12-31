@@ -27,7 +27,11 @@ export function preserveTalkPosition(transcript,update,currentTranscript=()=>tra
  if(view.scrollY!==outerTop)view.scrollTo({top:outerTop,behavior:'instant'});
  return result;
 }
-export function workshopShell(root,{version,summary,status,talkBox,projectPane,planPane=null,output,materialPane,exit,transcript,proposalBox,question,send,available,initial='talk',onSelect=()=>{},composer=null,purchasePane=null,guidePane=null,references=null}){
+export function workshopVersion(section,doc=globalThis.document){
+ const version=doc?.documentElement?.dataset?.appVersion??'0.10.0-dev05';
+ return section?version+' · '+section:version;
+}
+export function workshopShell(root,{section,summary,status,talkBox,projectPane,planPane=null,output,materialPane,exit,transcript,proposalBox,question,send,available,initial='talk',onSelect=()=>{},composer=null,purchasePane=null,guidePane=null,references=null}){
  const el=workshopElement;root.classList.add('workshop-shell');
  const style=el('style');style.textContent=`
  .workshop-shell .kc-tabs{display:flex;gap:6px;overflow-x:auto;position:sticky;top:76px;background:#f5f4ef;z-index:5;padding:6px 0}
@@ -69,6 +73,6 @@ export function workshopShell(root,{version,summary,status,talkBox,projectPane,p
   }
   talkPane.append(talkBox);
  }
- root.replaceChildren(style,el('div',{class:'eyebrow',text:version}),...[summary,nav,status,...Object.values(panes),exit].filter(Boolean));
+ root.replaceChildren(style,el('div',{class:'eyebrow',text:workshopVersion(section,root.ownerDocument)}),...[summary,nav,status,...Object.values(panes),exit].filter(Boolean));
  return {select,preserveTalk:update=>preserveTalkPosition(transcript,update),refresh:()=>select(selected),get selected(){return selected;}};
 }

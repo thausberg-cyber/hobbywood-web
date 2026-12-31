@@ -1,4 +1,4 @@
-import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=seitenlayout-1';
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=detailschritt';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
 import {drawingBlock,technicalLineStyles,extensionLine} from './core/drawing-lines.mjs?v=din919-projektregeln';
 import {render} from './core/renderer.mjs';
@@ -269,7 +269,7 @@ export function mountBaseWorkshop(root,{load,save,download,back,title,onStatus,f
  const setVisibility=fn=>{toggleFields=fn;};
  form.append(el('h3',{text:name}),...buildFields({grid,select,setVisibility,field}),...(purchaseItem?[]:[field('material','Holzart oder Werkstoff (optional)')]),issues,confirm,feedback);
  const exit=button('Zurück zur App',back,'ghost');
- shell=workshopShell(root,{version:'0.10.0-dev05 · Untergestell',summary,status,projectPane:form,output,materialPane:materials,purchasePane,exit,initial,
+ shell=workshopShell(root,{section:'Untergestell',summary,status,projectPane:form,output,materialPane:materials,purchasePane,exit,initial,
   available:()=>({project:true,drawing:!!model?.ok,material:!!model?.ok&&!purchasePane,purchase:!!model?.ok&&!!purchasePane})});
  refresh();
  return shell;

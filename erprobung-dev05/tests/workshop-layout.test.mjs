@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {workshopShell,WORKSHOP_TABS} from '../workshop-shell.mjs';
+import {workshopShell,workshopVersion,WORKSHOP_TABS} from '../workshop-shell.mjs';
 import {openBaseModel,openBasePages,openBasePreviewParts} from '../open-base.mjs';
 import {wangenBaseModel,wangenBasePages,wangenBasePreviewParts} from '../wangen-base.mjs';
 import {purchasedFeetModel,purchasedFeetPages,purchasedFeetPreviewParts} from '../purchased-feet.mjs';
@@ -10,6 +10,16 @@ import {sockelModel,sockelNew,plinthPreviewParts} from '../plinth-ui.mjs';
 import {render} from '../core/renderer.mjs';
 
 const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+test('dev05-Detailschritt stammt aus einer gemeinsamen Versionsangabe',()=>{
+ const label=source.match(/<html [^>]*data-app-version="(0\.10\.0-dev05\.\d{3})"/)?.[1];
+ assert.ok(label);
+ const document={documentElement:{dataset:{appVersion:label}}};
+ assert.equal(workshopVersion('Rahmen',document),label+' · Rahmen');
+ assert.equal(workshopVersion('Untergestell',document),label+' · Untergestell');
+ assert.equal(workshopVersion(undefined,document),label);
+ assert.match(source,/const APP_VERSION=document\.documentElement\.dataset\.appVersion/);
+});
+
 // Minimal DOM for exercising node reparenting, tab state and input identity.
 // Viewport, CSS and native browser interaction require a separate browser test.
 class Element {
@@ -29,7 +39,7 @@ test('common tabs preserve availability, correct selected pane and scroll',()=>{
  const area=el(),root=el();area.className='workshopArea';area.append(root);
  const panes={projectPane:el(),output:el(),materialPane:el(),purchasePane:el()};
  let valid=true;
- const shell=workshopShell(root,{version:'dev05',...panes,initial:'project',available:()=>({project:true,drawing:valid,material:valid,purchase:true})});
+ const shell=workshopShell(root,{section:'Untergestell',...panes,initial:'project',available:()=>({project:true,drawing:valid,material:valid,purchase:true})});
  shell.refresh();
  const buttons=root.children.find(x=>x.attrs.role==='tablist').children;
  assert.deepEqual(buttons.map(b=>b.textContent),WORKSHOP_TABS.map(([,label])=>label));

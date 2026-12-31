@@ -1,5 +1,5 @@
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
-import {workshopElement as el,workshopShell,preserveTalkPosition} from './workshop-shell.mjs?v=werkstattansicht-1';
+import {workshopElement as el,workshopShell,preserveTalkPosition} from './workshop-shell.mjs?v=detailschritt';
 import {render} from './core/renderer.mjs';
 import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=baugruppe-sockel-anordnen';
 
@@ -145,7 +145,7 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
   finally{send.disabled=false;}
  });
  drawForm();refresh();showHistory();
- shell=workshopShell(root,{version:'0.10.0-dev05 · Untergestell',summary,status,talkBox:el('div',{class:'card'}),
+ shell=workshopShell(root,{section:'Untergestell',summary,status,talkBox:el('div',{class:'card'}),
   projectPane:form,output,materialPane:materials,purchasePane:purchase,guidePane:guide,exit:button('Zurück zur App',back,'ghost'),
   transcript,proposalBox:el('div'),question,send,initial,references,
   available:()=>({talk:true,project:true,drawing:model.ok,material:model.ok,purchase:model.ok,guide:model.ok})});
