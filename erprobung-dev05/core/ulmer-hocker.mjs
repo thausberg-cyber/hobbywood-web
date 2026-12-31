@@ -1,4 +1,5 @@
 import {arrowTip, drawingBlock, extensionLine, technicalLineStyles} from './drawing-lines.mjs';
+import {confirmedTalkWork} from './confirmed-talk.mjs';
 import {classicFingerDivision} from './workshop-construction-rules.mjs';
 
 const millimetres=value=>Number.isFinite(value)&&value>0;
@@ -79,13 +80,44 @@ function talkReference(project){
   rodHeight:heightConfirmed?rodHeight:null,through:!!confirmedRod,margin,clearance,radius,classic};
 }
 
+function confirmedHocker(project){
+ const {parts,history}=confirmedTalkWork(project);
+ const records=project.analysis?.recognized??[];
+ const row=pattern=>parts.find(part=>pattern.test(part.part));
+ const seatRow=row(/^Sitz(?:fläche|platte)$/iu),sideRow=row(/^Seiten(?:teile|platten?)$/iu);
+ if(!seatRow||!sideRow)return null;
+ const battenRow=row(/^(?:Buchen[- ]?)?(?:Fuß|Nut)leisten?$/iu);
+ const measures=part=>part?[part.length_mm,part.width_mm,part.thickness_mm]:null;
+ const seat=measures(seatRow),side=measures(sideRow),batten=measures(battenRow);
+ const choice=pattern=>[...history].reverse().map(entry=>entry.answer.match(pattern)).find(Boolean);
+ const fact=pattern=>records.map(record=>String(record).match(pattern)).find(Boolean);
+ const count=Number(choice(/\b(\d+)\s*(?:er[- ]Zinkenteilung|Teilfelder)\s*(?:bleib|bestätig|übernehm|verwenden|verwende|$)/iu)?.[1]);
+ const bottomBatten=batten&&history.some(entry=>/von der Länge abgezogen/iu.test(entry.answer))&&
+  history.some(entry=>/nur für die Seitenteile/iu.test(entry.answer))&&
+  history.some(entry=>/nur ein Maß vor der unteren Ausklinkung beziehungsweise Fußleiste/iu.test(entry.answer));
+ const rod=fact(/^(?:Buchen-)?Rundsteg:.*Ø\s*([\d.,]+)\s*(?:mm)?\s*×\s*([\d.,]+)\s*mm/iu);
+ const rodLength=Number(choice(/(?:Rundsta[br]|Rundsteg).*?([\d.,]+)\s*mm\s*lang/iu)?.[1]?.replace(',','.'));
+ const rodConfirmed=rod&&rodLength===Number(rod[2].replace(',','.'))&&history.some(entry=>/durchgebohrt.*außen bündig/iu.test(entry.answer));
+ const bore=choice(/Bohrung mittig.*?(?:Mitte Bohrung|Bohrlochmitte).*?([\d.,]+)\s*mm/iu);
+ const margin=fact(/Untere Ausklinkung:\s*([\d.,]+)\s*mm Randabstand/iu);
+ const cut=fact(/Untere Ausklinkung:\s*([\d.,]+)\s*mm Tiefe/iu);
+ const value=match=>match?Number(match[1].replace(',','.')):null;
+ const showJoint=history.some(entry=>/(?:kommt|beginnt|anfang|rand).*(?:zinken|lücke|zwischenraum)/iu.test(entry.answer));
+ return {seat,side,batten,material:sideRow.material||seatRow.material,
+  bottomBatten:!!bottomBatten,height:side[0]+(bottomBatten?batten[1]:0),
+  rodDiameter:rodConfirmed?value(rod):null,rodLength:rodConfirmed?rodLength:null,through:!!rodConfirmed,
+  rodHeight:value(bore),rodDepth:bore?seat[1]/2:null,axisFromSide:!!bore,
+  count:Number.isInteger(count)?count:null,classic:Number.isInteger(count),showJoint,
+  margin:value(margin),clearance:value(cut),radius:null,source:'confirmed-talk'};
+}
+
 export function ulmerHockerModel(project){
  if(project?.construction||project?.assembly||project?.woodDrawing||project?.woodDrawingDraft||
     project?.woodDrawingChoosing||project?.drawingEntry==='construction')return null;
  const sketches=(project?.sketches||[]).filter(s=>s.confirmedAt&&
   /^Ulmer[\s-]+Hocker\b/iu.test(normalize(s.analysis?.title)));
  const named=[project.title,project.customTitle,project.analysis?.object,project.knowledge].some(value=>/^Ulmer[\s-]+Hocker\b/iu.test(normalize(value)));
- const reference=!sketches.length&&named?talkReference(project):null;
+ const reference=!sketches.length&&named?(confirmedHocker(project)??talkReference(project)):null;
  if(!sketches.length&&!reference)return null;
 
  const dimensions=sketches.flatMap(s=>s.analysis.dimensions||[]);
@@ -96,23 +128,23 @@ export function ulmerHockerModel(project){
  const seat=reference?.seat??partDimensions(dimensions,'Sitzplatte');
  const side=reference?.side??partDimensions(dimensions,'Seitenplatte');
  const {width,height,depth,thickness,rodDiameter,rodLength:sourceRodLength,rodHeight,recessMargin,recessDepth}=reference?
-  {width:seat[0],height:side[0],depth:seat[1],thickness:seat[2],rodDiameter:reference.rodDiameter,
+  {width:seat[0],height:reference.height??side[0],depth:seat[1],thickness:seat[2],rodDiameter:reference.rodDiameter,
    rodLength:reference.rodLength,rodHeight:reference.rodHeight,recessMargin:reference.margin,recessDepth:null}:measurements;
- const batten=partDimensions(dimensions,'Buchenleiste');
+ const batten=reference?.batten??partDimensions(dimensions,'Buchenleiste');
  const facts=(project.analysis?.recognized||[]).map(normalize);
- const panelMaterial=facts.find(s=>/^(?:Plattenmaterial|Material):\s*.+/iu.test(s))?.replace(/^(?:Plattenmaterial|Material):\s*/iu,'').replace(/\.$/u,'');
+ const panelMaterial=reference?.material||facts.find(s=>/^(?:Plattenmaterial|Material):\s*.+/iu.test(s))?.replace(/^(?:Plattenmaterial|Material):\s*/iu,'').replace(/\.$/u,'');
  const notes=[];
  const configured=project.ulmerDetailDecisions||{};
  const rodFlush=(configured.steg==='buendig'||(reference?.through&&sourceRodLength===width))&&width>2*thickness;
  const rodLength=rodFlush?width:sourceRodLength;
  const recessInBatten=configured.aussparung==='buche'&&Boolean(batten);
- const rodOffset=configured.stegachse==null||configured.stegachse===''?NaN:Number(configured.stegachse);
+ const rodOffset=reference?.rodDepth??(configured.stegachse==null||configured.stegachse===''?NaN:Number(configured.stegachse));
  const rodDepth=rodDiameter>0&&Number.isFinite(rodOffset)&&rodOffset>=rodDiameter/2&&rodOffset<=depth-rodDiameter/2?rodOffset:null;
  const deferredKeil=(project.analysis?.deferred||[]).some(item=>/keil/i.test(item.question||''));
  const rodThrough=facts.some(text=>/rundsta[br].*(?:durch beide Seitenplatten|durchgehend)/iu.test(text));
  const openQuestionLabels=new Map((project.analysis?.unknown||[]).map(question=>[question,deferredKeil?question.replace(combinedRodQuestion,separateRodQuestion):question]));
  const fits=(row,parts)=>row&&parts.every((value,i)=>millimetres(value)&&row[i]===value);
- const measuredParts=Boolean(width>2*thickness&&height>thickness&&fits(seat,[width,depth,thickness])&&fits(side,[height,depth,thickness]));
+ const measuredParts=Boolean(width>2*thickness&&height>thickness&&fits(seat,[width,depth,thickness])&&fits(side,[height-(reference?.bottomBatten?batten[1]:0),depth,thickness]));
  const recess=Boolean(recessMargin&&recessDepth&&depth>2*recessMargin&&height>recessDepth);
  const revisedEnvelope=Object.entries({Außenbreite:width,Außenhöhe:height,Tiefe:depth,Plattendicke:thickness}).some(([label,value])=>
   facts.some(text=>{
@@ -122,16 +154,19 @@ export function ulmerHockerModel(project){
  const ready=measuredParts&&!revisedEnvelope;
  if(!ready)notes.push('Außenmaße und Plattenzuschnitte in den bestätigten Angaben stimmen nicht eindeutig überein. Bitte die Maßskizze abgleichen.');
  const cuts=ready?[[1,'Sitzplatte',seat,panelMaterial],[2,'Seitenplatte',side,panelMaterial],
-  ...(recessInBatten?[[2,'Buchen-Nutleiste',batten,'Buche']]:[])].map(([qty,part,dims,material])=>({
+  ...((recessInBatten||reference?.bottomBatten)?[[2,'Buchen-Nutleiste',batten,'Buche']]:[])].map(([qty,part,dims,material])=>({
   part,qty,length_mm:dims[0],width_mm:dims[1],thickness_mm:dims[2],material:material||'Werkstoff klären',
   direction_basis:'fiber',note:'Bestätigter Rohzuschnitt.'
  })):[];
  const fingerValues=labelledValues(dimensions,'Fingerzinken-Teilmaß');
  const fields=reference?.classic?null:facts.map(text=>text.match(/(\p{L}+|\d+) gleiche Teilfelder zu je (\d+(?:[,.]\d+)?)\s*mm/iu)).find(Boolean);
- const division=['lower','upper'].includes(configured.zinken)?classicFingerDivision(depth,thickness,configured.zinken):null;
+ const chosen=['lower','upper'].map(direction=>classicFingerDivision(depth,thickness,direction))
+  .find(item=>item&&item.count===reference?.count);
+ const division=chosen??(['lower','upper'].includes(configured.zinken)?classicFingerDivision(depth,thickness,configured.zinken):null);
  const fingerReady=!!division;
  const boundaries=division?Array.from({length:division.count+1},(_,i)=>i===division.count?depth:i*division.step):[];
- if(fingerReady)notes.push('Fingerzinken · '+division.count+' gleiche Teilfelder à '+format(division.step)+' mm; Anriss von der Vorderkante.');
+ if(fingerReady)notes.push('Fingerzinken · '+division.count+' gleiche Teilfelder à '+format(division.step)+' mm; Anriss von der Vorderkante.'
+  +(reference?.source==='confirmed-talk'&&!reference.showJoint?' Randbelegung und Gegenstück offen.':''));
  else if(fingerValues.length)notes.push('Fingerzinken · Teilmaße der bestätigten Skizze '+fingerValues.map(format).join(' / ')+' mm.');
  if(fields&&!fingerReady)notes.push('Fingerzinken · Werkstatt-Talk '+fields[1]+' gleiche Felder à '+fields[2]+' mm. Gültige Einteilung und Randfelder abgleichen.');
  else if(!fingerValues.length&&!fingerReady){
@@ -146,23 +181,25 @@ export function ulmerHockerModel(project){
  if(!rodFlush&&rodLength&&clearWidth>0&&rodThrough&&rodLength<width){
   notes.push('Rundsteg · '+format(rodLength)+' mm Länge bei '+format(clearWidth)+' mm lichter Weite. Durch beide Seiten bis außen wären '+format(width)+' mm erforderlich. Einbindetiefe und Ausführung klären.');
  }
- if(rodDiameter&&rodHeight)notes.push('Rundsteg · Ø '+format(rodDiameter)+' mm, Achse '+format(rodHeight)+' mm über Boden.'
+ if(rodDiameter&&rodHeight)notes.push('Rundsteg · Ø '+format(rodDiameter)+' mm, Achse '+format(rodHeight)+' mm über '+(reference?.axisFromSide?'Seitenteilunterkante.':'Boden.')
   +(rodDepth===null?' Tiefenlage offen.':' Achse '+format(rodDepth)+' mm ab Vorderkante.')+' Bohrungsmaß klären.');
  if(rodFlush)notes.push('Rundsteg · außen bündiger Durchgang bestätigt, Gesamtlänge '+format(rodLength)+' mm.');
  if(deferredKeil)notes.push('Keilgeometrie · zur späteren Klärung vorgemerkt.');
  if(batten)notes.push('2 Buchenleisten · '+batten.map(format).join(' × ')+' mm.'
-  +(recessInBatten?' Mittige Aussparung in der Leistenunterkante.':' Einbaulage zur mittigen Aussparung abgleichen.'));
+  +(recessInBatten?' Mittige Aussparung in der Leistenunterkante.':' Anschlussprofil und Zuordnung der Aussparung abgleichen.'));
  if(recess)notes.push('Seitenprofil laut Skizze · Aussparung '+format(recessDepth)+' mm, je '+format(recessMargin)+' mm Rand.');
  if(reference&&(millimetres(reference.margin)||millimetres(reference.clearance)||millimetres(reference.radius))){
   const details=[millimetres(reference.margin)?'je '+format(reference.margin)+' mm Rand':'',
-   millimetres(reference.clearance)?'ca. '+format(reference.clearance)+' mm Tiefe':'',
+   reference.source==='confirmed-talk'&&millimetres(reference.margin)?format(depth-2*reference.margin)+' mm lichte Breite':'',
+   millimetres(reference.clearance)?(reference.source==='confirmed-talk'?'':'ca. ')+format(reference.clearance)+' mm Tiefe':'',
    millimetres(reference.radius)?'Übergang R'+format(reference.radius):''].filter(Boolean).join(' · ');
-  notes.push('Fußaussparung · '+details+'. Die genaue Tiefe und der Verlauf des Übergangs sind offen.');
+  notes.push('Fußaussparung · '+details+(reference.source==='confirmed-talk'?'. Lage im Nutleistenanschluss und Übergang offen.':'. Die genaue Tiefe und der Verlauf des Übergangs sind offen.'));
  }
  return {width,height,depth,thickness,rodDiameter,rodLength,rodHeight,clearWidth,batten,fingerValues,
   fields:fields?.slice(1),recessDepth,recessMargin,recess,recessInBatten,ready,cuts,notes,openQuestionLabels,
   rodFlush,rodDepth,fingerReady,boundaries,division,footProfileOpen:!!reference&&millimetres(reference.margin),
-  nominalRecess:reference?.clearance,footRadius:reference?.radius,classicFromTalk:!!reference?.classic};
+  nominalRecess:reference?.clearance,footRadius:reference?.radius,classicFromTalk:!!reference?.classic,
+  axisFromSide:!!reference?.axisFromSide,bottomBatten:!!reference?.bottomBatten,jointEndsOpen:reference?.source==='confirmed-talk'&&!reference.showJoint};
 }
 
 const line=(x,y,u,v,cls='visible-edge')=>'<line class="'+cls+'" x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'"/>';
@@ -194,22 +231,24 @@ export function ulmerHockerSheet(model,title){
    line(b+recessMargin/scale,bottom,b,bottom)+line(b,bottom,b,y)+line(b,y,b+d,y)
     +line(b+d,y,b+d,bottom)+line(b+d,bottom,b+d-recessMargin/scale,bottom)
    :rect(b,y,d,h);
- const rodAxis=model.rodHeight?bottom-model.rodHeight/scale:null;
+ const sideBottom=bottom-(model.bottomBatten?model.batten[1]/scale:0);
+ const rodDatum=model.axisFromSide?sideBottom:bottom;
+ const rodAxis=model.rodHeight?rodDatum-model.rodHeight/scale:null;
  const r=model.rodDiameter?model.rodDiameter/scale/2:null;
  const rodDrawn=rodAxis!==null&&r&&model.rodFlush;
  const rodFront=rodDrawn?
   line(a+t,rodAxis-r,a+w-t,rodAxis-r)+line(a+t,rodAxis+r,a+w-t,rodAxis+r)
   +line(a-2,rodAxis,a+w+2,rodAxis,'axis')
-  +vertical(rodAxis,bottom,a+t,60,model.rodHeight):'';
+  +vertical(rodAxis,rodDatum,a+t,60,model.rodHeight):'';
  const rodSide=rodDrawn&&model.rodDepth!==null?
   '<circle class="visible-edge" cx="'+(b+d-model.rodDepth/scale)+'" cy="'+rodAxis+'" r="'+r+'"/>'
   +horizontal(b+d-model.rodDepth/scale,b+d,rodAxis,rodAxis+11,model.rodDepth):'';
  const front=rect(a,y,w,t)+line(a,y+t,a,bottom)+line(a,bottom,a+t,bottom)+line(a+t,bottom,a+t,y+t)
   +line(a+w,y+t,a+w,bottom)+line(a+w,bottom,a+w-t,bottom)+line(a+w-t,bottom,a+w-t,y+t)+rodFront
-  +(model.recessInBatten?line(a,bottom-model.batten[1]/scale,a+t,bottom-model.batten[1]/scale)
+  +((model.recessInBatten||model.bottomBatten)?line(a,bottom-model.batten[1]/scale,a+t,bottom-model.batten[1]/scale)
    +line(a+w-t,bottom-model.batten[1]/scale,a+w,bottom-model.batten[1]/scale):'');
- const battenJoint=model.recessInBatten?line(b,bottom-model.batten[1]/scale,b+d,bottom-model.batten[1]/scale):'';
- const sideJoint=model.fingerReady?model.boundaries.slice(0,-1).map((edge,i)=>{
+ const battenJoint=(model.recessInBatten||model.bottomBatten)?line(b,bottom-model.batten[1]/scale,b+d,bottom-model.batten[1]/scale):'';
+ const sideJoint=model.fingerReady&&!model.jointEndsOpen?model.boundaries.slice(0,-1).map((edge,i)=>{
   const left=b+d-model.boundaries[i+1]/scale,right=b+d-edge/scale;
   return (i%2===0?line(left,y+t,right,y+t):'')+(i>0?line(right,y,right,y+t):'');
  }).join(''):line(b,y+t,b+d,y+t,'hidden-edge');
@@ -227,15 +266,15 @@ export function ulmerHockerSheet(model,title){
    +model.cuts.map((row,i)=>text(12,173+i*6,row.qty+' × '+row.part+' · '+
     [row.length_mm,row.width_mm,row.thickness_mm].map(format).join(' × ')+' · '+row.material)).join('')
    +text(12,190,recess?'Aussparung laut Skizze '+format(recessDepth)+' mm · Rand beidseits '+format(recessMargin)+' mm':
-    (model.footProfileOpen?'Aussparung · Rand je '+format(recessMargin)+(model.nominalRecess?' · Tiefe ca. '+format(model.nominalRecess):'')+
+    (model.footProfileOpen?'Aussparung · Rand je '+format(recessMargin)+(model.axisFromSide?' · Breite '+format(depth-2*recessMargin):'')+(model.nominalRecess?' · Tiefe '+(model.axisFromSide?'':'ca. ')+format(model.nominalRecess):'')+
      (model.footRadius?' · R'+format(model.footRadius):'')+' · Kontur offen':'Aussparung und Randmaße offen.')))
   +drawingBlock('ulmer-open','Offene Bearbeitungen',text(158,165,'Offene Bearbeitungen · Bezugswerte aus dem Projekt')
    +text(158,173,model.fingerReady?'Fingerzinken · '+model.division.count+' Felder à '+format(model.division.step)+' · Anrissblatt':model.fingerValues.length?'Fingerzinken · Skizze '+model.fingerValues.map(format).join(' / ')+' mm'+
     (model.fields?' · Talk '+model.fields[1]+' mm je Feld':''):'Fingerzinkenteilung offen.')
    +text(158,179,model.rodDiameter&&model.rodLength&&model.rodHeight?
-    'Rundsteg · Ø '+format(model.rodDiameter)+' · L '+format(model.rodLength)+' · Achshöhe '+format(model.rodHeight):'Rundsteg · Einbaumaße abgleichen.')
+    'Rundsteg · Ø '+format(model.rodDiameter)+' · L '+format(model.rodLength)+' · Achse '+format(model.rodHeight):'Rundsteg · Einbaumaße abgleichen.')
    +(model.batten?text(158,185,'2 × Buchenleiste · '+model.batten.map(format).join(' × ')+(model.recessInBatten?' · Aussparung in Leiste':' · Einbau offen')):'')
-   +text(158,model.batten?191:185,'Ausführung vor der Bearbeitung klären.'))
+   +text(158,model.batten?191:185,model.axisFromSide?'Achshöhe ab Unterkante des Seitenteils.':'Ausführung vor der Bearbeitung klären.'))
   +'</svg>';
 }
 
@@ -267,10 +306,14 @@ export function ulmerHockerSheets(model,title){
   +rect(6,6,285,198)+line(6,25,291,25,'dim')
   +drawingBlock('ulmer-zinken','Fingerzinken und Anrissmaße',
    text(14,35,'Fingerzinken an beiden Ecken · M 1:'+scale)
-   +text(14,42,'Vor-Teiler '+format(model.depth/model.thickness)+' · '+model.division.count+' gleich breite Teilfelder à '+format(model.division.step)+' · Lücken der Seitenplatte an beiden Enden')
+   +text(14,42,'Vor-Teiler '+format(model.depth/model.thickness)+' · '+model.division.count+' gleich breite Teilfelder à '+format(model.division.step))
    +horizontal(origin,origin+model.depth/scale,baseline,58,model.depth)
-   +text(14,69,'Sitzplatte')+row(baseline,true)
-   +text(14,105,'Seitenplatte')+row(111,false)
+   +(model.jointEndsOpen?
+     text(14,103,'Teilung · Anriss ab der Vorderkante')+
+     rect(origin,baseline,model.depth/scale,19)+model.boundaries.slice(1,-1).map(offset=>
+      line(origin+offset/scale,baseline,origin+offset/scale,baseline+19,'dim')).join('')+
+     text(14,111,'Sitz- und Seitenplatte · Randbelegung und Reihenfolge am Gegenstück offen')
+     :text(14,69,'Sitzplatte')+row(baseline,true)+text(14,105,'Seitenplatte')+row(111,false))
    +text(14,139,'Anriss ab der Vorderkante · alle Übergänge in mm')+columns)
   +'</svg>';
  return [overview,svg];

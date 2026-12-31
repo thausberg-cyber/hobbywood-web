@@ -1,5 +1,8 @@
 import {drawingBlock,extensionLine,materialDesignation,technicalLineStyles} from './drawing-lines.mjs';
 
+import {confirmedTalkWork} from './confirmed-talk.mjs';
+export {confirmedTalkWork};
+
 const number='[0-9]+(?:[.,][0-9]+)?';
 const rowPattern=new RegExp('^(.*?)[ \\t|:]+('+number+')\\s*[×x]\\s*('+number+')\\s*[×x]\\s*('+number+')(?:\\s*mm)?$','iu');
 const decimal=value=>Number(String(value).replace(',','.'));
@@ -47,9 +50,10 @@ export function confirmedPartModel(project){
  const sketchRows=confirmedSketchRows(project);
  const manual=typeof project.confirmedPartText==='string'?project.confirmedPartText:'';
  const manualRows=manual.split(/\r?\n/u).map(line=>parseRow(line)).filter(Boolean);
- if(!sketchRows.length&&!manualRows.length)return null;
+ const talkRows=confirmedTalkWork(project).parts;
+ if(!sketchRows.length&&!manualRows.length&&!talkRows.length)return null;
  const manuallyConfirmed=new Set(manualRows.map(row=>id(row.part)));
- const rows=[...sketchRows.filter(row=>!manuallyConfirmed.has(id(row.part))),...manualRows];
+ const rows=[...[...sketchRows,...talkRows].filter(row=>!manuallyConfirmed.has(id(row.part))),...manualRows];
  const parts=new Map(),notes=[];
  for(const row of rows){
   const key=id(row.part);
