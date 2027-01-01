@@ -77,7 +77,8 @@ export function tableFixingReferences(base){
   const frontEdge=sidesHaveEnds?Math.min(front.front,rear.front):front.rear;
   const rearEdge=sidesHaveEnds?Math.max(front.rear,rear.rear):rear.front;
   if(left.right<right.left&&rearEdge<frontEdge)
-   result[key]={label,across,along,left:left.right,right:right.left,front:frontEdge,rear:rearEdge};
+   result[key]={label,across,along,left:left.right,right:right.left,front:frontEdge,rear:rearEdge,
+    acrossSpan:[left.rear,left.front],alongSpan:[front.left,front.right]};
  }
  const round=limits.has('round-post-00');
  const short=round?['short-left','short-right']:['short-0','short-1'];
@@ -173,6 +174,26 @@ function sheet(title,caption,body){
 
 const tableScales=[1,2,2.5,5,10,12.5,16,20,25,50,100,200,500];
 
+function fixingDimensions(fixing,point,X,Y){
+ const {ref,inset,along}=fixing;
+ const px=X(point.u),py=Y(-point.v),left=X(ref.left),front=Y(-ref.front);
+ const clamp=(value,[low,high])=>Math.min(Math.max(value,low),high);
+ const acrossStart=Y(-clamp(point.v,ref.acrossSpan));
+ const alongStart=X(clamp(point.u,ref.alongSpan));
+ const dy=Math.max(py+7,acrossStart+4),dx=Math.max(px+19,alongStart+4);
+ const shortA=px-left<11,shortB=py-front<9;
+ const aText=shortA?text(px+3,dy+3.5,'A '+mm(inset),'measure'):
+  text((left+px)/2,dy-1.6,'A '+mm(inset),'measure','middle');
+ const bText='<g transform="translate('+n(dx-1.6)+' '+n(shortB?py+9:(front+py)/2)+') rotate(-90)">'+
+  text(0,0,'B '+mm(along),'measure','middle')+'</g>';
+ return '<g data-table-fixing-dimension="A">'+
+  extensionLine([left,acrossStart],[left,dy])+extensionLine([px,py],[px,dy])+
+  line(left,dy,shortA?px+12:px,dy)+tick(left,dy)+(inset?tick(px,dy):'')+aText+'</g>'+
+  '<g data-table-fixing-dimension="B">'+
+  extensionLine([alongStart,front],[dx,front])+extensionLine([px,py],[dx,py])+
+  line(dx,front,dx,shortB?py+14:py)+tick(dx,front)+(along?tick(dx,py):'')+bText+'</g>';
+}
+
 function fixingPages({plate,box,fixing,width,depth},title,project){
  const den=tableScales.find(d=>(box.right-box.left)/d<=150&&(box.front-box.rear)/d<=119);
  if(!den)throw Error('Die Unteransicht des Tischs passt bei den eingegebenen Maßen nicht auf A4.');
@@ -213,18 +234,17 @@ function fixingPages({plate,box,fixing,width,depth},title,project){
   const legend=79+(pairs.length-1)*6;
   const body=text(27,39,'Unteransicht · M 1:'+mm(den),'heading')+
    text(x+9,y-4,'Vorderkante der Tischplatte')+geometry+
-   dimX(x,right,rear+8,rear,width)+dimY(y,rear,x-10,x,depth)+points.map(pointMarker).join('')+
+   dimX(x,right,rear+8,rear,width)+dimY(y,rear,x-10,x,depth)+
+   (index===0?fixingDimensions(fixing,fixing.points[0],X,Y):'')+points.map(pointMarker).join('')+
    text(183,39,'Spiegelbildliche Befestigungspaare (mm)','heading')+
    text(183,47,'L = links · R = rechts · Maße gelten beidseitig.')+
    text(183,61,'Paar','heading')+text(200,61,'Lage','heading')+text(218,61,'Punktart','heading')+
    text(254,55,'Gleitrichtung','heading')+text(254,61,'zur Vorderkante')+rows+
-   text(183,legend,'Gemeinsame Abstände zur Tischmitte','heading')+
-   text(183,legend+6,'A   '+mm(fixing.inset)+' mm · '+fixing.ref.across)+
-   text(183,legend+12,'B   '+mm(fixing.along)+' mm · '+fixing.ref.along)+
-   text(183,legend+18,'Pfeile zeigen die Gleitrichtung.')+
-   text(183,legend+24,'Befestigungsart','heading')+methodLines.map((line,i)=>text(183,legend+30+i*5,line)).join('')+
-   text(183,legend+33+methodLines.length*5,'Symbole zeigen die Montageachsen.')+
-   text(183,legend+38+methodLines.length*5,'Beschlagumrisse und Bohrmaße separat festlegen.');
+   text(183,legend,'A und B gelten für alle vier Punkte.')+
+   text(183,legend+6,'Pfeile zeigen die Gleitrichtung.')+
+   text(183,legend+12,'Befestigungsart','heading')+methodLines.map((line,i)=>text(183,legend+18+i*5,line)).join('')+
+   text(183,legend+21+methodLines.length*5,'Symbole zeigen die Montageachsen.')+
+   text(183,legend+26+methodLines.length*5,'Beschlagumrisse und Bohrmaße separat festlegen.');
   const caption='Tisch · Befestigung der Tischplatte'+(pages.length>1?' · Feld '+(index+1)+'/'+pages.length:'');
   return sheet(title,caption,drawingBlock('table-fixing-'+(index+1),'Unteransicht · Befestigung'+(index?' '+(index+1):''),body));
  });

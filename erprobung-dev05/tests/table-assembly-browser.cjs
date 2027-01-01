@@ -155,8 +155,11 @@ async function run(){
   assert.match(fixingSheets[1],/Hirnleiste/);
   assert.match(fixingSheets[2],/data-table-fixing-point="F1L"/);
   assert.match(fixingSheets[2],/data-table-fixing-point="G2R"/);
-  assert.match(fixingSheets[2],/12,5 mm · Innenfläche der Querzarge/);
-  assert.match(fixingSheets[2],/100 mm · Innenfläche der Längszarge/);
+  assert.match(fixingSheets[2],/data-table-fixing-dimension="A"/);
+  assert.match(fixingSheets[2],/>A 12,5</);
+  assert.match(fixingSheets[2],/data-table-fixing-dimension="B"/);
+  assert.match(fixingSheets[2],/>B 100</);
+  assert.equal(fixingSheets.join('').match(/data-table-fixing-dimension=/g).length,2);
   assert.match(fixingSheets[2],/data-table-fixing-point="F1R"/);
   assert.match(fixingSheets[2],/data-table-fixing-point="G2L"/);
   assert.match(fixingSheets[2],/>rechtwinklig</);

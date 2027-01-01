@@ -1,7 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
 import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=baugruppen-profile';
 import {tableAssemblyModel,tableAssemblyPages,tableCutSize,tableFixingMethods,tableFixingTypes,
- tableFixingPointId,tableSlideDirections,tableFixingReferences} from './core/table-assembly.mjs?v=tisch-vier-punkte';
+ tableFixingPointId,tableSlideDirections,tableFixingReferences} from './core/table-assembly.mjs?v=tisch-masslinien';
 
 const mm=value=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:2,useGrouping:false}).format(value);
 

@@ -53,7 +53,9 @@ test('Befestigungspaare bleiben bei einer Änderung der Plattenüberstände am U
  assert.match(overview,/siehe Unteransicht/);
  assert.match(cuts,/Zuschnittliste/);
  assert.match(underside,/data-table-fixing-point="G2R"/);
- assert.match(underside,/12,5 mm/);
+ assert.match(underside,/>A 12,5</);
+ assert.match(underside,/>B 220</);
+ assert.equal([...underside.matchAll(/data-table-fixing-dimension=/g)].length,2);
  assert.match(underside,/rechtwinklig/);
  pattern.inset='-10';
  assert.match(tableAssemblyModel(draft).issue,/Beide Abstände/);
