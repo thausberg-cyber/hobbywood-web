@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.002">
+<html lang="de" data-app-version="0.10.0-dev05.003">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -215,7 +215,16 @@ body:has(#develop.active) #speechFloatBtn{display:none}
   <div class="eyebrow">Projektablage</div><h1>Meine Projekte</h1>
   <p id="savedCount" class="hint">Noch keine Projekte gespeichert.</p>
   <div class="filterRow" aria-label="Projektfilter"><button class="filterBtn on" data-project-filter="all">Alle</button><button class="filterBtn" data-project-filter="own">Eigene</button><button class="filterBtn" data-project-filter="imported">Importierte</button></div>
-  <div class="composerActions"><button type="button" class="secondary small" id="createCollection">Sammlung anlegen</button></div>
+  <div class="composerActions"><button type="button" class="secondary small" id="createCollection" aria-expanded="false" aria-controls="createCollectionForm">Sammlung anlegen</button></div>
+  <form class="card" id="createCollectionForm" hidden>
+    <label class="field" for="collectionName">Name der Sammlung</label>
+    <input id="collectionName" type="text" maxlength="80" placeholder="z. B. Küche" aria-describedby="collectionStatus" required>
+    <div class="composerActions">
+      <button type="submit" class="primary small" id="saveCollection">Sammlung speichern</button>
+      <button type="button" class="ghost small" id="cancelCollection">Abbrechen</button>
+    </div>
+  </form>
+  <p id="collectionStatus" class="hint" role="status" hidden></p>
   <div id="projectList"></div>
   <h2>Tester-Projekte</h2><p class="hint">Originale ansehen und auswerten. Zum Weiterarbeiten eine eigene Kopie übernehmen.</p><label class="button secondary small" for="testerProjectInput">Tester-Projekt übertragen</label><input class="hidden" id="testerProjectInput" type="file" accept=".ltnb,application/json,application/octet-stream"><div id="testerProjectList"></div>
   <div class="card">
@@ -1126,10 +1135,64 @@ $('#navProfile').onclick=goProfile;
 $('#navTalk').onclick=goTalk;
 if($('#testerId'))$('#testerId').addEventListener('input',e=>rememberTesterId(e.target.value));
 document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-project-filter]');if(!b)return;projectFilter=b.dataset.projectFilter;$$('.filterBtn').forEach(x=>x.classList.toggle('on',x===b));await renderProjects()});
-$('#createCollection').onclick=async()=>{
- const name=prompt('Name der neuen Sammlung:', 'Küchenzeile');if(name===null)return;
- const title=name.trim().slice(0,80);if(!title)return alert('Bitte einen Namen für die Sammlung eingeben.');
- try{const collections=await dbGetCollections();if(collections.some(c=>c.name.toLocaleLowerCase('de-DE')===title.toLocaleLowerCase('de-DE')))return alert('Diese Sammlung gibt es bereits.');const id=newId();await dbSaveCollections([...collections,{id,name:title}]);openCollections.add(id);await renderProjects()}catch(e){alert('Sammlung konnte nicht gespeichert werden: '+e.message)}
+const collectionForm=$('#createCollectionForm'),collectionName=$('#collectionName');
+const collectionTrigger=$('#createCollection'),collectionSave=$('#saveCollection'),collectionCancel=$('#cancelCollection');
+function collectionFeedback(text=''){
+ const status=$('#collectionStatus');
+ status.hidden=!text;
+ status.textContent=text;
+}
+function showCollectionForm(open){
+ collectionForm.hidden=!open;
+ collectionTrigger.setAttribute('aria-expanded',String(open));
+ collectionName.removeAttribute('aria-invalid');
+ if(open){collectionName.value='';collectionName.focus();}
+ else collectionTrigger.focus();
+}
+collectionTrigger.onclick=()=>{
+ collectionFeedback();
+ showCollectionForm(collectionForm.hidden);
+};
+collectionCancel.onclick=()=>{
+ collectionFeedback();
+ showCollectionForm(false);
+};
+collectionName.oninput=()=>{
+ collectionName.removeAttribute('aria-invalid');
+ collectionFeedback();
+};
+collectionForm.onsubmit=async event=>{
+ event.preventDefault();
+ if(collectionSave.disabled)return;
+ const title=collectionName.value.trim();
+ if(!title){
+  collectionName.setAttribute('aria-invalid','true');
+  collectionFeedback('Bitte einen Namen für die Sammlung eingeben.');
+  collectionName.focus();
+  return;
+ }
+ const controls=[collectionTrigger,collectionSave,collectionCancel,collectionName];
+ controls.forEach(control=>control.disabled=true);
+ let created=false;
+ try{
+  const collections=await dbGetCollections();
+  if(collections.some(c=>c.name.toLocaleLowerCase('de-DE')===title.toLocaleLowerCase('de-DE'))){
+   collectionName.setAttribute('aria-invalid','true');
+   collectionFeedback('Diese Sammlung gibt es bereits.');
+   return;
+  }
+  const id=newId();
+  await dbSaveCollections([...collections,{id,name:title}]);
+  openCollections.add(id);
+  await renderProjects();
+  collectionFeedback('Sammlung „'+title+'“ angelegt.');
+  created=true;
+ }catch(error){collectionFeedback('Sammlung konnte nicht gespeichert werden: '+error.message);}
+ finally{
+  controls.forEach(control=>control.disabled=false);
+  if(created)showCollectionForm(false);
+  else collectionName.focus();
+ }
 };
 $('#projectList').addEventListener('toggle',e=>{const folder=e.target.closest?.('.collectionCard');if(!folder)return;if(folder.open)openCollections.add(folder.dataset.collectionId);else openCollections.delete(folder.dataset.collectionId)},true);
 $('#projectList').addEventListener('change',async e=>{
