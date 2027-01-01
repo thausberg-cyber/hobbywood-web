@@ -30,3 +30,31 @@ test('Tisch nutzt die Auflagekante, selbst wenn ein Rundsteg darunter vorsteht',
  assert.equal(tableAssemblyModel({...draft,placement:'manual',left:'301',front:'100'}).ok,false);
  assert.equal(tableAssemblyModel({...draft,placement:'manual',left:'',front:'0'}).ok,false);
 });
+
+test('Tischbefestigung übernimmt Fest- und Gleitpunkte mit festen Referenzkanten',()=>{
+ const draft={top,base,placement:'center',fixing:{method:'hardware',detail:'Beschlag nach eigener Vorgabe',points:[
+  {type:'fixed',x:'150,5',y:'220'},
+  {type:'sliding',x:'1330',y:'500',direction:'y'}
+ ]}};
+ const result=tableAssemblyModel(draft);
+ assert.equal(result.ok,true);
+ assert.deepEqual(result.fixing.points.map(({id,x,y,direction})=>[id,x,y,direction]),[
+  ['F1',150.5,220,null],['G2',1330,500,'y']
+ ]);
+ const shifted=tableAssemblyModel({...draft,placement:'manual',left:'120',front:'100'});
+ assert.deepEqual(shifted.fixing.points,result.fixing.points);
+ const [overview,cuts,underside]=tableAssemblyPages(shifted,'Tisch');
+ assert.match(overview,/siehe Unteransicht/);
+ assert.match(cuts,/Zuschnittliste/);
+ assert.match(underside,/data-table-fixing-point="G2"/);
+ assert.match(underside,/150,5/);
+ assert.match(underside,/rechtwinklig/);
+ draft.fixing.points[1].direction='';
+ assert.match(tableAssemblyModel(draft).issue,/Gleitrichtung/);
+ draft.fixing.points[1].direction='y';
+ draft.fixing.points[1].x='1500';
+ assert.match(tableAssemblyModel(draft).issue,/innerhalb der Platte/);
+ draft.fixing.points[1].x='150,50';
+ draft.fixing.points[1].y='220';
+ assert.match(tableAssemblyModel(draft).issue,/bereits ein Befestigungspunkt/);
+});

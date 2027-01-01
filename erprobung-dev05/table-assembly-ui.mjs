@@ -1,6 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
 import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=baugruppen-profile';
-import {tableAssemblyModel,tableAssemblyPages,tableCutSize} from './core/table-assembly.mjs';
+import {tableAssemblyModel,tableAssemblyPages,tableCutSize,tableFixingMethods,tableFixingTypes,
+ tableFixingPointId,tableSlideDirections} from './core/table-assembly.mjs?v=tisch-befestigung';
 
 const mm=value=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:2,useGrouping:false}).format(value);
 
@@ -14,7 +15,7 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
  const option=(value,text)=>el('option',{value,text});
  const projectPane=el('div'),materials=el('div',{class:'card'});
  const summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'});
- const feedback=el('p',{class:'hint',role:'status'}),placementHint=el('p',{class:'hint'});
+ const feedback=el('p',{class:'hint',role:'status'});
  const keep=el('button',{class:'primary',type:'button',text:'Tisch speichern'});
  const placement=el('select',{},[option('center','Mittig'),option('manual','Überstände vorgeben')]);
  placement.value=draft.placement;
@@ -54,13 +55,65 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
   return el('div',{},[label(labelText,control),info]);
  }
 
+ const method=el('select',{},[option('','Offen'),...Object.entries(tableFixingMethods).map(([key,title])=>option(key,title))]);
+ method.value=draft.fixing?.method??'';
+ const detail=el('input',{type:'text',maxlength:'100',value:draft.fixing?.detail??''});
+ const pointList=el('div'),fixingStatus=el('p',{class:'hint',role:'status'});
+ const addPoint=el('button',{class:'secondary',type:'button',text:'Befestigungspunkt hinzufügen'});
+ const detailField=label('Befestigung oder Beschlag näher angeben',detail);
+ const fixingFields=el('div',{},[detailField,
+  el('p',{class:'hint',text:'X ab linker Plattenkante und Y ab Vorderkante bis zur Mitte des Befestigungspunkts messen.'}),
+  pointList,addPoint]);
+ method.onchange=()=>{
+  draft.fixing??={points:[],detail:''};
+  draft.fixing.method=method.value;
+  refresh();
+ };
+ detail.oninput=()=>{draft.fixing.detail=detail.value;refresh();};
+ addPoint.onclick=()=>{
+  draft.fixing.points.push({type:'fixed',x:'',y:'',direction:''});
+  drawPoints();
+  pointList.lastElementChild.querySelector('input').focus();
+  refresh();
+ };
+ function drawPoints(){
+  pointList.replaceChildren(...(draft.fixing?.points??[]).map((point,index)=>{
+   const title=el('legend');
+   const type=el('select',{},Object.entries(tableFixingTypes).map(([key,name])=>option(key,name)));
+   const direction=el('select',{},[option('','Gleitrichtung wählen'),
+    ...Object.entries(tableSlideDirections).map(([key,name])=>option(key,name))]);
+   const directionField=label('Gleitrichtung',direction);
+   type.value=point.type;
+   direction.value=point.direction??'';
+   const updateType=()=>{
+    title.textContent=tableFixingPointId(point.type,index)+' · '+tableFixingTypes[point.type];
+    directionField.hidden=point.type!=='sliding';
+   };
+   type.onchange=()=>{point.type=type.value;updateType();refresh();};
+   direction.onchange=()=>{point.direction=direction.value;refresh();};
+   const input=(axis,caption)=>{
+    const node=el('input',{type:'text',inputmode:'decimal',value:point[axis]});
+    node.oninput=()=>{point[axis]=node.value;refresh();};
+    return label(caption,node);
+   };
+   const remove=el('button',{class:'ghost small',type:'button',text:'Punkt entfernen'});
+   remove.onclick=()=>{draft.fixing.points.splice(index,1);drawPoints();addPoint.focus();refresh();};
+   updateType();
+   return el('fieldset',{class:'card'},[title,el('div',{class:'kc-project-grid'},[label('Punktart',type),
+    input('x','X ab links (mm)'),input('y','Y ab vorn (mm)'),directionField]),remove]);
+  }));
+ }
+ drawPoints();
+
  const topField=sourceField('top','Tischplatte aus „Meine Projekte“',tops,resolveTop);
  const baseField=sourceField('base','Untergestell aus „Meine Projekte“',bases,resolveBase);
  sources.append(topField,baseField);
  projectPane.append(el('div',{class:'card'},[el('h3',{text:'Tischplatte und Untergestell'}),sources,
   el('p',{class:'hint',text:'Beim Auswählen wird der jeweilige Projektstand in den Tisch übernommen.'})]),
   el('div',{class:'card'},[el('h3',{text:'Platte auf dem Untergestell ausrichten'}),
-   label('Anordnung',placement),offsets,overhangs,placementHint]));
+   label('Anordnung',placement),offsets,overhangs]),
+  el('div',{class:'card'},[el('h3',{text:'Tischplatte befestigen'}),
+   label('Befestigungsart',method),fixingFields,fixingStatus]));
 
  function refresh(){
   result=tableAssemblyModel(draft);
@@ -70,7 +123,10 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
   summary.textContent=result.ok?result.dimensions.map(mm).join(' × ')+' mm (B × T × H)':'';
   overhangs.textContent=result.ok?'Überstand links '+mm(result.overhangs.left)+' mm · rechts '+mm(result.overhangs.right)+
    ' mm · vorn '+mm(result.overhangs.front)+' mm · hinten '+mm(result.overhangs.rear)+' mm':'';
-  placementHint.textContent=result.ok&&!pending?'Befestigung der Tischplatte am Untergestell noch offen.':'';
+  fixingFields.hidden=!method.value;
+  fixingStatus.textContent=!method.value?'Befestigung offen.':result.fixing?
+   result.fixing.points.length+(result.fixing.points.length===1?' Punkt':' Punkte')+' in der Unteransicht.':result.fixingIssue?result.issue:'';
+
   if(result.ok&&!pending){
    canvas=el('canvas',{width:480,height:300,'aria-label':'Räumliche Gesamtansicht des Tischs'});
    paintAssembly(canvas,result,480,300,'axonometric');

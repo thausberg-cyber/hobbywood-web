@@ -115,6 +115,43 @@ async function run(){
   assert.match(sheets[0],/>730<\/text>/);
   assert.match(sheets[1],/Hirnleiste/);
   assert.match(sheets[1],/Untergestell/);
+  await editor.getByRole('tab',{name:'Tisch zusammenstellen',exact:true}).click();
+  await editor.getByLabel('Befestigungsart',{exact:true}).selectOption('screws');
+  await editor.getByLabel('Befestigung oder Beschlag näher angeben',{exact:true}).fill('Testangabe Schrauben 4 × 30 mm');
+  await editor.getByRole('button',{name:'Befestigungspunkt hinzufügen',exact:true}).click();
+  const fixed=editor.getByRole('group',{name:'F1 · Festpunkt'});
+  await fixed.getByLabel('X ab links (mm)',{exact:true}).fill('137,5');
+  await fixed.getByLabel('Y ab vorn (mm)',{exact:true}).fill('500');
+  await editor.getByRole('button',{name:'Befestigungspunkt hinzufügen',exact:true}).click();
+  const second=editor.getByRole('group',{name:'F2 · Festpunkt'});
+  await second.getByLabel('Punktart',{exact:true}).selectOption('sliding');
+  const sliding=editor.getByRole('group',{name:'G2 · Gleitpunkt'});
+  await sliding.getByLabel('X ab links (mm)',{exact:true}).fill('1302,5');
+  await sliding.getByLabel('Y ab vorn (mm)',{exact:true}).fill('800');
+  await sliding.getByLabel('Gleitrichtung',{exact:true}).selectOption('y');
+  await editor.getByRole('button',{name:'Tisch speichern',exact:true}).click();
+  await editor.getByText('Tisch gespeichert.',{exact:true}).waitFor();
+  const savedFixing=await page.evaluate(()=>current.assembly.fixing);
+  assert.deepEqual(savedFixing.points,[
+   {type:'fixed',x:'137,5',y:'500',direction:''},
+   {type:'sliding',x:'1302,5',y:'800',direction:'y'}
+  ]);
+  await projects.click();
+  await table.getByRole('button',{name:'Öffnen & weiterarbeiten',exact:true}).click();
+  assert.equal(await sliding.getByLabel('Gleitrichtung',{exact:true}).inputValue(),'y');
+  assert.equal(await fixed.getByLabel('X ab links (mm)',{exact:true}).inputValue(),'137,5');
+  await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).click();
+  if(!await pdf.isEnabled())throw Error(await editor.locator('.composerActions + [role=status]').innerText());
+  const fixingSheets=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>decodeURIComponent(img.src)));
+  assert.equal(fixingSheets.length,3);
+  assert.match(fixingSheets[0],/Befestigungspunkte siehe Unteransicht/);
+  assert.match(fixingSheets[1],/Hirnleiste/);
+  assert.match(fixingSheets[2],/data-table-fixing-point="F1"/);
+  assert.match(fixingSheets[2],/data-table-fixing-point="G2"/);
+  assert.match(fixingSheets[2],/>137,5</);
+  assert.match(fixingSheets[2],/>1302,5</);
+  assert.match(fixingSheets[2],/>rechtwinklig</);
+  assert.match(fixingSheets[2],/Schrauben 4 × 30 mm/);
   const [download]=await Promise.all([page.waitForEvent('download'),pdf.click()]);
   if(process.argv[3])await download.saveAs(process.argv[3]);
   await projects.click();

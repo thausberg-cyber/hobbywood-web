@@ -1,6 +1,6 @@
 import {mesh} from './renderer.mjs';
-import {cabinetProjection} from './cabinet-projection.mjs';
-import {drawingBlock,technicalLineStyles,extensionLine} from './drawing-lines.mjs';
+import {cabinetProjection} from './cabinet-projection.mjs?v=tisch-unteransicht';
+import {drawingBlock,technicalLineStyles,extensionLine,arrowTip} from './drawing-lines.mjs';
 
 const round=value=>Number(value.toFixed(5));
 const mm=value=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:2,useGrouping:false}).format(value);
@@ -9,6 +9,19 @@ const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&l
 const line=(x,y,X,Y,cls='dim')=>'<line x1="'+n(x)+'" y1="'+n(y)+'" x2="'+n(X)+'" y2="'+n(Y)+'" class="'+cls+'"/>';
 const text=(x,y,value,cls='',anchor='start')=>'<text x="'+n(x)+'" y="'+n(y)+'" class="'+cls+'" text-anchor="'+anchor+'">'+escape(value)+'</text>';
 const number=value=>typeof value==='number'?value:typeof value==='string'&&value.trim()?Number(value.trim().replace(',','.')):NaN;
+export const tableFixingMethods=Object.freeze({
+ screws:'Schrauben mit Rund- bzw. Langloch',
+ buttons:'Nutklötze',
+ hardware:'Tischplattenbeschläge',
+ custom:'Eigene Befestigungsart'
+});
+export const tableFixingTypes=Object.freeze({fixed:'Festpunkt',sliding:'Gleitpunkt'});
+export const tableSlideDirections=Object.freeze({x:'Parallel zur Vorderkante',y:'Rechtwinklig zur Vorderkante'});
+
+export function tableFixingPointId(type,index){
+ return (type==='sliding'?'G':'F')+(index+1);
+}
+
 const tick=(x,y)=>line(x-.8,y+1,x+.8,y-1);
 const dimX=(a,b,y,edge,value)=>extensionLine([a,edge],[a,y])+extensionLine([b,edge],[b,y])+line(a,y,b,y)+tick(a,y)+tick(b,y)+text((a+b)/2,y-1.6,mm(value),'measure','middle');
 const dimY=(a,b,x,edge,value)=>extensionLine([edge,a],[x,a])+extensionLine([edge,b],[x,b])+line(x,a,x,b)+tick(x,a)+tick(x,b)+
@@ -50,6 +63,39 @@ export function groupedTableCuts(top,base){
  return [...grouped.values()];
 }
 
+function plateFixing(input,plate,board){
+ if(!input?.method)return null;
+ if(!Object.hasOwn(tableFixingMethods,input.method))throw Error('Befestigungsart auswählen.');
+ const detail=String(input.detail??'').trim();
+ if(detail.length>100)throw Error('Angabe zur Befestigung auf 100 Zeichen kürzen.');
+ if(input.method==='custom'&&!detail)throw Error('Eigene Befestigungsart benennen.');
+ if(!Array.isArray(input.points)||!input.points.length)throw Error('Mindestens einen Befestigungspunkt hinzufügen.');
+ const underside=mesh({parts:board}).filter(face=>face.normal[2]<-.99999&&
+  face.vertices.every(vertex=>Math.abs(vertex[2]-plate.bottom)<1e-6));
+ const occupied=new Set();
+ const points=input.points.map(({type,x,y,direction},index)=>{
+  if(!Object.hasOwn(tableFixingTypes,type))throw Error('Punkt '+(index+1)+': Festpunkt oder Gleitpunkt auswählen.');
+  const id=tableFixingPointId(type,index),X=number(x),Y=number(y);
+  if(![x,y].every(value=>/^\d+(?:[.,]\d{1,2})?$/.test(String(value).trim()))||
+   !(X>0&&Y>0&&X<plate.right-plate.left&&Y<plate.front-plate.rear))
+   throw Error(id+': X und Y innerhalb der Platte in mm mit höchstens zwei Nachkommastellen eingeben.');
+  const u=plate.left+X,v=plate.front-Y;
+  if(!underside.some(({vertices})=>{
+   const crosses=vertices.map(([a,b],i)=>{
+    const [c,d]=vertices[(i+1)%vertices.length];
+    return (c-a)*(v-b)-(d-b)*(u-a);
+   });
+   return crosses.every(cross=>cross>=-1e-6)||crosses.every(cross=>cross<=1e-6);
+  }))throw Error(id+': Der Punkt liegt außerhalb der Plattenunterseite.');
+  const key=X+'/'+Y;
+  if(occupied.has(key))throw Error(id+': An dieser Position ist bereits ein Befestigungspunkt eingetragen.');
+  occupied.add(key);
+  if(type==='sliding'&&!Object.hasOwn(tableSlideDirections,direction))throw Error(id+': Gleitrichtung auswählen.');
+  return {id,type,x:X,y:Y,direction:type==='sliding'?direction:null};
+ });
+ return {method:input.method,detail,points};
+}
+
 export function tableAssemblyModel(draft){
  const {top,base,placement}=draft;
  if(!top||!base)return {ok:false,issue:'Tischplatte und Untergestell aus „Meine Projekte“ auswählen.'};
@@ -69,8 +115,11 @@ export function tableAssemblyModel(draft){
  const box={left:Math.min(b.outside.left,plate.left),right:Math.max(b.outside.right,plate.right),
   rear:Math.min(b.outside.rear,plate.rear),front:Math.max(b.outside.front,plate.front),
   floor:b.outside.floor,top:plate.top};
+ let fixing;
+ try{fixing=plateFixing(draft.fixing,plate,board);}
+ catch(error){return {ok:false,issue:error.message,fixingIssue:true};}
  const dimensions=[round(box.right-box.left),round(box.front-box.rear),round(box.top-box.floor)];
- return {ok:true,parts:[...board,...stand],plate,box,dimensions,overhangs:{left,right,front,rear},
+ return {ok:true,parts:[...board,...stand],fixing,plate,box,dimensions,overhangs:{left,right,front,rear},
   cuts:groupedTableCuts(top,base),width:round(t.outside.right-t.outside.left),depth:round(t.outside.front-t.outside.rear)};
 }
 
@@ -85,9 +134,65 @@ function sheet(title,caption,body){
   text(12,14,title,'heading')+text(12,21,caption)+body+'</svg>';
 }
 
+const tableScales=[1,2,2.5,5,10,12.5,16,20,25,50,100,200,500];
+
+function fixingPages({plate,box,fixing,width,depth},title,project){
+ const den=tableScales.find(d=>(box.right-box.left)/d<=150&&(box.front-box.rear)/d<=119);
+ if(!den)throw Error('Die Unteransicht des Tischs passt bei den eingegebenen Maßen nicht auf A4.');
+ const X=u=>27+(u-box.left)/den,Y=v=>57+(box.front+v)/den;
+ const x=X(plate.left),y=Y(-plate.front),right=X(plate.right),rear=Y(-plate.rear);
+ const geometry=project('bottom',(u,v)=>[X(u),Y(v)]);
+ const pages=[];
+ for(const point of fixing.points){
+  // Separate points whose symbols and labels would occupy the same space on paper.
+  const page=pages.find(group=>group.length<9&&group.every(other=>
+   Math.abs(other.x-point.x)/den>=19||Math.abs(other.y-point.y)/den>=10));
+  if(page)page.push(point);
+  else pages.push([point]);
+ }
+ const pointMarker=point=>{
+  const px=x+point.x/den,py=y+point.y/den;
+  const sliding=point.type==='sliding';
+  let symbol='<circle cx="'+n(px)+'" cy="'+n(py)+'" r="1.25" class="dim" style="fill:white"/>';
+  if(sliding){
+   const dx=point.direction==='x'?3:0,dy=point.direction==='y'?3:0;
+   const a=[px-dx,py-dy],b=[px+dx,py+dy];
+   symbol+=line(...a,...b)+arrowTip(a,b,1.3,.45)+arrowTip(b,a,1.3,.45);
+  }
+  return '<g data-table-fixing-point="'+point.id+'">'+symbol+
+   line(px-.45,py-.45,px+.45,py+.45)+line(px-.45,py+.45,px+.45,py-.45)+
+   '<g data-label-area="13 49 188 184">'+text(px+4.5,py-1.6,point.id,'','start').replace('<text ','<text data-label-placement="part" ')+'</g></g>';
+ };
+ return pages.map((points,index)=>{
+  const rows=points.map((point,i)=>{
+   const row=69+i*6;
+   const direction=point.direction==='x'?'parallel':point.direction==='y'?'rechtwinklig':'–';
+   return text(191,row,point.id)+text(211,row,mm(point.x),'','end')+
+    text(233,row,mm(point.y),'','end')+text(243,row,direction);
+  }).join('');
+  const method=fixing.method==='custom'?[]:[tableFixingMethods[fixing.method]];
+  const detail=fixing.detail.match(/.{1,36}(?:\s|$)|.{1,36}/gu)??[];
+  const methodLines=[...method,...detail.map(line=>line.trim())];
+  const legend=81+(points.length-1)*6;
+  const body=text(27,39,'Unteransicht · M 1:'+mm(den),'heading')+
+   text(x+9,y-4,'Vorderkante')+text(x-12,y-4,'0 / 0')+geometry+
+   dimX(x,right,rear+8,rear,width)+dimY(y,rear,x-10,x,depth)+points.map(pointMarker).join('')+
+   text(191,39,'Befestigungspunkte (mm)','heading')+
+   text(191,47,'Bezug: vordere linke Ecke der Platte')+
+   text(191,61,'Punkt','heading')+text(203,61,'X ab links','heading')+text(224,61,'Y ab vorn','heading')+
+   text(246,55,'Gleitrichtung','heading')+text(246,61,'zur Vorderkante')+rows+
+   text(191,legend,'F = Festpunkt · G = Gleitpunkt')+text(191,legend+6,'Pfeile zeigen die Gleitrichtung.')+
+   text(191,legend+17,'Befestigungsart','heading')+methodLines.map((line,i)=>text(191,legend+24+i*5,line)).join('')+
+   text(191,legend+27+methodLines.length*5,'Symbole zeigen die Montageachsen.')+
+   text(191,legend+33+methodLines.length*5,'Beschlagumrisse und Bohrmaße separat festlegen.');
+  const caption='Tisch · Befestigung der Tischplatte'+(pages.length>1?' · Feld '+(index+1)+'/'+pages.length:'');
+  return sheet(title,caption,drawingBlock('table-fixing-'+(index+1),'Unteransicht · Befestigung'+(index?' '+(index+1):''),body));
+ });
+}
+
 export function tableAssemblyPages(result,title){
- const {box,plate,dimensions:[width,depth,height],overhangs:{left,right,front,rear},cuts}=result;
- const den=[1,2,5,10,12.5,16,20,25,50,100,200,500].find(d=>(width+depth)/d<=218&&width/d<=157&&(height+depth)/d<=115&&height/d<=103);
+ const {box,plate,fixing,dimensions:[width,depth,height],overhangs:{left,right,front,rear},cuts}=result;
+ const den=tableScales.find(d=>(width+depth)/d<=218&&width/d<=157&&(height+depth)/d<=115&&height/d<=103);
  if(!den)throw Error('Die Gesamtansichten des Tischs passen bei den eingegebenen Maßen nicht auf A4.');
  const s=1/den,caption=' · M 1:'+mm(den);
  const x=25,y=46,bottom=y+height*s,side=x+width*s+22,plan=bottom+25;
@@ -106,7 +211,7 @@ export function tableAssemblyPages(result,title){
  const notes=drawingBlock('table-overhangs','Plattenüberstände',text(notesX,plan-5,'Überstand ab Auflagekante','heading')+
   text(notesX,plan+2,'Links '+mm(left)+' mm · rechts '+mm(right)+' mm')+
   text(notesX,plan+8,'Vorn '+mm(front)+' mm · hinten '+mm(rear)+' mm')+
-  text(notesX,plan+20,'Die Befestigung der Tischplatte am Gestell ist offen.'));
+  text(notesX,plan+20,fixing?'Befestigungspunkte siehe Unteransicht.':'Die Befestigung der Tischplatte am Gestell ist offen.'));
  const pages=[sheet(title,'Tisch · Gesamtzeichnung',frontView+sideView+planView+notes)];
  for(let start=0;start<cuts.length;start+=23){
   const rows=cuts.slice(start,start+23).map((part,i)=>{
@@ -119,5 +224,6 @@ export function tableAssemblyPages(result,title){
    text(14,39,'Herkunft','heading')+text(51,39,'Bauteil','heading')+text(155,39,'Anz.','heading')+
    text(171,39,'Zuschnitt (mm)','heading')+text(226,39,'Werkstoff','heading')+rows)));
  }
+ if(fixing)pages.push(...fixingPages(result,title,project));
  return pages;
 }

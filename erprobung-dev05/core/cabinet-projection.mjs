@@ -2,7 +2,7 @@ import {mesh} from './renderer.mjs';
 
 const EPS=1e-7;
 const axes=['X','Y','Z'];
-const directions={front:[1, -3, 2],left:[-2, -3, -1],top:[1,-2,3],plinthTop:[1,2,3]};
+const directions={front:[1, -3, 2],left:[-2, -3, -1],top:[1,-2,3],bottom:[1,-2,-3],plinthTop:[1,2,3]};
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
 const sum=(a,b,t)=>a.map((v,i)=>v+b[i]*t);
 const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
