@@ -1,8 +1,9 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
-import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=tisch-katalog';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=tisch-montage';
 import {tableAssemblyModel,tableAssemblyPages,tableCutSize,tableFixingMethods,tableFixingTypes,
- tableFixingPointId,tableSlideDirections,tableFixingReferences,groupedTableCuts} from './core/table-assembly.mjs?v=tisch-katalog';
-import {tableHardwareArticle,tableHardwareSuggestions} from './core/table-hardware.mjs';
+ tableFixingPointId,tableSlideDirections,tableFixingReferences,groupedTableCuts} from './core/table-assembly.mjs?v=tisch-montage';
+import {tableHardwareArticle,tableHardwareSuggestions,mergeTableHardwarePurchases} from './core/table-hardware.mjs?v=tisch-montage';
+export {mergeTableHardwarePurchases};
 import {tableArrangementWithoutCuts} from './core/table-drawing-arrangement.mjs';
 
 const mm=value=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:2,useGrouping:false}).format(value);
@@ -18,7 +19,7 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
   return el('label',{class:'field'},[el('span',{text:title}),control]);
  };
  const option=(value,text)=>el('option',{value,text});
- const projectPane=el('div'),materials=el('div',{class:'card'});
+ const projectPane=el('div'),materials=el('div',{class:'card'}),purchases=el('div',{class:'card'});
  const summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'});
  const feedback=el('p',{class:'hint',role:'status'});
  const keep=el('button',{class:'primary',type:'button',text:'Tisch speichern'});
@@ -164,6 +165,18 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
   catalogue.replaceChildren(...nodes,...cards);
  }
 
+ function drawPurchases(){
+  const parts=mergeTableHardwarePurchases(project.purchasedParts,draft.fixing);
+  purchases.replaceChildren(el('h3',{text:'Zukaufteile'}),...parts.map(part=>el('div',{class:'card'},[
+   el('strong',{text:part.item}),
+   el('p',{text:[part.supplier,part.product&&'Art. '+part.product,part.quantity].filter(Boolean).join(' · ')}),
+   ...(part.use?[el('p',{text:part.use})]:[]),
+   ...(part.link&&/^https?:\/\//i.test(part.link)?[el('a',{text:part.source==='table-top-hardware'?'Montageblatt (PDF)':'Produktlink',
+    href:part.link,target:'_blank',rel:'noopener noreferrer'})]:[])
+  ])));
+  if(!parts.length)purchases.append(el('p',{class:'hint',text:'Noch keine Zukaufteile ausgewählt.'}));
+ }
+
  const topField=sourceField('top','Tischplatte aus „Meine Projekte“',tops,resolveTop);
  const baseField=sourceField('base','Untergestell aus „Meine Projekte“',bases,resolveBase);
  sources.append(topField,baseField);
@@ -195,6 +208,7 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
      .filter(row=>row.group===group).map(row=>el('li',{text:row.quantity+' × '+row.name+' · '+tableCutSize(row)+' mm · '+(row.material||'Werkstoff offen')})))])));
   }
   drawCatalogue();
+  drawPurchases();
   workspace.updateTitle();
   workspace.refresh(result.ok&&!pending?result:null,canvas,'axonometric');
  }
@@ -221,11 +235,11 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
  }
  keep.onclick=async()=>{try{await persist(workspace.arrangement());}catch(error){feedback.textContent=error.message;}};
  const workspace=assemblyWorkspace(root,{
-  type:'Tisch',tabs:[['project','Tisch zusammenstellen'],['drawing','Werkzeichnung'],['material','Zuschnittliste']],
-  exitText:'Zurück zur Projektübersicht',emptyPreview:'Wähle die Tischplatte und das Untergestell für die Vorschau.',title,summary,status,saveStatus:feedback,keep,back,projectPane,materialPane:materials,projectName:label('Titel',name),
+  type:'Tisch',tabs:[['project','Tisch zusammenstellen'],['drawing','Werkzeichnung'],['material','Zuschnittliste'],['purchase','Zukaufteile']],
+  exitText:'Zurück zur Projektübersicht',emptyPreview:'Wähle die Tischplatte und das Untergestell für die Vorschau.',title,summary,status,saveStatus:feedback,keep,back,projectPane,materialPane:materials,purchasePane:purchases,projectName:label('Titel',name),
   drawingPages:tableAssemblyPages,formatSheets,
   drawingStand:()=>JSON.stringify(draft)===JSON.stringify(project.assembly)?project.assemblyRevision:null,
-  arrangementSignature:()=>JSON.stringify(draft),
+  arrangementSignature:()=>JSON.stringify(draft)+'|tisch-montage',
   loadArrangement:()=>tableArrangementWithoutCuts(project.assemblySheetArrangement,oldCutSheets),saveArrangement:persist,download,savedImage
  });
  refresh();

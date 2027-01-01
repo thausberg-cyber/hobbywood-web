@@ -10,7 +10,7 @@ export function paintAssembly(canvas,result,width,height,view){
  canvas.getContext('2d').putImageData(new ImageData(image.pixels,width,height),0,0);
 }
 
-export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,planPane=null,materialPane,
+export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,planPane=null,materialPane,purchasePane=null,
  drawingPages,formatSheets,drawingStand=()=>null,arrangementSignature,loadArrangement,saveArrangement,download,editor=null,savedImage='',projectName=null,tabs,exitText='Zurück zur App',emptyPreview='Sobald die Eingaben vollständig sind, erscheint hier das Statusbild.'}){
  const heading=el('h1'),view=el('figure',{class:'assemblyStatusImage',hidden:''});
  const caption=el('figcaption',{class:'hint',text:'Statusbild · Planungsentwurf'});
@@ -89,8 +89,8 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   finally{downloading=false;exportButton.disabled=!result||!!checked?.issue;arrangeButton.disabled=!result;}
  };
  const shell=workshopShell(overview,{
-  section:type,projectPane,planPane,materialPane,output,exit,tabs,initial:'project',
-  available:()=>({project:true,plan:!!result&&!!planPane,drawing:!!result,material:!!result}),
+  section:type,projectPane,planPane,materialPane,purchasePane,output,exit,tabs,initial:'project',
+  available:()=>({project:true,plan:!!result&&!!planPane,drawing:!!result,material:!!result,purchase:!!purchasePane}),
   onSelect:key=>{
    if(key!==selectedTab)area.scrollTop=0;
    selectedTab=key;

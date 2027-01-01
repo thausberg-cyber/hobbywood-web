@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.012">
+<html lang="de" data-app-version="0.10.0-dev05.013">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -6791,7 +6791,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='table'?import('./table-assembly-ui.mjs?v=tisch-katalog'):
+  kind==='table'?import('./table-assembly-ui.mjs?v=tisch-montage'):
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen-profile'):Promise.all([
    import('./assembly-ui.mjs?v=baugruppen-profile'),cabinetModule()
   ]),
@@ -6812,6 +6812,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
     id:'mounted-feet-'+unit.id,feet:unit.mountingFeet
    })));
   }
+  if(kind==='table'&&(assembly.fixing?.catalogId||project.purchasedParts?.some(part=>part.source==='table-top-hardware')))
+   next.purchasedParts=editor.mergeTableHardwarePurchases(project.purchasedParts,assembly.fixing);
   await dbPutProject(next);Object.assign(project,next);await updateSaved();
  };
  const formatSheets=(pages,title,stand)=>projectDrawingSheets(pages,{...project,customTitle:title},title,stand);
@@ -6823,8 +6825,16 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
  if(kind==='table'){
-  const {tableSourceGeometry}=await import('./core/table-assembly.mjs?v=tisch-katalog');
+  const {tableSourceGeometry}=await import('./core/table-assembly.mjs?v=tisch-montage');
   if(current!==project||$('.screen.active')?.id!==screen)return;
+  if(project.assembly?.fixing?.catalogId){
+   const purchasedParts=editor.mergeTableHardwarePurchases(project.purchasedParts,project.assembly.fixing);
+   if(JSON.stringify(purchasedParts)!==JSON.stringify(project.purchasedParts??[])){
+    await dbPutProject({...project,purchasedParts});
+    Object.assign(project,{purchasedParts});
+    if(current!==project||$('.screen.active')?.id!==screen)return;
+   }
+  }
   const titleOf=item=>item.customTitle||item.title||'Unbenanntes Projekt';
   const options=entries=>entries.map(item=>({id:item.id,title:titleOf(item)}));
   const tops=sourceProjects.filter(item=>cHas(item)&&item.construction.family==='board'&&

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {tableHardwareSuggestions} from '../core/table-hardware.mjs';
+import {tableHardwareSuggestions,mergeTableHardwarePurchases} from '../core/table-hardware.mjs';
 import {tableArrangementWithoutCuts} from '../core/table-drawing-arrangement.mjs';
 import {basePreviewBox,openBaseModel,openBasePreviewParts} from '../open-base.mjs';
 import {tableSourceGeometry,tableAssemblyModel,tableAssemblyPages,tableFixingReferences} from '../core/table-assembly.mjs';
@@ -113,6 +113,21 @@ test('Katalog gleicht Zarge, Platte und Gleitpunkte ab, ohne einen Artikel zu se
  const selected=tableAssemblyModel(draft);
  assert.equal(selected.fixing.article.article,'929');
  assert.match(tableAssemblyPages(selected,'Tisch')[1],/Osborne Wood Products · Art. 929/);
+ const parts=mergeTableHardwarePurchases([{id:'manual',source:'manual'}],draft.fixing);
+ assert.deepEqual(parts.map(({id,supplier,product,quantity})=>[id,supplier,product,quantity]),[
+  ['manual',undefined,undefined,undefined],['table-top-hardware','Osborne Wood Products','929','2 Stück']
+ ]);
+ assert.deepEqual(mergeTableHardwarePurchases(parts,draft.fixing),parts);
+ assert.equal(mergeTableHardwarePurchases(parts,{...draft.fixing,catalogId:null}).length,1);
+ for(const [catalogId,indication] of [
+  ['osborne-929',/Ausnehmung mit Forstnerbohrer Ø 19,05/],
+  ['rockler-21650',/Beschlagdicke 2,78/],
+  ['rockler-34215',/Nutbreite 2,38 mm · Nuttiefe 7,94 mm/]
+ ]){
+  draft.fixing.catalogId=catalogId;
+  assert.match(tableAssemblyPages(tableAssemblyModel(draft),'Tisch')[2],indication);
+ }
+
 });
 
 test('Eine zuvor gelöschte Zuschnittseite verschiebt die Unteransicht auf Blatt 2',()=>{

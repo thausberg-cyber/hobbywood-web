@@ -39,3 +39,18 @@ export function tableHardwareSuggestions({fixing,plate,top}){
    return {...item,checks};
   });
 }
+
+export function tableHardwareQuantity(fixing){
+ const pattern=fixing?.pattern;
+ return pattern?2*[pattern.front,pattern.rear].filter(pair=>pair?.type==='sliding').length:0;
+}
+
+export function mergeTableHardwarePurchases(previous,fixing){
+ const parts=(previous??[]).filter(part=>part.source!=='table-top-hardware');
+ const article=fixing?.method==='hardware'?tableHardwareArticle(fixing.catalogId):null;
+ const quantity=tableHardwareQuantity(fixing);
+ if(!article||!quantity)return parts;
+ return [...parts,{id:'table-top-hardware',source:'table-top-hardware',item:article.name,
+  supplier:article.manufacturer,product:article.article,quantity:quantity+' Stück',
+  dimensions:'',use:'Tischplattenbefestigung · Gleitpunkte',link:article.instructions}];
+}

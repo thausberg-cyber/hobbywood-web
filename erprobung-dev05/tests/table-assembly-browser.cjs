@@ -86,7 +86,7 @@ async function run(){
   await page.getByRole('button',{name:/^Tisch Gespeicherte Tischplatte/}).click();
   const editor=page.locator('#assemblyEditor');
   const tabs=async()=>{await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).waitFor();return editor.getByRole('tab').allTextContents();};
-  assert.deepEqual(await tabs(),['Tisch zusammenstellen','Werkzeichnung','Zuschnittliste']);
+  assert.deepEqual(await tabs(),['Tisch zusammenstellen','Werkzeichnung','Zuschnittliste','Zukaufteile']);
   const top=editor.getByRole('combobox',{name:'Tischplatte aus „Meine Projekte“',exact:true});
   const base=editor.getByRole('combobox',{name:'Untergestell aus „Meine Projekte“',exact:true});
   await top.selectOption({label:'Tischplatte 01'}).catch(error=>{throw Error(errors.join(' · ')+' '+error.message);});
@@ -150,12 +150,16 @@ async function run(){
   await editor.getByText('Tisch gespeichert.',{exact:true}).waitFor();
   const savedFixing=await page.evaluate(()=>current.assembly.fixing);
   assert.equal(savedFixing.catalogId,'osborne-929');
+  assert.deepEqual(await page.evaluate(()=>current.purchasedParts.map(({supplier,product,quantity})=>[supplier,product,quantity])),
+   [['Osborne Wood Products','929','2 Stück']]);
+  await editor.getByRole('tab',{name:'Zukaufteile',exact:true}).click();
+  await editor.getByText('Osborne Wood Products · Art. 929 · 2 Stück',{exact:true}).waitFor();
   assert.deepEqual(savedFixing.pattern,{reference:'aprons',inset:'12,5',along:'100',
    front:{type:'fixed',direction:''},rear:{type:'sliding',direction:'y'}});
   // Reload the equivalent of a legacy layout after removing the cut-list block
   // and its now empty sheet. Existing A/B geometry and project inputs are real.
   await page.evaluate(async()=>{
-   await dbPutProject({...current,assemblySheetArrangement:{
+   await dbPutProject({...current,purchasedParts:[],assemblySheetArrangement:{
     signature:JSON.stringify(current.assembly),originalCount:3,positions:{},anchors:{},extraSheets:0,
     hiddenSheets:[1],excludedKeys:['table-cuts-1/1']
    }});
@@ -165,10 +169,12 @@ async function run(){
   assert.equal(await sliding.getByLabel('Gleitrichtung',{exact:true}).inputValue(),'y');
   assert.equal(await distanceA.inputValue(),'12,5');
   assert.equal(await distanceB.inputValue(),'100');
+  assert.deepEqual(await page.evaluate(async()=> (await dbGetProject(current.id)).purchasedParts.map(({supplier,product,quantity})=>[supplier,product,quantity])),
+   [['Osborne Wood Products','929','2 Stück']]);
   await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).click();
   if(!await pdf.isEnabled())throw Error(await editor.locator('.composerActions + [role=status]').innerText());
   const fixingSheets=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>decodeURIComponent(img.src)));
-  assert.equal(fixingSheets.length,2);
+  assert.equal(fixingSheets.length,3);
   assert.match(fixingSheets[0],/Befestigungspaare siehe Unteransicht/);
   assert.match(fixingSheets[1],/data-table-fixing-point="F1L"/);
   assert.match(fixingSheets[1],/data-table-fixing-point="G2R"/);
@@ -181,13 +187,17 @@ async function run(){
   assert.match(fixingSheets[1],/data-table-fixing-point="G2L"/);
   assert.match(fixingSheets[1],/>rechtwinklig</);
   assert.match(fixingSheets[1],/Osborne Wood Products · Art. 929/);
+  assert.match(fixingSheets[2],/table-hardware-mount/);
+  assert.match(fixingSheets[2],/2 Stück · Achterverbinder/);
+  assert.match(fixingSheets[2],/Forstnerbohrer Ø 19,05 mm/);
+  assert.match(fixingSheets[2],/Großes Auge an der Zarge/);
   await editor.getByRole('button',{name:'Blatt anordnen',exact:true}).click();
   const arrange=page.getByRole('dialog',{name:'Blatt anordnen'});
   await arrange.getByRole('button',{name:'Leeres A4-Blatt hinzufügen',exact:true}).click();
   await arrange.getByRole('button',{name:'Leeres Blatt entfernen',exact:true}).click();
   await arrange.getByRole('button',{name:'Anordnung übernehmen',exact:true}).click();
   await arrange.waitFor({state:'hidden'});
-  assert.equal(await editor.locator('img.wdDrawingImage:visible').count(),2);
+  assert.equal(await editor.locator('img.wdDrawingImage:visible').count(),3);
   assert.equal(await pdf.isEnabled(),true);
   const [download]=await Promise.all([page.waitForEvent('download'),pdf.click()]);
   if(process.argv[3])await download.saveAs(process.argv[3]);

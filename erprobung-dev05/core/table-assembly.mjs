@@ -1,4 +1,5 @@
-import {tableHardwareArticle} from './table-hardware.mjs';
+import {tableHardwareArticle} from './table-hardware.mjs?v=tisch-montage';
+import {tableHardwareDrawing} from './table-hardware-drawing.mjs';
 import {mesh} from './renderer.mjs';
 import {cabinetProjection} from './cabinet-projection.mjs?v=tisch-unteransicht';
 import {drawingBlock,technicalLineStyles,extensionLine,arrowTip} from './drawing-lines.mjs';
@@ -280,5 +281,7 @@ export function tableAssemblyPages(result,title){
   text(notesX,plan+20,fixing?'Befestigungspaare siehe Unteransicht.':legacyFixing?'Frühere Befestigung: Vierpunktanordnung noch offen.':'Die Befestigung der Tischplatte am Gestell ist offen.'));
  const pages=[sheet(title,'Tisch · Gesamtzeichnung',frontView+sideView+planView+notes)];
  if(fixing)pages.push(...fixingPages(result,title,project));
+ const mounting=tableHardwareDrawing(fixing);
+ if(mounting)pages.push(sheet(title,'Tisch · Beschlagmontage',mounting));
  return pages;
 }
