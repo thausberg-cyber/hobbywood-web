@@ -63,35 +63,86 @@ export function groupedTableCuts(top,base){
  return [...grouped.values()];
 }
 
-function plateFixing(input,plate,board){
- if(!input?.method)return null;
+const referenceCache=new WeakMap();
+
+export function tableFixingReferences(base){
+ if(!base)return {};
+ if(referenceCache.has(base))return referenceCache.get(base);
+ const boundsById=new Map(base.parts.map(part=>[part.id,bounds(mesh({parts:[part]}).flatMap(face=>face.vertices))]));
+ const result={};
+ function add(key,label,short,ids,foot=null){
+  const [left,right]=ids.map(id=>boundsById.get(id));
+  if(!left||!right||left.right>=right.left)return;
+  const front=foot==='front'?Math.min(left.rear,right.rear):Math.min(left.front,right.front);
+  const rear=foot==='rear'?Math.max(left.front,right.front):Math.max(left.rear,right.rear);
+  const span=foot?
+   (foot==='front'?front-base.geometry.contact.rear:base.geometry.contact.front-rear):front-rear;
+  if(span<=0)return;
+  result[key]={label,short,left:left.right,right:right.left,start:foot==='rear'?rear:front,
+   sign:foot==='rear'?1:-1,span};
+ }
+ add('wanges','Linke und rechte Wange','Wangen',['wange-links','wange-rechts']);
+ if(!result.wanges&&boundsById.has('left')&&boundsById.has('right')){
+  const plinth=boundsById.has('front')&&boundsById.has('rear');
+  add(plinth?'plinth':'wanges',plinth?'Linke und rechte Sockelseite':'Linke und rechte Wange',plinth?'Sockel':'Wangen',['left','right']);
+  if(plinth){
+   const ref=result.plinth;
+   if(ref){
+    ref.start=boundsById.get('front').rear;
+    ref.span=ref.start-boundsById.get('rear').front;
+    if(ref.span<=0)delete result.plinth;
+   }
+  }
+ }
+ const round=boundsById.has('round-post-00');
+ add('aprons','Linke und rechte Querzarge','Querzargen',round?['short-left','short-right']:['short-0','short-1']);
+ const prefix=round?'round-post-':'post-';
+ add('feetFront','Vordere Füße links und rechts','Füße vorn',[prefix+'01',prefix+'11'],'front');
+ add('feetRear','Hintere Füße links und rechts','Füße hinten',[prefix+'00',prefix+'10'],'rear');
+ if(result.feetFront&&result.feetRear){
+  const gap=result.feetFront.start-result.feetRear.start;
+  if(gap>0)result.feetFront.span=result.feetRear.span=gap;
+ }
+ referenceCache.set(base,result);
+ return result;
+}
+
+function plateFixing(input,plate,board,base){
+ if(!input?.method||!Array.isArray(input.pairs)&&input.points?.length)return null;
  if(!Object.hasOwn(tableFixingMethods,input.method))throw Error('Befestigungsart auswählen.');
  const detail=String(input.detail??'').trim();
  if(detail.length>100)throw Error('Angabe zur Befestigung auf 100 Zeichen kürzen.');
  if(input.method==='custom'&&!detail)throw Error('Eigene Befestigungsart benennen.');
- if(!Array.isArray(input.points)||!input.points.length)throw Error('Mindestens einen Befestigungspunkt hinzufügen.');
+ if(!input.pairs?.length)throw Error('Mindestens ein Befestigungspaar hinzufügen.');
+ const references=tableFixingReferences(base);
  const underside=mesh({parts:board}).filter(face=>face.normal[2]<-.99999&&
   face.vertices.every(vertex=>Math.abs(vertex[2]-plate.bottom)<1e-6));
  const occupied=new Set();
- const points=input.points.map(({type,x,y,direction},index)=>{
-  if(!Object.hasOwn(tableFixingTypes,type))throw Error('Punkt '+(index+1)+': Festpunkt oder Gleitpunkt auswählen.');
-  const id=tableFixingPointId(type,index),X=number(x),Y=number(y);
-  if(![x,y].every(value=>/^\d+(?:[.,]\d{1,2})?$/.test(String(value).trim()))||
-   !(X>0&&Y>0&&X<plate.right-plate.left&&Y<plate.front-plate.rear))
-   throw Error(id+': X und Y innerhalb der Platte in mm mit höchstens zwei Nachkommastellen eingeben.');
-  const u=plate.left+X,v=plate.front-Y;
-  if(!underside.some(({vertices})=>{
-   const crosses=vertices.map(([a,b],i)=>{
-    const [c,d]=vertices[(i+1)%vertices.length];
-    return (c-a)*(v-b)-(d-b)*(u-a);
-   });
-   return crosses.every(cross=>cross>=-1e-6)||crosses.every(cross=>cross<=1e-6);
-  }))throw Error(id+': Der Punkt liegt außerhalb der Plattenunterseite.');
-  const key=X+'/'+Y;
-  if(occupied.has(key))throw Error(id+': An dieser Position ist bereits ein Befestigungspunkt eingetragen.');
-  occupied.add(key);
+ const points=input.pairs.flatMap(({type,reference,inset,along,direction},index)=>{
+  if(!Object.hasOwn(tableFixingTypes,type))throw Error('Festpunkt oder Gleitpunkt auswählen.');
+  const id=tableFixingPointId(type,index),A=number(inset),B=number(along);
+  const ref=Object.hasOwn(references,reference)?references[reference]:null;
+  if(!ref)throw Error(id+': Bezug am Untergestell auswählen.');
+  if(![inset,along].every(value=>/^\d+(?:[.,]\d{1,2})?$/.test(String(value).trim())))
+   throw Error(id+': Beide Abstände in mm mit höchstens zwei Nachkommastellen eingeben.');
+  if(A>=(ref.right-ref.left)/2||B>ref.span)
+   throw Error(id+': Das Paar muss im lichten Innenbereich am gewählten Bezug liegen.');
   if(type==='sliding'&&!Object.hasOwn(tableSlideDirections,direction))throw Error(id+': Gleitrichtung auswählen.');
-  return {id,type,x:X,y:Y,direction:type==='sliding'?direction:null};
+  const v=round(ref.start+ref.sign*B);
+  return [round(ref.left+A),round(ref.right-A)].map((u,side)=>{
+   if(!underside.some(({vertices})=>{
+    const crosses=vertices.map(([a,b],i)=>{
+     const [c,d]=vertices[(i+1)%vertices.length];
+     return (c-a)*(v-b)-(d-b)*(u-a);
+    });
+    return crosses.every(cross=>cross>=-1e-6)||crosses.every(cross=>cross<=1e-6);
+   }))throw Error(id+': Ein Punkt liegt außerhalb der Plattenunterseite.');
+   const key=u+'/'+v;
+   if(occupied.has(key))throw Error(id+': An dieser Position ist bereits ein Befestigungspunkt eingetragen.');
+   occupied.add(key);
+   return {id:id+(side?'R':'L'),pair:id,reference,ref:ref.short,inset:A,along:B,type,u,v,
+    direction:type==='sliding'?direction:null};
+  });
  });
  return {method:input.method,detail,points};
 }
@@ -116,10 +167,10 @@ export function tableAssemblyModel(draft){
   rear:Math.min(b.outside.rear,plate.rear),front:Math.max(b.outside.front,plate.front),
   floor:b.outside.floor,top:plate.top};
  let fixing;
- try{fixing=plateFixing(draft.fixing,plate,board);}
+ try{fixing=plateFixing(draft.fixing,plate,board,base);}
  catch(error){return {ok:false,issue:error.message,fixingIssue:true};}
  const dimensions=[round(box.right-box.left),round(box.front-box.rear),round(box.top-box.floor)];
- return {ok:true,parts:[...board,...stand],fixing,plate,box,dimensions,overhangs:{left,right,front,rear},
+ return {ok:true,parts:[...board,...stand],fixing,legacyFixing:!fixing&&!!draft.fixing?.method&&!!draft.fixing.points?.length,plate,box,dimensions,overhangs:{left,right,front,rear},
   cuts:groupedTableCuts(top,base),width:round(t.outside.right-t.outside.left),depth:round(t.outside.front-t.outside.rear)};
 }
 
@@ -146,12 +197,12 @@ function fixingPages({plate,box,fixing,width,depth},title,project){
  for(const point of fixing.points){
   // Separate points whose symbols and labels would occupy the same space on paper.
   const page=pages.find(group=>group.length<9&&group.every(other=>
-   Math.abs(other.x-point.x)/den>=19||Math.abs(other.y-point.y)/den>=10));
+   Math.abs(other.u-point.u)/den>=19||Math.abs(other.v-point.v)/den>=10));
   if(page)page.push(point);
   else pages.push([point]);
  }
  const pointMarker=point=>{
-  const px=x+point.x/den,py=y+point.y/den;
+  const px=X(point.u),py=Y(-point.v);
   const sliding=point.type==='sliding';
   let symbol='<circle cx="'+n(px)+'" cy="'+n(py)+'" r="1.25" class="dim" style="fill:white"/>';
   if(sliding){
@@ -164,34 +215,39 @@ function fixingPages({plate,box,fixing,width,depth},title,project){
    '<g data-label-area="13 49 188 184">'+text(px+4.5,py-1.6,point.id,'','start').replace('<text ','<text data-label-placement="part" ')+'</g></g>';
  };
  return pages.map((points,index)=>{
-  const rows=points.map((point,i)=>{
+  const pairs=[...new Map(points.map(point=>[point.pair,point])).values()];
+  const rows=pairs.map((point,i)=>{
    const row=69+i*6;
    const direction=point.direction==='x'?'parallel':point.direction==='y'?'rechtwinklig':'–';
-   return text(191,row,point.id)+text(211,row,mm(point.x),'','end')+
-    text(233,row,mm(point.y),'','end')+text(243,row,direction);
+   return text(183,row,point.pair)+text(195,row,point.ref)+text(232,row,mm(point.inset),'','end')+
+    text(247,row,mm(point.along),'','end')+text(254,row,direction);
   }).join('');
   const method=fixing.method==='custom'?[]:[tableFixingMethods[fixing.method]];
   const detail=fixing.detail.match(/.{1,36}(?:\s|$)|.{1,36}/gu)??[];
   const methodLines=[...method,...detail.map(line=>line.trim())];
-  const legend=81+(points.length-1)*6;
+  const legend=79+(pairs.length-1)*6;
   const body=text(27,39,'Unteransicht · M 1:'+mm(den),'heading')+
-   text(x+9,y-4,'Vorderkante')+text(x-12,y-4,'0 / 0')+geometry+
+   text(x+9,y-4,'Vorderkante der Tischplatte')+geometry+
    dimX(x,right,rear+8,rear,width)+dimY(y,rear,x-10,x,depth)+points.map(pointMarker).join('')+
-   text(191,39,'Befestigungspunkte (mm)','heading')+
-   text(191,47,'Bezug: vordere linke Ecke der Platte')+
-   text(191,61,'Punkt','heading')+text(203,61,'X ab links','heading')+text(224,61,'Y ab vorn','heading')+
-   text(246,55,'Gleitrichtung','heading')+text(246,61,'zur Vorderkante')+rows+
-   text(191,legend,'F = Festpunkt · G = Gleitpunkt')+text(191,legend+6,'Pfeile zeigen die Gleitrichtung.')+
-   text(191,legend+17,'Befestigungsart','heading')+methodLines.map((line,i)=>text(191,legend+24+i*5,line)).join('')+
-   text(191,legend+27+methodLines.length*5,'Symbole zeigen die Montageachsen.')+
-   text(191,legend+33+methodLines.length*5,'Beschlagumrisse und Bohrmaße separat festlegen.');
+   text(183,39,'Spiegelbildliche Befestigungspaare (mm)','heading')+
+   text(183,47,'L = links · R = rechts · Maße gelten beidseitig.')+
+   text(183,61,'Paar','heading')+text(195,61,'Bezug','heading')+
+   text(222,61,'Innen','heading')+text(237,61,'Längs','heading')+
+   text(254,55,'Gleitrichtung','heading')+text(254,61,'zur Vorderkante')+rows+
+   text(183,legend,'Innen ab Innenfläche in das lichte Feld.')+
+   text(183,legend+5,'Längs ab vorderem Ende, bei Füßen ab innerer')+
+   text(183,legend+10,'Querfläche in Richtung Tischmitte.')+
+   text(183,legend+16,'F = Festpunkt · G = Gleitpunkt · Pfeile: Gleitrichtung')+
+   text(183,legend+24,'Befestigungsart','heading')+methodLines.map((line,i)=>text(183,legend+30+i*5,line)).join('')+
+   text(183,legend+33+methodLines.length*5,'Symbole zeigen die Montageachsen.')+
+   text(183,legend+38+methodLines.length*5,'Beschlagumrisse und Bohrmaße separat festlegen.');
   const caption='Tisch · Befestigung der Tischplatte'+(pages.length>1?' · Feld '+(index+1)+'/'+pages.length:'');
   return sheet(title,caption,drawingBlock('table-fixing-'+(index+1),'Unteransicht · Befestigung'+(index?' '+(index+1):''),body));
  });
 }
 
 export function tableAssemblyPages(result,title){
- const {box,plate,fixing,dimensions:[width,depth,height],overhangs:{left,right,front,rear},cuts}=result;
+ const {box,plate,fixing,legacyFixing,dimensions:[width,depth,height],overhangs:{left,right,front,rear},cuts}=result;
  const den=tableScales.find(d=>(width+depth)/d<=218&&width/d<=157&&(height+depth)/d<=115&&height/d<=103);
  if(!den)throw Error('Die Gesamtansichten des Tischs passen bei den eingegebenen Maßen nicht auf A4.');
  const s=1/den,caption=' · M 1:'+mm(den);
@@ -211,7 +267,7 @@ export function tableAssemblyPages(result,title){
  const notes=drawingBlock('table-overhangs','Plattenüberstände',text(notesX,plan-5,'Überstand ab Auflagekante','heading')+
   text(notesX,plan+2,'Links '+mm(left)+' mm · rechts '+mm(right)+' mm')+
   text(notesX,plan+8,'Vorn '+mm(front)+' mm · hinten '+mm(rear)+' mm')+
-  text(notesX,plan+20,fixing?'Befestigungspunkte siehe Unteransicht.':'Die Befestigung der Tischplatte am Gestell ist offen.'));
+  text(notesX,plan+20,fixing?'Befestigungspaare siehe Unteransicht.':legacyFixing?'Alte Befestigungspunkte: Gestellbezug noch offen.':'Die Befestigung der Tischplatte am Gestell ist offen.'));
  const pages=[sheet(title,'Tisch · Gesamtzeichnung',frontView+sideView+planView+notes)];
  for(let start=0;start<cuts.length;start+=23){
   const rows=cuts.slice(start,start+23).map((part,i)=>{
