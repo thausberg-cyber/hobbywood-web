@@ -79,6 +79,26 @@ async function run(){
   await reopen();
   await drawing.click();
   const original=await svg();
+  const version=await page.locator('html').getAttribute('data-app-version');
+  const headers=async()=>workshop.locator('img.wdDrawingImage').evaluateAll(imgs=>imgs.map(img=>{
+   const source=decodeURIComponent(img.src.slice(img.src.indexOf(',')+1));
+   const page=new DOMParser().parseFromString(source,'image/svg+xml');
+   return ['version','number'].map(name=>page.querySelector('[data-sheet-'+name+']')?.textContent);
+  }));
+  assert.deepEqual(await headers(),[[version,'1/2'],[version,'2/2']]);
+  const portrait=await page.evaluate(()=>{
+   const raw='<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297"/>';
+   const [sheet]=projectDrawingSheets([raw],{title:'Sehr langer Projekttitel '.repeat(20)});
+   const svg=new DOMParser().parseFromString(sheet,'image/svg+xml').documentElement;
+   document.body.append(svg);
+   try{
+    const title=svg.querySelector('[data-sheet-title]'),version=svg.querySelector('[data-sheet-version]');
+    return {title:title.textContent,version:version.textContent,clear:title.getBBox().x+title.getBBox().width<version.getBBox().x};
+   }finally{svg.remove();}
+  });
+  assert.equal(portrait.version,version);
+  assert.match(portrait.title,/…$/);
+  assert.equal(portrait.clear,true);
   assert.match(original,/data-drawing-block="front"/);
   let dialog=await arrange();
   await exclude(dialog,'Vorderansicht');
@@ -92,6 +112,7 @@ async function run(){
   await exclude(dialog,'Anschluss des Rundstegs');
   await save(dialog);
   const reduced=await svg();
+  assert.deepEqual(await headers(),[[version,'1/2'],[version,'2/2']]);
   for(const key of ['front','round-rod-bore','round-rod-joint-section'])
    assert.doesNotMatch(reduced,new RegExp('data-drawing-block="'+key+'"'));
   assert.doesNotMatch(reduced,/data-section-source="C-C"/);

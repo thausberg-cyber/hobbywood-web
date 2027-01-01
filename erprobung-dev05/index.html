@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.001">
+<html lang="de" data-app-version="0.10.0-dev05.002">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -4028,7 +4028,10 @@ function projectDrawingSheets(pages,project={},fallbackTitle='Werkzeichnung'){
   }
   const left=12,right=width-12,widthAvailable=right-left;
   const titleFont='bold 4px Arial',smallFont='2.7px Arial';
-  label(left,14,'start',fit(title,titleFont,widthAvailable-22)[0],titleFont,'data-sheet-title');
+  const versionRight=right-19; // Leave room for sheet numbering after layout edits.
+  const [,versionWidth]=fit(APP_VERSION,smallFont,Infinity);
+  label(left,14,'start',fit(title,titleFont,versionRight-left-versionWidth-8)[0],titleFont,'data-sheet-title');
+  label(versionRight,14,'end',APP_VERSION,smallFont,'data-sheet-version');
   label(right,14,'end',(index+1)+'/'+pages.length,smallFont,'data-sheet-number');
   const [detail,detailWidth]=fit(caption,smallFont,printedDescription?widthAvailable*.46:widthAvailable);
   if(printedDescription)label(left,21,'start',fit(printedDescription,smallFont,widthAvailable-(detail?detailWidth+6:0))[0],smallFont,'data-sheet-description');
