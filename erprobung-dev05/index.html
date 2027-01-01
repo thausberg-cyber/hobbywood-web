@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.011">
+<html lang="de" data-app-version="0.10.0-dev05.012">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -6791,7 +6791,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='table'?import('./table-assembly-ui.mjs?v=tisch-masslinien'):
+  kind==='table'?import('./table-assembly-ui.mjs?v=tisch-katalog'):
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen-profile'):Promise.all([
    import('./assembly-ui.mjs?v=baugruppen-profile'),cabinetModule()
   ]),
@@ -6823,7 +6823,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
  if(kind==='table'){
-  const {tableSourceGeometry}=await import('./core/table-assembly.mjs?v=tisch-masslinien');
+  const {tableSourceGeometry}=await import('./core/table-assembly.mjs?v=tisch-katalog');
   if(current!==project||$('.screen.active')?.id!==screen)return;
   const titleOf=item=>item.customTitle||item.title||'Unbenanntes Projekt';
   const options=entries=>entries.map(item=>({id:item.id,title:titleOf(item)}));
@@ -6835,7 +6835,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
    if(!model.ready)throw Error('„'+title+'“: '+(model.errors[0]||model.questions[0]?.text||'Tischplattenmaße vervollständigen.'));
    const parts=boardPreviewParts(model),geometry=tableSourceGeometry(parts,true);
    if(geometry.outside.floor<0)throw Error('„'+title+'“ hat Anbauteile unter der Platte. Die Auflage dieser Ausführung ist in der Tischbaugruppe noch offen.');
-   return {id,title,parts,geometry,cuts:model.parts,revision:item.construction.revision};
+   return {id,title,parts,geometry,cuts:model.parts,grain:grainAlongBoardAxis(item.construction),revision:item.construction.revision};
   };
   const resolveBase=async({id,title})=>{
    const item=bases.find(source=>source.id===id),adapter=await plinthVariant(item).load();

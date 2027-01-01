@@ -1,3 +1,4 @@
+import {tableHardwareArticle} from './table-hardware.mjs';
 import {mesh} from './renderer.mjs';
 import {cabinetProjection} from './cabinet-projection.mjs?v=tisch-unteransicht';
 import {drawingBlock,technicalLineStyles,extensionLine,arrowTip} from './drawing-lines.mjs';
@@ -78,7 +79,8 @@ export function tableFixingReferences(base){
   const rearEdge=sidesHaveEnds?Math.max(front.rear,rear.rear):rear.front;
   if(left.right<right.left&&rearEdge<frontEdge)
    result[key]={label,across,along,left:left.right,right:right.left,front:frontEdge,rear:rearEdge,
-    acrossSpan:[left.rear,left.front],alongSpan:[front.left,front.right]};
+    acrossSpan:[left.rear,left.front],alongSpan:[front.left,front.right],
+    memberWidth:Math.min(left.right-left.left,right.right-right.left)};
  }
  const round=limits.has('round-post-00');
  const short=round?['short-left','short-right']:['short-0','short-1'];
@@ -131,7 +133,8 @@ function plateFixing(input,plate,board,base){
     direction:type==='sliding'?direction:null};
   });
  });
- return {method:input.method,detail,points,ref,inset:A,along:B};
+ return {method:input.method,detail,points,ref,reference,inset:A,along:B,
+  article:input.method==='hardware'?tableHardwareArticle(input.catalogId):null};
 }
 
 export function tableAssemblyModel(draft){
@@ -184,14 +187,16 @@ function fixingDimensions(fixing,point,X,Y){
  const shortA=px-left<11,shortB=py-front<9;
  const aText=shortA?text(px+3,dy+3.5,'A '+mm(inset),'measure'):
   text((left+px)/2,dy-1.6,'A '+mm(inset),'measure','middle');
- const bText='<g transform="translate('+n(dx-1.6)+' '+n(shortB?py+9:(front+py)/2)+') rotate(-90)">'+
-  text(0,0,'B '+mm(along),'measure','middle')+'</g>';
+ // Put the B label horizontally beside the dimension line. Its own clear
+ // margin keeps tall numerals clear of the line in different SVG fonts.
+ const bText=text(dx+2.6,shortB?py+8:(front+py)/2+1,'B '+mm(along),'measure')
+  .replace('<text ','<text data-label-placement="dimension" ');
  return '<g data-table-fixing-dimension="A">'+
   extensionLine([left,acrossStart],[left,dy])+extensionLine([px,py],[px,dy])+
   line(left,dy,shortA?px+12:px,dy)+tick(left,dy)+(inset?tick(px,dy):'')+aText+'</g>'+
   '<g data-table-fixing-dimension="B">'+
   extensionLine([alongStart,front],[dx,front])+extensionLine([px,py],[dx,py])+
-  line(dx,front,dx,shortB?py+14:py)+tick(dx,front)+(along?tick(dx,py):'')+bText+'</g>';
+  line(dx,front,dx,shortB?py+11:py)+tick(dx,front)+(along?tick(dx,py):'')+bText+'</g>';
 }
 
 function fixingPages({plate,box,fixing,width,depth},title,project){
@@ -230,7 +235,8 @@ function fixingPages({plate,box,fixing,width,depth},title,project){
   }).join('');
   const method=fixing.method==='custom'?[]:[tableFixingMethods[fixing.method]];
   const detail=fixing.detail.match(/.{1,36}(?:\s|$)|.{1,36}/gu)??[];
-  const methodLines=[...method,...detail.map(line=>line.trim())];
+  const article=fixing.article;
+  const methodLines=[...method,...(article?[article.manufacturer+' · Art. '+article.article,'Ausgewählt für die Gleitpunkte.']:[]),...detail.map(line=>line.trim())];
   const legend=79+(pairs.length-1)*6;
   const body=text(27,39,'Unteransicht · M 1:'+mm(den),'heading')+
    text(x+9,y-4,'Vorderkante der Tischplatte')+geometry+
@@ -251,7 +257,7 @@ function fixingPages({plate,box,fixing,width,depth},title,project){
 }
 
 export function tableAssemblyPages(result,title){
- const {box,plate,fixing,legacyFixing,dimensions:[width,depth,height],overhangs:{left,right,front,rear},cuts}=result;
+ const {box,plate,fixing,legacyFixing,dimensions:[width,depth,height],overhangs:{left,right,front,rear}}=result;
  const den=tableScales.find(d=>(width+depth)/d<=218&&width/d<=157&&(height+depth)/d<=115&&height/d<=103);
  if(!den)throw Error('Die Gesamtansichten des Tischs passen bei den eingegebenen Maßen nicht auf A4.');
  const s=1/den,caption=' · M 1:'+mm(den);
@@ -273,17 +279,6 @@ export function tableAssemblyPages(result,title){
   text(notesX,plan+8,'Vorn '+mm(front)+' mm · hinten '+mm(rear)+' mm')+
   text(notesX,plan+20,fixing?'Befestigungspaare siehe Unteransicht.':legacyFixing?'Frühere Befestigung: Vierpunktanordnung noch offen.':'Die Befestigung der Tischplatte am Gestell ist offen.'));
  const pages=[sheet(title,'Tisch · Gesamtzeichnung',frontView+sideView+planView+notes)];
- for(let start=0;start<cuts.length;start+=23){
-  const rows=cuts.slice(start,start+23).map((part,i)=>{
-   const rowY=49+i*6;
-   return text(14,rowY,part.group)+text(51,rowY,part.name.slice(0,53))+
-    text(155,rowY,part.quantity)+text(171,rowY,tableCutSize(part))+
-    text(226,rowY,(part.material||'offen').slice(0,32));
-  }).join('');
-  pages.push(sheet(title,'Tisch · Zuschnittliste',drawingBlock('table-cuts-'+(start+1),'Zuschnittliste',
-   text(14,39,'Herkunft','heading')+text(51,39,'Bauteil','heading')+text(155,39,'Anz.','heading')+
-   text(171,39,'Zuschnitt (mm)','heading')+text(226,39,'Werkstoff','heading')+rows)));
- }
  if(fixing)pages.push(...fixingPages(result,title,project));
  return pages;
 }

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {tableHardwareSuggestions} from '../core/table-hardware.mjs';
+import {tableArrangementWithoutCuts} from '../core/table-drawing-arrangement.mjs';
 import {basePreviewBox,openBaseModel,openBasePreviewParts} from '../open-base.mjs';
 import {tableSourceGeometry,tableAssemblyModel,tableAssemblyPages,tableFixingReferences} from '../core/table-assembly.mjs';
 
@@ -24,9 +26,10 @@ test('Tisch nutzt die Auflagekante, selbst wenn ein Rundsteg darunter vorsteht',
  assert.deepEqual(shifted.overhangs,{left:120,right:180,front:100,rear:140});
  assert.deepEqual(shifted.parts[0].origin,[-120,-140,700]);
  assert.equal(shifted.cuts.find(cut=>cut.name==='Wange').quantity,2);
- const [drawing,cuts]=tableAssemblyPages(shifted,'Tisch');
+ const drawings=tableAssemblyPages(shifted,'Tisch');
+ const [drawing]=drawings;
  assert.match(drawing,/Vorn 100 mm · hinten 140 mm/);
- assert.match(cuts,/Untergestell/);
+ assert.equal(drawings.length,1);
  assert.equal(tableAssemblyModel({...draft,placement:'manual',left:'301',front:'100'}).ok,false);
  assert.equal(tableAssemblyModel({...draft,placement:'manual',left:'',front:'0'}).ok,false);
 });
@@ -49,9 +52,8 @@ test('Befestigungspaare bleiben bei einer Änderung der Plattenüberstände am U
  ]);
  const shifted=tableAssemblyModel({...draft,placement:'manual',left:'120',front:'100'});
  assert.deepEqual(shifted.fixing.points,result.fixing.points);
- const [overview,cuts,underside]=tableAssemblyPages(shifted,'Tisch');
+ const [overview,underside]=tableAssemblyPages(shifted,'Tisch');
  assert.match(overview,/siehe Unteransicht/);
- assert.match(cuts,/Zuschnittliste/);
  assert.match(underside,/data-table-fixing-point="G2R"/);
  assert.match(underside,/>A 12,5</);
  assert.match(underside,/>B 220</);
@@ -68,7 +70,7 @@ test('Befestigungspaare bleiben bei einer Änderung der Plattenüberstände am U
  const legacyResult=tableAssemblyModel(legacy);
  assert.equal(legacyResult.legacyFixing,true);
  assert.equal(legacyResult.fixing,null);
- assert.equal(tableAssemblyPages(legacyResult,'Altstand').length,2);
+ assert.equal(tableAssemblyPages(legacyResult,'Altstand').length,1);
  assert.equal(legacy.fixing.points[0].x,'150');
  const savedPairs={...draft,fixing:{method:'hardware',pairs:[{type:'fixed',reference:'wanges',inset:'12,5',along:'40'}]}};
  assert.equal(tableAssemblyModel(savedPairs).legacyFixing,true);
@@ -92,4 +94,34 @@ test('Zargen und Fußinnenseiten erzeugen jeweils genau vier Eckpunkte aus zwei 
  assert.deepEqual(tableAssemblyModel(draft).fixing.points.map(({u,v})=>[u,v]),[
   [70,700],[1130,700],[70,60],[1130,60]
  ]);
+});
+
+test('Katalog gleicht Zarge, Platte und Gleitpunkte ab, ohne einen Artikel zu setzen',()=>{
+ const input={width:1200,depth:760,height:700,postWidth:60,postDepth:45,apronThickness:20,apronHeight:80};
+ const open=sourceFor(openBasePreviewParts(openBaseModel(input)));
+ const pattern={reference:'aprons',inset:'12,5',along:'100',
+  front:{type:'fixed'},rear:{type:'sliding',direction:'y'}};
+ const draft={top,base:open,placement:'center',fixing:{method:'hardware',pattern}};
+ const result=tableAssemblyModel(draft);
+ assert.equal(result.fixing.article,null);
+ const candidates=tableHardwareSuggestions({...result,top:{grain:'length'}});
+ assert.deepEqual(candidates.map(item=>item.article),['21650','929']);
+ assert.ok(candidates.every(item=>item.instructions.endsWith('.pdf')||item.instructions.includes('.pdf?')));
+ assert.equal(tableHardwareSuggestions({...result,plate:{bottom:0,top:15},top}).some(item=>item.article==='21650'),false);
+ assert.equal(tableHardwareSuggestions({...result,fixing:{...result.fixing,reference:'feet'},top}).length,0);
+ draft.fixing.catalogId='osborne-929';
+ const selected=tableAssemblyModel(draft);
+ assert.equal(selected.fixing.article.article,'929');
+ assert.match(tableAssemblyPages(selected,'Tisch')[1],/Osborne Wood Products · Art. 929/);
+});
+
+test('Eine zuvor gelöschte Zuschnittseite verschiebt die Unteransicht auf Blatt 2',()=>{
+ const id='cabinet-3-table-fixing-1';
+ const after=tableArrangementWithoutCuts({originalCount:3,extraSheets:0,hiddenSheets:[1],excludedKeys:['table-cuts-1/1'],
+  positions:{[id]:{sheet:2,x:3,y:4}},anchors:{[id]:{key:'table-fixing-1/1',sheet:2,x:18,y:38}}},1);
+ assert.deepEqual(after.hiddenSheets,[]);
+ assert.deepEqual(after.excludedKeys,[]);
+ assert.equal(after.originalCount,2);
+ assert.deepEqual(after.positions['cabinet-2-table-fixing-1'],{sheet:1,x:3,y:4});
+ assert.equal(after.anchors['cabinet-2-table-fixing-1'].sheet,1);
 });

@@ -1,12 +1,17 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
-import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=baugruppen-profile';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=tisch-katalog';
 import {tableAssemblyModel,tableAssemblyPages,tableCutSize,tableFixingMethods,tableFixingTypes,
- tableFixingPointId,tableSlideDirections,tableFixingReferences} from './core/table-assembly.mjs?v=tisch-masslinien';
+ tableFixingPointId,tableSlideDirections,tableFixingReferences,groupedTableCuts} from './core/table-assembly.mjs?v=tisch-katalog';
+import {tableHardwareArticle,tableHardwareSuggestions} from './core/table-hardware.mjs';
+import {tableArrangementWithoutCuts} from './core/table-drawing-arrangement.mjs';
 
 const mm=value=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:2,useGrouping:false}).format(value);
 
 export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBase,save,download,formatSheets,back,savedImage}){
  const draft=structuredClone(project.assembly??{kind:'table',top:null,base:null,placement:'center',left:'',front:''});
+ const oldAssembly=project.assembly;
+ const oldCutSheets=oldAssembly?.top&&oldAssembly?.base?
+  Math.ceil(groupedTableCuts(oldAssembly.top,oldAssembly.base).length/23):0;
  const name=el('input',{type:'text',value:project.title||''}),title=()=>name.value.trim()||'Neuer Tisch';
  const label=(title,control)=>{
   control.setAttribute('aria-label',title);
@@ -58,7 +63,7 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
  const method=el('select',{},[option('','Offen'),...Object.entries(tableFixingMethods).map(([key,title])=>option(key,title))]);
  method.value=draft.fixing?.method??'';
  const detail=el('input',{type:'text',maxlength:'100',value:draft.fixing?.detail??''});
- const pointFields=el('div'),fixingStatus=el('p',{class:'hint',role:'status'});
+ const pointFields=el('div'),catalogue=el('div',{class:'card'}),fixingStatus=el('p',{class:'hint',role:'status'});
  const pattern=draft.fixing?.pattern??{reference:'',inset:'',along:'',
   front:{type:'open',direction:''},rear:{type:'open',direction:''}};
  const oldPoints=draft.fixing?.points??[],oldPairs=draft.fixing?.pairs??[];
@@ -71,7 +76,7 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
     ' · nach innen '+point.inset+' mm · längs '+point.along+' mm'}))
   ])]);
  previousPoints.hidden=!(oldPoints.length||oldPairs.length);
- const fixingFields=el('div',{},[label('Befestigung oder Beschlag näher angeben',detail),previousPoints,pointFields]);
+ const fixingFields=el('div',{},[label('Befestigung oder Beschlag näher angeben',detail),previousPoints,pointFields,catalogue]);
  method.onchange=()=>{
   draft.fixing??={detail:''};
   draft.fixing.method=method.value;
@@ -128,6 +133,37 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
  }
  drawPoints();
 
+ function drawCatalogue(){
+  catalogue.hidden=method.value!=='hardware';
+  if(catalogue.hidden)return;
+  const selected=tableHardwareArticle(draft.fixing?.catalogId);
+  const candidates=result.ok?tableHardwareSuggestions({fixing:result.fixing,plate:result.plate,top:draft.top}):[];
+  const mountLink=item=>el('a',{text:'Montageblatt (PDF)',href:item.instructions,target:'_blank',rel:'noopener noreferrer'});
+  const describe=item=>item.manufacturer+' · '+item.name+' · Art. '+item.article;
+  const cards=candidates.filter(item=>item.id!==selected?.id).map(item=>{
+   const choose=el('button',{class:'secondary small',type:'button',text:'Beschlag übernehmen',
+    'aria-label':'Beschlag '+item.manufacturer+' '+item.article+' übernehmen'});
+   choose.onclick=()=>{draft.fixing.catalogId=item.id;refresh();};
+   return el('div',{class:'card'},[el('h4',{text:describe(item)}),el('p',{text:item.mounting}),
+    el('p',{class:'hint',text:item.checks.join(' ')}),
+    el('div',{class:'miniActions'},[el('a',{text:'Herstellerartikel',href:item.product,target:'_blank',rel:'noopener noreferrer'}),
+     mountLink(item),choose])]);
+  });
+  const nodes=[el('h4',{text:'Katalogvorschläge für Gleitpunkte'})];
+  if(selected){
+   const valid=candidates.some(item=>item.id===selected.id);
+   const clear=el('button',{class:'ghost small',type:'button',text:'Beschlag entfernen'});
+   clear.onclick=()=>{delete draft.fixing.catalogId;refresh();};
+   nodes.push(el('div',{class:'card'},[el('p',{text:'Übernommen · '+describe(selected)}),
+    ...(valid?[]:[el('p',{class:'hint',text:'Für die aktuellen Angaben erneut anhand des Montageblatts prüfen.'})]),
+    el('div',{class:'miniActions'},[mountLink(selected),clear])]));
+  }
+  if(!candidates.length)nodes.push(el('p',{class:'hint',text:!result.fixing||!result.fixing.points.some(point=>point.type==='sliding')?
+   'Lege zuerst ein Gleitpunktpaar und seine Gleitrichtung fest.':
+   'Für diese Bezugskanten oder Maße gibt es derzeit keinen passenden Katalogvorschlag.'}));
+  catalogue.replaceChildren(...nodes,...cards);
+ }
+
  const topField=sourceField('top','Tischplatte aus „Meine Projekte“',tops,resolveTop);
  const baseField=sourceField('base','Untergestell aus „Meine Projekte“',bases,resolveBase);
  sources.append(topField,baseField);
@@ -158,6 +194,7 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
     ...['Tischplatte','Untergestell'].map(group=>el('section',{},[el('h4',{text:group}),el('ul',{},result.cuts
      .filter(row=>row.group===group).map(row=>el('li',{text:row.quantity+' × '+row.name+' · '+tableCutSize(row)+' mm · '+(row.material||'Werkstoff offen')})))])));
   }
+  drawCatalogue();
   workspace.updateTitle();
   workspace.refresh(result.ok&&!pending?result:null,canvas,'axonometric');
  }
@@ -176,7 +213,7 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
   busy=true;
   keep.disabled=true;
   try{
-   await save({title:title(),assembly:structuredClone(draft),arrangement,thumbnail:canvas.toDataURL('image/png'),
+   await save({title:title(),assembly:structuredClone(draft),arrangement:arrangement?{...arrangement,tableDrawingVersion:2}:null,thumbnail:canvas.toDataURL('image/png'),
     summary:'Tisch · '+result.dimensions.map(mm).join(' × ')+' mm'});
    feedback.textContent='Tisch gespeichert.';
    workspace.updateTitle();
@@ -189,7 +226,7 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
   drawingPages:tableAssemblyPages,formatSheets,
   drawingStand:()=>JSON.stringify(draft)===JSON.stringify(project.assembly)?project.assemblyRevision:null,
   arrangementSignature:()=>JSON.stringify(draft),
-  loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,savedImage
+  loadArrangement:()=>tableArrangementWithoutCuts(project.assemblySheetArrangement,oldCutSheets),saveArrangement:persist,download,savedImage
  });
  refresh();
 }

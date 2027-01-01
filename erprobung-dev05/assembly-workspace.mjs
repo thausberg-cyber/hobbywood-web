@@ -2,7 +2,7 @@ import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=baugru
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
-import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
+import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 
 export function paintAssembly(canvas,result,width,height,view){
  canvas.width=width;canvas.height=height;
@@ -37,14 +37,26 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
  });
  arrangeButton.onclick=()=>{
   if(!result||downloading)return;
-  try{arrangement.open(()=>{checked=null;renderDrawing();drawingStatus.textContent='Blattanordnung gespeichert.';});}
+  try{arrangement.open(()=>{checked=null;renderDrawing();if(!drawingStatus.textContent)drawingStatus.textContent='Blattanordnung gespeichert.';});}
   catch(error){drawingStatus.textContent=error.message;}
  };
  function checkedPages(){
   const name=title(),stand=drawingStand();
   if(checked?.result!==result||checked.name!==name||checked.stand!==stand){
    const {pages,issue}=arrangement.pages();
-   checked={result,name,stand,issue,pages:issue?pages:prepareDrawingPages(document,pages)};
+   if(issue)checked={result,name,stand,issue,pages};
+   else{
+    const layout=createDrawingSheetLayout(document);
+    let problem='';
+    try{
+     const previews=pages.map((page,index)=>{
+      const fitted=layout.fit(page);
+      if(!fitted&&!problem)problem='Das Zeichnungslayout auf Blatt '+(index+1)+' konnte bei „'+layout.problem+'“ nicht lesbar gesetzt werden.';
+      return fitted??page;
+     });
+     checked={result,name,stand,issue:problem,pages:previews};
+    }finally{layout.close();}
+   }
   }
   return checked;
  }

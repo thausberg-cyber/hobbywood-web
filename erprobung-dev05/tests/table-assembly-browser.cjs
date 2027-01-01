@@ -75,7 +75,13 @@ async function run(){
   await page.locator('#collectionName').fill('Möbel für die Werkstatt');
   await page.locator('#saveCollection').click();
   const collection=page.locator('.collectionCard').filter({hasText:'Möbel für die Werkstatt'});
-  const createInCollection=()=>collection.getByRole('button',{name:'Baugruppe in dieser Sammlung anlegen',exact:true}).click();
+  const createInCollection=async()=>{
+   await collection.waitFor().catch(async error=>{
+    throw Error(errors.join(' · ')+' '+(await page.locator('#collectionStatus').innerText())+' '+(await page.locator('#projectList').innerText())+' '+error.message);
+   });
+   if(!await collection.evaluate(node=>node.open))await collection.locator('summary').click();
+   await collection.getByRole('button',{name:'Baugruppe in dieser Sammlung anlegen',exact:true}).click();
+  };
   await createInCollection();
   await page.getByRole('button',{name:/^Tisch Gespeicherte Tischplatte/}).click();
   const editor=page.locator('#assemblyEditor');
@@ -115,18 +121,15 @@ async function run(){
   const pdf=editor.getByRole('button',{name:'A4-PDF herunterladen',exact:true});
   if(!await pdf.isEnabled())throw Error(await editor.locator('.composerActions + [role=status]').innerText());
   const sheets=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>decodeURIComponent(img.src)));
-  assert.equal(sheets.length,2);
+  assert.equal(sheets.length,1);
   assert.match(sheets[0],/table-front/);
   assert.match(sheets[0],/Links 120 mm · rechts 180 mm/);
   assert.match(sheets[0],/Vorn 100 mm · hinten 140 mm/);
   assert.match(sheets[0],/>730<\/text>/);
-  assert.match(sheets[1],/Hirnleiste/);
-  assert.match(sheets[1],/Untergestell/);
   await editor.getByRole('tab',{name:'Tisch zusammenstellen',exact:true}).click();
   await base.selectOption({label:'Zargengestell Prüfstand'});
   await editor.getByText('Überstand links 120 mm · rechts 180 mm · vorn 100 mm · hinten 140 mm',{exact:true}).waitFor();
-  await editor.getByLabel('Befestigungsart',{exact:true}).selectOption('screws');
-  await editor.getByLabel('Befestigung oder Beschlag näher angeben',{exact:true}).fill('Testangabe Schrauben 4 × 30 mm');
+  await editor.getByLabel('Befestigungsart',{exact:true}).selectOption('hardware');
   const fixed=editor.getByRole('group',{name:'Vorderes Paar'});
   const sliding=editor.getByRole('group',{name:'Hinteres Paar'});
   const distanceA=editor.getByLabel('A ab Innenfläche der Querzarge (mm)',{exact:true});
@@ -137,11 +140,26 @@ async function run(){
   await fixed.getByLabel('Punktart',{exact:true}).selectOption('fixed');
   await sliding.getByLabel('Punktart',{exact:true}).selectOption('sliding');
   await sliding.getByLabel('Gleitrichtung',{exact:true}).selectOption('y');
+  const osborne=editor.getByRole('button',{name:'Beschlag Osborne Wood Products 929 übernehmen',exact:true});
+  await osborne.waitFor();
+  assert.equal(await page.evaluate(()=>current.assembly.fixing?.catalogId),undefined);
+  assert.ok(await editor.getByRole('link',{name:'Montageblatt (PDF)',exact:true}).first().isVisible());
+  await osborne.click();
+  await editor.getByText('Übernommen · Osborne Wood Products · Achterverbinder · Art. 929',{exact:true}).waitFor();
   await editor.getByRole('button',{name:'Tisch speichern',exact:true}).click();
   await editor.getByText('Tisch gespeichert.',{exact:true}).waitFor();
   const savedFixing=await page.evaluate(()=>current.assembly.fixing);
+  assert.equal(savedFixing.catalogId,'osborne-929');
   assert.deepEqual(savedFixing.pattern,{reference:'aprons',inset:'12,5',along:'100',
    front:{type:'fixed',direction:''},rear:{type:'sliding',direction:'y'}});
+  // Reload the equivalent of a legacy layout after removing the cut-list block
+  // and its now empty sheet. Existing A/B geometry and project inputs are real.
+  await page.evaluate(async()=>{
+   await dbPutProject({...current,assemblySheetArrangement:{
+    signature:JSON.stringify(current.assembly),originalCount:3,positions:{},anchors:{},extraSheets:0,
+    hiddenSheets:[1],excludedKeys:['table-cuts-1/1']
+   }});
+  });
   await projects.click();
   await table.getByRole('button',{name:'Öffnen & weiterarbeiten',exact:true}).click();
   assert.equal(await sliding.getByLabel('Gleitrichtung',{exact:true}).inputValue(),'y');
@@ -150,20 +168,27 @@ async function run(){
   await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).click();
   if(!await pdf.isEnabled())throw Error(await editor.locator('.composerActions + [role=status]').innerText());
   const fixingSheets=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>decodeURIComponent(img.src)));
-  assert.equal(fixingSheets.length,3);
+  assert.equal(fixingSheets.length,2);
   assert.match(fixingSheets[0],/Befestigungspaare siehe Unteransicht/);
-  assert.match(fixingSheets[1],/Hirnleiste/);
-  assert.match(fixingSheets[2],/data-table-fixing-point="F1L"/);
-  assert.match(fixingSheets[2],/data-table-fixing-point="G2R"/);
-  assert.match(fixingSheets[2],/data-table-fixing-dimension="A"/);
-  assert.match(fixingSheets[2],/>A 12,5</);
-  assert.match(fixingSheets[2],/data-table-fixing-dimension="B"/);
-  assert.match(fixingSheets[2],/>B 100</);
+  assert.match(fixingSheets[1],/data-table-fixing-point="F1L"/);
+  assert.match(fixingSheets[1],/data-table-fixing-point="G2R"/);
+  assert.match(fixingSheets[1],/data-table-fixing-dimension="A"/);
+  assert.match(fixingSheets[1],/>A 12,5</);
+  assert.match(fixingSheets[1],/data-table-fixing-dimension="B"/);
+  assert.match(fixingSheets[1],/>B 100</);
   assert.equal(fixingSheets.join('').match(/data-table-fixing-dimension=/g).length,2);
-  assert.match(fixingSheets[2],/data-table-fixing-point="F1R"/);
-  assert.match(fixingSheets[2],/data-table-fixing-point="G2L"/);
-  assert.match(fixingSheets[2],/>rechtwinklig</);
-  assert.match(fixingSheets[2],/Schrauben 4 × 30 mm/);
+  assert.match(fixingSheets[1],/data-table-fixing-point="F1R"/);
+  assert.match(fixingSheets[1],/data-table-fixing-point="G2L"/);
+  assert.match(fixingSheets[1],/>rechtwinklig</);
+  assert.match(fixingSheets[1],/Osborne Wood Products · Art. 929/);
+  await editor.getByRole('button',{name:'Blatt anordnen',exact:true}).click();
+  const arrange=page.getByRole('dialog',{name:'Blatt anordnen'});
+  await arrange.getByRole('button',{name:'Leeres A4-Blatt hinzufügen',exact:true}).click();
+  await arrange.getByRole('button',{name:'Leeres Blatt entfernen',exact:true}).click();
+  await arrange.getByRole('button',{name:'Anordnung übernehmen',exact:true}).click();
+  await arrange.waitFor({state:'hidden'});
+  assert.equal(await editor.locator('img.wdDrawingImage:visible').count(),2);
+  assert.equal(await pdf.isEnabled(),true);
   const [download]=await Promise.all([page.waitForEvent('download'),pdf.click()]);
   if(process.argv[3])await download.saveAs(process.argv[3]);
   await projects.click();
