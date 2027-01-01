@@ -31,7 +31,7 @@ export function workshopVersion(section,doc=globalThis.document){
  const version=doc?.documentElement?.dataset?.appVersion??'0.10.0-dev05';
  return section?version+' · '+section:version;
 }
-export function workshopShell(root,{section,summary,status,talkBox,projectPane,planPane=null,output,materialPane,exit,transcript,proposalBox,question,send,available,initial='talk',onSelect=()=>{},composer=null,purchasePane=null,guidePane=null,references=null}){
+export function workshopShell(root,{section,summary,status,talkBox,projectPane,planPane=null,output,materialPane,exit,transcript,proposalBox,question,send,available,initial='talk',onSelect=()=>{},composer=null,purchasePane=null,guidePane=null,references=null,tabs=planPane?[...WORKSHOP_TABS.slice(0,2),['plan','Grundriss'],...WORKSHOP_TABS.slice(2)]:WORKSHOP_TABS}){
  const el=workshopElement;root.classList.add('workshop-shell');
  const style=el('style');style.textContent=`
  .workshop-shell .kc-tabs{display:flex;gap:6px;overflow-x:auto;position:sticky;top:76px;background:#f5f4ef;z-index:5;padding:6px 0}
@@ -53,7 +53,6 @@ export function workshopShell(root,{section,summary,status,talkBox,projectPane,p
  @media(max-width:700px){.workshop-shell .kc-tabs{top:60px}}
  `;
  const talkPane=talkBox?el('div',{class:'kc-talk'}):null,nav=el('div',{class:'kc-tabs',role:'tablist'}),tabButtons={};
- const tabs=planPane?[...WORKSHOP_TABS.slice(0,2),['plan','Grundriss'],...WORKSHOP_TABS.slice(2)]:WORKSHOP_TABS;
  const panes={talk:talkPane,project:projectPane,plan:planPane,drawing:output,material:materialPane,purchase:purchasePane,guide:guidePane};
  let selected=initial,talkOpened=false;
  function select(key){const flags=available();const state=workshopTabState(Object.fromEntries(Object.keys(panes).map(k=>[k,!!panes[k]&&flags[k]===true])),key,tabs);const changed=selected!==state.selected;selected=state.selected;

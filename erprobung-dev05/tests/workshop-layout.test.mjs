@@ -97,12 +97,13 @@ test('Plattensockel uses its existing preview parts and no alternate model',()=>
  assert.ok(parts.length);assert.equal(render({parts},{width:480,height:300}).pixels.length,480*300*4);
  assert.equal(JSON.stringify(model),original);
 });
-test('Schrankzeile and Leiterregal share sidebar layout and disabled unavailable functions',async()=>{
+test('Assembly tabs are supplied by the construction type',async()=>{
  const {assemblyWorkspace}=await import('../assembly-workspace.mjs');
- for(const type of ['Schrankzeile','Leiterregal']){
+ for(const [type,setup] of [['Schrankzeile'],['Leiterregal','Leiterregal aufbauen'],['Tisch','Tisch zusammenstellen']]){
+  const labels=setup?[['project',setup],['drawing','Werkzeichnung'],['material','Zuschnittliste']]:undefined;
   const root=el(),name=el(),status=el(),summary=el(),keep=el(),saveStatus=el(),projectPane=el(),materialPane=el();
   name.value='Gespeicherter Titel';const workspace=assemblyWorkspace(root,{
-   type,title:()=>name.value,summary,status,saveStatus,keep,back:()=>{},projectPane,materialPane,projectName:name,
+   type,tabs:labels,title:()=>name.value,summary,status,saveStatus,keep,back:()=>{},projectPane,materialPane,projectName:name,
    drawingPages:()=>[],formatSheets:x=>x,arrangementSignature:()=>'',loadArrangement:()=>null,saveArrangement:()=>{},download:()=>{}
   });
   const [sidebar,area]=root.children[0].children;
@@ -112,8 +113,8 @@ test('Schrankzeile and Leiterregal share sidebar layout and disabled unavailable
   assert.equal(sidebar.children[3],summary);assert.equal(sidebar.children[4].contains(name),true);
   assert.equal(sidebar.children[5].contains(status),true);assert.equal(sidebar.children[5].contains(keep),true);
   const tabs=area.children[0].children.find(x=>x.attrs.role==='tablist').children;
-  assert.deepEqual(tabs.map(b=>b.textContent),WORKSHOP_TABS.map(([,label])=>label));
-  assert.deepEqual(tabs.map(b=>b.disabled),[true,false,true,true,true,true]);
+  assert.deepEqual(tabs.map(b=>b.textContent),(labels??WORKSHOP_TABS).map(([,label])=>label));
+  assert.deepEqual(tabs.map(b=>b.disabled),setup?[false,true,true]:[true,false,true,true,true,true]);
   assert.equal(projectPane.hidden,false);
  }
 });

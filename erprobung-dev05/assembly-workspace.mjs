@@ -1,10 +1,17 @@
-import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=detailschritt';
+import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=baugruppen-profile';
+import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
 import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 
+export function paintAssembly(canvas,result,width,height,view){
+ canvas.width=width;canvas.height=height;
+ const image=render(result,{width,height,view});
+ canvas.getContext('2d').putImageData(new ImageData(image.pixels,width,height),0,0);
+}
+
 export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,planPane=null,materialPane,
- drawingPages,formatSheets,drawingStand=()=>null,arrangementSignature,loadArrangement,saveArrangement,download,editor=null,savedImage='',projectName=null}){
+ drawingPages,formatSheets,drawingStand=()=>null,arrangementSignature,loadArrangement,saveArrangement,download,editor=null,savedImage='',projectName=null,tabs,exitText='Zurück zur App',emptyPreview='Sobald die Eingaben vollständig sind, erscheint hier das Statusbild.'}){
  const heading=el('h1'),view=el('figure',{class:'assemblyStatusImage',hidden:''});
  const caption=el('figcaption',{class:'hint',text:'Statusbild · Planungsentwurf'});
  const overview=el('div'),area=el('div',{class:'workshopArea assemblyWorkArea'},[overview]);
@@ -21,7 +28,7 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
  const exportButton=el('button',{class:'secondary',type:'button',text:'A4-PDF herunterladen'});
  const arrangeButton=el('button',{class:'secondary',type:'button',text:'Blatt anordnen'});
  output.append(el('div',{class:'composerActions'},[arrangeButton,exportButton]),drawingStatus,sheets);
- const exit=el('button',{class:'ghost',type:'button',text:'Zurück zur App'});
+ const exit=el('button',{class:'ghost',type:'button',text:exitText});
  exit.onclick=back;
  let result=null,checked=null,downloading=false,selectedTab=null,previewAvailable=false;
  const arrangement=createProjectSheetArrangement({
@@ -70,7 +77,7 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   finally{downloading=false;exportButton.disabled=!result||!!checked?.issue;arrangeButton.disabled=!result;}
  };
  const shell=workshopShell(overview,{
-  section:type,projectPane,planPane,materialPane,output,exit,initial:'project',
+  section:type,projectPane,planPane,materialPane,output,exit,tabs,initial:'project',
   available:()=>({project:true,plan:!!result&&!!planPane,drawing:!!result,material:!!result}),
   onSelect:key=>{
    if(key!==selectedTab)area.scrollTop=0;
@@ -103,10 +110,7 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
     }),caption);
     caption.textContent='Zuletzt gespeicherter Projektstand · Eingaben prüfen';
    }else{
-    caption.textContent=type==='Schrankzeile'
-     ?'Das Statusbild erscheint, sobald ein Korpus hinzugefügt und die Eingaben vollständig sind.'
-     :type==='Tisch'?'Das Statusbild erscheint, sobald Tischplatte und Untergestell gewählt sind.'
-      :'Das Statusbild erscheint, sobald Rahmen hinzugefügt und die Eingaben vollständig sind.';
+    caption.textContent=emptyPreview;
     view.replaceChildren(caption);
    }
    shell.refresh();

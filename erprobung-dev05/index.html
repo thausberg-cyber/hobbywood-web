@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.006">
+<html lang="de" data-app-version="0.10.0-dev05.007">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -160,7 +160,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
     <h1>Baugruppen zusammenstellen</h1>
     <div class="grid3 entryChoices">
       <button class="choice" type="button" id="chooseCabinetAssembly"><strong>Schrankzeile</strong><p>Korpusse nebeneinander anordnen.</p></button>
-      <button class="choice" type="button" id="chooseLadderAssembly"><strong>Leiterregal</strong><p>Rahmen aufstellen und mit Fachböden verbinden.</p></button>
+      <button class="choice" type="button" id="chooseLadderAssembly"><strong>Leiterregal</strong><p>Leitern, Fachböden und rückseitige Zugkreuze anordnen.</p></button>
       <button class="choice" type="button" id="chooseTableAssembly"><strong>Tisch</strong><p>Gespeicherte Tischplatte und Untergestell kombinieren.</p></button>
     </div>
     <button class="ghost" type="button" id="assemblyBack">Zurück zum Start</button>
@@ -216,7 +216,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
   <div class="eyebrow">Projektablage</div><h1>Meine Projekte</h1>
   <p id="savedCount" class="hint">Noch keine Projekte gespeichert.</p>
   <div class="filterRow" aria-label="Projektfilter"><button class="filterBtn on" data-project-filter="all">Alle</button><button class="filterBtn" data-project-filter="own">Eigene</button><button class="filterBtn" data-project-filter="imported">Importierte</button></div>
-  <div class="composerActions"><button type="button" class="secondary small" id="createCollection" aria-expanded="false" aria-controls="createCollectionForm">Sammlung anlegen</button></div>
+  <div class="composerActions"><button type="button" class="secondary small" id="newAssemblyFromProjects">Baugruppe anlegen</button><button type="button" class="secondary small" id="createCollection" aria-expanded="false" aria-controls="createCollectionForm">Sammlung anlegen</button></div>
   <form class="card" id="createCollectionForm" hidden>
     <label class="field" for="collectionName">Name der Sammlung</label>
     <input id="collectionName" type="text" maxlength="80" placeholder="z. B. Küche" aria-describedby="collectionStatus" required>
@@ -967,7 +967,7 @@ async function renderProjects(){
     }));
     const folders=collections.map(c=>{
       const contained=cards.filter(card=>card.location===c.id);
-      return `<details class="card collectionCard" data-collection-id="${esc(c.id)}" ${openCollections.has(c.id)?'open':''}><summary><strong>${esc(c.name)}</strong> · ${contained.length} Projekt${contained.length===1?'':'e'}</summary><div class="composerActions"><button type="button" class="secondary small newCollectionAssembly" data-collection-id="${esc(c.id)}">Schrankzeile aus Sammlung anlegen</button><button type="button" class="ghost small renameCollection" data-collection-id="${esc(c.id)}">Umbenennen</button><button type="button" class="ghost small deleteCollection" data-collection-id="${esc(c.id)}">Sammlung auflösen</button></div>${contained.length?contained.map(card=>card.html).join(''):'<p class="hint">Noch keine Projekte in dieser Sammlung.</p>'}</details>`;
+      return `<details class="card collectionCard" data-collection-id="${esc(c.id)}" ${openCollections.has(c.id)?'open':''}><summary><strong>${esc(c.name)}</strong> · ${contained.length} Projekt${contained.length===1?'':'e'}</summary><div class="composerActions"><button type="button" class="secondary small newCollectionAssembly" data-collection-id="${esc(c.id)}">Baugruppe in dieser Sammlung anlegen</button><button type="button" class="ghost small renameCollection" data-collection-id="${esc(c.id)}">Umbenennen</button><button type="button" class="ghost small deleteCollection" data-collection-id="${esc(c.id)}">Sammlung auflösen</button></div>${contained.length?contained.map(card=>card.html).join(''):'<p class="hint">Noch keine Projekte in dieser Sammlung.</p>'}</details>`;
     });
     const loose=cards.filter(card=>!card.location).map(card=>card.html);
     $('#projectList').innerHTML=folders.join('')+(loose.length?`<h2>Projekte in der Übersicht</h2>${loose.join('')}`:folders.length?'':'<div class="card"><p>In diesem Filter sind keine Projekte vorhanden.</p></div>');
@@ -1217,7 +1217,7 @@ $('#projectList').addEventListener('click',async e=>{
  try{
   const collections=await dbGetCollections(),collection=collections.find(c=>c.id===id);
   if(!collection)throw Error('Die Sammlung wurde nicht gefunden.');
-  if(button.classList.contains('newCollectionAssembly')){await openAssembly(null,'cabinet',id);return}
+  if(button.classList.contains('newCollectionAssembly')){await openAssembly(null,'choose',id);return}
   if(button.classList.contains('renameCollection')){
    const value=prompt('Sammlung umbenennen:',collection.name);if(value===null)return;
    const name=value.trim().slice(0,80);if(!name)return alert('Bitte einen Namen eingeben.');
@@ -6779,19 +6779,28 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  if(current!==before||$('.screen.active')?.id!==screen)return;
  const root=$('#assemblyEditor'),choice=$('#assemblyChoice');
  if(!project&&kind==='choose'){
-  root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
+  const fromProjects=screen==='projects';
+  root.replaceChildren();
+  choice.hidden=false;
+  for(const [button,kind] of [['chooseCabinetAssembly','cabinet'],['chooseLadderAssembly','ladder'],['chooseTableAssembly','table']]){
+   $('#'+button).onclick=()=>openAssembly(null,kind,collectionId).catch(error=>alert(error.message));
+  }
+  const back=$('#assemblyBack');
+  back.textContent=fromProjects?'Zurück zu Meine Projekte':'Zurück zu Grundkonstruktionen';
+  back.onclick=()=>fromProjects?goProjects():show('constructionStart');
+  show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='table'?import('./table-assembly-ui.mjs?v=tisch-1'):
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=blattkopf-stand'):Promise.all([
-   import('./assembly-ui.mjs?v=blattkopf-stand'),cabinetModule()
+  kind==='table'?import('./table-assembly-ui.mjs?v=baugruppen-profile'):
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen-profile'):Promise.all([
+   import('./assembly-ui.mjs?v=baugruppen-profile'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
  if(current!==before||$('.screen.active')?.id!==screen)return;
  if(!project){resetProject('Baugruppe');project=current;if(collectionId)project.collectionId=collectionId;}
  current=project;
- const sourceProjects=collectionId?projects.filter(p=>p.collectionId===collectionId):projects;
+ const sourceProjects=kind==='cabinet'&&collectionId?projects.filter(p=>p.collectionId===collectionId):projects;
  const save=async({title,assembly,thumbnail,summary,arrangement})=>{
   const revision=(project.assemblyRevision??0)+1;
   const next={...project,title,customTitle:title,mode:'Baugruppe',assembly,assemblySummary:summary,
@@ -6837,12 +6846,12 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
    return {id,title,parts,geometry:tableSourceGeometry(parts,false),cuts,revision:item.plinthRevision};
   };
   editor.mountTableAssembly(root,{project,tops:options(tops),bases:options(bases),resolveTop,resolveBase,
-   save,download,formatSheets,back:goStart,savedImage:statusImageForProject(project)});
+   save,download,formatSheets,back:goProjects,savedImage:statusImageForProject(project)});
  }else if(kind==='ladder'){
   const sources=sourceProjects.filter(isFrameProject).map(p=>({
    id:p.id,title:p.customTitle||p.title||'Rahmen',input:frameParams(p)
   }));
-  editor.mountLadderAssembly(root,{project,sources,save,download,formatSheets,back:goStart,savedImage:statusImageForProject(project)});
+  editor.mountLadderAssembly(root,{project,sources,save,download,formatSheets,back:goProjects,savedImage:statusImageForProject(project)});
  }else{
   const [{mountAssembly},{confirmCabinet,mountCabinet,cabinetEdgeList}]=editor;
   mountAssembly(root,{project,sources:sourceProjects.filter(p=>p.classicalCabinet?.input),confirmCabinet,mountCabinet,cabinetEdgeList,feetPresets:mountingFeetPresets,save,download,formatSheets,back:goStart,savedImage:statusImageForProject(project)});
@@ -6851,10 +6860,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  show('assemblyScreen');
 }
 $('#openAssembly').onclick=()=>openAssembly(null,'choose').catch(e=>alert(e.message));
-$('#chooseCabinetAssembly').onclick=()=>openAssembly().catch(e=>alert(e.message));
-$('#chooseLadderAssembly').onclick=()=>openAssembly(null,'ladder').catch(e=>alert(e.message));
-$('#chooseTableAssembly').onclick=()=>openAssembly(null,'table').catch(e=>alert(e.message));
-$('#assemblyBack').onclick=goStart;
+$('#newAssemblyFromProjects').onclick=()=>openAssembly(null,'choose').catch(error=>alert(error.message));
 
 async function openClassicalCabinet(project=null){
  restoreBoardShell();

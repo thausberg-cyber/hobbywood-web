@@ -1,9 +1,8 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=blattkopf-stand';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=baugruppen-profile';
 import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=din919-details';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
-import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=seitenlayout-1';
 import {groupCuts} from './core/cut-list.mjs';
 import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=layout-standard';
 
@@ -28,7 +27,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
   ['bottomClearance','Bodenfreiheit unter dem unteren Querholz (mm)'],
   ['topRecess','Rücksprung des oberen Querholzes (mm)']
  ].map(([key,label])=>({key,label,input:el('input',{type:'number',step:'any',min:'0'})}));
- const applyClearance=button('Für alle Rahmen übernehmen',()=>{
+ const applyClearance=button('Für alle Leitern übernehmen',()=>{
   try{
    const changes={};
    for(const {key,label,input} of frameSettings){
@@ -49,7 +48,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
  const status=el('div',{class:'notice',role:'status'}),saveStatus=el('p',{class:'hint',role:'status'});
  let frames=[],latest=null,busy=false;
  const update=()=>{drawFrames();refreshFrames();};
- const add=button('Rahmen hinzufügen',()=>{
+ const add=button('Leiter hinzufügen',()=>{
   const selected=eligible.find(p=>p.id===source.value);
   draft.frames.push({id:crypto.randomUUID(),title:selected.title,input:structuredClone(selected.input),gap:500});
   update();
@@ -74,13 +73,13 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
    const thumb=el('canvas');
    paintAssembly(thumb,result,360,260,'axonometric');
    await save({title,assembly,thumbnail:thumb.toDataURL('image/png'),arrangement,
-    summary:'Leiterregal · '+count+' Rahmen · '+shelfCount+
+    summary:'Leiterregal · '+count+(count===1?' Leiter · ':' Leitern · ')+shelfCount+
      (shelfCount===1?' Fachboden · ':' Fachböden · ')+size(result.dimensions)+' (B × H × T)'});
    workspace.updateTitle();
-   saveStatus.textContent='Baugruppe gespeichert.';
+   saveStatus.textContent='Leiterregal gespeichert.';
   }finally{busy=false;keep.disabled=!latest;}
  }
- const keep=button('Baugruppe speichern',async()=>{
+ const keep=button('Leiterregal speichern',async()=>{
   try{await persist(workspace.arrangement());}
   catch(error){saveStatus.textContent='Speichern: '+error.message;}
  },'primary');
@@ -106,22 +105,26 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
  function drawFrames(){
   frameRows.replaceChildren(...draft.frames.map((unit,index)=>{
    const controls=[
-    button('Rahmen duplizieren',()=>{
+    button('Leiter duplizieren',()=>{
      draft.frames.splice(index+1,0,{...structuredClone(unit),id:crypto.randomUUID(),gap:index?unit.gap:500});
      update();
      frameRows.children[index+1].querySelector('input').focus();
     },'secondary small'),
-    button('Rahmen entfernen',()=>{
+    button('Leiter entfernen',()=>{
      if(draft.shelves.some(s=>s.left===unit.id||s.right===unit.id)){
-      status.textContent='Wähle für den Fachboden zuerst einen anderen Auflagerrahmen oder entferne den Fachboden.';
+      status.textContent='Ordne die betroffenen Fachböden zuerst anderen Leitern zu oder entferne sie.';
+      return;
+     }
+     if(draft.braces.some(brace=>brace.left===unit.id||brace.right===unit.id)){
+      status.textContent='Ordne das Zugkreuz zuerst einem anderen Regalfeld zu oder entferne es.';
       return;
      }
      draft.frames.splice(index,1);
      update();
     })
    ];
-   return el('div',{class:'card'},[el('h3',{text:(index+1)+'. '+unit.title}),
-    ...(index?[field('Lichter Abstand zum linken Rahmen (mm)',numeric(unit.gap,0,value=>{
+   return el('div',{class:'card'},[el('h3',{text:'Leiter '+(index+1)+' · '+unit.title}),
+    ...(index?[field('Lichter Abstand zur linken Leiter (mm)',numeric(unit.gap,0,value=>{
      unit.gap=value;refreshFrames();
     }))]:[]),el('div',{class:'miniActions'},controls)]);
   }));
@@ -152,7 +155,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
    const material=el('input',{type:'text',value:shelf.material});
    material.oninput=()=>{shelf.material=material.value;preview();};
    return el('div',{class:'card'},[el('h3',{text:'Fachboden '+(index+1)}),el('div',{class:'kc-project-grid'},[
-    endpoint('left','Linker Auflagerrahmen'),endpoint('right','Rechter Auflagerrahmen'),field('Auflagehöhe ab Fußboden (mm)',level),
+    endpoint('left','Linke Auflagerleiter'),endpoint('right','Rechte Auflagerleiter'),field('Auflagehöhe ab Fußboden (mm)',level),
     field('Fachbodendicke (mm)',thickness),field('Werkstoff',material)
    ]),button('Fachboden entfernen',()=>{draft.shelves.splice(index,1);drawShelves();drawBraces();preview();})]);
   }));
@@ -271,10 +274,12 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
    paintAssembly(canvas,result,800,400,'axonometric');
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste'})]);
    const cuts=[...frames.flatMap(frame=>frame.cuts),...result.cuts,...result.bracing.cuts];
-   list.append(groupedCutList(groupCuts(cuts.map(cut=>({
-    ...cut,dimensions:[cut.length,cut.width,cut.thickness]
-   })))));
-   const details=el('details',{},[el('summary',{text:'Zuordnung je Rahmen und Fachboden'})]);
+   const groups=groupCuts(cuts.map(cut=>({...cut,dimensions:[cut.length,cut.width,cut.thickness]})));
+   list.append(el('ul',{},groups.map(cut=>el('li',{},[
+    el('strong',{text:cut.quantity+' × '+size(cut.dimensions)+(cut.material?' · '+cut.material:'')}),
+    el('div',{class:'hint',text:cut.names.map(([name,quantity])=>quantity+' × '+name).join(' · ')})
+   ]))));
+   const details=el('details',{},[el('summary',{text:'Zuordnung zu Leitern, Fachböden und Zugkreuzen'})]);
    function appendCuts(title,cuts){
     details.append(el('h3',{text:title}),el('ul',{},cuts.map(p=>el('li',{text:p.quantity+' × '+p.name+' · '+
      size([p.length,p.width,p.thickness])+' · '+p.material+(p.height===undefined?'':' · Auflagehöhe '+de(p.height)+' mm')},
@@ -284,7 +289,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
        ' (entlang der Brettlänge × Tiefe) · Beginn '+de(n.position)+' mm ab linkem Brettende'}))
      ])]:[]))));
    }
-   for(const [i,frame] of frames.entries())appendCuts((i+1)+'. '+frame.title,frame.cuts);
+   for(const [i,frame] of frames.entries())appendCuts('Leiter '+(i+1)+' · '+frame.title,frame.cuts);
    if(result.cuts.length)appendCuts('Fachböden',result.cuts);
    if(result.bracing.cuts.length)appendCuts('Riegel der Zugkreuze',result.bracing.cuts);
    list.append(details);
@@ -299,8 +304,8 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
   workspace.refresh(latest,canvas,'axonometric');
  }
  projectPane.append(
-  el('div',{class:'card'},[el('h2',{text:'Rahmen'}),field('Rahmen aus „Meine Projekte“',source),add,
-   el('p',{class:'hint',text:eligible.length?'Die Rahmen stehen mit ihrer Vorderkante bündig. Gemessen wird der lichte Abstand zwischen ihnen.':
+  el('div',{class:'card'},[el('h2',{text:'Leitern und Abstände'}),field('Rahmen als Leiter aus „Meine Projekte“',source),add,
+   el('p',{class:'hint',text:eligible.length?'Die Leitern stehen mit bündigen Vorderkanten. Gib den lichten Abstand zwischen den Leitern ein.':
     'Speichere zuerst einen vollständig bemaßten offenen Rahmen unter „Meine Projekte“.'}),clearanceControls,frameRows]),
   el('div',{class:'card'},[el('h2',{text:'Fachböden'}),addShelf,
    el('p',{class:'hint',text:'Fachböden springen vorne und hinten je 10 mm zurück. An den Endauflagen reicht der Boden bis zur halben Sprossendicke abzüglich 2 mm. Die App berechnet die Ausklinkungen an den Pfosten.'}),shelfRows]),
@@ -308,7 +313,8 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
    el('p',{class:'hint',text:'Die Zeichnung gibt Achsmaße für die Planung an. Beschläge, Befestigung und Tragfähigkeit sind gesondert festzulegen.'})]),
   view);
  const workspace=assemblyWorkspace(root,{
-  type:'Leiterregal',title,summary,status,saveStatus,keep,back,projectPane,materialPane,projectName:field('Titel',name),drawingPages,formatSheets,
+  type:'Leiterregal',tabs:[['project','Leiterregal aufbauen'],['drawing','Werkzeichnung'],['material','Zuschnittliste']],
+  exitText:'Zurück zur Projektübersicht',emptyPreview:'Füge einen gespeicherten Rahmen als Leiter hinzu, um die Vorschau zu sehen.',title,summary,status,saveStatus,keep,back,projectPane,materialPane,projectName:field('Titel',name),drawingPages,formatSheets,
   drawingStand:()=>JSON.stringify(draft)===JSON.stringify(project.assembly)?project.assemblyRevision:null,
   arrangementSignature:()=>JSON.stringify(draft),loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,savedImage
  });

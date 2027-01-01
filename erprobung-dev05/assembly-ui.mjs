@@ -1,10 +1,9 @@
 import {checkedMountingFeet,feetEditor,mountingFeetSheet} from './mounting-feet.mjs?v=fusszuordnung';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=blattkopf-stand';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=baugruppen-profile';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=blenden-1';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=blenden-1';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
-import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {bauhausDecorOptions} from './core/preview-decor.mjs?v=bauhaus-dekore';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:3});
@@ -12,17 +11,11 @@ const size=values=>values.map(de).join(' × ')+' mm';
 
 const dimensionText=cut=>cut.dimensions?size(cut.dimensions)+(cut.material?' · Träger: '+cut.material:'')+(cut.decor?' · Oberfläche: '+cut.decor:''):
  'Plattenkernmaß offen · Belagstärke: '+cut.pendingEdges.join(', ');
-export function groupedCutList(cuts){
+function groupedCutList(cuts){
  return el('ul',{},cuts.map(cut=>el('li',{},[
     el('strong',{text:cut.quantity+' × '+dimensionText(cut)}),
     el('div',{class:'hint',text:cut.names.map(([name,quantity])=>quantity+' × '+name).join(' · ')})
    ])));
-}
-
-export function paintAssembly(canvas,result,width,height,view='cabinetFront'){
- canvas.width=width;canvas.height=height;
- const image=render(result,{width,height,view});
- canvas.getContext('2d').putImageData(new ImageData(image.pixels,width,height),0,0);
 }
 
 export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,cabinetEdgeList,feetPresets,save,download,formatSheets=(pages)=>pages,back,savedImage}){
@@ -340,7 +333,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    const result=cabinetAssembly(draft,confirmCabinet);
    canvas=el('canvas',{'aria-label':'Räumliche Gesamtansicht der Schrankzeile'});
    canvas.style.cssText='max-width:100%;height:auto;';
-   paintAssembly(canvas,result,800,400);
+   paintAssembly(canvas,result,800,400,'cabinetFront');
    const list=el('details',{class:'card',open:''},[el('summary',{text:'Gemeinsame Zuschnittliste · Plattenkernmaße'})]);
    list.append(groupedCutList(result.groupedCuts));
    const pending=result.modules.flatMap(module=>module.cuts.filter(cut=>!cut.dimensions).map(cut=>
@@ -387,7 +380,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    if(result){
     try{
      const thumb=document.createElement('canvas');
-     paintAssembly(thumb,result,360,260);
+     paintAssembly(thumb,result,360,260,'cabinetFront');
      thumbnail=thumb.toDataURL('image/png');
     }catch(error){status.textContent='Statusbild: '+error.message;}
    }
@@ -408,7 +401,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
     [el('p',{class:'hint',text:'Stehende Korpusse werden an der fertigen Vorderkante ausgerichtet. Seitenblenden werden bei der Breite mitgerechnet; der freie Abstand kommt zusätzlich hinzu. Hängeschränke hängen mit ihrer Rückseite an der Wand und können über einem stehenden Korpus an der linken Korpuskante ausgerichtet werden.'})]),rows]),
   attachmentBox,bulkBox);
  const workspace=assemblyWorkspace(root,{
-  type:'Schrankzeile',title,summary,status,saveStatus,keep,back,projectPane,materialPane,projectName:field('Titel',name),
+  type:'Schrankzeile',emptyPreview:'Das Statusbild erscheint, sobald ein Korpus hinzugefügt und die Eingaben vollständig sind.',title,summary,status,saveStatus,keep,back,projectPane,materialPane,projectName:field('Titel',name),
   drawingPages:(result,heading)=>{
    if(result.footIssue)throw Error(result.footIssue);
    return [...cabinetAssemblyDrawingPages(result,heading),

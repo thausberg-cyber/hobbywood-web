@@ -411,13 +411,13 @@ async function filledProjects(browser,origin,name){
   await checkTalk(cabinetId,'cabinetTalkHistory','Korpus','Plattensockel');
   await checkTalk(plinthId,'plinthTalkHistory','Plattensockel','Wie hoch ist der Sockel?');
 
-  for(const [index,title,add,count] of [[8,'QA Schrankzeile','Korpus hinzufügen',1],[9,'QA Leiterregal','Rahmen hinzufügen',2]]){
-   await open(page,cases[index]);await tab(page,'Projekt').click();
+  for(const [index,title,add,count] of [[8,'QA Schrankzeile','Korpus hinzufügen',1],[9,'QA Leiterregal','Leiter hinzufügen',2]]){
+   await open(page,cases[index]);await tab(page,index===9?'Leiterregal aufbauen':'Projekt').click();
    await screen(page).locator('.side').getByLabel('Titel',{exact:true}).fill(title);
    for(let i=0;i<count;i++)await page.getByRole('button',{name:add,exact:true}).click();
    if(index===9)await page.getByRole('button',{name:'Fachboden hinzufügen',exact:true}).click();
    const id=await page.evaluate(()=>current.id);
-   await page.getByRole('button',{name:'Baugruppe speichern',exact:true}).click();await saved(id,'assembly');
+   await page.getByRole('button',{name:index===9?'Leiterregal speichern':'Baugruppe speichern',exact:true}).click();await saved(id,'assembly');
    await draw(title);await reopen(id);
    assert.equal(await screen(page).locator('.side').getByLabel('Titel',{exact:true}).inputValue(),title);
    assert.equal((await page.evaluate(id=>dbGetProject(id),id)).title,title);
