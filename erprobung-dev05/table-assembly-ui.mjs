@@ -1,0 +1,106 @@
+import {workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=tisch-1';
+import {render} from './core/renderer.mjs';
+import {tableAssemblyModel,tableAssemblyPages,tableCutSize} from './core/table-assembly.mjs';
+
+const mm=value=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:2,useGrouping:false}).format(value);
+
+export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBase,save,download,formatSheets,back,savedImage}){
+ const draft=structuredClone(project.assembly??{kind:'table',top:null,base:null,placement:'center',left:'',front:''});
+ const name=el('input',{type:'text',value:project.title||''}),title=()=>name.value.trim()||'Neuer Tisch';
+ const label=(title,control)=>{
+  control.setAttribute('aria-label',title);
+  return el('label',{class:'field'},[el('span',{text:title}),control]);
+ };
+ const option=(value,text)=>el('option',{value,text});
+ const projectPane=el('div'),materials=el('div',{class:'card'});
+ const summary=el('p',{class:'kc-summary'}),status=el('div',{class:'notice',role:'status'});
+ const feedback=el('p',{class:'hint',role:'status'}),sourceIssue=el('p',{class:'hint',role:'status'});
+ const keep=el('button',{class:'primary',type:'button',text:'Baugruppe speichern'});
+ const placement=el('select',{},[option('center','Mittig'),option('manual','Überstände vorgeben')]);
+ placement.value=draft.placement;
+ const left=el('input',{type:'text',inputmode:'decimal',value:draft.left}),front=el('input',{type:'text',inputmode:'decimal',value:draft.front});
+ const offsets=el('div',{class:'kc-project-grid'},[label('Überstand links (mm)',left),label('Überstand vorn (mm)',front)]);
+ const overhangs=el('p',{class:'hint',role:'status'});
+ const sources=el('div',{class:'kc-project-grid'});
+ let canvas=null,result=null,busy=false,pending=0;
+
+ function sourceField(key,labelText,choices,resolve){
+  const existing=draft[key];
+  const control=el('select',{},[option('','Projekt wählen'),...choices.map(item=>option(item.id,item.title))]);
+  if(existing&&!choices.some(item=>item.id===existing.id))control.append(option(existing.id,existing.title+' · gespeicherter Stand'));
+  control.value=existing?.id??'';
+  control.onchange=async()=>{
+   const selection=control.value,previous=draft[key];
+   if(!selection){draft[key]=null;sourceIssue.textContent='';refresh();return;}
+   const source=choices.find(item=>item.id===selection);
+   if(!source)return;
+   pending++;
+   control.disabled=true;
+   sourceIssue.textContent='';
+   refresh();
+   try{draft[key]=await resolve(source);}
+   catch(error){control.value=previous?.id??'';sourceIssue.textContent=error.message;}
+   finally{control.disabled=false;pending--;refresh();}
+  };
+  return label(labelText,control);
+ }
+
+ const topField=sourceField('top','Tischplatte aus „Meine Projekte“',tops,resolveTop);
+ const baseField=sourceField('base','Untergestell aus „Meine Projekte“',bases,resolveBase);
+ sources.append(topField,baseField);
+ projectPane.append(el('div',{class:'card'},[el('h3',{text:'Tischplatte und Untergestell'}),sources,
+  el('p',{class:'hint',text:'Beim Auswählen wird der jeweilige Projektstand in die Baugruppe übernommen.'}),sourceIssue]),
+  el('div',{class:'card'},[el('h3',{text:'Platte auf dem Untergestell ausrichten'}),
+   label('Anordnung',placement),offsets,overhangs]));
+
+ function refresh(){
+  result=tableAssemblyModel(draft);
+  offsets.hidden=draft.placement==='center';
+  status.textContent=pending?'Projekt wird geladen …':result.ok?'Tisch zusammengestellt':result.issue;
+  keep.disabled=busy||pending>0||!result.ok;
+  summary.textContent=result.ok?result.dimensions.map(mm).join(' × ')+' mm (B × T × H)':'';
+  overhangs.textContent=result.ok?'Überstand links '+mm(result.overhangs.left)+' mm · rechts '+mm(result.overhangs.right)+
+   ' mm · vorn '+mm(result.overhangs.front)+' mm · hinten '+mm(result.overhangs.rear)+' mm':'';
+  if(result.ok&&!pending){
+   canvas=el('canvas',{width:480,height:300,'aria-label':'Räumliche Gesamtansicht des Tischs'});
+   const view=render(result,{width:480,height:300});
+   canvas.getContext('2d').putImageData(new ImageData(view.pixels,480,300),0,0);
+   materials.replaceChildren(el('h3',{text:'Zuschnittliste'}),
+    ...['Tischplatte','Untergestell'].map(group=>el('section',{},[el('h4',{text:group}),el('ul',{},result.cuts
+     .filter(row=>row.group===group).map(row=>el('li',{text:row.quantity+' × '+row.name+' · '+tableCutSize(row)+' mm · '+(row.material||'Werkstoff offen')})))])));
+  }
+  workspace.updateTitle();
+  workspace.refresh(result.ok&&!pending?result:null,canvas,'axonometric');
+ }
+ placement.onchange=()=>{
+  if(placement.value==='manual'&&result?.ok){
+   if(!draft.left)left.value=draft.left=mm(result.overhangs.left);
+   if(!draft.front)front.value=draft.front=mm(result.overhangs.front);
+  }
+  draft.placement=placement.value;
+  refresh();
+ };
+ for(const [key,control] of [['left',left],['front',front]])control.onchange=()=>{draft[key]=control.value;refresh();};
+ name.oninput=()=>workspace.updateTitle();
+ async function persist(arrangement){
+  if(busy||pending||!result?.ok)throw Error('Die Tischbaugruppe ist noch nicht speicherbereit.');
+  busy=true;
+  keep.disabled=true;
+  try{
+   await save({title:title(),assembly:structuredClone(draft),arrangement,thumbnail:canvas.toDataURL('image/png'),
+    summary:'Tisch · '+result.dimensions.map(mm).join(' × ')+' mm'});
+   feedback.textContent='Baugruppe gespeichert.';
+   workspace.updateTitle();
+  }finally{busy=false;keep.disabled=pending>0||!result?.ok;}
+ }
+ keep.onclick=async()=>{try{await persist(workspace.arrangement());}catch(error){feedback.textContent=error.message;}};
+ const workspace=assemblyWorkspace(root,{
+  type:'Tisch',title,summary,status,saveStatus:feedback,keep,back,projectPane,materialPane:materials,projectName:label('Titel',name),
+  drawingPages:tableAssemblyPages,formatSheets,
+  drawingStand:()=>JSON.stringify(draft)===JSON.stringify(project.assembly)?project.assemblyRevision:null,
+  arrangementSignature:()=>JSON.stringify(draft),
+  loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,savedImage
+ });
+ refresh();
+}

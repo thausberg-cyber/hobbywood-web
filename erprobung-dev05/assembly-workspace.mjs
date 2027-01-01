@@ -105,7 +105,8 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
    }else{
     caption.textContent=type==='Schrankzeile'
      ?'Das Statusbild erscheint, sobald ein Korpus hinzugefügt und die Eingaben vollständig sind.'
-     :'Das Statusbild erscheint, sobald Rahmen hinzugefügt und die Eingaben vollständig sind.';
+     :type==='Tisch'?'Das Statusbild erscheint, sobald Tischplatte und Untergestell gewählt sind.'
+      :'Das Statusbild erscheint, sobald Rahmen hinzugefügt und die Eingaben vollständig sind.';
     view.replaceChildren(caption);
    }
    shell.refresh();

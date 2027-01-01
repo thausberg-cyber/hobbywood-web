@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.005">
+<html lang="de" data-app-version="0.10.0-dev05.006">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -161,6 +161,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
     <div class="grid3 entryChoices">
       <button class="choice" type="button" id="chooseCabinetAssembly"><strong>Schrankzeile</strong><p>Korpusse nebeneinander anordnen.</p></button>
       <button class="choice" type="button" id="chooseLadderAssembly"><strong>Leiterregal</strong><p>Rahmen aufstellen und mit Fachböden verbinden.</p></button>
+      <button class="choice" type="button" id="chooseTableAssembly"><strong>Tisch</strong><p>Gespeicherte Tischplatte und Untergestell kombinieren.</p></button>
     </div>
     <button class="ghost" type="button" id="assemblyBack">Zurück zum Start</button>
   </div>
@@ -6781,6 +6782,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
+  kind==='table'?import('./table-assembly-ui.mjs?v=tisch-1'):
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=blattkopf-stand'):Promise.all([
    import('./assembly-ui.mjs?v=blattkopf-stand'),cabinetModule()
   ]),
@@ -6796,7 +6798,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
    assemblyRevision:revision,assemblySheetArrangement:arrangement,updatedAt:new Date().toISOString(),
    statusImage:thumbnail?{revision,dataUrl:thumbnail,view:'assembly-front'}:
     project.statusImage?{...project.statusImage,revision}:null};
-  if(kind!=='ladder'&&(assembly.units.some(unit=>unit.mountingFeet)||project.purchasedParts?.some(part=>part.source==='mounted-feet'))){
+  if(kind==='cabinet'&&(assembly.units.some(unit=>unit.mountingFeet)||project.purchasedParts?.some(part=>part.source==='mounted-feet'))){
    next.purchasedParts=await mountingFeetPurchases(project.purchasedParts,assembly.units.map(unit=>({
     id:'mounted-feet-'+unit.id,feet:unit.mountingFeet
    })));
@@ -6807,11 +6809,36 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  const download=async(pages,title)=>{
   const pdf=await drawingPagesPdfBlob(pages);
   const url=URL.createObjectURL(pdf),a=document.createElement('a');
-  const label=kind==='ladder'?'Leiterregal':'Schrankzeile';
+  const label=kind==='table'?'Tisch':kind==='ladder'?'Leiterregal':'Schrankzeile';
   a.href=url;a.download=safeProjectFilename(title).replace(/\.ltnb$/,'')+'-'+label+'-A4.pdf';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
- if(kind==='ladder'){
+ if(kind==='table'){
+  const {tableSourceGeometry}=await import('./core/table-assembly.mjs?v=tisch-1');
+  if(current!==project||$('.screen.active')?.id!==screen)return;
+  const titleOf=item=>item.customTitle||item.title||'Unbenanntes Projekt';
+  const options=entries=>entries.map(item=>({id:item.id,title:titleOf(item)}));
+  const tops=sourceProjects.filter(item=>cHas(item)&&item.construction.family==='board'&&
+   ['rectangle','square'].includes(item.construction.base.shape||'rectangle'));
+  const bases=sourceProjects.filter(item=>[OPEN_BASE_DRAWING_KIND,WANGEN_BASE_DRAWING_KIND,PLINTH_DRAWING_KIND].includes(plinthParams(item)?.kind));
+  const resolveTop=({id,title})=>{
+   const item=tops.find(source=>source.id===id),model=constructionCompute(item.construction);
+   if(!model.ready)throw Error('„'+title+'“: '+(model.errors[0]||model.questions[0]?.text||'Tischplattenmaße vervollständigen.'));
+   const parts=boardPreviewParts(model),geometry=tableSourceGeometry(parts,true);
+   if(geometry.outside.floor<0)throw Error('„'+title+'“ hat Anbauteile unter der Platte. Die Auflage dieser Ausführung ist in der Tischbaugruppe noch offen.');
+   return {id,title,parts,geometry,cuts:model.parts,revision:item.construction.revision};
+  };
+  const resolveBase=async({id,title})=>{
+   const item=bases.find(source=>source.id===id),adapter=await plinthVariant(item).load();
+   const model=adapter.model(plinthParams(item));
+   if(!model.ok)throw Error('„'+title+'“: '+(model.errors[0]||'Untergestellmaße vervollständigen.'));
+   const parts=adapter.previewParts(model);
+   const cuts=model.parts.map(row=>({...row,material:row.material??(row.name.startsWith('Nutleiste')?model.rail?.material:model.p.material)??''}));
+   return {id,title,parts,geometry:tableSourceGeometry(parts,false),cuts,revision:item.plinthRevision};
+  };
+  editor.mountTableAssembly(root,{project,tops:options(tops),bases:options(bases),resolveTop,resolveBase,
+   save,download,formatSheets,back:goStart,savedImage:statusImageForProject(project)});
+ }else if(kind==='ladder'){
   const sources=sourceProjects.filter(isFrameProject).map(p=>({
    id:p.id,title:p.customTitle||p.title||'Rahmen',input:frameParams(p)
   }));
@@ -6826,6 +6853,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
 $('#openAssembly').onclick=()=>openAssembly(null,'choose').catch(e=>alert(e.message));
 $('#chooseCabinetAssembly').onclick=()=>openAssembly().catch(e=>alert(e.message));
 $('#chooseLadderAssembly').onclick=()=>openAssembly(null,'ladder').catch(e=>alert(e.message));
+$('#chooseTableAssembly').onclick=()=>openAssembly(null,'table').catch(e=>alert(e.message));
 $('#assemblyBack').onclick=goStart;
 
 async function openClassicalCabinet(project=null){
