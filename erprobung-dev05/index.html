@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.003">
+<html lang="de" data-app-version="0.10.0-dev05.004">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -1919,8 +1919,16 @@ function boardOutline(base){
  area/=2;if(points.length&&(!(area>1e-6)||width<1e-6))errors.push('Die Grundform hat keine nutzbare Fläche.');
  return {shape,name:BOARD_SHAPES[shape],points,edges,length,width,area,questions,errors,ready:!!points.length&&!errors.length&&!questions.length};
 }
+function grainAlongBoardAxis(c,outline=boardOutline(c.base)){
+ const grain=boardGrain(c,outline);
+ if(!grain.ready)return null;
+ if(Math.abs(grain.vector.y)<1e-8)return 'length';
+ if(Math.abs(grain.vector.x)<1e-8)return 'width';
+ return null;
+}
 function boardUsesContour(c){
- if((c.base.shape||'rectangle')!=='rectangle'||c.base.grainReference&&c.base.grainReference!=='axis')return true;
+ if((c.base.shape||'rectangle')!=='rectangle')return true;
+ if(c.base.grainReference&&c.base.grainReference!=='axis'&&!grainAlongBoardAxis(c))return true;
  const standard=boardEdgeFinish(c,'');
  return c.operations.some(op=>{
   if(op.type==='circular_cut')return true;
@@ -1931,7 +1939,11 @@ function boardUsesContour(c){
    ['chamfer','round'].includes(finish.treatment)&&finish.value!==standard.value;
  });
 }
-function boardResolvedBase(c){const o=boardOutline(c.base);return {...c.base,length:o.length,width:o.width,grain:c.base.grainReference&&c.base.grainReference!=='axis'?'length':c.base.grain};}
+function boardResolvedBase(c){
+ const o=boardOutline(c.base),b=c.base;
+ const grain=b.grainReference&&b.grainReference!=='axis'?(grainAlongBoardAxis(c,o)||'length'):b.grain;
+ return {...b,length:o.length,width:o.width,grain};
+}
 function boardEdgeFinish(c,id){return [...c.operations].reverse().find(op=>op.type==='edge'&&op.target==='base'&&op.edgeRef===id)||[...c.operations].reverse().find(op=>op.type==='edge'&&!op.edgeRef&&(op.target==='base'||op.target==='*'))||{treatment:'none',value:null};}
 function boardContourContains(o,x,y,r=0){return o.edges.every(e=>(x-e.p.x)*e.normal.x+(y-e.p.y)*e.normal.y>=r-1e-6);}
 function boardInsetEdge(o,e,offsets){
@@ -2626,6 +2638,10 @@ function constructionDrawingModel(input){
   .map(op=>({...op,g:drawnParts.get(op.target)}));
  m.canonicalAccessories=o.accessories.filter(a=>a.placed&&a.longAxis&&a.height>0&&a.x>0&&a.y>0);
  m.finishingNotes=o.notes.filter(n=>/Kanten|Fase|Rundung|Sackloch|Sacklöcher|Nut /.test(n));
+ if(input.base.grainReference&&input.base.grainReference!=='axis'){
+  const grain=boardGrain(input);
+  if(grain.ready)m.finishingNotes.unshift('Faserverlauf: '+grain.label+'.');
+ }
  for(const c of m.battenConnections||[]){
   c.canonicalFinish=constructionEdge(input,c.child);
   const bore=m.canonicalOperations.find(op=>op.type==='bore'&&op.target===c.child&&op.face==='bottom'),groove=m.canonicalOperations.find(op=>op.type==='groove'&&op.target===c.child);
@@ -3582,7 +3598,11 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
 
  let body='<g data-view="plan" data-scale="'+n(scale)+'" data-origin-x="24" data-origin-y="58">'+text(24,40,'DRAUFSICHT · '+(m.geometryReady?'M 1:'+f(1/scale):'Anordnung teilweise schematisch'),'bold');
  body+=rect(X(b.x),Y(b.y+b.width),b.length*scale,b.width*scale,'visible-body')+text(m.juiceGroove||m.battenConnections.length?X(b.x+b.length/2):X(b.x)+3,m.juiceGroove?Y(b.y+b.width/2):Y(b.y+b.width)+Math.min(14,b.width*scale/2),'1 · Grundbrett','bold',m.juiceGroove||m.battenConnections.length?'middle':'start');
- body+=dh(X(b.x),X(b.x+b.length),Y(b.y+b.width),Y(b.y+b.width)-6,f(m.geometryReady?b.length:p.length))+dv(Y(b.y+b.width),Y(b.y),X(b.x),X(b.x)-(m.connections.some(c=>c.wedge?.mode&&c.wedge.mode!=='plain')?16:8),f(m.geometryReady?b.width:p.width));
+ const wedgeSections=m.connections.some(c=>c.wedge?.mode&&c.wedge.mode!=='plain');
+ const leftSection=!wedgeSections&&!m.juiceGroove&&m.connections.some(c=>p.attachments.find(a=>a.id===c.child)?.edge==='left');
+ const widthDimensionX=leftSection?X(minX)-13:X(b.x)-(wedgeSections?16:8);
+ body+=dh(X(b.x),X(b.x+b.length),Y(b.y+b.width),Y(b.y+b.width)-6,f(m.geometryReady?b.length:p.length))+
+  dv(Y(b.y+b.width),Y(b.y),X(b.x),widthDimensionX,f(m.geometryReady?b.width:p.width));
  m.components.slice(1).forEach((g,i)=>{
   if(m.geometryReady&&!g.unresolved){
    body+=(p.attachments.find(a=>a.id===g.id)?.endShape!=='none'&&p.attachments.find(a=>a.id===g.id)?.endPlane==='plan'?assemblyComponentPlanPath(m,g,{...svgTools(),X,Y},0,(g.kind==='sliding_batten'||g.mount==='surface'&&p.attachments.find(a=>a.id===g.id)?.direction==='below')?'hidden':''):rect(X(g.x),Y(g.y+g.width),g.length*scale,g.width*scale,(g.kind==='sliding_batten'||g.mount==='surface'&&p.attachments.find(a=>a.id===g.id)?.direction==='below')?'hidden':''));
@@ -3674,15 +3694,23 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
   if(!free.length)body+=text(24,179,'Offene Leistenmaße werden nicht geschätzt.','small');
  }
  // Cutting planes for the horizontal and longitudinal end-strip sections.
- const wedgeSections=m.connections.some(c=>c.wedge?.mode&&c.wedge.mode!=='plain');
  const endGroups=wedgeSections?assemblyDetailGroups(m):assemblyDetailGroups(m).slice(0,1);
  endGroups.forEach(({connections},i)=>{
   const c=connections[0],a=p.attachments.find(a=>a.id===c.child),g=m.components.find(g=>g.id===c.child),horizontal=['front','back'].includes(a.edge),low=['left','front'].includes(a.edge),id='L'+(i+1);
-  const groove=m.juiceGroove,inner=groove?groove.offset+2*groove.half+12:15,outer=groove?16:5;
+  const groove=m.juiceGroove;
+  // Plain longitudinal section marks sit clear of the seam and the outside dimension line.
+  const plainSide=!horizontal&&!wedgeSections&&!groove;
+  const inner=groove?groove.offset+2*groove.half+12:plainSide?7/scale:15;
+  const outer=groove?16:plainSide?7/scale:5;
   const lo=horizontal?(low?g.y-outer:b.y+b.width-inner):(low?g.x-outer:b.x+b.length-inner);
   const hi=horizontal?(low?b.y+inner:g.y+g.width+outer):(low?b.x+inner:g.x+g.length+outer);
   if(horizontal){const xx=b.x+b.length/2;body+=drawingSectionMark(svgTools(),{id,x1:X(xx),y1:Y(lo),x2:X(xx),y2:Y(hi),direction:low?'right':'left',flexible:!!m.juiceGroove});}
-  else{const yy=b.y+b.width/2;body+=drawingSectionMark(svgTools(),{id,x1:X(lo),y1:Y(yy),x2:X(hi),y2:Y(yy),direction:low?'down':'up',captionY:Y(yy)+12,flexible:!!m.juiceGroove});}
+  else{
+   const yy=b.y+b.width/2,seam=low?b.x:b.x+b.length;
+   const captionX=plainSide?X(seam)+(low?1:-1)*Math.min(24,b.length*scale/2):null;
+   body+=drawingSectionMark(svgTools(),{id,x1:X(lo),y1:Y(yy),x2:X(hi),y2:Y(yy),direction:low?'down':'up',
+    captionX,captionY:Y(yy)+12,flexible:!!m.juiceGroove});
+  }
   if(wedgeSections){const hid='H'+(i+1),level=p.thickness/2;
    if(horizontal)body+='<g data-board-view-anchor="side">'+drawingSectionMark(svgTools(),{id:hid,x1:sideX+level*scale,y1:Y(lo),x2:sideX+level*scale,y2:Y(hi),direction:'left',endLabelSide:1,captionX:sideX+20})+'</g>';
    else body+='<g data-board-view-anchor="front">'+drawingSectionMark(svgTools(),{id:hid,x1:X(lo),y1:frontTop+(z1-level)*scale,x2:X(hi),y2:frontTop+(z1-level)*scale,direction:'down',endLabelSide:1,captionY:frontTop+H*scale+12})+'</g>';
@@ -5403,7 +5431,8 @@ const BOARD_EDGE_LETTERS={front:'A',right:'B',back:'C',left:'D'};
 const BOARD_EDGE_SIDES={A:'vorn',B:'rechts',C:'hinten',D:'links'};
 function boardUsesNamedSides(c){return ['rectangle','square'].includes(c.base.shape||'rectangle');}
 function breadboardEndSides(c){
- return c.base.grain==='length'?['left','right']:c.base.grain==='width'?['front','back']:[];
+ const grain=grainAlongBoardAxis(c);
+ return grain==='length'?['left','right']:grain==='width'?['front','back']:[];
 }
 function boardPartEdgeOptions(c,part){
  let sides=Object.keys(C_EDGES);
