@@ -1,6 +1,6 @@
 import {checkedMountingFeet,feetEditor,mountingFeetSheet} from './mounting-feet.mjs?v=fusszuordnung';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=detailschritt';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=blattkopf-stand';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=blenden-1';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=blenden-1';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
@@ -394,6 +394,7 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    await save({title:savedTitle,assembly:snapshot,thumbnail,arrangement,
     summary:result?result.modules.length+' Korpusse · '+size([result.extentWidth,result.height,result.extentDepth])+' (B × H × T)':
      snapshot.units.length+' Korpusse · Entwurf mit offenen Eingaben'});
+   workspace.updateTitle();
    saveStatus.textContent=result?'Baugruppe gespeichert.':'Baugruppe als Entwurf gespeichert. Offene Eingaben bleiben erhalten.';
   }finally{busy=false;keep.disabled=false;}
  }
@@ -412,7 +413,8 @@ export function mountAssembly(root,{project,sources,confirmCabinet,mountCabinet,
    if(result.footIssue)throw Error(result.footIssue);
    return [...cabinetAssemblyDrawingPages(result,heading),
     ...result.footDrawings.map(({feet,body,caption,id})=>mountingFeetSheet(feet,body,{title:heading,caption,id}))];
-  },formatSheets,arrangementSignature:()=>JSON.stringify(draft),
+  },formatSheets,drawingStand:()=>JSON.stringify(draft)===JSON.stringify(project.assembly)?project.assemblyRevision:null,
+  arrangementSignature:()=>JSON.stringify(draft),
   loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,editor,savedImage
  });
  drawRows();preview();

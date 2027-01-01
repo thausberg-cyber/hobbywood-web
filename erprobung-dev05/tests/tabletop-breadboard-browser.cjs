@@ -78,6 +78,30 @@ async function run(){
   assert.equal(await pdf.isEnabled(),true);
   const pages=await workshop.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>decodeURIComponent(img.src)));
   assert.equal(pages.length,2);
+  for(const sheet of pages){
+   assert.match(sheet,/data-sheet-description=""[^>]*>[^<]*Stand 44<\/text>/);
+   assert.doesNotMatch(sheet,/Stand 0\b/);
+  }
+  const descriptions=await page.evaluate(()=>{
+   const raw='<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"/>';
+   const subtitle=(project,stand=null)=>{
+    const [sheet]=projectDrawingSheets([raw],project,'Prüfblatt',stand);
+    return new DOMParser().parseFromString(sheet,'image/svg+xml').querySelector('[data-sheet-description]')?.textContent;
+   };
+   const head={...current.construction,revision:45,base:{...current.construction.base,length:1600}};
+   return {
+    updated:subtitle({...current,construction:head}),
+    userText:subtitle({...current,customDescription:'Eigene Beschreibung',construction:head}),
+    cabinet:subtitle({classicalCabinet:{revision:7},customDescription:'Korpus aus Buche'}),
+    assembly:subtitle({mode:'Baugruppe'},9),
+    draft:subtitle({plinthRevision:3,woodDrawingDraft:{width:520},woodDrawing:{params:{width:500}}})
+   };
+  });
+  assert.match(descriptions.updated,/1600 × 1000 × 30 mm.*Stand 45/);
+  assert.equal(descriptions.userText,'Eigene Beschreibung · Stand 45');
+  assert.equal(descriptions.cabinet,'Korpus aus Buche · Stand 7');
+  assert.equal(descriptions.assembly,'Stand 9');
+  assert.equal(descriptions.draft,undefined);
   assert.match(pages[0],/L1–L1 · Blatt 2/);
   assert.match(pages[0],/parallel zu Kante A/);
   assert.match(pages[1],/L1–L1 · HIRNLEISTEN/);

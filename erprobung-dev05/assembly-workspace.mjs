@@ -4,7 +4,7 @@ import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnu
 import {prepareDrawingPages} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 
 export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,keep,back,projectPane,planPane=null,materialPane,
- drawingPages,formatSheets,arrangementSignature,loadArrangement,saveArrangement,download,editor=null,savedImage='',projectName=null}){
+ drawingPages,formatSheets,drawingStand=()=>null,arrangementSignature,loadArrangement,saveArrangement,download,editor=null,savedImage='',projectName=null}){
  const heading=el('h1'),view=el('figure',{class:'assemblyStatusImage',hidden:''});
  const caption=el('figcaption',{class:'hint',text:'Statusbild · Planungsentwurf'});
  const overview=el('div'),area=el('div',{class:'workshopArea assemblyWorkArea'},[overview]);
@@ -25,7 +25,7 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
  exit.onclick=back;
  let result=null,checked=null,downloading=false,selectedTab=null,previewAvailable=false;
  const arrangement=createProjectSheetArrangement({
-  rawPages:()=>drawingPages(result,title()),formatSheets:pages=>formatSheets(pages,title()),
+  rawPages:()=>drawingPages(result,title()),formatSheets:pages=>formatSheets(pages,title(),drawingStand()),
   signature:arrangementSignature,load:loadArrangement,save:saveArrangement
  });
  arrangeButton.onclick=()=>{
@@ -34,10 +34,10 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   catch(error){drawingStatus.textContent=error.message;}
  };
  function checkedPages(){
-  const name=title();
-  if(checked?.result!==result||checked.name!==name){
+  const name=title(),stand=drawingStand();
+  if(checked?.result!==result||checked.name!==name||checked.stand!==stand){
    const {pages,issue}=arrangement.pages();
-   checked={result,name,issue,pages:issue?pages:prepareDrawingPages(document,pages)};
+   checked={result,name,stand,issue,pages:issue?pages:prepareDrawingPages(document,pages)};
   }
   return checked;
  }
@@ -80,7 +80,10 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
  });
  return {
   arrangement:()=>arrangement.stored(),
-  updateTitle(){heading.textContent=title();},
+  updateTitle(){
+   heading.textContent=title();
+   if(result&&selectedTab==='drawing')renderDrawing();
+  },
   refresh(next,canvas,angle){
    result=next;
    if(checked?.result!==next)checked=null;

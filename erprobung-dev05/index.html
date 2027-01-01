@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.004">
+<html lang="de" data-app-version="0.10.0-dev05.005">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -4026,10 +4026,29 @@ function svgTools(){
  const warn=(x,y)=>`<path d="M ${x-2.5} ${y+2} L ${x+2.5} ${y+2} L ${x} ${y-2.5} Z" class="white"/>`+text(x,y+1,'!','bold','middle');
  return {f,e,n,line,text,rect,circle,cross,dh,dv,warn};
 }
+function projectDrawingStand(project,assemblyStand){
+ if(project.assembly||project.mode==='Baugruppe')return assemblyStand;
+ if(project.construction)return project.construction.revision;
+ if(project.classicalCabinet)return project.classicalCabinet.revision;
+ if(project.woodDrawingDraft&&JSON.stringify(project.woodDrawingDraft)!==JSON.stringify(project.woodDrawing?.params))return null;
+ return project.frameRevision??project.plinthRevision??project.woodDrawing?.revision;
+}
+
+function drawingShortDescription(project){
+ const saved=String(project.customDescription||'').trim().replace(/\s+/g,' ');
+ if(!cHas(project))return saved;
+ const fields=saved.split(' · ');
+ const automatic=fields.length>=6&&fields[0]===CONSTRUCTION_FAMILIES[project.construction.family]&&
+  Object.values(BOARD_SHAPES).includes(fields[1])&&/^(?:offen|[\d.,]+) × (?:offen|[\d.,]+) × (?:offen|[\d.,]+) mm$/u.test(fields[2])&&
+  /^\d+ Erweiterungen$/u.test(fields.at(-2))&&/^Stand \d+$/u.test(fields.at(-1));
+ return !saved||automatic?constructionSummary(project.construction).replace(/ · Stand \d+$/u,''):saved;
+}
+
 // Compose the same A4 sheet furniture after each drawing family has generated its views.
-function projectDrawingSheets(pages,project={},fallbackTitle='Werkzeichnung'){
+function projectDrawingSheets(pages,project={},fallbackTitle='Werkzeichnung',assemblyStand=null){
  const title=[project.customTitle,project.title,fallbackTitle].map(value=>String(value||'').trim()).find(Boolean)||'Werkzeichnung';
- const description=String(project.customDescription||'').trim().replace(/\s+/g,' ');
+ const description=drawingShortDescription(project),revision=projectDrawingStand(project,assemblyStand);
+ const stand=Number.isSafeInteger(revision)&&revision>=0?'Stand '+revision:'';
  const input=project.classicalCabinet?.input;
  const parts=project.woodDrawingDraft??project.woodDrawing?.params;
  const mfb=[['Brett',project.construction?.base?.material],['Grundkonstruktion',parts?.material],
@@ -4124,8 +4143,12 @@ function projectDrawingSheets(pages,project={},fallbackTitle='Werkzeichnung'){
   label(left,14,'start',fit(title,titleFont,versionRight-left-versionWidth-8)[0],titleFont,'data-sheet-title');
   label(versionRight,14,'end',APP_VERSION,smallFont,'data-sheet-version');
   label(right,14,'end',(index+1)+'/'+pages.length,smallFont,'data-sheet-number');
-  const [detail,detailWidth]=fit(caption,smallFont,printedDescription?widthAvailable*.46:widthAvailable);
-  if(printedDescription)label(left,21,'start',fit(printedDescription,smallFont,widthAvailable-(detail?detailWidth+6:0))[0],smallFont,'data-sheet-description');
+  const [detail,detailWidth]=fit(caption,smallFont,printedDescription||stand?widthAvailable*.46:widthAvailable);
+  const descriptionWidth=widthAvailable-(detail?detailWidth+6:0);
+  const [,standWidth]=fit(stand?' · '+stand:'',smallFont,Infinity);
+  const short=printedDescription?fit(printedDescription,smallFont,descriptionWidth-standWidth)[0]:'';
+  const subtitle=[short,stand].filter(Boolean).join(' · ');
+  if(subtitle)label(left,21,'start',subtitle,smallFont,'data-sheet-description');
   if(detail)label(right,21,'end',detail,smallFont,'data-sheet-caption-label');
   if(!children.some(element=>frameLine(element,23,30))){
    node('line',{x1:7,y1:26,x2:width-7,y2:26,style:'stroke:#181818;stroke-width:.2'});
@@ -6758,8 +6781,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   root.replaceChildren();choice.hidden=false;show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=detailschritt'):Promise.all([
-   import('./assembly-ui.mjs?v=detailschritt'),cabinetModule()
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=blattkopf-stand'):Promise.all([
+   import('./assembly-ui.mjs?v=blattkopf-stand'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -6780,7 +6803,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   }
   await dbPutProject(next);Object.assign(project,next);await updateSaved();
  };
- const formatSheets=(pages,title)=>projectDrawingSheets(pages,{...project,customTitle:title},title);
+ const formatSheets=(pages,title,stand)=>projectDrawingSheets(pages,{...project,customTitle:title},title,stand);
  const download=async(pages,title)=>{
   const pdf=await drawingPagesPdfBlob(pages);
   const url=URL.createObjectURL(pdf),a=document.createElement('a');

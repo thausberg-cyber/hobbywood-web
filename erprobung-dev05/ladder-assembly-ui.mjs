@@ -1,6 +1,6 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace} from './assembly-workspace.mjs?v=detailschritt';
+import {assemblyWorkspace} from './assembly-workspace.mjs?v=blattkopf-stand';
 import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=din919-details';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 import {paintAssembly,groupedCutList} from './assembly-ui.mjs?v=seitenlayout-1';
@@ -76,6 +76,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
    await save({title,assembly,thumbnail:thumb.toDataURL('image/png'),arrangement,
     summary:'Leiterregal · '+count+' Rahmen · '+shelfCount+
      (shelfCount===1?' Fachboden · ':' Fachböden · ')+size(result.dimensions)+' (B × H × T)'});
+   workspace.updateTitle();
    saveStatus.textContent='Baugruppe gespeichert.';
   }finally{busy=false;keep.disabled=!latest;}
  }
@@ -308,6 +309,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
   view);
  const workspace=assemblyWorkspace(root,{
   type:'Leiterregal',title,summary,status,saveStatus,keep,back,projectPane,materialPane,projectName:field('Titel',name),drawingPages,formatSheets,
+  drawingStand:()=>JSON.stringify(draft)===JSON.stringify(project.assembly)?project.assemblyRevision:null,
   arrangementSignature:()=>JSON.stringify(draft),loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,savedImage
  });
  update();
