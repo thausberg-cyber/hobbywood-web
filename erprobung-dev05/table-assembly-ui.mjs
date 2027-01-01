@@ -1,7 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
 import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=baugruppen-profile';
 import {tableAssemblyModel,tableAssemblyPages,tableCutSize,tableFixingMethods,tableFixingTypes,
- tableFixingPointId,tableSlideDirections,tableFixingReferences} from './core/table-assembly.mjs?v=tisch-gestellbezug';
+ tableFixingPointId,tableSlideDirections,tableFixingReferences} from './core/table-assembly.mjs?v=tisch-vier-punkte';
 
 const mm=value=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:2,useGrouping:false}).format(value);
 
@@ -58,63 +58,73 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
  const method=el('select',{},[option('','Offen'),...Object.entries(tableFixingMethods).map(([key,title])=>option(key,title))]);
  method.value=draft.fixing?.method??'';
  const detail=el('input',{type:'text',maxlength:'100',value:draft.fixing?.detail??''});
- const pointList=el('div'),fixingStatus=el('p',{class:'hint',role:'status'});
- const addPoint=el('button',{class:'secondary',type:'button',text:'Befestigungspaar hinzufügen'});
- const detailField=label('Befestigung oder Beschlag näher angeben',detail);
- const oldPoints=draft.fixing?.points??[];
- const previousPoints=el('details',{},[el('summary',{text:'Frühere Punkte mit Plattenbezug'}),
-  el('p',{class:'hint',text:'Diese Werte bleiben zur Kontrolle erhalten. Lege für die Zeichnung neue Paare mit Gestellbezug an.'}),
-  el('ul',{},oldPoints.map((point,index)=>el('li',{text:tableFixingPointId(point.type,index)+' · X ab links '+point.x+' mm · Y ab vorn '+point.y+' mm'})))]);
- previousPoints.hidden=!oldPoints.length;
- const fixingFields=el('div',{},[detailField,previousPoints,
-  el('p',{class:'hint',text:'Je Paar einmal messen. Der Abstand nach innen beginnt an der Innenfläche. Den Längsabstand ab vorderem Ende messen, bei Füßen ab der inneren Querfläche zur Tischmitte.'}),
-  pointList,addPoint]);
+ const pointFields=el('div'),fixingStatus=el('p',{class:'hint',role:'status'});
+ const pattern=draft.fixing?.pattern??{reference:'',inset:'',along:'',
+  front:{type:'open',direction:''},rear:{type:'open',direction:''}};
+ const oldPoints=draft.fixing?.points??[],oldPairs=draft.fixing?.pairs??[];
+ const previousPoints=el('details',{},[el('summary',{text:'Frühere Befestigungsmaße'}),
+  el('p',{class:'hint',text:'Übernimm die passenden Werte als gemeinsame Abstände für alle vier Punkte.'}),
+  el('ul',{},[
+   ...oldPoints.map((point,index)=>el('li',{text:tableFixingPointId(point.type,index)+' · X ab links '+point.x+' mm · Y ab vorn '+point.y+' mm'})),
+   ...oldPairs.map((point,index)=>el('li',{text:tableFixingPointId(point.type,index)+' · '+
+    ({wanges:'Wangen',aprons:'Querzargen',feetFront:'Vordere Füße',feetRear:'Hintere Füße',plinth:'Sockel'}[point.reference]??'Gestell')+
+    ' · nach innen '+point.inset+' mm · längs '+point.along+' mm'}))
+  ])]);
+ previousPoints.hidden=!(oldPoints.length||oldPairs.length);
+ const fixingFields=el('div',{},[label('Befestigung oder Beschlag näher angeben',detail),previousPoints,pointFields]);
  method.onchange=()=>{
-  draft.fixing??={pairs:[],detail:''};
+  draft.fixing??={detail:''};
   draft.fixing.method=method.value;
   refresh();
  };
  detail.oninput=()=>{draft.fixing.detail=detail.value;refresh();};
- addPoint.onclick=()=>{
-  const keys=Object.keys(tableFixingReferences(draft.base));
-  draft.fixing.pairs??=[];
-  draft.fixing.pairs.push({type:'fixed',reference:keys.length===1?keys[0]:'',inset:'',along:'',direction:''});
-  drawPoints();
-  pointList.lastElementChild.querySelector('input').focus();
-  refresh();
- };
  function drawPoints(){
-  const references=tableFixingReferences(draft.base);
-  addPoint.disabled=!Object.keys(references).length;
-  pointList.replaceChildren(...(draft.fixing?.pairs??[]).map((point,index)=>{
-   const title=el('legend');
+  const references=tableFixingReferences(draft.base),keys=Object.keys(references);
+  const reference=el('select',{},[option('','Bezug wählen'),
+   ...Object.entries(references).map(([key,value])=>option(key,value.label))]);
+  reference.value=pattern.reference||keys[0]||'';
+  const commitPattern=()=>{
+   pattern.reference=reference.value;
+   draft.fixing.pattern=pattern;
+   refresh();
+  };
+  const labels=el('p',{class:'hint'});
+  const input=(axis,caption)=>{
+   const node=el('input',{type:'text',inputmode:'decimal',value:pattern[axis]});
+   node.disabled=!keys.length;
+   node.oninput=()=>{pattern[axis]=node.value;commitPattern();};
+   return label(caption,node);
+  };
+  const acrossField=input('inset','Abstand A (mm)'),alongField=input('along','Abstand B (mm)');
+  const describeReference=()=>{
+   const ref=references[reference.value];
+   for(const [field,caption] of [[acrossField,ref?'A ab '+ref.across+' (mm)':'Abstand A (mm)'],
+    [alongField,ref?'B ab '+ref.along+' (mm)':'Abstand B (mm)']]){
+    field.firstElementChild.textContent=caption;
+    field.lastElementChild.setAttribute('aria-label',caption);
+   }
+   labels.textContent=ref?'Beide Abstände zur Tischmitte messen. Die App spiegelt die Lage nach rechts und hinten.':
+    'Wähle die Bezugskanten am Untergestell.';
+  };
+  reference.onchange=()=>{describeReference();commitPattern();};
+  const treatments=[['front','Vorderes Paar'],['rear','Hinteres Paar']].map(([key,caption])=>{
+   const point=pattern[key];
    const type=el('select',{},Object.entries(tableFixingTypes).map(([key,name])=>option(key,name)));
-   const reference=el('select',{},[option('','Bezug wählen'),
-    ...Object.entries(references).map(([key,value])=>option(key,value.label))]);
-   reference.value=point.reference;
-   reference.onchange=()=>{point.reference=reference.value;refresh();};
    const direction=el('select',{},[option('','Gleitrichtung wählen'),
     ...Object.entries(tableSlideDirections).map(([key,name])=>option(key,name))]);
    const directionField=label('Gleitrichtung',direction);
    type.value=point.type;
    direction.value=point.direction??'';
-   const updateType=()=>{
-    title.textContent=tableFixingPointId(point.type,index)+' · '+tableFixingTypes[point.type];
-    directionField.hidden=point.type!=='sliding';
-   };
-   type.onchange=()=>{point.type=type.value;updateType();refresh();};
-   direction.onchange=()=>{point.direction=direction.value;refresh();};
-   const input=(axis,caption)=>{
-    const node=el('input',{type:'text',inputmode:'decimal',value:point[axis]});
-    node.oninput=()=>{point[axis]=node.value;refresh();};
-    return label(caption,node);
-   };
-   const remove=el('button',{class:'ghost small',type:'button',text:'Paar entfernen'});
-   remove.onclick=()=>{draft.fixing.pairs.splice(index,1);drawPoints();addPoint.focus();refresh();};
-   updateType();
-   return el('fieldset',{class:'card'},[title,el('div',{class:'kc-project-grid'},[label('Punktart',type),label('Bezug am Untergestell',reference),
-    input('inset','Abstand nach innen (mm)'),input('along','Längsabstand (mm)'),directionField]),remove]);
-  }));
+   directionField.hidden=point.type!=='sliding';
+   type.onchange=()=>{point.type=type.value;directionField.hidden=point.type!=='sliding';commitPattern();};
+   direction.onchange=()=>{point.direction=direction.value;commitPattern();};
+   return el('fieldset',{class:'card'},[el('legend',{text:caption}),label('Punktart',type),directionField]);
+  });
+  describeReference();
+  pointFields.replaceChildren(
+   label('Bezug am Untergestell',reference),labels,
+   el('div',{class:'kc-project-grid'},[acrossField,alongField]),
+   el('div',{class:'kc-project-grid'},treatments));
  }
  drawPoints();
 
@@ -138,8 +148,8 @@ export function mountTableAssembly(root,{project,tops,bases,resolveTop,resolveBa
    ' mm · vorn '+mm(result.overhangs.front)+' mm · hinten '+mm(result.overhangs.rear)+' mm':'';
   fixingFields.hidden=!method.value;
   fixingStatus.textContent=!method.value?'Befestigung offen.':result.fixing?
-   result.fixing.points.length/2+(result.fixing.points.length===2?' Paar':' Paare')+' in der Unteransicht.':
-   result.fixingIssue?result.issue:result.legacyFixing?'Bezug am Untergestell für die bisherigen Punkte neu festlegen.':'';
+   'Vier Befestigungspunkte in der Unteransicht.':
+   result.fixingIssue?result.issue:result.legacyFixing?'Die gemeinsamen Abstände A und B für die vier Punkte eingeben.':'';
 
   if(result.ok&&!pending){
    canvas=el('canvas',{width:480,height:300,'aria-label':'Räumliche Gesamtansicht des Tischs'});

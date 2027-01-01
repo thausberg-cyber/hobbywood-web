@@ -40,14 +40,12 @@ test('Befestigungspaare bleiben bei einer Änderung der Plattenüberstände am U
   basePreviewBox('left',[0,0,0],[35,760,700],[120,90,60]),
   basePreviewBox('right',[1165,0,0],[35,760,700],[120,90,60])
  ]);
- const draft={top,base:wanges,placement:'center',fixing:{method:'hardware',detail:'Beschlag nach eigener Vorgabe',pairs:[
-  {type:'fixed',reference:'wanges',inset:'12,5',along:'220'},
-  {type:'sliding',reference:'wanges',inset:'15',along:'500',direction:'y'}
- ]}};
+ const pattern={reference:'wanges',inset:'12,5',along:'220',front:{type:'fixed'},rear:{type:'sliding',direction:'y'}};
+ const draft={top,base:wanges,placement:'center',fixing:{method:'hardware',detail:'Beschlag nach eigener Vorgabe',pattern}};
  const result=tableAssemblyModel(draft);
  assert.equal(result.ok,true);
  assert.deepEqual(result.fixing.points.map(({id,u,v,direction})=>[id,u,v,direction]),[
-  ['F1L',47.5,540,null],['F1R',1152.5,540,null],['G2L',50,260,'y'],['G2R',1150,260,'y']
+  ['F1L',47.5,540,null],['F1R',1152.5,540,null],['G2L',47.5,220,'y'],['G2R',1152.5,220,'y']
  ]);
  const shifted=tableAssemblyModel({...draft,placement:'manual',left:'120',front:'100'});
  assert.deepEqual(shifted.fixing.points,result.fixing.points);
@@ -55,36 +53,41 @@ test('Befestigungspaare bleiben bei einer Änderung der Plattenüberstände am U
  assert.match(overview,/siehe Unteransicht/);
  assert.match(cuts,/Zuschnittliste/);
  assert.match(underside,/data-table-fixing-point="G2R"/);
- assert.match(underside,/>12,5</);
+ assert.match(underside,/12,5 mm/);
  assert.match(underside,/rechtwinklig/);
- draft.fixing.pairs[1].inset='-10';
+ pattern.inset='-10';
  assert.match(tableAssemblyModel(draft).issue,/Beide Abstände/);
- draft.fixing.pairs[1].inset='565';
- assert.match(tableAssemblyModel(draft).issue,/Innenbereich/);
- draft.fixing.pairs[1]={...draft.fixing.pairs[0]};
- assert.match(tableAssemblyModel(draft).issue,/bereits ein Befestigungspunkt/);
+ pattern.inset='565';
+ assert.match(tableAssemblyModel(draft).issue,/halbe lichte/);
+ pattern.inset='15';
+ pattern.along='380';
+ assert.match(tableAssemblyModel(draft).issue,/halbe lichte/);
  const legacy={...draft,fixing:{method:'hardware',points:[{type:'fixed',x:'150',y:'200'}]}};
  const legacyResult=tableAssemblyModel(legacy);
  assert.equal(legacyResult.legacyFixing,true);
  assert.equal(legacyResult.fixing,null);
  assert.equal(tableAssemblyPages(legacyResult,'Altstand').length,2);
  assert.equal(legacy.fixing.points[0].x,'150');
+ const savedPairs={...draft,fixing:{method:'hardware',pairs:[{type:'fixed',reference:'wanges',inset:'12,5',along:'40'}]}};
+ assert.equal(tableAssemblyModel(savedPairs).legacyFixing,true);
 });
 
-test('Offenes Untergestell verwendet Querzargen und innere Flächen beider Fußpaare',()=>{
+test('Zargen und Fußinnenseiten erzeugen jeweils genau vier Eckpunkte aus zwei Maßen',()=>{
  const input={width:1200,depth:760,height:700,postWidth:60,postDepth:45,apronThickness:20,apronHeight:80};
  const model=openBaseModel(input);
  assert.equal(model.ok,true);
  const open=sourceFor(openBasePreviewParts(model));
- const references=tableFixingReferences(open);
- assert.deepEqual(Object.keys(references),['aprons','feetFront','feetRear']);
- const result=tableAssemblyModel({top,base:open,placement:'center',fixing:{method:'buttons',pairs:[
-  {type:'fixed',reference:'aprons',inset:'10',along:'100'},
-  {type:'sliding',reference:'feetFront',inset:'10',along:'15',direction:'x'},
-  {type:'sliding',reference:'feetRear',inset:'10',along:'15',direction:'x'}
- ]}});
+ assert.deepEqual(Object.keys(tableFixingReferences(open)),['aprons','feet']);
+ const pattern={reference:'aprons',inset:'10',along:'100'};
+ const draft={top,base:open,placement:'center',fixing:{method:'buttons',pattern}};
+ const result=tableAssemblyModel(draft);
  assert.equal(result.ok,true,result.issue);
- assert.deepEqual(result.fixing.points.map(({u,v})=>[u,v]),[
-  [30,615],[1170,615],[70,700],[1130,700],[70,60],[1130,60]
+ assert.deepEqual(result.fixing.points.map(({id,u,v})=>[id,u,v]),[
+  ['P1L',30,640],['P1R',1170,640],['P2L',30,120],['P2R',1170,120]
+ ]);
+ pattern.reference='feet';
+ pattern.along='15';
+ assert.deepEqual(tableAssemblyModel(draft).fixing.points.map(({u,v})=>[u,v]),[
+  [70,700],[1130,700],[70,60],[1130,60]
  ]);
 });

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.009">
+<html lang="de" data-app-version="0.10.0-dev05.010">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -6791,7 +6791,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='table'?import('./table-assembly-ui.mjs?v=tisch-gestellbezug'):
+  kind==='table'?import('./table-assembly-ui.mjs?v=tisch-vier-punkte'):
   kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen-profile'):Promise.all([
    import('./assembly-ui.mjs?v=baugruppen-profile'),cabinetModule()
   ]),
@@ -6823,7 +6823,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
  if(kind==='table'){
-  const {tableSourceGeometry}=await import('./core/table-assembly.mjs?v=tisch-gestellbezug');
+  const {tableSourceGeometry}=await import('./core/table-assembly.mjs?v=tisch-vier-punkte');
   if(current!==project||$('.screen.active')?.id!==screen)return;
   const titleOf=item=>item.customTitle||item.title||'Unbenanntes Projekt';
   const options=entries=>entries.map(item=>({id:item.id,title:titleOf(item)}));

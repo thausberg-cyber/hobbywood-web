@@ -56,6 +56,13 @@ async function run(){
    current.woodDrawing={type:params.kind,params,confirmed:true};
    current.woodDrawingDraft=params;
    await dbPutProject(current);
+   resetProject('Untergestell');
+   current.title='Zargengestell Prüfstand';
+   const openBase={kind:'open-base-v1',width:'1200',height:'700',depth:'760',postWidth:'60',postDepth:'45',
+    apronThickness:'20',apronHeight:'80',material:'Ahorn'};
+   current.woodDrawing={type:openBase.kind,params:openBase,confirmed:true};
+   current.woodDrawingDraft=openBase;
+   await dbPutProject(current);
    resetProject('Rahmen');
    const {frameSample}=await import('./core/frame-construction.mjs');
    const frame={...frameSample(),width:400,height:1200,bottomClearance:20,topRecess:19};
@@ -116,30 +123,30 @@ async function run(){
   assert.match(sheets[1],/Hirnleiste/);
   assert.match(sheets[1],/Untergestell/);
   await editor.getByRole('tab',{name:'Tisch zusammenstellen',exact:true}).click();
+  await base.selectOption({label:'Zargengestell Prüfstand'});
+  await editor.getByText('Überstand links 120 mm · rechts 180 mm · vorn 100 mm · hinten 140 mm',{exact:true}).waitFor();
   await editor.getByLabel('Befestigungsart',{exact:true}).selectOption('screws');
   await editor.getByLabel('Befestigung oder Beschlag näher angeben',{exact:true}).fill('Testangabe Schrauben 4 × 30 mm');
-  await editor.getByRole('button',{name:'Befestigungspaar hinzufügen',exact:true}).click();
-  const fixed=editor.getByRole('group',{name:'F1 · Festpunkt'});
-  await fixed.getByLabel('Abstand nach innen (mm)',{exact:true}).fill('12,5');
-  await fixed.getByLabel('Längsabstand (mm)',{exact:true}).fill('500');
-  await editor.getByRole('button',{name:'Befestigungspaar hinzufügen',exact:true}).click();
-  const second=editor.getByRole('group',{name:'F2 · Festpunkt'});
-  await second.getByLabel('Punktart',{exact:true}).selectOption('sliding');
-  const sliding=editor.getByRole('group',{name:'G2 · Gleitpunkt'});
-  await sliding.getByLabel('Abstand nach innen (mm)',{exact:true}).fill('15,5');
-  await sliding.getByLabel('Längsabstand (mm)',{exact:true}).fill('650');
+  const fixed=editor.getByRole('group',{name:'Vorderes Paar'});
+  const sliding=editor.getByRole('group',{name:'Hinteres Paar'});
+  const distanceA=editor.getByLabel('A ab Innenfläche der Querzarge (mm)',{exact:true});
+  const distanceB=editor.getByLabel('B ab Innenfläche der Längszarge (mm)',{exact:true});
+  await distanceA.fill('12,5');
+  await distanceB.fill('100');
+  assert.ok(await editor.getByRole('button',{name:'Tisch speichern',exact:true}).isEnabled());
+  await fixed.getByLabel('Punktart',{exact:true}).selectOption('fixed');
+  await sliding.getByLabel('Punktart',{exact:true}).selectOption('sliding');
   await sliding.getByLabel('Gleitrichtung',{exact:true}).selectOption('y');
   await editor.getByRole('button',{name:'Tisch speichern',exact:true}).click();
   await editor.getByText('Tisch gespeichert.',{exact:true}).waitFor();
   const savedFixing=await page.evaluate(()=>current.assembly.fixing);
-  assert.deepEqual(savedFixing.pairs,[
-   {type:'fixed',reference:'wanges',inset:'12,5',along:'500',direction:''},
-   {type:'sliding',reference:'wanges',inset:'15,5',along:'650',direction:'y'}
-  ]);
+  assert.deepEqual(savedFixing.pattern,{reference:'aprons',inset:'12,5',along:'100',
+   front:{type:'fixed',direction:''},rear:{type:'sliding',direction:'y'}});
   await projects.click();
   await table.getByRole('button',{name:'Öffnen & weiterarbeiten',exact:true}).click();
   assert.equal(await sliding.getByLabel('Gleitrichtung',{exact:true}).inputValue(),'y');
-  assert.equal(await fixed.getByLabel('Abstand nach innen (mm)',{exact:true}).inputValue(),'12,5');
+  assert.equal(await distanceA.inputValue(),'12,5');
+  assert.equal(await distanceB.inputValue(),'100');
   await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).click();
   if(!await pdf.isEnabled())throw Error(await editor.locator('.composerActions + [role=status]').innerText());
   const fixingSheets=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>decodeURIComponent(img.src)));
@@ -148,8 +155,8 @@ async function run(){
   assert.match(fixingSheets[1],/Hirnleiste/);
   assert.match(fixingSheets[2],/data-table-fixing-point="F1L"/);
   assert.match(fixingSheets[2],/data-table-fixing-point="G2R"/);
-  assert.match(fixingSheets[2],/>12,5</);
-  assert.match(fixingSheets[2],/>15,5</);
+  assert.match(fixingSheets[2],/12,5 mm · Innenfläche der Querzarge/);
+  assert.match(fixingSheets[2],/100 mm · Innenfläche der Längszarge/);
   assert.match(fixingSheets[2],/data-table-fixing-point="F1R"/);
   assert.match(fixingSheets[2],/data-table-fixing-point="G2L"/);
   assert.match(fixingSheets[2],/>rechtwinklig</);
