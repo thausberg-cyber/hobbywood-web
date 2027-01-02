@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.035">
+<html lang="de" data-app-version="0.10.0-dev05.036">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -1928,9 +1928,9 @@ function mergePurchasedParts(parts=[],project=current){
 function inventoryEntries(project=current,materials=project.reconstruction?.materials||[]){
  const entries=[],seen=new Set();
  const add=(x)=>{const item=String(x.item||x.name||'').trim();if(!item||(project.removedPurchasedParts||[]).some(removed=>purchasedPartsMatch(removed,{...x,item})))return;const quantity=String(x.quantity||x.qty||'').trim(),spec=String(x.spec||x.details||x.dimensions||'').trim(),supplier=String(x.supplier||'').trim(),product=String(x.product||'').trim();
-  const key=JSON.stringify([item,quantity,spec,supplier,product].map(purchaseToken));if(seen.has(key))return;seen.add(key);const status=project.stockChecks?.[key];
+  const key=JSON.stringify(x.rawBoardGroup?['raw-board-shortage',x.rawBoardGroup,...[item,quantity,spec].map(purchaseToken)]:[item,quantity,spec,supplier,product].map(purchaseToken));if(seen.has(key))return;seen.add(key);const status=project.stockChecks?.[key];
   const bought=status==='bought',inStock=status===true||bought;
-  entries.push({item,quantity,spec,supplier,product,key,displaySpec:x.displaySpec,inStock,bought,stockStatus:inStock?'have':status==='buy'?'buy':'unchecked'});
+  entries.push({item,quantity,spec,supplier,product,key,displaySpec:x.displaySpec,inStock,bought,stockStatus:inStock?'have':status==='buy'||x.rawBoardGroup?'buy':'unchecked'});
  };
  materials.forEach(add);(project.purchasedParts||[]).forEach(add);return entries;
 }
@@ -5142,8 +5142,11 @@ async function wdSave(){
   if(current===project){$('#wdSave').removeAttribute?.('aria-busy');$('#wdSave').disabled=false;}
  }
 }
+function cutPlanRowKey(name,length,width,thickness){
+ return JSON.stringify([name,drawingNumber(length),drawingNumber(width),drawingNumber(thickness)]);
+}
 function cutPlanMatchesRows(expected,actual=[]){
- const key=(name,quantity,length,width,thickness)=>JSON.stringify([name,Number(quantity),drawingNumber(length),drawingNumber(width),drawingNumber(thickness)]);
+ const key=(name,quantity,length,width,thickness)=>cutPlanRowKey(name,length,width,thickness)+'|'+Number(quantity);
  const keys=expected.map(row=>key(row.part,row.qty,row.length_mm,row.width_mm,row.thickness_mm)).sort();
  const entered=actual.map(row=>key(row.name,row.qty,row.length,row.width,row.thickness)).sort();
  return keys.length===entered.length&&keys.every((value,index)=>value===entered[index]);
@@ -7651,15 +7654,52 @@ function phoneGroupDemand(items){
   for(const item of items){
     const key=JSON.stringify([item.item,item.spec??'',item.supplier??'',item.product??'']);
     const match=String(item.quantity??'').match(/^(\d+)\s*(.*)$/),previous=groups.get(key);
-    if(previous&&match&&previous.unit===match[2])previous.count+=Number(match[1]);
-    else if(!previous)groups.set(key,{item,count:match?Number(match[1]):null,unit:match?.[2]||''});
+    if(previous&&match&&previous.unit===match[2]){
+      previous.count+=Number(match[1]);
+      previous.covered+=(item.rawCoveredQuantity??0);
+    }
+    else if(!previous)groups.set(key,{item,count:match?Number(match[1]):null,unit:match?.[2]||'',covered:item.rawCoveredQuantity??0});
     else groups.set(key+':'+groups.size,{item,count:null});
   }
-  return [...groups.values()].map(({item,count,unit})=>count===null?item:{
-    ...item,quantity:count+' '+(unit||'Stück')
+  return [...groups.values()].map(({item,count,unit,covered})=>count===null?item:{
+    ...item,quantity:count+' '+(unit||'Stück'),rawCoveredQuantity:covered
   });
 }
-async function phoneProjectDemand(project,{cutRowsOnly=false}={}){
+function projectPlannerRow(row){
+  const [length_mm,width_mm,thickness_mm]=row.dimensions??[row.length??row.length_mm,row.width??row.width_mm,row.thickness??row.thickness_mm];
+  return {part:row.group?row.group+' · '+row.name:row.name??row.part,qty:row.quantity??row.qty??1,
+    length_mm,width_mm,thickness_mm,material:row.material??''};
+}
+function plannerRectangularRows(rows){
+  return rows.filter(row=>[row.length_mm,row.width_mm,row.thickness_mm].every(value=>Number.isFinite(value)&&value>0));
+}
+function phoneRawBoardDemand(project,cutRows){
+  const plan=project.cutPlan;
+  const coverage=new Map(),shortages=[];
+  if(!plan?.confirmed||!plan.groups?.some(group=>cpTracksRawBoards(group)&&String(group.rawBoards??'').trim()!==''))return {coverage,shortages};
+  const rectangular=plannerRectangularRows(cutRows);
+  if(rectangular.length&&!cutPlanMatchesRows(rectangular,plan.parts))return {coverage,shortages};
+  if(!rectangular.length&&(cutRows.length||project.woodDrawing||project.assembly||project.construction||project.classicalCabinet))return {coverage,shortages};
+  let plans;
+  try{({plans}=cpGroupedPlan(plan));}
+  catch{return {coverage,shortages};}
+  for(const {group,plan:layout,missingBoards} of plans){
+    if(missingBoards===null)continue;
+    for(const part of layout.input.parts){
+      const key=cutPlanRowKey(part.name,part.length,part.width,part.thickness);
+      coverage.set(key,(coverage.get(key)??0)+part.qty);
+    }
+    if(!missingBoards)continue;
+    const {length,width,thickness}=layout.input;
+    const outer=[group.outerLength,group.outerWidth,group.outerThickness];
+    const spec=[group.material,'Nutzmaß '+[length,width,thickness].map(drawingFormat).join(' × ')+' mm'];
+    if(outer.every(value=>String(value??'').trim()!==''))spec.push('Außenmaß '+outer.map(cpNumber).map(drawingFormat).join(' × ')+' mm');
+    shortages.push({item:'Rohe Bretter · '+group.material,quantity:missingBoards+' Stück',
+      spec:spec.join(' · '),rawBoardGroup:group.id});
+  }
+  return {coverage,shortages};
+}
+async function phoneProjectDemand(project,{cutRowsOnly=false,shopping=false}={}){
   const drawing=project.woodDrawing,params=drawing?.params,assembly=project.assembly;
   const legacy=project.reconstruction?.materials??[];
   let cuts=[],purchases=[],formatCut=phoneCutMaterial;
@@ -7722,13 +7762,17 @@ async function phoneProjectDemand(project,{cutRowsOnly=false}={}){
   }else{
     cuts=project.reconstruction?.cutlist??[];
   }
-  if(cutRowsOnly)return cuts.map(row=>{
-    const [length_mm,width_mm,thickness_mm]=row.dimensions??[row.length??row.length_mm,row.width??row.width_mm,row.thickness??row.thickness_mm];
-    return {part:row.group?row.group+' · '+row.name:row.name??row.part,qty:row.quantity??row.qty??1,
-      length_mm,width_mm,thickness_mm,material:row.material??''};
-  });
+  const cutRows=cuts.map(projectPlannerRow);
+  if(cutRowsOnly)return cutRows;
+  const {coverage,shortages}=shopping?phoneRawBoardDemand(project,cutRows):{coverage:new Map(),shortages:[]};
   const saved=project.purchasedParts??[];
-  const rows=phoneGroupDemand([...cuts.map(formatCut),...purchases.filter(row=>!saved.some(item=>purchasedPartsMatch(item,row)))]);
+  const materials=cuts.map((row,index)=>{
+    const part=cutRows[index],key=cutPlanRowKey(part.part,part.length_mm,part.width_mm,part.thickness_mm);
+    const covered=Math.min(coverage.get(key)??0,Number(part.qty));
+    if(covered)coverage.set(key,coverage.get(key)-covered);
+    return {...formatCut(row),rawCoveredQuantity:covered};
+  });
+  const rows=phoneGroupDemand([...materials,...purchases.filter(row=>!saved.some(item=>purchasedPartsMatch(item,row)))]);
   // Where a legacy material row already tracks the same need, keep its key and add its known dimensions to the display.
   const legacyRows=legacy.map(item=>{
     const name=purchaseToken(item.item??item.name);
@@ -7738,9 +7782,15 @@ async function phoneProjectDemand(project,{cutRowsOnly=false}={}){
       purchaseToken(row.quantity)===purchaseToken(item.quantity??item.qty)&&
       (!item.spec||purchaseToken(row.spec).startsWith(purchaseToken(item.spec))));
     if(index<0)return item;
-    return {...item,displaySpec:rows.splice(index,1)[0].spec};
+    const [match]=rows.splice(index,1);
+    return {...item,displaySpec:match.spec,rawCoveredQuantity:match.rawCoveredQuantity};
   });
-  return [...legacyRows,...rows,...(project.reconstruction?.purchased_parts??[]).filter(row=>
+  const uncovered=[...legacyRows,...rows].flatMap(item=>{
+    if(!item.rawCoveredQuantity)return [item];
+    const quantity=Number.parseInt(item.quantity??item.qty,10)-item.rawCoveredQuantity;
+    return quantity>0?[{...item,quantity:quantity+' Stück'}]:[];
+  });
+  return [...shortages,...uncovered,...(project.reconstruction?.purchased_parts??[]).filter(row=>
     !saved.some(item=>purchasedPartsMatch(item,row)))];
 }
 async function loadPhoneMaterials(){
@@ -7754,7 +7804,7 @@ async function loadPhoneMaterials(){
     const project=(await dbGetProjects()).find(entry=>entry.id===id);
     let materials;
     let incomplete=false;
-    if(project)try{materials=await phoneProjectDemand(project);}
+    if(project)try{materials=await phoneProjectDemand(project,{shopping:phoneMaterialMode==='shopping'});}
     catch(error){console.warn('Materialbedarf konnte nicht abgeleitet werden',error);incomplete=true;}
     if(request!==phoneRequest)return;
     if(project){
@@ -7838,7 +7888,7 @@ document.addEventListener('project-cut-plan',async()=>{
   try{
     const rows=await phoneProjectDemand(project,{cutRowsOnly:true});
     if(!projectCutPlanDialog.open||cutPlanDialogProject!==project)return;
-    const rectangular=rows.filter(row=>[row.length_mm,row.width_mm,row.thickness_mm].every(value=>Number.isFinite(value)&&value>0));
+    const rectangular=plannerRectangularRows(rows);
     if(!rectangular.length){
       content.textContent='Für den Zuschnittplan werden rechteckige Bauteile mit vollständigen Zuschnittmaßen benötigt.';
       return;
