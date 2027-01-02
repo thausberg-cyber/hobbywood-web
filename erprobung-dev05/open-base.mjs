@@ -232,9 +232,13 @@ export function mountBaseWorkshop(root,{load,save,download,back,title,onStatus,f
    pdf.disabled=!!review.issue;
    pdfStatus.textContent=drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':'';
    output.replaceChildren(el('div',{class:'composerActions'},[arrange,pdf]),pdfStatus,...review.sheets.map(sheet=>drawingSheetPreview(document,sheet)));
-   materials.replaceChildren(el('h3',{text:'Bauteile'}),el('ul',{},model.parts.map(part=>el('li',{text:part.quantity+' × '+part.name+' · '+
-    (part.diameter?'Ø '+mm(part.diameter)+' × '+mm(part.length):[part.length,part.width,part.thickness].map(mm).join(' × '))+' mm'}))),
-    el('p',{text:materialNote(model)}));
+   const dimensions=part=>(part.diameter?'Ø '+mm(part.diameter)+' × '+mm(part.length):
+    [part.length,part.width,part.thickness].map(mm).join(' × '))+' mm';
+   materials.replaceChildren(el('h3',{text:'Materialliste'}),el('table',{},[
+    el('thead',{},[el('tr',{},['Bauteil','Werkstoff','Stückzahl','Zuschnittmaß'].map(text=>el('th',{text,scope:'col'})))]),
+    el('tbody',{},model.parts.map(part=>el('tr',{},[
+     part.name,part.material||model.p.material||'Noch festlegen',String(part.quantity),dimensions(part)
+    ].map(text=>el('td',{text})))))]),el('p',{text:materialNote(model)}));
   }
   if(purchasePane&&model.ok){
    const part=purchaseItem(model.p);

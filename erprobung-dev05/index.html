@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.031">
+<html lang="de" data-app-version="0.10.0-dev05.032">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -7196,7 +7196,7 @@ const plinthVariants=new Map([
   return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage,previewParts:plinthPreviewParts};
  }}],
  [OPEN_BASE_DRAWING_KIND,{label:'Offenes Untergestell',fileLabel:'Untergestell',view:'open-base-assembly',load:async()=>{
-  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=massstabsreihe');
+  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=materialliste');
   return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage,previewParts:openBasePreviewParts};
  }}],
  [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly-v2',load:async()=>{
@@ -7565,8 +7565,8 @@ function phoneItemMarkup(item){
   const detail=[item.quantity,item.spec,item.product,item.supplier].filter(Boolean).join(' · ');
   return '<strong>'+esc(item.item)+'</strong>'+(detail?'<small>'+escGerman(detail)+'</small>':'');
 }
-function renderPhoneMaterials(project){
-  const entries=inventoryEntries(project);
+function renderPhoneMaterials(project,materials){
+  const entries=inventoryEntries(project,materials);
   if(!entries.length){
     phoneList.innerHTML='<p>Für dieses Projekt sind noch keine Materialien oder Zukaufteile eingetragen.</p>';
     return;
@@ -7592,10 +7592,29 @@ function renderPhoneMaterials(project){
   }
   phoneList.querySelectorAll('[data-phone-item]').forEach(control=>{
     const item=entries[Number(control.dataset.phoneItem)];
-    if(control.tagName==='BUTTON')control.onclick=()=>savePhoneStock(project,item,'buy',control);
-    else control.onchange=()=>savePhoneStock(project,item,control.tagName==='SELECT'?
+    if(control.tagName==='BUTTON')control.onclick=()=>savePhoneStock(project,materials,item,'buy',control);
+    else control.onchange=()=>savePhoneStock(project,materials,item,control.tagName==='SELECT'?
       ({unchecked:null,have:true,buy:'buy'})[control.value]:control.checked?'bought':'buy',control);
   });
+}
+async function phoneProjectMaterials(project){
+  const asMaterial=(row,size)=>({
+    item:row.name,quantity:row.quantity+' Stück',
+    spec:[row.material,size+' mm'].filter(Boolean).join(' · ')
+  });
+  const drawing=project.woodDrawing;
+  if(drawing?.confirmed&&drawing.params?.kind===OPEN_BASE_DRAWING_KIND){
+    const adapter=await plinthVariants.get(OPEN_BASE_DRAWING_KIND).load();
+    const model=adapter.model(drawing.params);
+    if(model.ok)return model.parts.map(part=>asMaterial({...part,material:model.p.material},
+      [part.length,part.width,part.thickness].map(drawingFormat).join(' × ')));
+  }
+  const assembly=project.assembly;
+  if(assembly?.kind==='table'&&Array.isArray(assembly.top?.cuts)&&Array.isArray(assembly.base?.cuts)){
+    const {groupedTableCuts,tableCutSize}=await import('./core/table-assembly.mjs?v=massstabsreihe');
+    return [...(project.reconstruction?.materials||[]),
+      ...groupedTableCuts(assembly.top,assembly.base).map(row=>asMaterial({...row,name:row.group+' · '+row.name},tableCutSize(row)))];
+  }
 }
 async function loadPhoneMaterials(){
   const request=++phoneRequest,id=phoneProjectSelect.value;
@@ -7606,8 +7625,9 @@ async function loadPhoneMaterials(){
   try{
     await projectWriteQueue.catch(()=>{});
     const project=(await dbGetProjects()).find(entry=>entry.id===id);
+    const materials=project?await phoneProjectMaterials(project):undefined;
     if(request!==phoneRequest)return;
-    if(project)renderPhoneMaterials(project);
+    if(project)renderPhoneMaterials(project,materials);
     else phoneStatus.textContent='Dieses Projekt ist nicht mehr gespeichert.';
   }catch{
     if(request===phoneRequest)phoneStatus.textContent='Die Projektliste konnte nicht geladen werden.';
@@ -7654,7 +7674,7 @@ function dbSetProjectStock(id,key,status){
   projectWriteQueue=task;
   return task;
 }
-async function savePhoneStock(project,item,status,control){
+async function savePhoneStock(project,materials,item,status,control){
   const request=phoneRequest,index=control.dataset.phoneItem;
   phoneList.querySelectorAll('[data-phone-item]').forEach(input=>input.disabled=true);
   phoneProjectSelect.disabled=true;
@@ -7667,7 +7687,7 @@ async function savePhoneStock(project,item,status,control){
     if(request===phoneRequest)phoneStatus.textContent='Der Status konnte nicht gespeichert werden. Bitte versuche es erneut.';
   }
   if(request!==phoneRequest)return;
-  renderPhoneMaterials(project);
+  renderPhoneMaterials(project,materials);
   phoneProjectSelect.disabled=false;
   (phoneList.querySelector('[data-phone-item="'+index+'"]')||phoneProjectSelect).focus({preventScroll:true});
 }
