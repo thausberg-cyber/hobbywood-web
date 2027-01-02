@@ -1,7 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
-import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=textfelder';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=einzelne-textfelder';
 import {tableAssemblyModel,tableAssemblyPages,tableCutSize,tableFixingMethods,tableFixingTypes,
- tableFixingPointId,tableSlideDirections,tableFixingReferences,groupedTableCuts} from './core/table-assembly.mjs?v=schnittunterbrechung';
+ tableFixingPointId,tableSlideDirections,tableFixingReferences,groupedTableCuts} from './core/table-assembly.mjs?v=einzelne-textfelder';
 import {tableHardwareArticle,tableHardwareSuggestions,mergeTableHardwarePurchases} from './core/table-hardware.mjs?v=tisch-montage';
 export {mergeTableHardwarePurchases};
 import {tableArrangementWithoutCuts} from './core/table-drawing-arrangement.mjs';

@@ -1,6 +1,6 @@
 import {flatDowelMitreAxis} from './mitre-joints.mjs?v=innendrittel';
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {interruptedContour,technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=schnittunterbrechung';
+import {interruptedContour,technicalLineStyles,extensionLine,drawingTextField} from './drawing-lines.mjs?v=einzelne-textfelder';
 import {drawingBlock} from './drawing-lines.mjs?v=schnittunterbrechung';
 
 // Plattensockel zum Aufstecken nach der Vorlage aus dev66.24.
@@ -82,7 +82,7 @@ export function sockelPages(m,{title='Sockel aus Plattenmaterial',status='Entwur
   +t(X(0)-5,planY(0)-3,'A')+t(X(0)-5,planY(T-R)+3,'B');
  const noteX=compact?x:210,noteY=compact?planY(0)+18:py+5;
  const notes=t(noteX,noteY,'Plattendicke: '+fmt(D))+t(noteX,noteY+6,'Rücksprung hinten: '+fmt(R))+t(noteX,noteY+12,'Klötze: '+m.blocks.length+' Stück')
-  +t(noteX,noteY+18,'A = vordere Gehrung · B = hintere Ecke');
+  +drawingTextField('section-legends','Legende der Eckdetails',t(noteX,noteY+18,'A = vordere Gehrung · B = hintere Ecke'));
  const a=drawingBlock('plinth-front','Vorderansicht Sockel',front)
   +drawingBlock('plinth-side','Seitenansicht Sockel',side)
   +drawingBlock('plinth-plan','Draufsicht Sockel',plan)
@@ -108,7 +108,7 @@ export function sockelPages(m,{title='Sockel aus Plattenmaterial',status='Entwur
  const notesX=compact?152:11,notesY=compact?174:146;
  b+=drawingBlock('plinth-section-c','Sockeldetail C · Steckklotz',block)+drawingBlock('plinth-detail-notes','Hinweise zu Sockeldetails',t(notesX,notesY,'Gestrichelt: Bohr- oder Fräshülle.')
   +t(notesX,notesY+6,'Flachdübel längs in Sockelhöhe.')
-  +t(notesX,notesY+12,'Klötze unter dem Korpusboden verleimen. Sockel bleibt abnehmbar.')
+  +drawingTextField('blocks-mount','Montage der Positionierungsklötze',t(notesX,notesY+12,'Klötze unter dem Korpusboden verleimen. Sockel bleibt abnehmbar.'))
   +t(notesX,notesY+18,'Eckdetails M 1:'+fmt(1/ds)+' · Steckklotz M 1:'+fmt(1/cs)+'.'));
  return compact?[sheet(a+'<g data-arrange-fixed="">'+line(143,25,143,194,'dim')+'</g>'+b,1,'Ansichten, Eckdetails und Steckklötze')]:[sheet(a,1,'Gesamtansichten'),sheet(b,2,'Eckdetails und Steckklotz')];
 }

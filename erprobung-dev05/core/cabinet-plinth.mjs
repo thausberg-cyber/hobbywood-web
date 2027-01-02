@@ -1,6 +1,6 @@
 import {classicalCarcass} from './classical-carcass.mjs?v=formschluss';
-import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=linienregeln';
-import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs?v=linienregeln';
+import {cabinetDrawingPages} from './cabinet-drawing.mjs?v=einzelne-textfelder';
+import {sockelModel,plinthPreviewParts} from './panel-plinth.mjs?v=einzelne-textfelder';
 
 export const cabinetPlinthDefaults=Object.freeze({
  height:100,inset:10,rearInset:20,thickness:19,blockWidth:45,blockDepth:35,blockHeight:20,blockChamfer:3,clearance:0.5,

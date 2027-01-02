@@ -1,4 +1,4 @@
-import {drawingBlock,interruptedContour,leaderLine} from './drawing-lines.mjs?v=schnittunterbrechung';
+import {drawingTextField,drawingBlock,interruptedContour,leaderLine} from './drawing-lines.mjs?v=einzelne-textfelder';
 
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const text=(x,y,value,cls='')=>'<text x="'+x+'" y="'+y+'" class="'+cls+'">'+escape(value)+'</text>';
@@ -53,9 +53,9 @@ export function tableHardwareDrawing(fixing){
   defs+text(28,40,'Montage im Schnitt · Schema ohne Maßstab','heading')+
   text(28,48,'Gilt für '+points.map(point=>point.id).join(', ')+' aus der Unteransicht')+
   board+apron+connector+hardware+captions+
-  text(182,40,item.manufacturer+' · Art. '+item.article,'heading')+
+  drawingTextField('article','Beschlag und Montagehinweise',text(182,40,item.manufacturer+' · Art. '+item.article,'heading')+
   text(182,48,points.length+' Stück · '+item.name)+
   detail.map((line,index)=>text(182,65+index*7,line)).join('')+
   text(182,108,'Lage der Schrauben und Freigang am Werkstück')+
-  text(182,114,'mit dem konkreten Beschlag prüfen.')+link+text(182,154,source));
+  text(182,114,'mit dem konkreten Beschlag prüfen.')+link+text(182,154,source)));
 }

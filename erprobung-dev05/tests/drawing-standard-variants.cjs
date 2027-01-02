@@ -466,6 +466,31 @@ async function detailedVariants(browser,origin,name){
     }
     if(title.includes('Seilkreuz')&&!pages.some(p=>p.includes('data-brace-section="pin"')))throw Error('Knotenschnitt fehlt');
     pages=projectDrawingSheets(pages,project,title);
+    if(pages.some(svg=>svg.includes('data-drawing-text-field='))){
+     const arrangements=await mod('frame-sheet-arrange.mjs');
+     const preparePages=title.startsWith('Brett')?arrangements.prepareBoardArrangementPages:
+      title.startsWith('Rahmen')?arrangements.prepareFrameArrangementPages:arrangements.prepareCabinetArrangementPages;
+     const arrangement=arrangements.createProjectSheetArrangement({rawPages:()=>pages,formatSheets:source=>source,
+      load:()=>null,save:async()=>{},signature:()=>title,preparePages});
+     arrangement.open(()=>{});
+     const dialog=document.querySelector('dialog.frame-sheet-arrange[open]');
+     if(!dialog)throw Error('Blattanordnung für Textfelder fehlt');
+     const select=dialog.querySelector('select[aria-label="Blatt"]');
+     for(const [index,source] of pages.entries()){
+      const expected=new DOMParser().parseFromString(source,'image/svg+xml').querySelectorAll('[data-drawing-text-field]');
+      if(!expected.length)continue;
+      select.value=String(index);
+      select.dispatchEvent(new Event('change'));
+      const editor=dialog.querySelector('.frame-arrange-preview').shadowRoot.querySelector('svg');
+      if(!editor?.querySelector('[data-arrange-id]:not([data-arrange-text-field])'))throw Error('Ansicht im Editor fehlt');
+      for(const field of expected){
+       const label=field.getAttribute('data-drawing-text-label')+' · Textfeld verschieben';
+       if(![...editor.querySelectorAll('.arrange-handle')].some(handle=>handle.getAttribute('aria-label')===label))
+        throw Error('Eigenständiger Griff fehlt: '+label);
+      }
+     }
+     dialog.close();
+    }
     const cutList=/^(?:STÜCKLISTE · FERTIGMASSE|Zuschnitt L × B × D|Bestätigte Rohzuschnitte|Bauteillängen · Maße in mm|Bauteilmaße|2 Gratleisten:)/iu;
     if(pages.some(svg=>[...new DOMParser().parseFromString(svg,'image/svg+xml').querySelectorAll('text')]
      .some(text=>cutList.test(text.textContent.trim()))))throw Error('Zuschnittliste in der Werkzeichnung');

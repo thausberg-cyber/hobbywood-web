@@ -1,11 +1,11 @@
 import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
 import {cabinetAssemblyDrawingPages} from './cabinet-assembly-drawing.mjs?v=blenden-1';
 import {fasciaDetailPages} from './cabinet-fascia-drawing.mjs?v=blenden-1';
-import {sockelPages} from './panel-plinth.mjs?v=korpus-blattanordnung';
-import {cabinetDoorSheet,mountedDoorDrills} from './cabinet-door-drawing.mjs?v=blenden-1';
+import {sockelPages} from './panel-plinth.mjs?v=einzelne-textfelder';
+import {cabinetDoorSheet,mountedDoorDrills} from './cabinet-door-drawing.mjs?v=einzelne-textfelder';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
-import {drawingBlock,technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
+import {drawingBlock,technicalLineStyles,extensionLine,drawingTextField} from './drawing-lines.mjs?v=einzelne-textfelder';
 
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:2});
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -62,11 +62,11 @@ function openCabinetSheet(input,result,title,plinth){
   +project('left',(y,z)=>[side+(frontDepth+y)*s,Z(z)])+horizontal(side+(frontDepth-depth)*s,depth,bottom+7,base))}
  ${drawingBlock('plan','Draufsicht',text(planX,planTop-3,'Draufsicht'+viewScale)
   +project('top',(x,y)=>[planX+(x-left)*s,planTop+(frontDepth+y)*s])+horizontal(planX-left*s,width,planBottom+7,planBottom))}
-  <g data-drawing-block="notes" data-drawing-block-label="Korpusmaße und Hinweise">${worktop?text(notes,139,'Arbeitsplatte: '+[worktop.width,worktop.depth,worktop.thickness].map(de).join(' × ')+' mm (B × T × D)'):''}
+  <g data-drawing-block="notes" data-drawing-block-label="Korpusmaße">${worktop?drawingTextField('worktop','Arbeitsplatte',text(notes,139,'Arbeitsplatte: '+[worktop.width,worktop.depth,worktop.thickness].map(de).join(' × ')+' mm (B × T × D)')):''}
  ${text(notes,148,'Korpus B × H × T: '+[width,height,depth].map(de).join(' × ')+' mm')}
- ${plinth?text(notes,156,(worktop?'Gesamthöhe mit Sockel und Arbeitsplatte ':'Gesamthöhe mit Sockel ')+de(totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm'):''}
- ${drawer?text(notes,164,'Schubkasten: '+[drawer.width,drawer.depth,drawer.height].map(de).join(' × ')+' mm (B × T × H)'):''}
- ${doors.length===2?text(notes,172,'T1 unten · Türblatthöhe '+de(doors[0].height)+' mm')+text(notes,180,'T2 oben · Türblatthöhe '+de(doors[1].height)+' mm · Fuge '+de(doors[1].outer[2]-doors[0].outer[3])+' mm'):''}</g>
+ ${plinth?drawingTextField('plinth','Sockel und Gesamthöhe',text(notes,156,(worktop?'Gesamthöhe mit Sockel und Arbeitsplatte ':'Gesamthöhe mit Sockel ')+de(totalHeight)+' mm · Rücksprung '+de(plinth.inset)+' mm')):''}
+ ${drawer?drawingTextField('drawer','Schubkasten',text(notes,164,'Schubkasten: '+[drawer.width,drawer.depth,drawer.height].map(de).join(' × ')+' mm (B × T × H)')):''}
+ ${doors.length===2?drawingTextField('doors','Türblätter und Fugen',text(notes,172,'T1 unten · Türblatthöhe '+de(doors[0].height)+' mm')+text(notes,180,'T2 oben · Türblatthöhe '+de(doors[1].height)+' mm · Fuge '+de(doors[1].outer[2]-doors[0].outer[3])+' mm')):''}</g>
  ${text(12,196,'Planungsentwurf · Maßstab 1:'+denominator+' · Maße in mm')}
  <line class="hidden-edge" x1="165" y1="196" x2="175" y2="196"/>${text(178,197,'Verdeckte Kanten und Umrisse')}
  </svg>`;

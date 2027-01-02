@@ -1,5 +1,5 @@
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {drawingBlock,technicalLineStyles,interruptedContour,extensionLine,arrowTip,leaderLine,materialDesignation} from './drawing-lines.mjs?v=textfelder';
+import {drawingBlock,technicalLineStyles,interruptedContour,extensionLine,arrowTip,leaderLine,materialDesignation} from './drawing-lines.mjs?v=einzelne-textfelder';
 
 const n=value=>Number(value.toFixed(5));
 const mm=value=>n(value).toLocaleString('de-DE',{maximumFractionDigits:2});

@@ -1,7 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
 import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
 import {baseDrawing} from './open-base.mjs?v=wangen-und-fuesse';
-import {purchasedFootItem} from './purchased-feet.mjs?v=wangen-und-fuesse';
+import {purchasedFootItem} from './purchased-feet.mjs?v=einzelne-textfelder';
 
 const {line,rect,text,dimX,dimY,scale,mm,number}=baseDrawing;
 const labels={item:'Bezeichnung',supplier:'Hersteller',product:'Artikelnummer',footWidth:'Fußbreite',footDepth:'Fußtiefe',height:'Fußhöhe'};

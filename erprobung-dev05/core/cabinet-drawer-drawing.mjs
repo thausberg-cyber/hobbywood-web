@@ -1,4 +1,4 @@
-import {breakLine,drawingBlock,interruptedContour,technicalLineStyles,leaderLine} from './drawing-lines.mjs?v=blattanordnung';
+import {breakLine,drawingBlock,interruptedContour,technicalLineStyles,leaderLine,drawingTextField} from './drawing-lines.mjs?v=einzelne-textfelder';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {zinkenDetail} from './zinken-drawing.mjs?v=zinkenprojektion-1';
 import {baseDrawing} from '../open-base.mjs?v=seitenlayout-1';
@@ -56,7 +56,9 @@ function drawerAssembly(drawer,title,handle){
  ];
  const body=drawingBlock('drawer-front','Vorderansicht Schubkasten',frontView)
   +drawingBlock('drawer-side','Seitenansicht Schubkasten',sideView)+drawingBlock('drawer-plan','Draufsicht Schubkasten',planView)
-  +drawingBlock('drawer-notes','Schubkastenmaße und Hinweise',details.map((label,i)=>text(notes,noteY+i*lineStep,label)).join(''));
+  +drawingBlock('drawer-notes','Schubkastenmaße und Hinweise',details.slice(0,2).map((label,i)=>text(notes,noteY+i*lineStep,label)).join('')
+   +drawingTextField('guide','Schubkastenführung',details.slice(2,4).map((label,i)=>text(notes,noteY+(i+2)*lineStep,label)).join(''))
+   +drawingTextField('bottom','Boden und Falz',details.slice(4).map((label,i)=>text(notes,noteY+(i+4)*lineStep,label)).join('')));
  return page(title,'Schubkasten mit Frontdoppel · M 1:'+denominator,body,
   text(12,196,drawer.corner?drawerCornerOptions[drawer.corner.kind]+' · Frontdoppelbefestigung und Passung prüfen.':'Planungsentwurf · Holzverbindungen und Befestigung des Frontdoppels vor Fertigung festlegen.')
   +line(205,196,215,196,'hidden-edge')+text(218,197,'Verdeckte Kanten'));

@@ -1,8 +1,8 @@
 import {tableHardwareArticle} from './table-hardware.mjs?v=tisch-montage';
-import {tableHardwareDrawing} from './table-hardware-drawing.mjs?v=schnittunterbrechung';
+import {tableHardwareDrawing} from './table-hardware-drawing.mjs?v=einzelne-textfelder';
 import {mesh} from './renderer.mjs';
 import {cabinetProjection} from './cabinet-projection.mjs?v=tisch-unteransicht';
-import {drawingBlock,technicalLineStyles,extensionLine,arrowTip} from './drawing-lines.mjs';
+import {drawingBlock,technicalLineStyles,extensionLine,arrowTip,drawingTextField} from './drawing-lines.mjs?v=einzelne-textfelder';
 
 const round=value=>Number(value.toFixed(5));
 const mm=value=>new Intl.NumberFormat('de-DE',{maximumFractionDigits:2,useGrouping:false}).format(value);
@@ -243,15 +243,15 @@ function fixingPages({plate,box,fixing,width,depth},title,project){
    text(x+9,y-4,'Vorderkante der Tischplatte')+geometry+
    dimX(x,right,rear+8,rear,width)+dimY(y,rear,x-10,x,depth)+
    (index===0?fixingDimensions(fixing,fixing.points[0],X,Y):'')+points.map(pointMarker).join('')+
-   text(183,39,'Spiegelbildliche Befestigungspaare (mm)','heading')+
+   drawingTextField('positions','Tabelle der Befestigungspunkte',text(183,39,'Spiegelbildliche Befestigungspaare (mm)','heading')+
    text(183,47,'L = links · R = rechts · Maße gelten beidseitig.')+
    text(183,61,'Paar','heading')+text(200,61,'Lage','heading')+text(218,61,'Punktart','heading')+
-   text(254,55,'Gleitrichtung','heading')+text(254,61,'zur Vorderkante')+rows+
-   text(183,legend,'A und B gelten für alle vier Punkte.')+
+   text(254,55,'Gleitrichtung','heading')+text(254,61,'zur Vorderkante')+rows)+
+   drawingTextField('fixing-method','Hinweise zur Befestigung',text(183,legend,'A und B gelten für alle vier Punkte.')+
    text(183,legend+6,'Pfeile zeigen die Gleitrichtung.')+
    text(183,legend+12,'Befestigungsart','heading')+methodLines.map((line,i)=>text(183,legend+18+i*5,line)).join('')+
    text(183,legend+21+methodLines.length*5,'Symbole zeigen die Montageachsen.')+
-   text(183,legend+26+methodLines.length*5,'Beschlagumrisse und Bohrmaße separat festlegen.');
+   text(183,legend+26+methodLines.length*5,'Beschlagumrisse und Bohrmaße separat festlegen.'));
   const caption='Tisch · Befestigung der Tischplatte'+(pages.length>1?' · Feld '+(index+1)+'/'+pages.length:'');
   return sheet(title,caption,drawingBlock('table-fixing-'+(index+1),'Unteransicht · Befestigung'+(index?' '+(index+1):''),body));
  });

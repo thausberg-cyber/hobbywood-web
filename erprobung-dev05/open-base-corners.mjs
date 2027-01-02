@@ -1,4 +1,4 @@
-import {breakLine,drawingBlock,interruptedContour} from './core/drawing-lines.mjs?v=schnittunterbrechung';
+import {breakLine,drawingBlock,drawingTextField,interruptedContour} from './core/drawing-lines.mjs?v=einzelne-textfelder';
 
 const fields={
  dowelDiameter:'Dübeldurchmesser (mm)',postEmbed:'Bohrtiefe am Rundpfosten ab Achsmündung (mm)',
@@ -161,13 +161,13 @@ export function postCornerDetail(p,c,draw){
  return drawingBlock('post-connection-front','Frontalschnitt der Pfostenecke',
   text(ox,36,'Frontalschnitt C–C · '+heading,'heading')+text(ox,42,'M 1:'+den,'heading')+
   sectionRect(ox,oy,b,Math.max(h,b)+11,[2],'cut')+sectionRect(lx,oy,leg-lx,h,[1])+front+dimY(leg+8,oy,oy+h,leg,H)+
-  data.map((content,i)=>text(ox,148+i*6,content)).join(''))+
+  drawingTextField('joint-notes','Angaben zum Pfostenanschluss',data.map((content,i)=>text(ox,148+i*6,content)).join('')))+
   drawingBlock('post-connection-plan','Horizontalschnitt der Pfostenecke',
    text(side,36,'Horizontalschnitt A–A · M 1:'+den,'heading')+planAprons+plan+
    (round?text(side,132,'Querbohrung aus der Nachbarebene projiziert.'):'')+
-   (dowels?dimX(side,side+b,oy-7,oy,B)+text(side,139,'Dübelachsen ab Oberkante · mm','heading')+layerText:
+   (dowels?dimX(side,side+b,oy-7,oy,B)+drawingTextField('dowel-heights','Tabelle der Dübelachsen',text(side,139,'Dübelachsen ab Oberkante · mm','heading')+layerText):
     text(side,148,'Pfostenquerschnitt · '+fmt(B)+' × '+fmt(B))+text(side,153,'Längs- und Querzarge greifen in denselben Pfosten.'))+
-   text(side,182,'Ausführung an allen vier Pfosten spiegelbildlich.'));
+   drawingTextField('mirrored','Spiegelbildliche Ausführung',text(side,182,'Ausführung an allen vier Pfosten spiegelbildlich.')));
 }
 
 export function roundPostSolids(p){

@@ -52,8 +52,8 @@ async function run(){
   await signIn();
   page.setDefaultTimeout(12000);
   const headingSpacing=await page.evaluate(async()=>{
-   const {reviewDrawingPages,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=textfelder');
-   const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=textfelder');
+   const {reviewDrawingPages,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=einzelne-textfelder');
+   const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=einzelne-textfelder');
    const make=(w,h)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">
     <rect x="7" y="6" width="${w-14}" height="${h-12}" fill="none" stroke="#111"/>
     <line x1="7" x2="${w-7}" y1="26" y2="26" stroke="#111"/>
@@ -101,7 +101,7 @@ async function run(){
   assert.equal(headingSpacing.savedMove,'translate(0 1)');
 
   const placement=await page.evaluate(async()=>{
-   const {reviewDrawingPages,drawingSheetPreview,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=textfelder');
+   const {reviewDrawingPages,drawingSheetPreview,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=einzelne-textfelder');
    const sheet=(first,last,orientation)=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
     <g transform="${orientation}">
      ${Array.from({length:last-first+1},(_,i)=>`<line x1="30" x2="70" y1="${first+i}" y2="${first+i}" class="dim"/>`).join('')}
@@ -132,7 +132,7 @@ async function run(){
    const {frameSample}=await import('./core/frame-construction.mjs');
    const {ladderFrames,ladderAssembly}=await import('./core/ladder-assembly.mjs');
    const {ladderDrawingPages}=await import('./core/ladder-drawing.mjs');
-   const {createDrawingSheetLayout}=await import('./core/drawing-sheet-layout.mjs?v=textfelder');
+   const {createDrawingSheetLayout}=await import('./core/drawing-sheet-layout.mjs?v=einzelne-textfelder');
    const input={...frameSample(),width:450,height:2000,horizontalWidth:50,bottomClearance:20,topRecess:20,
     members:Array.from({length:5},()=>({kind:'traverse',direction:'horizontal',width:50,thickness:30,autoSpace:true,joint:'butt'}))};
    const frames=ladderFrames([0,600,1000,600].map((gap,index)=>({id:String(index),title:'Leiter',input,gap})));
@@ -150,7 +150,7 @@ async function run(){
    const rear=drawings.map(svg=>svg.querySelector('[data-drawing-block="brace-view"]')).find(Boolean);
    const label=[...rear.querySelectorAll('text')].find(text=>text.textContent.startsWith('Fachboden 3'));
    const heights=[...rear.querySelectorAll('rect.visible-edge')].slice(2).map(rect=>Number(rect.getAttribute('y'))+Number(rect.getAttribute('height')));
-   const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=textfelder');
+   const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=einzelne-textfelder');
    const design=structuredClone(result.dimensions);
    let stored;
    const arrangement=createProjectSheetArrangement({
@@ -374,12 +374,29 @@ async function run(){
   const arrange=page.getByRole('dialog',{name:'Blatt anordnen'});
   await arrange.getByRole('button',{name:'Leeres A4-Blatt hinzufügen',exact:true}).click();
   await arrange.getByRole('button',{name:'Leeres Blatt entfernen',exact:true}).click();
+  await arrange.getByRole('button',{name:'Leeres A4-Blatt hinzufügen',exact:true}).click();
+  await arrange.getByRole('combobox',{name:'Blatt',exact:true}).selectOption({label:'Blatt 2'});
+  await arrange.getByRole('button',{name:'Hinweise zur Befestigung · Textfeld verschieben',exact:true}).click();
+  await arrange.getByRole('combobox',{name:'Zielblatt',exact:true}).selectOption({label:'Blatt 4'});
+  await arrange.getByRole('button',{name:'Auf anderes Blatt verschieben',exact:true}).click();
   await arrange.getByRole('button',{name:'Anordnung übernehmen',exact:true}).click();
   await arrange.waitFor({state:'hidden'});
-  assert.equal(await editor.locator('img.wdDrawingImage:visible').count(),3);
+  const movedTextSheets=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>decodeURIComponent(img.src)));
+  assert.equal(movedTextSheets.length,4);
+  assert.match(movedTextSheets[1],/data-table-fixing-dimension="A"/);
+  assert.match(movedTextSheets[1],/data-table-fixing-dimension="B"/);
+  assert.doesNotMatch(movedTextSheets[1],/data-drawing-text-field="fixing-method"/);
+  assert.match(movedTextSheets[3],/data-drawing-text-field="fixing-method"/);
+  assert.doesNotMatch(movedTextSheets[3],/data-table-fixing-dimension/);
   assert.equal(await pdf.isEnabled(),true);
   const [download]=await Promise.all([page.waitForEvent('download'),pdf.click()]);
   if(process.argv[3])await download.saveAs(process.argv[3]);
+  await projects.click();
+  await table.getByRole('button',{name:'Öffnen & weiterarbeiten',exact:true}).click();
+  await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).click();
+  const reopenedTextSheets=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>decodeURIComponent(img.src)));
+  assert.match(reopenedTextSheets[3],/data-drawing-text-field="fixing-method"/);
+  assert.match(reopenedTextSheets[1],/data-table-fixing-dimension="B"/);
   await projects.click();
   await createInCollection();
   await page.locator('#chooseLadderAssembly').click();

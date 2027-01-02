@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {drawingBlock,technicalLineStyles,arrowTip,interruptedContour} from './core/drawing-lines.mjs?v=schnittunterbrechung';
-import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=textfelder';
+import {drawingTextField,drawingBlock,technicalLineStyles,arrowTip,interruptedContour} from './core/drawing-lines.mjs?v=einzelne-textfelder';
+import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=einzelne-textfelder';
 import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail,wangenAnriss,zinkenOverview} from './wangen-corners.mjs?v=schnittunterbrechung';
 
 export const WANGEN_BASE_KIND='wangen-base-v1';
@@ -242,8 +242,8 @@ export function wangenBasePages(model,{title=name}={}){
   +text(x+B*s+2,planY+D*s+6.4,mm(B),'measure'));
  const noteY=rail?141:135;
  const noteText=(rail?text(sideX,135,'Wangenhöhe einschließlich Feder · '+mm(H)+' mm'):'')
-  +(keyed?text(sideX,noteY,'Stegunterkante ab Standfläche · '+mm(L)+' mm')
-  +text(sideX,noteY+5,'Gesamtbreite über Zapfen · '+mm(span)+' mm'):'')
+  +(keyed?drawingTextField('stretcher','Einbaumaße des Stegs',text(sideX,noteY,'Stegunterkante ab Standfläche · '+mm(L)+' mm')
+  +text(sideX,noteY+5,'Gesamtbreite über Zapfen · '+mm(span)+' mm')):'')
   +(corner?text(sideX,keyed?noteY+12:noteY,corner.label):'');
  const notes=noteText?drawingBlock('parts','Konstruktionshinweise',text(sideX,129,'Konstruktionshinweise','heading')+noteText):'';
  const pages=[sheet(title,front+side+top+notes)];

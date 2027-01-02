@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
-import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=textfelder';
+import {drawingTextField,drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=einzelne-textfelder';
+import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=einzelne-textfelder';
 
 const name='Zukauffüße';
 const fields={
@@ -64,8 +64,8 @@ export function purchasedFeetPages(model,{title=name}={}){
   +(part.supplier?text(right,122,part.supplier.slice(0,60)):'')
   +(part.product?text(right,128,'Art.-Nr. '+part.product.slice(0,48)):'')
   +text(right,135,'Hüllmaß je Fuß · '+part.dimensions)
-  +text(right,145,'Fußumriss schematisch.')
-  +text(right,150,'Befestigungsbohrungen nach Herstellerangabe.'));
+  +drawingTextField('mounting','Befestigungshinweise',text(right,145,'Fußumriss schematisch.')
+  +text(right,150,'Befestigungsbohrungen nach Herstellerangabe.')));
  return ['<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><style>'+technicalLineStyles+
   'text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.reference-envelope{stroke:#181818;stroke-width:.25;stroke-dasharray:3 1.4;fill:none}.measure{paint-order:stroke;stroke:white;stroke-width:.55}</style>'+
   rect(6,6,285,198,'border')+line(6,26,291,26,'border')+text(12,14,title,'heading')+plan+side+notes+'</svg>'];

@@ -1,6 +1,6 @@
 import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
-import {breakLine,interruptedContour,technicalLineStyles,extensionLine,leaderLine} from './drawing-lines.mjs?v=schnittunterbrechung';
+import {breakLine,interruptedContour,technicalLineStyles,extensionLine,leaderLine,drawingTextField} from './drawing-lines.mjs?v=einzelne-textfelder';
 import {drawingBlock} from './drawing-lines.mjs?v=schnittunterbrechung';
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
@@ -174,10 +174,10 @@ export function cabinetDoorHardwareSheet(door,title){
   +line(X(35),Y(-7),254,45,'dim')+text(257,45,'Topf')
   +line(X(17),Y(25),248,82,'dim')+text(251,82,'Bandarm')
   +line(X(7),Y(49),244,108,'dim')+text(247,108,'Montageplatte')
-  +text(160,134,'Einbaumaße noch offen')
+  +drawingTextField('mounting','Offene Einbaumaße',text(160,134,'Einbaumaße noch offen')
   +text(160,144,'• Topfmitte bezogen auf Band- bzw. Falzkante')
   +text(160,153,'• Lochreihe ab Korpusvorderkante')
-  +text(160,162,'• Distanz der Montageplatte');
+  +text(160,162,'• Distanz der Montageplatte'));
  const body=drawingBlock('cup','Topfbohrung',cup)+drawingBlock('plate','Schraubpunkte der Montageplatte',plate)
   +drawingBlock('hardware','Beschlagschnitt und Hinweise',hardware);
  return page(title,'Beschlag und Bohrbild · '+door.hinge.id+' · '+door.name,body,

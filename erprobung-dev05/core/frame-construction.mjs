@@ -1,5 +1,5 @@
-import {breakLine,extensionLine,leaderLine,materialDesignation} from './drawing-lines.mjs?v=din919-details';
-import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=textfelder';
+import {breakLine,extensionLine,leaderLine,materialDesignation,drawingTextField} from './drawing-lines.mjs?v=einzelne-textfelder';
+import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=einzelne-textfelder';
 import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=schnittunterbrechung';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs?v=blattkopf';
 
@@ -824,6 +824,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
  const data=frameSheetRows(p,def,d),box=L.data,wrapped=frameWrappedRows(L.id==='compact'&&def.connector==='dowel'?[mitreBores?f(D)+' mm · '+materialDesignation(p.material):'Werkstoff · '+materialDesignation(p.material),...data.slice(3)]:data,box.w);
  let notes='';
  let dataY=box.y;for(const row of wrapped){notes+=text(box.x,dataY,row,'tiny');dataY+=box.step;}
+ notes=drawingTextField('frame-data','Rahmenmaße und Werkstoff',notes);
  const [limitD,maxB,maxV]=L.detailLimits,maxD=d.filling?.ok?Math.min(limitD,L.width-7-L.ax-6):limitD,q=[1,.5,.2,.1,.05,.02,.01].find(q=>Math.max(D,d.filling?.beadBack||0)*q<=maxD&&V*q<=maxV&&B*q<=maxB)||.005;
  const {ax,ay,bx,by,ext}=L,Z=D*q,Y=B*q,X=V*q;
  const boreLeft=sideX+t+27,boreTop=L.data.x>=sideX+t?96:y+21;
@@ -1034,10 +1035,12 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
    sections[1]+='</g>';
   }
   details+=drawingBlock('section-1','Vertikalschnitt B–B',sections[1])+drawingBlock('section-2','Horizontalschnitt A–A',sections[2]);
+  let legend='';
   const lx=L.legend.x,ly=L.legend.y,short=L.id!=='compact';
-  if(!isInsert)notes+=rect(lx,ly,4,3,'hatched')+text(lx+7,ly+2.5,short?'Schnittfläche':'Tatsächlich geschnittenes Holz','tiny')+line(lx,ly+8,lx+4,ly+8)+text(lx+7,ly+9,short?'Sichtbare Kante':'Sichtbare Kante hinter dem Schnitt','tiny')+line(lx,ly+16,lx+4,ly+16,'hidden')+text(lx+7,ly+17,short?'Verdeckte Kante':'Verdeckte Verbindungskante','tiny');
-  if(!short&&!isInsert)notes+=text(lx,ly+23,'Rückliegende Hölzer: ohne Schraffur, gewellter Abbruch.','tiny');
-  if(d.filling?.ok)notes+=rect(lx,ly+25,4,3,'filling-bead')+text(lx+7,ly+27.5,'Halteleiste','tiny');
+  if(!isInsert)legend+=rect(lx,ly,4,3,'hatched')+text(lx+7,ly+2.5,short?'Schnittfläche':'Tatsächlich geschnittenes Holz','tiny')+line(lx,ly+8,lx+4,ly+8)+text(lx+7,ly+9,short?'Sichtbare Kante':'Sichtbare Kante hinter dem Schnitt','tiny')+line(lx,ly+16,lx+4,ly+16,'hidden')+text(lx+7,ly+17,short?'Verdeckte Kante':'Verdeckte Verbindungskante','tiny');
+  if(!short&&!isInsert)legend+=text(lx,ly+23,'Rückliegende Hölzer: ohne Schraffur, gewellter Abbruch.','tiny');
+  if(d.filling?.ok)legend+=rect(lx,ly+25,4,3,'filling-bead')+text(lx+7,ly+27.5,'Halteleiste','tiny');
+  notes+=drawingTextField('section-legend','Zeichenlegende',legend);
 
  }
  const drawingSheet=({width,height,footer,layout,description,defs,body,page})=>`<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}" role="img" data-frame-schema="${frameGeometryVersion(p)}" data-frame-layout="${layout}" data-arrange-area="8 27 ${width-8} ${footer-1}" aria-label="${description}"><defs><pattern id="frame-hatch" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M-1,1 L1,-1 M0,2 L2,0 M1,3 L3,1" class="hatchline"/></pattern><pattern id="frame-bead-hatch" width="1.8" height="1.8" patternUnits="userSpaceOnUse"><path d="M-1,.8 L.8,2.6 M0,0 L1.8,1.8 M1,-.8 L2.6,.8" class="hatchline"/></pattern>${defs}</defs><style>text{font-family:Arial,sans-serif;fill:#25372e}text.small{font-size:2.65px}.view-title{font-size:3px}.tiny{font-size:2.3px}.bold{font-size:3.15px;font-weight:bold}.title{font-size:4px;font-weight:bold}path,rect,circle,ellipse{stroke:#181818;stroke-width:.5;fill:none}.wood{fill:#f3eee3}.white{fill:white}.hatched{fill:url(#frame-hatch)}.hatchline{stroke:#5e6b63;stroke-width:.12}.dim{stroke:#5e6b63;stroke-width:.13}.connector-note{font-size:2.25px;paint-order:stroke;stroke:white;stroke-width:.7px}.measure{font-size:2.5px;paint-order:stroke;stroke:white;stroke-width:.5px}.plan-edges .hidden{stroke-width:${n(.12/s)};stroke-dasharray:${n(1.3/s)} ${n(1/s)}}.plan-edges .axis{stroke-width:${n(.1/s)};stroke-dasharray:${n(3/s)} ${n(1/s)}}.axis{stroke-dasharray:4 1 .5 1;stroke-width:.12}.visible-edge{stroke-width:.5}.hidden{stroke-dasharray:1.3 1;stroke-width:.12}.section-axis{stroke-dasharray:3 1 .5 1}.cutmark{stroke-width:.35}.arrow{fill:#25372e;stroke:none}.break{stroke-width:.2}.connector{fill:#eef0e9;stroke-width:.18}.mirror-face{fill:#f9fcfd}.filling-glass{fill:#e1edf0;stroke-width:.25}.filling-panel{fill:#eadcc0;stroke-width:.25}.filling-padding{fill:#c5ccc7;stroke-width:.13}.filling-bead-mask{fill:white;stroke:none}.filling-bead{fill:url(#frame-bead-hatch);stroke-width:.3}.bead-projection{fill:#f3eee3;stroke-width:.22}</style><rect width="${width}" height="${height}" style="fill:white;stroke:none"/>${rect(7,6,width-14,height-12)}${text(12,14,'look, talk ’n build · '+title,'title')}${text(width-12,14,page,'small','end')}${line(7,26,width-7,26)}${body}</svg>`;
