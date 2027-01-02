@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.030">
+<html lang="de" data-app-version="0.10.0-dev05.031">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -118,6 +118,22 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 @media(max-width:759px){
  .workspace .side,.workspace .workWindow,.workspace .workshopArea{min-width:0;max-width:100%;width:100%}
 }
+body.phone-flow .topNav,body.phone-flow #backFloatBtn{display:none}
+.phone-screen{max-width:38rem;margin-inline:auto}
+.phone-screen h1{margin-top:12px}
+.phone-screen button,.phone-screen select,#openPhoneHome{min-height:44px}
+.phone-screen select{font-size:16px}
+.phone-screen .phone-home-choices{display:grid;gap:12px;margin:20px 0}
+.phone-home-choices .choice{margin:0;text-align:left}
+.phone-home-choices .choice span{display:block;margin-top:5px}
+.phone-list{padding:0;list-style:none}
+.phone-item{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px;margin-block:8px;border:1px solid var(--line);border-radius:10px;background:#fff;overflow-wrap:anywhere}
+.phone-item small{display:block}
+.phone-item label{display:flex;align-items:center;gap:8px;min-height:44px;margin:0}
+.phone-item input[type=checkbox]{width:22px;height:22px;margin:0}
+.phone-item select,.phone-item button{width:auto;margin:0}
+#openPhoneHome{display:none;margin-top:14px}
+@media (max-width:600px) and (pointer:coarse), (max-height:500px) and (pointer:coarse){#openPhoneHome{display:inline-block}}
 </style>
 </head>
 <body>
@@ -125,6 +141,23 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 
 <header><div class="headerRow"><img class="headerLogo" src="./look-talk-n-build-logo-final.png" width="390" height="155" alt="look, talk ’n build · Sehen, Fachsimpeln, Bauen · Konzeption und Umsetzung: me. Thomas Hausberg, Meister im Tischlerhandwerk"><nav class="topNav" aria-label="Hauptnavigation"><button id="navStart" class="navBtn on" type="button">Start</button><button id="navProjects" class="navBtn" type="button">Meine Projekte</button><button id="navProfile" class="navBtn" type="button">Meine Werkstatt</button><button id="navTalk" class="navBtn" type="button" disabled>Werkstatt-Talk</button></nav></div></header>
 <main>
+<section id="phoneHome" class="screen phone-screen">
+  <h1>Materialbestand und Einkauf</h1>
+  <div class="phone-home-choices">
+    <button class="choice" id="openPhoneStock" type="button"><strong>Materialbestand</strong><span>Prüfen, was für dein Projekt vorhanden ist.</span></button>
+    <button class="choice" id="openPhoneShopping" type="button"><strong>Einkauf</strong><span>Einkaufsliste öffnen und Einkäufe abhaken.</span></button>
+  </div>
+  <button id="openPhoneWorkshop" type="button">Zur Projektwerkstatt</button>
+</section>
+<section id="phoneMaterials" class="screen phone-screen">
+  <button id="backToPhoneHome" type="button">Zur Handy-Startseite</button>
+  <h1 id="phoneMaterialsTitle"></h1>
+  <label for="phoneProject">Gespeichertes Projekt</label>
+  <select id="phoneProject"></select>
+  <p id="phoneMaterialsStatus" role="status"></p>
+  <div id="phoneMaterialsList"></div>
+</section>
+
 <section id="start" class="screen active">
   <div class="eyebrow">Dein digitaler Werkstattpartner</div><h1>Was möchtest du heute bauen?</h1>
   <div class="startIntro">
@@ -136,6 +169,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
     <button class="choice" id="startConstruction" type="button"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5zM3 7v10l9 5 9-5V7M12 12v10M7.5 4.5l9 5"/></svg></span><strong>Mit einer Grundkonstruktion beginnen</strong><p>Eine Brett-, Rahmen- oder Korpuskonstruktion auswählen und individuell gestalten.</p></button>
     <button class="choice" id="startIdeas" type="button"><span class="entryIcon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M8 15c-5-5-3-12 4-12s9 7 4 12l-1 1H9z"/></svg></span><strong>Idee finden</strong><p>Noch keine konkrete Vorstellung? Gemeinsam passende Projektideen entwickeln.</p></button>
   </div>
+  <button id="openPhoneHome" type="button">Zu Materialbestand und Einkauf</button>
 </section>
 
 <section id="constructionStart" class="screen">
@@ -414,6 +448,7 @@ function show(id,{fromBack=false}={}){
   $$('.screen').forEach(s=>s.classList.remove('active'));
   $('#'+id).classList.add('active');
   document.body.classList.toggle('record-open',id==='record');
+  document.body.classList.toggle('phone-flow',id==='phoneHome'||id==='phoneMaterials');
   updateMainNav(id);updateSpeechFloatVisibility();updateBackFloatVisibility();window.scrollTo(0,0)
 }
 function goBackView(){
@@ -421,7 +456,7 @@ function goBackView(){
     const id=viewHistory.pop();
     if(id&&$('#'+id)&&id!==$('.screen.active')?.id){show(id,{fromBack:true});return}
   }
-  show('start',{fromBack:true});
+  show(homeScreen(),{fromBack:true});
 }
 
 // Shared pure planning rules. Browser copy is embedded verbatim by build.py.
@@ -1133,7 +1168,7 @@ async function goStart(){
   if(isPlinthProject(current))await projectWriteQueue.catch(plinthError);
   if(current?.id&&cSaveQueues.has(current.id))try{await cSaveQueues.get(current.id);}catch(e){return alert('Projekt konnte nicht gespeichert werden: '+e.message);}
   // Projektzustand bleibt erhalten; gespeicherte Projekte bleiben ohnehin in IndexedDB.
-  show('start');
+  show(homeScreen());
 }
 async function goProfile(){await loadProfile();show('profile')}
 async function goProjects(){if(isPlinthProject(current))await projectWriteQueue.catch(plinthError);if(current?.id&&cSaveQueues.has(current.id))try{await cSaveQueues.get(current.id);}catch(e){return alert('Projekt konnte nicht gespeichert werden: '+e.message);}const ti=$('#testerId');if(ti)ti.value=localStorage.getItem(TESTER_ID)||'';await renderProjects();await renderTesterProjects();show('projects')}
@@ -1876,7 +1911,9 @@ function mergePurchasedParts(parts=[],project=current){
 function inventoryEntries(project=current,materials=project.reconstruction?.materials||[]){
  const entries=[],seen=new Set();
  const add=(x)=>{const item=String(x.item||x.name||'').trim();if(!item||(project.removedPurchasedParts||[]).some(removed=>purchasedPartsMatch(removed,{...x,item})))return;const quantity=String(x.quantity||x.qty||'').trim(),spec=String(x.spec||x.details||x.dimensions||'').trim(),supplier=String(x.supplier||'').trim(),product=String(x.product||'').trim();
-  const key=JSON.stringify([item,quantity,spec,supplier,product].map(purchaseToken));if(seen.has(key))return;seen.add(key);entries.push({item,quantity,spec,supplier,product,key,inStock:project.stockChecks?.[key]===true,stockStatus:project.stockChecks?.[key]===true?'have':project.stockChecks?.[key]==='buy'?'buy':'unchecked'});
+  const key=JSON.stringify([item,quantity,spec,supplier,product].map(purchaseToken));if(seen.has(key))return;seen.add(key);const status=project.stockChecks?.[key];
+  const bought=status==='bought',inStock=status===true||bought;
+  entries.push({item,quantity,spec,supplier,product,key,inStock,bought,stockStatus:inStock?'have':status==='buy'?'buy':'unchecked'});
  };
  materials.forEach(add);(project.purchasedParts||[]).forEach(add);return entries;
 }
@@ -7509,6 +7546,139 @@ $('#chooseWangenBase').onclick=()=>openPlinthWorkshop(null,'project',WANGEN_BASE
 $('#choosePurchasedFeet').onclick=()=>openPlinthWorkshop(null,'project',PURCHASED_FEET_DRAWING_KIND).catch(plinthError);
 $('#backFromPlinthChoice').onclick=()=>show('constructionStart');
 $('#openBoardConstruction').onclick=()=>startConstructionReference('board');
+const PHONE_HOME_PREFERENCE='dev05-home-preference';
+const PHONE_PROJECT_PREFERENCE='dev05-phone-project';
+const phoneViewport=matchMedia('(max-width: 600px) and (pointer: coarse)');
+function homeScreen(){
+  const preference=localStorage.getItem(PHONE_HOME_PREFERENCE);
+  return preference==='phone'||(!preference&&phoneViewport.matches)?'phoneHome':'start';
+}
+function switchHome(preference){
+  localStorage.setItem(PHONE_HOME_PREFERENCE,preference);
+  viewHistory=[];
+  goStart();
+}
+
+const phoneProjectSelect=$('#phoneProject'),phoneList=$('#phoneMaterialsList'),phoneStatus=$('#phoneMaterialsStatus');
+let phoneMaterialMode='stock',phoneRequest=0;
+function phoneItemMarkup(item){
+  const detail=[item.quantity,item.spec,item.product,item.supplier].filter(Boolean).join(' · ');
+  return '<strong>'+esc(item.item)+'</strong>'+(detail?'<small>'+escGerman(detail)+'</small>':'');
+}
+function renderPhoneMaterials(project){
+  const entries=inventoryEntries(project);
+  if(!entries.length){
+    phoneList.innerHTML='<p>Für dieses Projekt sind noch keine Materialien oder Zukaufteile eingetragen.</p>';
+    return;
+  }
+  const row=(item,control)=>'<li class="phone-item"><div>'+phoneItemMarkup(item)+'</div>'+control+'</li>';
+  const list=rows=>'<ul class="phone-list">'+rows.join('')+'</ul>';
+  const attribute=(item,index)=>' data-phone-item="'+index+'" aria-label="'+esc(item.item)+'"';
+  if(phoneMaterialMode==='stock'){
+    const options=[['unchecked','Noch prüfen'],['have','Vorhanden'],['buy','Zum Einkauf']];
+    phoneList.innerHTML=list(entries.map((item,index)=>row(item,'<select'+attribute(item,index)+'>'+
+      options.map(([value,label])=>'<option value="'+value+'"'+(item.stockStatus===value?' selected':'')+'>'+label+'</option>').join('')+'</select>')));
+  }else{
+    const shopping=[],unchecked=[];
+    entries.forEach((item,index)=>{
+      if(item.bought||item.stockStatus==='buy'){
+        shopping.push(row(item,'<label><input type="checkbox" data-phone-item="'+index+'" aria-label="'+esc(item.item+' – gekauft')+'"'+(item.bought?' checked':'')+'> Gekauft</label>'));
+      }else if(!item.inStock){
+        unchecked.push(row(item,'<button type="button"'+attribute({...item,item:item.item+' zum Einkauf hinzufügen'},index)+'>Zum Einkauf</button>'));
+      }
+    });
+    phoneList.innerHTML=(shopping.length?list(shopping):'<p>Für dieses Projekt ist kein Einkauf vorgemerkt.</p>')+
+      (unchecked.length?'<h2>Bestand noch prüfen</h2>'+list(unchecked):'');
+  }
+  phoneList.querySelectorAll('[data-phone-item]').forEach(control=>{
+    const item=entries[Number(control.dataset.phoneItem)];
+    if(control.tagName==='BUTTON')control.onclick=()=>savePhoneStock(project,item,'buy',control);
+    else control.onchange=()=>savePhoneStock(project,item,control.tagName==='SELECT'?
+      ({unchecked:null,have:true,buy:'buy'})[control.value]:control.checked?'bought':'buy',control);
+  });
+}
+async function loadPhoneMaterials(){
+  const request=++phoneRequest,id=phoneProjectSelect.value;
+  phoneList.replaceChildren();
+  phoneStatus.textContent='';
+  if(!id)return;
+  localStorage.setItem(PHONE_PROJECT_PREFERENCE,id);
+  try{
+    await projectWriteQueue.catch(()=>{});
+    const project=(await dbGetProjects()).find(entry=>entry.id===id);
+    if(request!==phoneRequest)return;
+    if(project)renderPhoneMaterials(project);
+    else phoneStatus.textContent='Dieses Projekt ist nicht mehr gespeichert.';
+  }catch{
+    if(request===phoneRequest)phoneStatus.textContent='Die Projektliste konnte nicht geladen werden.';
+  }
+}
+async function openPhoneMaterials(mode){
+  phoneMaterialMode=mode;
+  const request=++phoneRequest;
+  $('#phoneMaterialsTitle').textContent=mode==='stock'?'Materialbestand':'Einkaufsliste';
+  phoneProjectSelect.replaceChildren();
+  phoneProjectSelect.disabled=true;
+  phoneList.replaceChildren();
+  phoneStatus.textContent='Projekte werden geladen …';
+  show('phoneMaterials');
+  try{
+    await projectWriteQueue.catch(()=>{});
+    const projects=await dbGetProjects();
+    if(request!==phoneRequest)return;
+    const preferred=localStorage.getItem(PHONE_PROJECT_PREFERENCE);
+    for(const project of projects)phoneProjectSelect.add(new Option(project.customTitle||project.title||'Projekt',project.id));
+    if(projects.some(project=>project.id===preferred))phoneProjectSelect.value=preferred;
+    phoneProjectSelect.disabled=!projects.length;
+    if(projects.length)await loadPhoneMaterials();
+    else phoneStatus.textContent='Sobald du ein Projekt in der Projektwerkstatt speicherst, kannst du es hier auswählen.';
+  }catch{
+    if(request===phoneRequest)phoneStatus.textContent='Die Projektliste konnte nicht geladen werden.';
+  }
+}
+function dbSetProjectStock(id,key,status){
+  const task=projectWriteQueue.catch(()=>{}).then(async()=>{
+    const db=await openDb();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(PROJECT_STORE,'readwrite'),store=tx.objectStore(PROJECT_STORE),read=store.get(id);
+      read.onsuccess=()=>{
+        const project=read.result;
+        if(!project){tx.abort();return;}
+        project.stockChecks={...project.stockChecks,[key]:status};
+        store.put(project);
+      };
+      tx.oncomplete=()=>{db.close();resolve();};
+      tx.onabort=()=>{db.close();reject(tx.error||new Error('Projekt fehlt.'));};
+    });
+  });
+  projectWriteQueue=task;
+  return task;
+}
+async function savePhoneStock(project,item,status,control){
+  const request=phoneRequest,index=control.dataset.phoneItem;
+  phoneList.querySelectorAll('[data-phone-item]').forEach(input=>input.disabled=true);
+  phoneProjectSelect.disabled=true;
+  phoneStatus.textContent='';
+  try{
+    await dbSetProjectStock(project.id,item.key,status);
+    project.stockChecks={...project.stockChecks,[item.key]:status};
+    if(current?.id===project.id)current.stockChecks={...current.stockChecks,[item.key]:status};
+  }catch{
+    if(request===phoneRequest)phoneStatus.textContent='Der Status konnte nicht gespeichert werden. Bitte versuche es erneut.';
+  }
+  if(request!==phoneRequest)return;
+  renderPhoneMaterials(project);
+  phoneProjectSelect.disabled=false;
+  (phoneList.querySelector('[data-phone-item="'+index+'"]')||phoneProjectSelect).focus({preventScroll:true});
+}
+
+$('#openPhoneHome').onclick=()=>switchHome('phone');
+$('#openPhoneWorkshop').onclick=()=>switchHome('workshop');
+$('#openPhoneStock').onclick=()=>openPhoneMaterials('stock');
+$('#openPhoneShopping').onclick=()=>openPhoneMaterials('shopping');
+$('#backToPhoneHome').onclick=()=>{++phoneRequest;goBackView();};
+phoneProjectSelect.onchange=loadPhoneMaterials;
+if(homeScreen()==='phoneHome')show('phoneHome',{fromBack:true});
 </script>
 </body>
 </html>
