@@ -164,6 +164,73 @@ function applyDrawingMeasureStandard(drawing){
  }
 }
 
+const sheetSpace='data-drawing-placement';
+
+function compactSheet(drawing){
+ const header=drawing.querySelector(':scope > [data-project-sheet-header]');
+ const {x,y,width,height}=drawing.viewBox.baseVal;
+ if(!header||drawing.hasAttribute(sheetSpace)||x||y||
+  !((width===297&&height===210)||(width===210&&height===297)))return false;
+
+ const inverse=drawing.getScreenCTM().inverse();
+ const children=Array.from(drawing.children).filter(node=>
+  !node.matches('defs,style,title,desc,metadata')&&typeof node.getBBox==='function');
+ const items=children.map(node=>({
+  node,box:bounds(corners(node.getBBox(),inverse.multiply(node.getScreenCTM())))
+ })).filter(({box})=>box.right>box.left||box.bottom>box.top);
+ const frame=({node,box})=>node.matches('rect')&&box.left<=8&&box.top<=8&&box.right>=width-8&&box.bottom>=height-8;
+ const separator=({box})=>box.left<=8&&box.right>=width-8&&
+  box.top>=23&&box.bottom<=30&&box.bottom-box.top<=.5;
+ const headerBottom=Math.max(26,...items.filter(separator).map(({box})=>box.bottom));
+ const content=[],obstacles=[];
+ for(const item of items){
+  if(frame(item))continue;
+  const {node,box}=item;
+  if(node===header||separator(item)||node.hasAttribute('data-arrange-fixed')||box.bottom<=headerBottom)
+   obstacles.push(expand(box,.5));
+  else content.push(item);
+ }
+ const minTop=Number(drawing.getAttribute('data-arrange-area')?.split(' ')[1])||0;
+ let rise=Math.min(...content.map(({box})=>box.top))-Math.max(headerBottom+6,minTop+.5);
+ for(const {box} of content){
+  const guard=expand(box,.5);
+  for(const fixed of obstacles){
+   if(guard.left>=fixed.right||guard.right<=fixed.left||guard.top>=fixed.bottom+rise||guard.bottom<=fixed.top)continue;
+   rise=Math.min(rise,guard.top-fixed.bottom-1);
+  }
+ }
+ rise=Math.floor(rise*2)/2;
+ if(!content.length||!(rise>=1))return false;
+ for(const {node} of content){
+  const targets=[node,...node.querySelectorAll('[data-label-area]')].filter(item=>item.hasAttribute('data-label-area'));
+  for(const target of targets){
+   const [l,t,r,b]=target.getAttribute('data-label-area').split(' ').map(Number);
+   target.setAttribute('data-label-area',[l,Math.max(t-rise,headerBottom+2),r,b-rise].join(' '));
+  }
+  let shifted=node;
+  // The arrangement editor applies its own transform to the outer handle.
+  if(node.hasAttribute('data-arrange-id')){
+   shifted=drawing.ownerDocument.createElementNS(drawing.namespaceURI,'g');
+   shifted.append(...node.childNodes);
+   node.append(shifted);
+  }
+  const old=shifted.getAttribute('transform');
+  shifted.setAttribute('transform',`translate(0 ${-rise})`+(old?' '+old:''));
+ }
+ drawing.setAttribute(sheetSpace,'auto');
+ return true;
+}
+
+export function compactDrawingPages(document,pages){
+ const layout=createDrawingSheetLayout(document);
+ try{return pages.map(page=>layout.compact(page));}
+ finally{layout.close();}
+}
+
+export function preserveDrawingPlacement(page){
+ return page.replace(/<svg\b[^>]*>/u,root=>root.includes(sheetSpace+'=')?root:root.replace('<svg','<svg '+sheetSpace+'="manual"'));
+}
+
 export function createDrawingSheetLayout(document){
  const host=document.createElement('div');
  host.setAttribute('aria-hidden','true');
@@ -171,13 +238,19 @@ export function createDrawingSheetLayout(document){
  const shadow=host.attachShadow({mode:'closed'});
  document.body.append(host);
  return {
-  fit(svg){
+  compact(svg){
+   shadow.innerHTML=svg;
+   const drawing=shadow.firstElementChild;
+   return drawing?.localName==='svg'&&compactSheet(drawing)?new XMLSerializer().serializeToString(drawing):svg;
+  },
+  fit(svg,{compact=false}={}){
    this.problem='';
    this.preview=null;
    this.outside=[];
    shadow.innerHTML=svg;
    const drawing=shadow.firstElementChild;
    globalThis.Dev05DrawingStandard.styleSheet(drawing);
+   if(compact)compactSheet(drawing);
    applyDrawingMeasureStandard(drawing);
    const inverse=drawing.getScreenCTM().inverse();
    const toSheet=element=>inverse.multiply(element.getScreenCTM());
@@ -216,7 +289,7 @@ export function reviewDrawingPages(document,pages,arrangementIssue=''){
    const number=index+1;
    let svg=null,issue='';
    try{
-    svg=layout.fit(page);
+    svg=layout.fit(page,{compact:true});
     if(!svg){
      svg=layout.preview;
      issue=[...new Set(layout.outside.map(({kind,text})=>

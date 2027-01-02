@@ -1,10 +1,10 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=kompakte-werkzeichnung';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=kompakte-werkzeichnung';
-import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=kompakte-werkzeichnung';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=abstand-titelei';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=abstand-titelei';
+import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=abstand-titelei';
 import {groupCuts} from './core/cut-list.mjs';
-import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=kompakte-werkzeichnung';
+import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=abstand-titelei';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';

@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
-import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=kompakte-werkzeichnung';
+import {createDrawingSheetLayout,compactDrawingPages,preserveDrawingPlacement} from './core/drawing-sheet-layout.mjs?v=abstand-titelei';
 
 const selector='[data-arrange-id]';
 const svgNamespace='http://www.w3.org/2000/svg';
@@ -559,7 +559,7 @@ export function prepareCabinetArrangementPages(rawPages,extraSheets,extraFormats
   // Existing detail pages that consist of one view keep their geometry and callouts together.
   if(!svg.querySelector(selector)){
    const content=nodes.filter(node=>{
-    if(node.matches('defs,style,title,desc'))return false;
+    if(node.matches('defs,style,title,desc,[data-project-sheet-header]'))return false;
     if(node.matches('rect')&&Number(node.getAttribute('width'))>=w-14&&Number(node.getAttribute('height'))>=h-14)return false;
     if(node.matches('line')&&Number(node.getAttribute('x1'))<=8&&Number(node.getAttribute('x2'))>=w-8)return false;
     if(node.matches('text')&&node.hasAttribute('y')&&!node.hasAttribute('transform')){
@@ -683,11 +683,14 @@ export function createProjectSheetArrangement({
  legacySignature=value=>value.signature,onRemember=()=>{},chooseFormat=true
 }){
  let legacy=null;
- const build=(raw,count,formats)=>formatSheets(preparePages(raw,count,formats));
+ const build=(raw,count,formats,compact)=>{
+  const source=compact?compactDrawingPages(document,formatSheets(raw)):raw;
+  return formatSheets(preparePages(source,count,formats));
+ };
  const remember=()=>{
   const value=load();
   if(!value||value.anchors||legacy?.source===value||legacySignature(value)!==signature())return;
-  const raw=rawPages(),pages=build(raw,value.extraSheets,value.extraFormats);
+  const raw=rawPages(),pages=build(raw,value.extraSheets,value.extraFormats,value.compactSheetLayout);
   const {blocks,sheets}=measureArrangement(pages);
   legacy={source:value,value:{...value,signature:signature(),extraFormats:sheetFormats(pages.slice(raw.length)),
    ...snapshotPlacement(blocks,sheets,value.positions??{},raw.length)}};
@@ -697,18 +700,19 @@ export function createProjectSheetArrangement({
  const pages=({keepHidden=false}={})=>{
   const raw=rawPages(),value=stored();
   if(!value)return {pages:formatSheets(raw),issue:'',hiddenSheets:[]};
-  const source=build(raw,value.extraSheets,value.extraFormats);
+  const source=build(raw,value.extraSheets,value.extraFormats,value.compactSheetLayout).map(preserveDrawingPlacement);
   const layout=legacySignature(value)===signature()?value:adaptArrangement(value,source,raw.length);
   const hiddenSheets=layout.hiddenSheets??[];
   return {pages:arrangeFramePages(source,layout.positions,{hiddenSheets,excludedKeys:value.excludedKeys,keepHidden}),issue:layout.issue??'',hiddenSheets};
  };
  const open=changed=>{
   const key=signature(),raw=rawPages(),value=stored();
-  const buildDraft=(count,formats)=>build(raw,count,formats);
+  const compact=value?Boolean(value.compactSheetLayout):true;
+  const buildDraft=(count,formats)=>build(raw,count,formats,compact);
   const adapted=value&&legacySignature(value)!==key?adaptArrangement(value,buildDraft(value.extraSheets,value.extraFormats),raw.length):null;
   openFrameSheetArrangement(buildDraft,{...value,...adapted},async draft=>{
    if(key!==signature())throw Error('Die Konstruktion wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-   const next=draft.extraSheets||draft.hiddenSheets.length||draft.excludedKeys.length||Object.keys(draft.positions).length?{...draft,signature:key}:null;
+   const next=draft.extraSheets||draft.hiddenSheets.length||draft.excludedKeys.length||Object.keys(draft.positions).length?{...draft,signature:key,...(compact?{compactSheetLayout:true}:{})}:null;
    await save(next);
    changed();
   },{chooseFormat,checkBounds:true});

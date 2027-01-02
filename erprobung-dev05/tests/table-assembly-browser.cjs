@@ -51,8 +51,57 @@ async function run(){
   await page.goto(origin+'/index.html');
   await signIn();
   page.setDefaultTimeout(12000);
+  const headingSpacing=await page.evaluate(async()=>{
+   const {reviewDrawingPages,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=abstand-titelei');
+   const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=abstand-titelei');
+   const make=(w,h)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">
+    <rect x="7" y="6" width="${w-14}" height="${h-12}" fill="none" stroke="#111"/>
+    <line x1="7" x2="${w-7}" y1="26" y2="26" stroke="#111"/>
+    <g data-project-sheet-header=""><text x="12" y="14">Titel</text></g>
+    <g data-drawing-block="view" data-drawing-block-label="Ansicht">
+     <rect x="30" y="60" width="70" height="45" fill="none" stroke="#111"/>
+     <text x="48" y="115" data-label-placement="dimension">100</text>
+    </g></svg>`;
+   const source=[make(297,210),make(210,297)];
+   const root=svg=>new DOMParser().parseFromString(svg,'image/svg+xml').documentElement;
+   const shift=svg=>root(svg).querySelector('[data-drawing-block="view"]').getAttribute('transform');
+   const compact=reviewDrawingPages(document,source);
+   const tight=reviewDrawingPages(document,[source[0].replace('y="60"','y="31"')]);
+   const obstacle=source[0].replace('<g data-drawing-block=',`<line data-arrange-fixed="" x1="24" x2="105" y1="58" y2="58" stroke="#111"/><g data-drawing-block=`);
+   const guarded=reviewDrawingPages(document,[obstacle]);
+   const positions={'cabinet-1-view':{sheet:0,x:0,y:8}};
+   let value={positions,signature:'same'};
+   const arrangement=createProjectSheetArrangement({rawPages:()=>[source[0]],formatSheets:pages=>pages,
+    load:()=>value,signature:()=>'same',save:async next=>{value=next;}});
+   const savedPage=arrangement.pages().pages[0];
+   const legacy=root(prepareDrawingPages(document,[savedPage])[0]);
+   value=null;
+   arrangement.open(()=>{});
+   const dialog=document.querySelector('dialog.frame-sheet-arrange');
+   const editor=dialog.querySelector('.frame-arrange-preview').shadowRoot.querySelector('svg');
+   const editShift=editor.querySelector('[data-drawing-block="view"]').getAttribute('transform');
+   editor.querySelector('[aria-label="Ansicht verschieben"]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown'}));
+   await [...dialog.querySelectorAll('button')].find(button=>button.textContent==='Anordnung übernehmen').onclick();
+   const saved=root(prepareDrawingPages(document,arrangement.pages().pages)[0]);
+   const savedShift=saved.querySelector('[data-drawing-block="view"]').getAttribute('transform');
+   const savedMove=saved.querySelector('[data-arrange-id]').getAttribute('transform');
+   return {savedShift,savedMove,shifts:compact.sheets.map(sheet=>shift(sheet.svg)),tight:shift(tight.sheets[0].svg),
+    guarded:shift(guarded.sheets[0].svg),legacy:legacy.querySelector('[data-arrange-id]').getAttribute('transform'),
+    fixed:root(compact.sheets[0].svg).querySelector('svg > rect').getAttribute('y'), editShift,
+    same:prepareDrawingPages(document,source).every((svg,i)=>svg===compact.sheets[i].svg)};
+  });
+  assert.deepEqual(headingSpacing.shifts,['translate(0 -28)','translate(0 -28)']);
+  assert.equal(headingSpacing.fixed,'6');
+  assert.equal(headingSpacing.same,true);
+  assert.equal(headingSpacing.tight,null);
+  assert.equal(headingSpacing.guarded,null);
+  assert.equal(headingSpacing.legacy,'translate(0 8)');
+  assert.equal(headingSpacing.editShift,headingSpacing.shifts[0]);
+  assert.equal(headingSpacing.savedShift,headingSpacing.editShift);
+  assert.equal(headingSpacing.savedMove,'translate(0 1)');
+
   const placement=await page.evaluate(async()=>{
-   const {reviewDrawingPages,drawingSheetPreview,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=kompakte-werkzeichnung');
+   const {reviewDrawingPages,drawingSheetPreview,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=abstand-titelei');
    const sheet=(first,last,orientation)=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
     <g transform="${orientation}">
      ${Array.from({length:last-first+1},(_,i)=>`<line x1="30" x2="70" y1="${first+i}" y2="${first+i}" class="dim"/>`).join('')}
@@ -83,7 +132,7 @@ async function run(){
    const {frameSample}=await import('./core/frame-construction.mjs');
    const {ladderFrames,ladderAssembly}=await import('./core/ladder-assembly.mjs');
    const {ladderDrawingPages}=await import('./core/ladder-drawing.mjs');
-   const {createDrawingSheetLayout}=await import('./core/drawing-sheet-layout.mjs?v=kompakte-werkzeichnung');
+   const {createDrawingSheetLayout}=await import('./core/drawing-sheet-layout.mjs?v=abstand-titelei');
    const input={...frameSample(),width:450,height:2000,horizontalWidth:50,bottomClearance:20,topRecess:20,
     members:Array.from({length:5},()=>({kind:'traverse',direction:'horizontal',width:50,thickness:30,autoSpace:true,joint:'butt'}))};
    const frames=ladderFrames([0,600,1000,600].map((gap,index)=>({id:String(index),title:'Leiter',input,gap})));
