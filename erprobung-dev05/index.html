@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.034">
+<html lang="de" data-app-version="0.10.0-dev05.035">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -118,6 +118,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 @media(max-width:759px){
  .workspace .side,.workspace .workWindow,.workspace .workshopArea{min-width:0;max-width:100%;width:100%}
 }
+.workshop-shell #cutPlanner{display:none}
 body.phone-flow .topNav,body.phone-flow #backFloatBtn{display:none}
 .phone-screen{max-width:38rem;margin-inline:auto}
 .phone-screen h1{margin-top:12px}
@@ -349,7 +350,12 @@ body.phone-flow .topNav,body.phone-flow #backFloatBtn{display:none}
   <button class="ghost" id="newProject">Neues Projekt</button><p class="footerline">Entwicklungsversion <span data-version-label></span> · Eigene Projekte · Tester-Projekte · A4-Druck · Entwicklerlinie</p>
 </section>
 </main>
-<dialog id="deleteProjectDialog" aria-labelledby="deleteProjectTitle" aria-describedby="deleteProjectDescription" style="background:var(--paper,#fff);color:var(--text,#18201b);width:min(90vw,440px);padding:20px">
+<dialog id="projectCutPlanDialog" aria-labelledby="projectCutPlanTitle" style="width:min(94vw,1000px);max-height:90dvh">
+  <form method="dialog"><button class="ghost" type="submit">Zurück zum Projekt</button></form>
+  <h2 id="projectCutPlanTitle"></h2>
+  <div id="projectCutPlanContent"></div>
+</dialog>
+<dialog id="deleteProjectDialog"  aria-labelledby="deleteProjectTitle" aria-describedby="deleteProjectDescription" style="background:var(--paper,#fff);color:var(--text,#18201b);width:min(90vw,440px);padding:20px">
  <form id="deleteProjectForm">
   <h2 id="deleteProjectTitle" style="margin-top:0">Projekt löschen?</h2>
   <p id="deleteProjectDescription">„<strong id="deleteProjectName"></strong>“ wird aus „Meine Projekte“ entfernt.</p>
@@ -1856,19 +1862,24 @@ function cpGroupedPlan(input){
  return {plans,sets:input.sets};
 }
 function cpGroupedOutput(result){return `<h3>Einkauf je Materialgruppe</h3><div style="overflow-x:auto"><table><thead><tr><th>Rohmaterial</th><th>L × B × D (mm)</th><th>Benötigt</th><th>Vorhanden</th><th>Zusätzlich nötig</th></tr></thead><tbody>${result.plans.map(({group:g,plan:p,rawBoards,missingBoards})=>`<tr><td>${esc(g.material)}${cpMaterialLabel(g)?'<br>'+esc(cpMaterialLabel(g)):''}</td><td>${p.input.length} × ${p.input.width} × ${p.input.thickness}</td><td>${p.requiredBoards} ${g.kind==='veneer'?'Bogen/Bögen':g.kind==='panel'?'Platte(n)':'Brett(er)'}</td><td>${rawBoards??'–'}</td><td>${missingBoards??'–'}</td></tr>`).join('')}</tbody></table></div>${result.plans.map(({group:g,plan:p,rawBoards,missingBoards})=>`<section><h3>${esc(g.material)} · ${p.input.thickness} mm</h3>${cpMaterialLabel(g)?'<p>'+esc(cpMaterialLabel(g))+'</p>':''}${cpNeedsUsable(g.materialType)?'<p>Berechnet mit geprüftem Nutzmaß nach Bearbeitung. Außenmaße L × B × D (mm): '+[g.outerLength,g.outerWidth,g.outerThickness].map(v=>esc(v||'nicht erfasst')).join(' × ')+'.</p>':''}${cpOutput(p,rawBoards,missingBoards)}</section>`).join('')}`}
-function renderCutPlanner(){
- const box=$('#cutPlanner');if(!box)return;
- let state=cpGroupedState(current.cutPlan||{},wdCutlistForProject(current)),displayedPlan=null;
+function renderCutPlanner(box=$('#cutPlanner'),project=current,source=null){
+ if(!box)return;
+ const prefix=source?'project-':'';
+ const find=selector=>box.querySelector('#'+prefix+selector.slice(1));
+ const cutlist=()=>source??wdCutlistForProject(project);
+ const matches=input=>source?cutPlanMatchesRows(source,input.parts):wdCutPlanMatches(project,input);
+ let state=cpGroupedState(project.cutPlan||{},cutlist()),displayedPlan=null;
  const field=(key,label,value)=>`<label>${label}<input data-group="${key}" type="number" step="any" min="0" value="${esc(value??'')}" inputmode="decimal"></label>`;
  box.innerHTML=`<h3>Grafischer Zuschnittplan · Materialgruppen</h3><p>Jede Materialart und Dicke erhält eigenes Rohmaterial und einen eigenen Plan. Alle Maße in mm. Erstes Maß = festgelegte Richtung; Bauteile werden nicht gedreht.</p><label>Anzahl gleicher Projekte<input id="cpSets" type="number" min="1" max="100" step="1" value="${esc(state.sets)}"></label><h4>Rohmaterial je Gruppe</h4><p class="hint">Eingaben werden automatisch als Entwurf gespeichert, auch ohne fertigen Zuschnittplan. Ausgangsmaterial und Form getrennt auswählen. L × B × D sind immer die nutzbaren Maße nach der erforderlichen Bearbeitung. Außenmaße können bei sägerauem Holz und Fundstücken zusätzlich erfasst werden. Bestehende Maße bleiben unverändert; die neue Materialauswahl wird nicht aus Freitext geraten. Bei Sperrholz die maßgebende Richtung ausdrücklich auswählen. Furnier/Belag wird rechteckig berechnet. Für Rundholz ist die Zuschnittberechnung mit Durchmesser und Länge noch nicht verfügbar.</p><div id="cpGroups"></div><button type="button" class="ghost" id="cpAddGroup">Materialgruppe ergänzen</button><h4>Bauteile je Projekt</h4><p class="hint">Ordne jedes Bauteil der richtigen Gruppe zu. Seine Dicke muss mit dem Rohmaterial übereinstimmen.</p><div class="cpTable"><table><thead><tr><th>Bezeichnung</th><th>Anzahl</th><th>L · Richtung</th><th>B</th><th>D</th><th>Materialgruppe</th><th></th></tr></thead><tbody id="cpRows"></tbody></table></div><div class="cpActions"><button type="button" class="ghost" id="cpAdd">Bauteil ergänzen</button><button type="button" class="ghost" id="cpImport">Aktuelle Stückliste übernehmen</button></div><label class="cpConfirm"><input type="checkbox" id="cpConfirmed" ${state.confirmed?'checked':''}> Maße, Materialgruppen und Richtung aller Teile sind geprüft.</label><button type="button" id="cpGenerate">Zuschnittpläne erstellen und speichern</button><p id="cpMessage" role="status" aria-live="polite"></p><div id="cpResult"></div><button type="button" class="ghost hidden" id="cpPrint">Pläne drucken / als PDF speichern</button>`;
- const read=()=>({version:2,sets:$('#cpSets').value,confirmed:$('#cpConfirmed').checked,groups:[...$('#cpGroups').children].map(card=>({id:card.dataset.groupId,...Object.fromEntries([...card.querySelectorAll('[data-group]')].map(el=>[el.dataset.group,el.value]))})),parts:[...$('#cpRows').children].map(tr=>Object.fromEntries([...tr.querySelectorAll('[data-part]')].map(el=>[el.dataset.part,el.value])))});
- const invalidate=(save=true)=>{displayedPlan=null;$('#cpConfirmed').checked=false;box.querySelectorAll('[data-needed]').forEach(el=>el.value='Nach Berechnung');$('#cpResult').innerHTML='';$('#cpPrint').classList.add('hidden');$('#cpMessage').textContent='Eingaben geändert – Entwurf wird gespeichert.';if(save)cpRememberDraft(current,read(),$('#cpMessage'))};
- const saveRemoval=async()=>{const project=current;await cpFlushDraft(project);const prior=project.cutPlan,input=read();project.cutPlan=input;box.querySelectorAll('button').forEach(button=>button.disabled=true);try{await dbPutProject(project)}catch(e){project.cutPlan=prior;if(current===project)renderCutPlanner();alert('Entfernen konnte nicht gespeichert werden. Bitte erneut versuchen.');return}if(current===project){box.querySelectorAll('button').forEach(button=>button.disabled=false);$('#cpMessage').textContent='Entfernt und gespeichert. Den verbleibenden Plan bitte erneut prüfen und berechnen.'}await updateSaved()};
+ if(prefix)box.querySelectorAll('[id]').forEach(element=>{element.id=prefix+element.id;});
+ const read=()=>({version:2,sets:find('#cpSets').value,confirmed:find('#cpConfirmed').checked,groups:[...find('#cpGroups').children].map(card=>({id:card.dataset.groupId,...Object.fromEntries([...card.querySelectorAll('[data-group]')].map(el=>[el.dataset.group,el.value]))})),parts:[...find('#cpRows').children].map(tr=>Object.fromEntries([...tr.querySelectorAll('[data-part]')].map(el=>[el.dataset.part,el.value])))});
+ const invalidate=(save=true)=>{displayedPlan=null;find('#cpConfirmed').checked=false;box.querySelectorAll('[data-needed]').forEach(el=>el.value='Nach Berechnung');find('#cpResult').innerHTML='';find('#cpPrint').classList.add('hidden');find('#cpMessage').textContent='Eingaben geändert – Entwurf wird gespeichert.';if(save)cpRememberDraft(project,read(),find('#cpMessage'))};
+ const saveRemoval=async()=>{await cpFlushDraft(project);const prior=project.cutPlan,input=read();project.cutPlan=input;box.querySelectorAll('button').forEach(button=>button.disabled=true);try{await dbPutProject(project)}catch(e){project.cutPlan=prior;if(current===project)renderCutPlanner(box,project,source);alert('Entfernen konnte nicht gespeichert werden. Bitte erneut versuchen.');return}if(current===project){box.querySelectorAll('button').forEach(button=>button.disabled=false);find('#cpMessage').textContent='Entfernt und gespeichert. Den verbleibenden Plan bitte erneut prüfen und berechnen.'}await updateSaved()};
  const options=(groups,id)=>`<option value="">Bitte zuordnen</option>`+groups.map((g,i)=>`<option value="${esc(g.id)}" ${g.id===id?'selected':''}>${esc(g.material||'Gruppe '+(i+1))} · ${esc(g.thickness||'?')} mm</option>`).join('');
  const refreshOptions=()=>{const groups=read().groups;box.querySelectorAll('[data-part="groupId"]').forEach(el=>{const id=el.value;el.innerHTML=options(groups,id)})};
- const appendGroup=g=>{const card=document.createElement('div');card.className='card';card.dataset.groupId=g.id;card.innerHTML=`<div class="cpFields">${cpStockControls(g)}<label data-raw-boards ${cpTracksRawBoards(g)?'':'hidden'}>Vorhandene rohe Bretter<input data-group="rawBoards" type="number" min="0" max="100" step="1" inputmode="numeric" value="${esc(g.rawBoards??'')}"><span class="hint">Anzahl mit dem unten angegebenen Nutzmaß.</span></label>${field('length','Nutzmaß L · Richtung (mm)',g.length)}${field('width','Nutzmaß B (mm)',g.width)}${field('thickness','Nutzmaß D nach Bearbeitung (mm)',g.thickness)}${field('kerf','Schnittfuge',g.kerf??3)}<label>Richtung des ersten Maßes<select data-group="direction"><option value="">Bitte auswählen</option>${['fiber','middle_layer','surface','neutral'].map(k=>`<option value="${k}" ${g.direction===k?'selected':''}>${cpDirection(k)}</option>`).join('')}</select></label><label>Benötigte Rohstücke<input data-needed readonly value="Nach Berechnung" aria-live="polite"></label></div><button type="button" class="ghost cpRemoveGroup">Materialgruppe entfernen</button>`;card.querySelector('button').onclick=async()=>{const assigned=[...$('#cpRows').children].filter(tr=>tr.querySelector('[data-part="groupId"]').value===g.id);if(assigned.length&&!confirm('Materialgruppe und '+assigned.length+' zugeordnete Bauteilposition(en) aus dem Zuschnittplan entfernen?'))return;assigned.forEach(tr=>tr.remove());card.remove();refreshOptions();invalidate(false);await saveRemoval()};$('#cpGroups').appendChild(card)};
- const append=p=>{const tr=document.createElement('tr');tr.innerHTML=['name','qty','length','width','thickness'].map(k=>`<td><input data-part="${k}" aria-label="${({name:'Bezeichnung',qty:'Anzahl',length:'Länge in festgelegter Richtung',width:'Breite',thickness:'Dicke'})[k]}" ${k==='name'?'':'type="number" min="0" step="any" inputmode="decimal"'} value="${esc(p[k]??'')}"></td>`).join('')+`<td><select data-part="groupId" aria-label="Materialgruppe">${options(read().groups,p.groupId)}</select></td><td><button type="button" class="ghost" aria-label="Bauteil entfernen">×</button></td>`;tr.querySelector('button').onclick=async()=>{tr.remove();invalidate(false);await saveRemoval()};$('#cpRows').appendChild(tr)};
- state.groups.forEach(appendGroup);state.parts.forEach(append);if(!state.parts.length&&state.groups.length&&!current.cutPlan)append({qty:1,groupId:state.groups[0].id});
+ const appendGroup=g=>{const card=document.createElement('div');card.className='card';card.dataset.groupId=g.id;card.innerHTML=`<div class="cpFields">${cpStockControls(g)}<label data-raw-boards ${cpTracksRawBoards(g)?'':'hidden'}>Vorhandene rohe Bretter<input data-group="rawBoards" type="number" min="0" max="100" step="1" inputmode="numeric" value="${esc(g.rawBoards??'')}"><span class="hint">Anzahl mit dem unten angegebenen Nutzmaß.</span></label>${field('length','Nutzmaß L · Richtung (mm)',g.length)}${field('width','Nutzmaß B (mm)',g.width)}${field('thickness','Nutzmaß D nach Bearbeitung (mm)',g.thickness)}${field('kerf','Schnittfuge',g.kerf??3)}<label>Richtung des ersten Maßes<select data-group="direction"><option value="">Bitte auswählen</option>${['fiber','middle_layer','surface','neutral'].map(k=>`<option value="${k}" ${g.direction===k?'selected':''}>${cpDirection(k)}</option>`).join('')}</select></label><label>Benötigte Rohstücke<input data-needed readonly value="Nach Berechnung" aria-live="polite"></label></div><button type="button" class="ghost cpRemoveGroup">Materialgruppe entfernen</button>`;card.querySelector('button').onclick=async()=>{const assigned=[...find('#cpRows').children].filter(tr=>tr.querySelector('[data-part="groupId"]').value===g.id);if(assigned.length&&!confirm('Materialgruppe und '+assigned.length+' zugeordnete Bauteilposition(en) aus dem Zuschnittplan entfernen?'))return;assigned.forEach(tr=>tr.remove());card.remove();refreshOptions();invalidate(false);await saveRemoval()};find('#cpGroups').appendChild(card)};
+ const append=p=>{const tr=document.createElement('tr');tr.innerHTML=['name','qty','length','width','thickness'].map(k=>`<td><input data-part="${k}" aria-label="${({name:'Bezeichnung',qty:'Anzahl',length:'Länge in festgelegter Richtung',width:'Breite',thickness:'Dicke'})[k]}" ${k==='name'?'':'type="number" min="0" step="any" inputmode="decimal"'} value="${esc(p[k]??'')}"></td>`).join('')+`<td><select data-part="groupId" aria-label="Materialgruppe">${options(read().groups,p.groupId)}</select></td><td><button type="button" class="ghost" aria-label="Bauteil entfernen">×</button></td>`;tr.querySelector('button').onclick=async()=>{tr.remove();invalidate(false);await saveRemoval()};find('#cpRows').appendChild(tr)};
+ state.groups.forEach(appendGroup);state.parts.forEach(append);if(!state.parts.length&&state.groups.length&&!project.cutPlan)append({qty:1,groupId:state.groups[0].id});
  const updateStockFields=e=>{const card=e.target.closest('[data-group-id]');if(!card)return;const type=card.querySelector('[data-group="materialType"]').value;
   if(e.target.dataset.group==='materialType'){const sub=card.querySelector('[data-group="materialSubtype"]');sub.innerHTML=cpSelectOptions(cpSubtypes(type),'')}
   card.querySelector('[data-subtype-label]').hidden=!cpSubtypes(type).length;
@@ -1876,16 +1887,16 @@ function renderCutPlanner(){
   card.querySelector('[data-raw-boards]').hidden=!cpTracksRawBoards({materialType:type,kind:card.querySelector('[data-group="kind"]').value});
   if(!['usableConfirmed','rawBoards'].includes(e.target.dataset.group))card.querySelector('[data-group="usableConfirmed"]').value='';
  };
- $('#cpGroups').addEventListener('input',e=>{updateStockFields(e);refreshOptions();invalidate()});$('#cpGroups').addEventListener('change',e=>{updateStockFields(e);refreshOptions();invalidate()});$('#cpRows').addEventListener('input',invalidate);$('#cpRows').addEventListener('change',invalidate);$('#cpSets').oninput=invalidate;
- $('#cpAddGroup').onclick=()=>{appendGroup({id:newId(),kerf:3,kind:'board',direction:''});refreshOptions();invalidate()};
- $('#cpAdd').onclick=()=>{append({qty:1,groupId:read().groups[0]?.id||''});invalidate()};
- $('#cpImport').onclick=()=>{if(!confirm('Bauteile durch die aktuelle Stückliste ersetzen? Neue Materialarten und Dicken erhalten eigene Gruppen.'))return;const existing=read().groups,imported=cpGroupedState({},wdCutlistForProject(current));const mapping=new Map();for(const g of imported.groups){const match=existing.find(e=>cpMaterialKey(e.material)===cpMaterialKey(g.material)&&cpNumber(e.thickness)===cpNumber(g.thickness));const old=g.id;if(match){mapping.set(old,match.id)}else{g.id=newId();g.direction='';mapping.set(old,g.id);appendGroup(g)}}imported.parts.forEach(p=>p.groupId=mapping.get(p.groupId));$('#cpRows').innerHTML='';imported.parts.forEach(append);refreshOptions();invalidate()};
- box.addEventListener('focusout',e=>{if(e.target.matches('[data-group],[data-part],#cpSets'))cpFlushDraft(current)});
- box.addEventListener('change',e=>{if(e.target.matches('[data-group],[data-part],#cpSets'))cpFlushDraft(current)});
- const show=result=>{displayedPlan=result;result.plans.forEach(({group,plan})=>{const card=[...$('#cpGroups').children].find(c=>c.dataset.groupId===group.id);if(card)card.querySelector('[data-needed]').value=String(plan.requiredBoards)});$('#cpResult').innerHTML=cpGroupedOutput(result);$('#cpPrint').classList.remove('hidden')};
- $('#cpGenerate').onclick=async()=>{const project=current,input=read(),button=$('#cpGenerate');button.disabled=true;try{if(!wdCutPlanMatches(project,input))throw Error('Zuschnittmaße stimmen nicht mit der aktuellen Werkzeichnung überein. Zeichnung prüfen und Aktuelle Stückliste übernehmen wählen.');await cpFlushDraft(project);const result=cpGroupedPlan(input),prior=project.cutPlan;project.cutPlan=input;try{await dbPutProject(project)}catch(e){project.cutPlan=prior;throw Error('Pläne konnten nicht gespeichert werden. Bitte freien Gerätespeicher prüfen.')}if(current!==project)return;if(JSON.stringify(read())===JSON.stringify(input)){show(result);$('#cpMessage').textContent='Materialgruppen und Pläne gespeichert.'}else{$('#cpMessage').textContent='Gespeichert. Neuere Eingaben bitte erneut prüfen und berechnen.'}await updateSaved()}catch(e){invalidate();$('#cpMessage').textContent=e.message}finally{button.disabled=false}};
- if(state.confirmed){try{show(cpGroupedPlan(state))}catch(e){$('#cpMessage').textContent='Gespeicherte Eingaben bitte prüfen: '+e.message}}
- $('#cpPrint').onclick=()=>{if(!displayedPlan)return;try{openPrintableHtml(`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zuschnittpläne</title><style>@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{font:11pt Arial,sans-serif;color:#182019;background:#fff;margin:0;padding:18mm 0 0}.printActions{position:fixed;top:0;left:0;right:0;background:#fff;padding:8px;border-bottom:1px solid #ccc}button{padding:8px 12px}h1{font-size:20pt;overflow-wrap:anywhere}h3{break-after:avoid}svg{display:block;width:100%;height:auto;max-height:210mm}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt}td,th{padding:2mm;border-bottom:1px solid #bbb;text-align:left;overflow-wrap:anywhere}thead{display:table-header-group}svg,tr{break-inside:avoid}@media print{html,body{height:auto!important;overflow:visible!important}body{padding:0}.printActions{display:none!important}div{overflow:visible!important}}</style><\/head><body>${printActionsHtml()}<h1>${esc(current.customTitle||current.title||'Projekt')} · Zuschnittpläne</h1>${cpGroupedOutput(displayedPlan)}<\/body><\/html>`)}catch(e){console.error('Zuschnittpläne konnten nicht erstellt werden',e);alert('Die Druckseite konnte nicht erstellt werden. Bitte die Pläne erneut berechnen.')}};
+ find('#cpGroups').addEventListener('input',e=>{updateStockFields(e);refreshOptions();invalidate()});find('#cpGroups').addEventListener('change',e=>{updateStockFields(e);refreshOptions();invalidate()});find('#cpRows').addEventListener('input',invalidate);find('#cpRows').addEventListener('change',invalidate);find('#cpSets').oninput=invalidate;
+ find('#cpAddGroup').onclick=()=>{appendGroup({id:newId(),kerf:3,kind:'board',direction:''});refreshOptions();invalidate()};
+ find('#cpAdd').onclick=()=>{append({qty:1,groupId:read().groups[0]?.id||''});invalidate()};
+ find('#cpImport').onclick=()=>{if(!confirm('Bauteile durch die aktuelle Stückliste ersetzen? Neue Materialarten und Dicken erhalten eigene Gruppen.'))return;const existing=read().groups,imported=cpGroupedState({},cutlist());const mapping=new Map();for(const g of imported.groups){const match=existing.find(e=>cpMaterialKey(e.material)===cpMaterialKey(g.material)&&cpNumber(e.thickness)===cpNumber(g.thickness));const old=g.id;if(match){mapping.set(old,match.id)}else{g.id=newId();g.direction='';mapping.set(old,g.id);appendGroup(g)}}imported.parts.forEach(p=>p.groupId=mapping.get(p.groupId));find('#cpRows').innerHTML='';imported.parts.forEach(append);refreshOptions();invalidate()};
+ box.onfocusout=e=>{if((e.target.matches('[data-group],[data-part]')||e.target===find('#cpSets')))cpFlushDraft(project)};
+ box.onchange=e=>{if((e.target.matches('[data-group],[data-part]')||e.target===find('#cpSets')))cpFlushDraft(project)};
+ const show=result=>{displayedPlan=result;result.plans.forEach(({group,plan})=>{const card=[...find('#cpGroups').children].find(c=>c.dataset.groupId===group.id);if(card)card.querySelector('[data-needed]').value=String(plan.requiredBoards)});find('#cpResult').innerHTML=cpGroupedOutput(result);find('#cpPrint').classList.remove('hidden')};
+ find('#cpGenerate').onclick=async()=>{const input=read(),button=find('#cpGenerate');button.disabled=true;try{if(!matches(input))throw Error('Zuschnittmaße stimmen nicht mit der aktuellen Werkzeichnung überein. Zeichnung prüfen und Aktuelle Stückliste übernehmen wählen.');await cpFlushDraft(project);const result=cpGroupedPlan(input),prior=project.cutPlan;project.cutPlan=input;try{await dbPutProject(project)}catch(e){project.cutPlan=prior;throw Error('Pläne konnten nicht gespeichert werden. Bitte freien Gerätespeicher prüfen.')}if(current!==project)return;if(JSON.stringify(read())===JSON.stringify(input)){show(result);find('#cpMessage').textContent='Materialgruppen und Pläne gespeichert.'}else{find('#cpMessage').textContent='Gespeichert. Neuere Eingaben bitte erneut prüfen und berechnen.'}await updateSaved()}catch(e){invalidate();find('#cpMessage').textContent=e.message}finally{button.disabled=false}};
+ if(state.confirmed){try{if(!matches(state))throw Error('Aktuelle Stückliste übernehmen.');show(cpGroupedPlan(state))}catch(e){find('#cpMessage').textContent='Gespeicherte Eingaben bitte prüfen: '+e.message}}
+ find('#cpPrint').onclick=()=>{if(!displayedPlan)return;try{openPrintableHtml(`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zuschnittpläne</title><style>@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{font:11pt Arial,sans-serif;color:#182019;background:#fff;margin:0;padding:18mm 0 0}.printActions{position:fixed;top:0;left:0;right:0;background:#fff;padding:8px;border-bottom:1px solid #ccc}button{padding:8px 12px}h1{font-size:20pt;overflow-wrap:anywhere}h3{break-after:avoid}svg{display:block;width:100%;height:auto;max-height:210mm}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt}td,th{padding:2mm;border-bottom:1px solid #bbb;text-align:left;overflow-wrap:anywhere}thead{display:table-header-group}svg,tr{break-inside:avoid}@media print{html,body{height:auto!important;overflow:visible!important}body{padding:0}.printActions{display:none!important}div{overflow:visible!important}}</style><\/head><body>${printActionsHtml()}<h1>${esc(project.customTitle||project.title||'Projekt')} · Zuschnittpläne</h1>${cpGroupedOutput(displayedPlan)}<\/body><\/html>`)}catch(e){console.error('Zuschnittpläne konnten nicht erstellt werden',e);alert('Die Druckseite konnte nicht erstellt werden. Bitte die Pläne erneut berechnen.')}};
 }
 
 function normalizePurchasedPart(x={}){return {id:x.id||newId(),item:String(x.item||x.name||'').trim(),supplier:String(x.supplier||x.vendor||x.brand||'').trim(),product:String(x.product||x.article||'').trim(),quantity:String(x.quantity||x.qty||'').trim(),dimensions:String(x.dimensions||x.size||'').trim(),use:String(x.use||x.purpose||x.note||'').trim(),link:String(x.link||x.url||'').trim(),source:String(x.source||'manual').trim()}}
@@ -5131,12 +5142,17 @@ async function wdSave(){
   if(current===project){$('#wdSave').removeAttribute?.('aria-busy');$('#wdSave').disabled=false;}
  }
 }
+function cutPlanMatchesRows(expected,actual=[]){
+ const key=(name,quantity,length,width,thickness)=>JSON.stringify([name,Number(quantity),drawingNumber(length),drawingNumber(width),drawingNumber(thickness)]);
+ const keys=expected.map(row=>key(row.part,row.qty,row.length_mm,row.width_mm,row.thickness_mm)).sort();
+ const entered=actual.map(row=>key(row.name,row.qty,row.length,row.width,row.thickness)).sort();
+ return keys.length===entered.length&&keys.every((value,index)=>value===entered[index]);
+}
 function wdCutPlanMatches(project,input){
  if(!project.woodDrawing||isSolidJoint(project.woodDrawing.params))return true;
  if(isBoardAssembly(project.woodDrawing.params)&&!buildDrawing(project.woodDrawing.params).partsComplete)return false;
  if(drawingStatus(project)==='stale')return false;
- const expected=wdCutlistForProject(project),actual=input.parts||[];
- return expected.length===actual.length&&expected.every(p=>actual.some(a=>a.name===p.part&&Number(a.qty)===p.qty&&drawingNumber(a.length)===p.length_mm&&drawingNumber(a.width)===p.width_mm&&drawingNumber(a.thickness)===p.thickness_mm));
+ return cutPlanMatchesRows(wdCutlistForProject(project),input.parts);
 }
 
 function wdFrameKnowledge(project,m){
@@ -7643,7 +7659,7 @@ function phoneGroupDemand(items){
     ...item,quantity:count+' '+(unit||'Stück')
   });
 }
-async function phoneProjectDemand(project){
+async function phoneProjectDemand(project,{cutRowsOnly=false}={}){
   const drawing=project.woodDrawing,params=drawing?.params,assembly=project.assembly;
   const legacy=project.reconstruction?.materials??[];
   let cuts=[],purchases=[],formatCut=phoneCutMaterial;
@@ -7706,6 +7722,11 @@ async function phoneProjectDemand(project){
   }else{
     cuts=project.reconstruction?.cutlist??[];
   }
+  if(cutRowsOnly)return cuts.map(row=>{
+    const [length_mm,width_mm,thickness_mm]=row.dimensions??[row.length??row.length_mm,row.width??row.width_mm,row.thickness??row.thickness_mm];
+    return {part:row.group?row.group+' · '+row.name:row.name??row.part,qty:row.quantity??row.qty??1,
+      length_mm,width_mm,thickness_mm,material:row.material??''};
+  });
   const saved=project.purchasedParts??[];
   const rows=phoneGroupDemand([...cuts.map(formatCut),...purchases.filter(row=>!saved.some(item=>purchasedPartsMatch(item,row)))]);
   // Where a legacy material row already tracks the same need, keep its key and add its known dimensions to the display.
@@ -7803,6 +7824,42 @@ async function savePhoneStock(project,materials,item,status,control){
   phoneProjectSelect.disabled=false;
   (phoneList.querySelector('[data-phone-item="'+index+'"]')||phoneProjectSelect).focus({preventScroll:true});
 }
+
+const projectCutPlanDialog=$('#projectCutPlanDialog');
+let cutPlanDialogProject=null;
+document.addEventListener('project-cut-plan',async()=>{
+  if(projectCutPlanDialog.open||!current?.id)return;
+  const project=current;
+  cutPlanDialogProject=project;
+  $('#projectCutPlanTitle').textContent=project.customTitle||project.title||'Projekt';
+  const content=$('#projectCutPlanContent');
+  content.textContent='Zuschnittliste wird geladen …';
+  projectCutPlanDialog.showModal();
+  try{
+    const rows=await phoneProjectDemand(project,{cutRowsOnly:true});
+    if(!projectCutPlanDialog.open||cutPlanDialogProject!==project)return;
+    const rectangular=rows.filter(row=>[row.length_mm,row.width_mm,row.thickness_mm].every(value=>Number.isFinite(value)&&value>0));
+    if(!rectangular.length){
+      content.textContent='Für den Zuschnittplan werden rechteckige Bauteile mit vollständigen Zuschnittmaßen benötigt.';
+      return;
+    }
+    const editor=document.createElement('div');
+    content.replaceChildren(editor);
+    renderCutPlanner(editor,project,rectangular);
+    if(rectangular.length!==rows.length){
+      const hint=document.createElement('p');
+      hint.textContent='Rundholz und Positionen mit offenen Zuschnittmaßen stehen in der Zuschnittliste des Projekts.';
+      content.prepend(hint);
+    }
+  }catch(error){
+    if(cutPlanDialogProject===project)content.textContent='Zuschnittliste konnte nicht geladen werden: '+error.message;
+  }
+});
+projectCutPlanDialog.addEventListener('close',()=>{
+  if(cutPlanDialogProject)cpFlushDraft(cutPlanDialogProject);
+  cutPlanDialogProject=null;
+  $('#projectCutPlanContent').replaceChildren();
+});
 
 $('#openPhoneHome').onclick=()=>switchHome('phone');
 $('#openPhoneWorkshop').onclick=()=>switchHome('workshop');

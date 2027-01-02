@@ -54,11 +54,14 @@ export function workshopShell(root,{section,summary,status,talkBox,projectPane,p
  `;
  const talkPane=talkBox?el('div',{class:'kc-talk'}):null,nav=el('div',{class:'kc-tabs',role:'tablist'}),tabButtons={};
  const panes={talk:talkPane,project:projectPane,plan:planPane,drawing:output,material:materialPane,purchase:purchasePane,guide:guidePane};
+ const cutPlan=materialPane?el('button',{class:'ghost',type:'button',text:'Zuschnittplan'}):null;
+ if(cutPlan)cutPlan.onclick=()=>root.dispatchEvent(new Event('project-cut-plan',{bubbles:true}));
  let selected=initial,talkOpened=false;
  function select(key){const flags=available();const state=workshopTabState(Object.fromEntries(Object.keys(panes).map(k=>[k,!!panes[k]&&flags[k]===true])),key,tabs);const changed=selected!==state.selected;selected=state.selected;
  if(changed){const area=root.closest('.workshopArea');if(area)area.scrollTop=0;}
  for(const [k,button] of Object.entries(tabButtons)){button.disabled=!state.enabled.includes(k);button.setAttribute('aria-selected',String(k===selected));button.title=button.disabled?'In diesem Projektstand nicht verfügbar':'';}
  for(const [k,p] of Object.entries(panes))if(p)p.hidden=k!==selected;
+ if(cutPlan)cutPlan.hidden=selected!=='material';
  if(selected==='talk'&&!talkOpened){talkOpened=true;transcript.scrollTop=transcript.scrollHeight;}
  onSelect(selected);return selected;}
  for(const [key,label] of tabs){const button=el('button',{class:'ghost',type:'button',role:'tab',text:label});tabButtons[key]=button;button.onclick=()=>select(key);nav.append(button);}
@@ -72,6 +75,6 @@ export function workshopShell(root,{section,summary,status,talkBox,projectPane,p
   }
   talkPane.append(talkBox);
  }
- root.replaceChildren(style,el('div',{class:'eyebrow',text:workshopVersion(section,root.ownerDocument)}),...[summary,nav,status,...Object.values(panes),exit].filter(Boolean));
+ root.replaceChildren(style,el('div',{class:'eyebrow',text:workshopVersion(section,root.ownerDocument)}),...[summary,nav,status,...Object.values(panes),cutPlan,exit].filter(Boolean));
  return {select,preserveTalk:update=>preserveTalkPosition(transcript,update),refresh:()=>select(selected),get selected(){return selected;}};
 }
