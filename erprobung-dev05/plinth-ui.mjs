@@ -1,3 +1,4 @@
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=blattweise';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
 import {workshopElement as el,workshopShell,preserveTalkPosition} from './workshop-shell.mjs?v=detailschritt';
 import {render} from './core/renderer.mjs';
@@ -58,7 +59,7 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
    await download(drawing.pages);pdfStatus.textContent='PDF erstellt.';
   }
   catch(error){pdfStatus.textContent=error.message;}
-  finally{pdf.disabled=arrange.disabled=false;}
+  finally{const drawing=arrangement.pages();pdf.disabled=!!reviewDrawingPages(document,drawing.pages,drawing.issue).issue;arrange.disabled=false;}
  });
  function refresh(){
   model=sockelModel(currentParams());
@@ -72,11 +73,11 @@ export function mountPlinth(root,{load,save,saveChat,download,back,title,onStatu
   if(model.ok){
    try{arrangement.remember();}catch(error){console.warn('Gespeicherte Blattanordnung:',error);}
    const drawing=arrangement.pages();
-   pdf.disabled=!!drawing.issue;
+   const review=reviewDrawingPages(document,drawing.pages,drawing.issue);
+   pdf.disabled=!!review.issue;
    pdfStatus.textContent=drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':'';
    output.replaceChildren(el('div',{class:'composerActions'},[...(saveArrangement?[arrange]:[]),pdf]),pdfStatus,
-    ...drawing.pages.map((svg,index)=>
-    el('div',{class:'wdSheet'},[el('img',{class:'wdDrawingImage',alt:'Plattensockel · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})])));
+    ...review.sheets.map(sheet=>drawingSheetPreview(document,sheet)));
    const plan=sockelPlan(model);
    materials.replaceChildren(el('h3',{text:'Stückliste'}),list(plan.cutlist.map(p=>p.qty+' × '+p.part+' · '+
     [p.length_mm,p.width_mm,p.thickness_mm].map(format).join(' × ')+' mm · '+p.material+' · '+p.note)));

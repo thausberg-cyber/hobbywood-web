@@ -1,3 +1,4 @@
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=blattweise';
 import {cabinetZinkenKind,cabinetZinkenMethods,cabinetZinkenMethodIssue,cabinetZinkenSheets} from './cabinet-zinken.mjs?v=zinkenprojektion-1';
 import {oddZinkenCount} from './core/zinken-teilung.mjs';
 import {checkedMountingFeet,feetEditor,mountingFeetSheet,mountingFeetPurchase} from './mounting-feet.mjs?v=fusszuordnung';
@@ -476,28 +477,28 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
   drawingArrangement=arrangement;
   try{arrangement.remember();}catch(error){console.warn('Gespeicherte Blattanordnung:',error);}
   let printIssue='';
-  const originalImages=pages.map(data=>images.get(data));
-  const alternatives=originalImages.map(image=>image.alt);
+  const alternatives=pages.map(data=>images.get(data).alt);
+  const originalImages=pages.map(data=>{
+   const image=images.get(data),slot=el('div');
+   image.replaceWith(slot);
+   return slot;
+  });
   card.append(extraPages);
   refreshDrawingSheets=()=>{
    const drawing=arrangement.pages({keepHidden:true}),{pages:sheets,hiddenSheets}=drawing;
-   const hasLayout=!!arrangement.stored();
-   printIssue=[joineryIssue,footIssue,drawing.issue].filter(Boolean).join(' ');
-   arrangeStatus.textContent=[joineryIssue,footIssue,drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':''].filter(Boolean).join(' ');
+   const visible=sheets.filter((_sheet,index)=>!hiddenSheets.includes(index));
+   const review=reviewDrawingPages(document,visible,drawing.issue);
+   printIssue=[joineryIssue,footIssue,review.issue].filter(Boolean).join(' ');
+   arrangeStatus.textContent=[joineryIssue,footIssue,drawing.issue].filter(Boolean).join(' ');
    if(pdf)pdf.disabled=!!printIssue;
-   const visible=[];
-   originalImages.forEach((image,index)=>{
-    image.hidden=hiddenSheets.includes(index);
-    if(image.hidden)return;
-    const src=svgUrl(sheets[index]);
-    if(image.getAttribute('src')!==src)image.src=src;
-    visible.push(sheets[index]);
-    image.alt=hasLayout?'Werkzeichnung · Blatt '+visible.length:alternatives[index];
+   let visibleIndex=0;
+   originalImages.forEach((slot,index)=>{
+    slot.hidden=hiddenSheets.includes(index);
+    if(slot.hidden)return;
+    const sheet=review.sheets[visibleIndex++];
+    slot.replaceChildren(drawingSheetPreview(document,sheet,arrangement.stored()?undefined:alternatives[index]));
    });
-   extraPages.replaceChildren(...sheets.slice(pages.length).map(sheet=>{
-    visible.push(sheet);
-    return el('img',{src:svgUrl(sheet),alt:'Werkzeichnung · Blatt '+visible.length,class:'wdDrawingImage'});
-   }));
+   extraPages.replaceChildren(...review.sheets.slice(visibleIndex).map(sheet=>drawingSheetPreview(document,sheet)));
    return visible;
   };
   let pdf=null;
@@ -509,7 +510,7 @@ export function mountCabinet(root,{load,save,back,talk,historyLoad=()=>[],histor
    arrange.onclick=()=>{
     try{
      if(dirty||!isActive())return;
-     arrangement.open(()=>{refreshDrawingSheets();arrangeStatus.textContent='Blattanordnung gespeichert.';});
+     arrangement.open(()=>{refreshDrawingSheets();if(!printIssue)arrangeStatus.textContent='Blattanordnung gespeichert.';});
     }catch(error){arrangeStatus.textContent=error.message;}
    };
    drawingActions.append(arrange);

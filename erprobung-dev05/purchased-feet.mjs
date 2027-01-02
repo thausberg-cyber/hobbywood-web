@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
 import {drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
-import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=detailschritt';
+import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=blattweise';
 
 const name='Zukauffüße';
 const fields={

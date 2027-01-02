@@ -158,6 +158,7 @@ export function createDrawingSheetLayout(document){
  return {
   fit(svg){
    this.problem='';
+   this.problemKind='';
    shadow.innerHTML=svg;
    const drawing=shadow.firstElementChild;
    globalThis.Dev05DrawingStandard.styleSheet(drawing);
@@ -174,7 +175,9 @@ export function createDrawingSheetLayout(document){
    for(const type of ['fixed','text','dimension','marker','part']){
     for(const entry of labels.filter(item=>item.type===type)){
      if(!place(entry,placed,geometry)){
-      this.problem=entry.text.textContent;
+      this.problem=entry.text.textContent.trim();
+      this.problemKind=entry.text.closest('.dim,.measure,.dimtext,[data-connector-dimension],[data-label-placement=dimension]')
+       ?'Maßzahl':'Beschriftung';
       return null;
      }
     }
@@ -185,13 +188,47 @@ export function createDrawingSheetLayout(document){
  };
 }
 
-export function prepareDrawingPages(document,pages){
+export function reviewDrawingPages(document,pages,arrangementIssue=''){
  const layout=createDrawingSheetLayout(document);
  try{
-  return pages.map((page,index)=>{
-   const fitted=layout.fit(page);
-   if(!fitted)throw Error('Das Zeichnungslayout auf Blatt '+(index+1)+' konnte bei „'+layout.problem+'“ nicht lesbar gesetzt werden.');
-   return fitted;
+  const sheets=pages.map((page,index)=>{
+   const number=index+1;
+   let svg=null,issue='';
+   try{
+    svg=layout.fit(page);
+    if(!svg)issue='Zeichnungslayout auf Blatt '+number+': '+layout.problemKind+' „'+layout.problem+'“ lässt sich nicht lesbar platzieren.';
+   }catch(error){
+    console.warn('Zeichnungslayout auf Blatt '+number,error);
+    issue='Das Zeichnungslayout auf Blatt '+number+' konnte nicht geprüft werden.';
+   }
+   return {number,svg,issue};
   });
+  return {sheets,pages,issue:[arrangementIssue,...sheets.map(sheet=>sheet.issue)].filter(Boolean).join(' ')};
  }finally{layout.close();}
+}
+
+export function drawingSheetPreview(document,{number,svg,issue},alt='Werkzeichnung · Blatt '+number){
+ const sheet=document.createElement('div');
+ sheet.className='wdSheet';
+ if(issue){
+  const warning=document.createElement('p');
+  warning.className='notice';
+  warning.setAttribute('role','status');
+  warning.textContent=issue;
+  sheet.append(warning);
+ }else{
+  const image=document.createElement('img');
+  image.className='wdDrawingImage';
+  image.alt=alt;
+  image.loading='lazy';
+  image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  sheet.append(image);
+ }
+ return sheet;
+}
+
+export function prepareDrawingPages(document,pages){
+ const drawing=reviewDrawingPages(document,pages);
+ if(drawing.issue)throw Error(drawing.issue);
+ return drawing.sheets.map(sheet=>sheet.svg);
 }

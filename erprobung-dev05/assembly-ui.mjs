@@ -1,6 +1,6 @@
 import {checkedMountingFeet,feetEditor,mountingFeetSheet} from './mounting-feet.mjs?v=fusszuordnung';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=baugruppen-profile';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=blattweise';
 import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=blenden-1';
 import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=blenden-1';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';

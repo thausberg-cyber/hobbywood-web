@@ -487,7 +487,7 @@ export function ladderDrawingPages(result,frames,title,layout){
    }
   }
   if(shelfFallbacks.has(subtitle)){shelfFallbacks.get(subtitle)().forEach(([heading,rendered])=>fullPage(heading,rendered));return;}
-  throw Error('Blattanordnung für „'+subtitle+'“ konnte bei „'+(layout.problem||'Ansicht')+'“ nicht lesbar gesetzt werden.');
+  pages.push(sheet(title,subtitle,body,1,1));
  }
  for(const [subtitle,body,fallback] of sheets){
   const fitted=checked(subtitle,body);

@@ -44,6 +44,7 @@ Für alle Werkzeichnungen in dev05 gelten die folgenden Projektregeln. Grundlage
 - Ein zusätzliches Blatt ist für Zeichnungen vorgesehen, deren Ansichten, Bemaßungen und Erläuterungen im gemeinsamen Layout zu eng werden. Die Blattzählung folgt der fertigen Anordnung. Vor der Freigabe den vollständigen PDF-Satz prüfen.
 - Maßlinien so nahe wie lesbar an die zugehörige Geometrie legen und die Ansichten im verfügbaren Raum möglichst groß darstellen. Angaben aus dem Schriftfeld und aus direkt bemaßten Ansichten nicht in zusätzlichen Textfeldern wiederholen.
 - Vor jedem A4-Export die fertigen Blätter im gemeinsamen Layout prüfen. Maßzahlen und Bezeichnungen mit ihren tatsächlich gerenderten Schriftmaßen gegen benachbarte Beschriftungen, Zeichnungskanten und den Blattrand prüfen. Text darf ausweichen, solange die Zuordnung zur Ansicht oder Maßlinie klar bleibt.
+- Jedes Blatt der Vorschau einzeln prüfen. Bei einem Layoutfehler an der betreffenden Blattposition die Blattnummer und die betroffene Maßzahl oder Beschriftung angeben. Die anderen Blätter behalten ihre Nummer und bleiben sichtbar. Den vollständigen A4-PDF-Satz erst freigeben, wenn alle Blätter lesbar sind.
 - Bleibt ein Blatt zu dicht, eine verfügbare großzügigere Anordnung oder ein Zusatzblatt wählen und die Ausgabe erneut prüfen. Maßstab, Bezugspunkte, Bohrbilder und Kontrollmaße sind von der automatischen Textplatzierung ausgenommen.
 
 ## Ansichten und Bemaßung

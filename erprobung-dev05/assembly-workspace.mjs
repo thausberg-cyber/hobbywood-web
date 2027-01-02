@@ -2,7 +2,7 @@ import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=baugru
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
-import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=blattweise';
 
 export function paintAssembly(canvas,result,width,height,view){
  canvas.width=width;canvas.height=height;
@@ -44,19 +44,7 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   const name=title(),stand=drawingStand();
   if(checked?.result!==result||checked.name!==name||checked.stand!==stand){
    const {pages,issue}=arrangement.pages();
-   if(issue)checked={result,name,stand,issue,pages};
-   else{
-    const layout=createDrawingSheetLayout(document);
-    let problem='';
-    try{
-     const previews=pages.map((page,index)=>{
-      const fitted=layout.fit(page);
-      if(!fitted&&!problem)problem='Das Zeichnungslayout auf Blatt '+(index+1)+' konnte bei „'+layout.problem+'“ nicht lesbar gesetzt werden.';
-      return fitted??page;
-     });
-     checked={result,name,stand,issue:problem,pages:previews};
-    }finally{layout.close();}
-   }
+   checked={result,name,stand,...reviewDrawingPages(document,pages,issue)};
   }
   return checked;
  }
@@ -65,12 +53,7 @@ export function assemblyWorkspace(root,{type,title,summary,status,saveStatus,kee
   drawingStatus.textContent=downloading?'PDF wird erstellt …':'';
   try{
    const drawing=checkedPages();
-   for(const [index,page] of drawing.pages.entries()){
-    sheets.append(el('div',{class:'wdSheet'},[el('img',{
-     class:'wdDrawingImage',src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(page),
-     alt:'Werkzeichnung · Blatt '+(index+1),loading:'lazy',width:'1123',height:'794'
-    })]));
-   }
+   sheets.replaceChildren(...drawing.sheets.map(sheet=>drawingSheetPreview(document,sheet)));
    if(drawing.issue)drawingStatus.textContent=drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.';
    exportButton.disabled=downloading||!!drawing.issue;
   }catch(error){drawingStatus.textContent=error.message;exportButton.disabled=true;}

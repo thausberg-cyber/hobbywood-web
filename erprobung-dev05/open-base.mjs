@@ -1,3 +1,4 @@
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=blattweise';
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=detailschritt';
 import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
 import {drawingBlock,technicalLineStyles,extensionLine} from './core/drawing-lines.mjs?v=din919-projektregeln';
@@ -209,7 +210,7 @@ export function mountBaseWorkshop(root,{load,save,download,back,title,onStatus,f
    if(drawing.issue)throw Error(drawing.issue);
    await download(drawing.pages);pdfStatus.textContent='PDF erstellt.';
   }catch(error){pdfStatus.textContent=error.message;}
-  finally{pdf.disabled=!!arrangement.pages().issue;arrange.disabled=false;}
+  finally{const drawing=arrangement.pages();pdf.disabled=!!reviewDrawingPages(document,drawing.pages,drawing.issue).issue;arrange.disabled=false;}
  });
  function refresh(){
   model=buildModel(params());
@@ -230,11 +231,10 @@ export function mountBaseWorkshop(root,{load,save,download,back,title,onStatus,f
   if(model.ok){
    arrangement.remember();
    const drawing=arrangement.pages();
-   pdf.disabled=!!drawing.issue;
+   const review=reviewDrawingPages(document,drawing.pages,drawing.issue);
+   pdf.disabled=!!review.issue;
    pdfStatus.textContent=drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':'';
-   output.replaceChildren(el('div',{class:'composerActions'},[arrange,pdf]),pdfStatus,...drawing.pages.map((svg,i)=>el('div',{class:'wdSheet'},[
-    el('img',{class:'wdDrawingImage',alt:name+' · Werkzeichnung Blatt '+(i+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})
-   ])));
+   output.replaceChildren(el('div',{class:'composerActions'},[arrange,pdf]),pdfStatus,...review.sheets.map(sheet=>drawingSheetPreview(document,sheet)));
    materials.replaceChildren(el('h3',{text:'Bauteile'}),el('ul',{},model.parts.map(part=>el('li',{text:part.quantity+' × '+part.name+' · '+
     (part.diameter?'Ø '+mm(part.diameter)+' × '+mm(part.length):[part.length,part.width,part.thickness].map(mm).join(' × '))+' mm'}))),
     el('p',{text:materialNote(model)}));

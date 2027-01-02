@@ -1,7 +1,7 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=baugruppen-profile';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=ruecksprung-masszahl';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=blattweise';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=blattweise';
 import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
 import {groupCuts} from './core/cut-list.mjs';
 import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=layout-standard';

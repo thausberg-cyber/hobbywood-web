@@ -26,8 +26,17 @@ async function run(){
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.on('dialog',dialog=>{if(!dialog.message().includes('importiert'))errors.push(dialog.message());return dialog.accept();});
-  await page.route('**/*',route=>{
+  await page.route('**/*',async route=>{
    const url=route.request().url();
+   if(new URL(url).pathname==='/core/ladder-drawing.mjs'&&url.startsWith(origin+'/')){
+    const source=await fs.readFile(path.join(root,'core','ladder-drawing.mjs'),'utf8');
+    const original='function sheet(title,subtitle,body,number,total){';
+    assert.ok(source.includes(original));
+    return route.fulfill({contentType:'text/javascript',body:source.replace(original,original+`
+     if(globalThis.testLadderLayoutFailure&&subtitle==='Gesamtübersicht')
+      body+='<text x="4000" y="20" data-label-placement="dimension">1234</text>';
+    `)});
+   }
    if(url.startsWith(origin+'/'))return route.continue();
    if(url.endsWith('/__auth_probe'))return route.fulfill({status:200,json:{},
     headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}});
@@ -237,6 +246,28 @@ async function run(){
   await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).click();
   assert.equal(await editor.locator('img.wdDrawingImage:visible').count(),ladderSheets.length);
   assert.equal(await pdf.isEnabled(),true);
+  await page.evaluate(()=>{globalThis.testLadderLayoutFailure=true;});
+  await projects.click();
+  const savedLadder=collection.locator('.projectCard').filter({hasText:'Leiterregal Prüfstand'})
+   .getByRole('button',{name:'Öffnen & weiterarbeiten',exact:true});
+  await savedLadder.click();
+  await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).click();
+  await editor.getByText('Zeichnungslayout auf Blatt 1: Maßzahl „1234“ lässt sich nicht lesbar platzieren.',{exact:true}).waitFor();
+  const unaffected=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>img.alt));
+  assert.deepEqual(unaffected,['Werkzeichnung · Blatt 2','Werkzeichnung · Blatt 3','Werkzeichnung · Blatt 4']);
+  assert.equal(await pdf.isDisabled(),true);
+  assert.equal(await editor.getByRole('button',{name:'Blatt anordnen',exact:true}).isEnabled(),true);
+  assert.deepEqual(await page.evaluate(()=>current.assembly),bookcase.assembly);
+
+  await page.evaluate(()=>{globalThis.testLadderLayoutFailure=false;});
+  await projects.click();
+  await savedLadder.click();
+  await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).click();
+  assert.equal(await editor.locator('img.wdDrawingImage:visible').count(),ladderSheets.length);
+  assert.equal(await pdf.isEnabled(),true);
+  const [restoredPdf]=await Promise.all([page.waitForEvent('download'),pdf.click()]);
+  assert.equal((await fs.readFile(await restoredPdf.path())).subarray(0,5).toString(),'%PDF-');
+  console.log('Layoutfehler auf Blatt 1 nennt Maßzahl 1234. Blätter 2–4 bleiben sichtbar, vollständiger Export nach Korrektur wieder möglich.');
   await projects.click();
   await page.locator('#newAssemblyFromProjects').click();
   await page.locator('#chooseCabinetAssembly').click();

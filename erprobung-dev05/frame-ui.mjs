@@ -1,3 +1,4 @@
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=blattweise';
 import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
 import {workshopShell, preserveTalkPosition, workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
@@ -440,7 +441,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    if(drawing.issue)throw Error(drawing.issue);
    await download(drawing.pages);
   }catch(error){printStatus.textContent=error.message;}
-  finally{print.disabled=!!sheetArrangement.pages().issue;}
+  finally{const drawing=sheetArrangement.pages();print.disabled=!!reviewDrawingPages(document,drawing.pages,drawing.issue).issue;}
  },'secondary');
  const printStatus = el('p',{class:'hint',role:'status'});
  const arrange = button('Blatt anordnen',()=>{
@@ -714,14 +715,13 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
    detailDrawing = model.ok?'':frameShelfLapDetail(state.params,{title:title()});
    if(model.ok)try{sheetArrangement.remember();}catch(error){console.warn('Gespeicherte Blattanordnung:',error);}
    const drawing=sheetArrangement.pages(),sheets=drawing.pages;
-   print.disabled=!!drawing.issue;
+   const review=reviewDrawingPages(document,sheets,drawing.issue);
+   print.disabled=!!review.issue;
    printStatus.textContent=drawing.issue?drawing.issue+' Unter „Blatt anordnen“ kannst du die Position korrigieren.':'';
    const arrangementControls=sheets.some(svg=>svg.includes(' data-arrange-id='))?[arrange]:[];
    const fixingNotes=[fixings?.hangerNote,fixings?.screwNote].filter(Boolean).map(text=>el('p',{class:'hint',text}));
    const fixingControls=fixings?.hanger&&saveHangerPosition?[hangerPositionEditor(fixings.hanger)]:[];
-   output.replaceChildren(...(sheets.length?[el('div',{class:'composerActions'},[...arrangementControls,print]),printStatus]:[]),...fixingControls,...fixingNotes,...sheets.map((svg,index)=>el('div',{class:'wdSheet'},[
-    el('img',{class:'wdDrawingImage',alt:detailDrawing?'Rahmen · Werkzeichnung Anschlussdetail':'Rahmen · Werkzeichnung Blatt '+(index+1),src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})
-   ])));
+   output.replaceChildren(...(sheets.length?[el('div',{class:'composerActions'},[...arrangementControls,print]),printStatus]:[]),...fixingControls,...fixingNotes,...review.sheets.map(sheet=>drawingSheetPreview(document,sheet,detailDrawing?'Rahmen · Werkzeichnung Anschlussdetail':undefined)));
   }
   if (model.ok&&drawingKey!==lastPlanOutput) {
    lastPlanOutput = drawingKey;
