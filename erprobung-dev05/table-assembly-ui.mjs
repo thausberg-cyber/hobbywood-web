@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
-import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=blattweise';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=masszahl-platzierung';
 import {tableAssemblyModel,tableAssemblyPages,tableCutSize,tableFixingMethods,tableFixingTypes,
  tableFixingPointId,tableSlideDirections,tableFixingReferences,groupedTableCuts} from './core/table-assembly.mjs?v=schnittunterbrechung';
 import {tableHardwareArticle,tableHardwareSuggestions,mergeTableHardwarePurchases} from './core/table-hardware.mjs?v=tisch-montage';

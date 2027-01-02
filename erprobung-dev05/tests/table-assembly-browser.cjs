@@ -50,6 +50,32 @@ async function run(){
   await page.goto(origin+'/index.html');
   await signIn();
   page.setDefaultTimeout(12000);
+  const placement=await page.evaluate(async()=>{
+   const {reviewDrawingPages,drawingSheetPreview,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=masszahl-platzierung');
+   const sheet=(first,last,orientation)=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
+    <g transform="${orientation}">
+     ${Array.from({length:last-first+1},(_,i)=>`<line x1="30" x2="70" y1="${first+i}" y2="${first+i}" class="dim"/>`).join('')}
+     <text x="50" y="42" text-anchor="middle" data-label-placement="dimension" style="font:3.5px Arial">100</text>
+    </g></svg>`;
+   const recoverable=[sheet(34,43,''),sheet(34,43,'rotate(-90 50 42)')];
+   const fitted=prepareDrawingPages(document,recoverable);
+   const blocked=reviewDrawingPages(document,[sheet(32,50,'')]);
+   const preview=drawingSheetPreview(document,blocked.sheets[0]);
+   let exportIssue='';
+   try{prepareDrawingPages(document,blocked.pages);}catch(error){exportIssue=error.message;}
+   return {
+    fitted:fitted.map(svg=>new DOMParser().parseFromString(svg,'image/svg+xml').querySelector('text').outerHTML),
+    warning:preview.textContent,visible:!!preview.querySelector('img'),
+    marked:blocked.sheets[0].svg.includes('data-layout-conflict="100"'),exportIssue
+   };
+  });
+  assert.equal(placement.fitted.length,2);
+  for(const label of placement.fitted)assert.match(label,/transform="translate\([^)]*[1-5][^)]*\)">100<\/text>/);
+  assert.match(placement.warning,/Blatt 1: Maßzahl „100“/);
+  assert.equal(placement.visible,true);
+  assert.equal(placement.marked,true);
+  assert.equal(placement.exportIssue,placement.warning);
+
   const pathToTop=process.argv[2];
   if(!pathToTop)throw Error('Usage: node tests/table-assembly-browser.cjs tabletop.ltnb [pdf-output]');
   const projects=page.getByRole('button',{name:'Meine Projekte',exact:true});
@@ -253,8 +279,8 @@ async function run(){
   await savedLadder.click();
   await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).click();
   await editor.getByText('Zeichnungslayout auf Blatt 1: Maßzahl „1234“ lässt sich nicht lesbar platzieren.',{exact:true}).waitFor();
-  const unaffected=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>img.alt));
-  assert.deepEqual(unaffected,['Werkzeichnung · Blatt 2','Werkzeichnung · Blatt 3','Werkzeichnung · Blatt 4']);
+  const displayed=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>img.alt));
+  assert.deepEqual(displayed,['Werkzeichnung · Blatt 1','Werkzeichnung · Blatt 2','Werkzeichnung · Blatt 3','Werkzeichnung · Blatt 4']);
   assert.equal(await pdf.isDisabled(),true);
   assert.equal(await editor.getByRole('button',{name:'Blatt anordnen',exact:true}).isEnabled(),true);
   assert.deepEqual(await page.evaluate(()=>current.assembly),bookcase.assembly);
@@ -267,7 +293,7 @@ async function run(){
   assert.equal(await pdf.isEnabled(),true);
   const [restoredPdf]=await Promise.all([page.waitForEvent('download'),pdf.click()]);
   assert.equal((await fs.readFile(await restoredPdf.path())).subarray(0,5).toString(),'%PDF-');
-  console.log('Layoutfehler auf Blatt 1 nennt Maßzahl 1234. Blätter 2–4 bleiben sichtbar, vollständiger Export nach Korrektur wieder möglich.');
+  console.log('Layoutfehler auf Blatt 1 nennt Maßzahl 1234. Alle vier Blätter bleiben sichtbar, vollständiger Export nach Korrektur wieder möglich.');
   await projects.click();
   await page.locator('#newAssemblyFromProjects').click();
   await page.locator('#chooseCabinetAssembly').click();

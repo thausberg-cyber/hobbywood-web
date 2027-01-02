@@ -104,6 +104,18 @@ const offsets={
   [9,-4],[-9,-4],[12,-5],[-12,-5],[14,0],[-14,0],[18,0],[-18,0],[20,-3],[-20,-3]]
 };
 
+const dimensionSelector='.dim,.measure,.dimtext,[data-connector-dimension],[data-label-placement=dimension]';
+
+// Search the immediate vicinity in millimetres on paper. Keep the text
+// parallel to its original direction and close to its dimension line.
+const dimensionAlternatives=[];
+for(let along=-6;along<=6;along++){
+ for(let across=-5;across<=5;across++){
+  if(along||across)dimensionAlternatives.push([along,across]);
+ }
+}
+dimensionAlternatives.sort(([a,b],[c,d])=>Math.hypot(a,b)-Math.hypot(c,d)||a*a-c*c||b-d);
+
 function label(text,toSheet,page,strict){
  const m=toSheet(text),rect=text.getBBox();
  const type=text.dataset.labelPlacement||(text.classList.contains('heading')?'fixed':
@@ -112,23 +124,41 @@ function label(text,toSheet,page,strict){
  // Keep the text box at normal font size. The ink does not cover the
  // whole typographic ascender/descender box returned by getBBox().
  const ink={...rect,x:rect.x,y:rect.y+rect.height*.12,width:rect.width,height:rect.height*.78};
- return {text,m,type,area:{left:area[0],top:area[1],right:area[2],bottom:area[3]},
+ return {text,m,type,isDimension:!['fixed','part'].includes(type)&&!!text.closest(dimensionSelector),area:{left:area[0],top:area[1],right:area[2],bottom:area[3]},
   box:bounds(corners(ink,m))};
 }
 
-function place(label,placed,geometry){
- const {m,type,area,box,text}=label;
- for(const [u,v] of offsets[type]){
-  const x=m.a*u+m.c*v,y=m.b*u+m.d*v;
-  const candidate=moved(box,x,y),guard=expand(candidate,clearance);
-  if(!inside(guard,area)||placed.some(existing=>overlap(existing,guard))||
-   geometry.some(edge=>crosses(edge,candidate)))continue;
-  if(u||v)text.setAttribute('transform',((text.getAttribute('transform')??'')+` translate(${u} ${v})`).trim());
-
-  placed.push(guard);
-  return true;
+function place({m,type,isDimension,area,box,text},placed,geometry){
+ const collides=(candidate,guard)=>!inside(guard,area)||placed.some(existing=>overlap(existing,guard))||
+  geometry.some(edge=>crosses(edge,candidate));
+ function tryOffsets(positions,stepX,stepY){
+  for(const [along,across] of positions){
+   const u=along*stepX,v=across*stepY;
+   const candidate=moved(box,m.a*u+m.c*v,m.b*u+m.d*v),guard=expand(candidate,clearance);
+   if(collides(candidate,guard))continue;
+   if(u||v)text.setAttribute('transform',((text.getAttribute('transform')??'')+` translate(${u} ${v})`).trim());
+   placed.push(guard);
+   return true;
+  }
+  return false;
  }
- return false;
+ return tryOffsets(offsets[type],1,1)||
+  (isDimension&&tryOffsets(dimensionAlternatives,1/Math.hypot(m.a,m.b),1/Math.hypot(m.c,m.d)));
+}
+
+function markConflicts(document,drawing,conflicts){
+ for(const {box,text,isDimension} of conflicts){
+  if(!isDimension)continue;
+  const marker=document.createElementNS(drawing.namespaceURI,'rect');
+  const outline=expand(box,.65);
+  for(const [name,value] of Object.entries({
+   x:outline.left,y:outline.top,width:outline.right-outline.left,height:outline.bottom-outline.top,
+   'aria-hidden':'true'
+  }))marker.setAttribute(name,value);
+  marker.style.cssText='fill:none;stroke:#a31d24;stroke-width:.35;stroke-dasharray:1 .55;pointer-events:none';
+  marker.setAttribute('data-layout-conflict',text.textContent.trim());
+  drawing.append(marker);
+ }
 }
 
 const dimensionQualifiers='tief(?:e)?|breit(?:e)?|lang|länge|hoch|höhe|dick(?:e)?|ablagebreite|einschubtiefe|bohrtiefe|brettdicke|friesdicke|rahmendicke';
@@ -158,7 +188,8 @@ export function createDrawingSheetLayout(document){
  return {
   fit(svg){
    this.problem='';
-   this.problemKind='';
+   this.preview=null;
+   this.conflicts=[];
    shadow.innerHTML=svg;
    const drawing=shadow.firstElementChild;
    globalThis.Dev05DrawingStandard.styleSheet(drawing);
@@ -171,16 +202,23 @@ export function createDrawingSheetLayout(document){
    const geometry=Array.from(drawing.querySelectorAll(drawingEdges))
     .filter(element=>!element.closest('defs')&&document.defaultView.getComputedStyle(element).stroke!=='none').flatMap(element=>clippedEdges(element,toSheet,shadow));
    const labels=Array.from(drawing.querySelectorAll('text'),element=>label(element,toSheet,page,strict));
-   const placed=[];
+   const placed=[],conflicts=[];
    for(const type of ['fixed','text','dimension','marker','part']){
     for(const entry of labels.filter(item=>item.type===type)){
      if(!place(entry,placed,geometry)){
-      this.problem=entry.text.textContent.trim();
-      this.problemKind=entry.text.closest('.dim,.measure,.dimtext,[data-connector-dimension],[data-label-placement=dimension]')
-       ?'Maßzahl':'Beschriftung';
-      return null;
+      conflicts.push(entry);
+      placed.push(expand(entry.box,clearance));
      }
     }
+   }
+   if(conflicts.length){
+    this.conflicts=conflicts.map(({text,isDimension})=>({
+     kind:isDimension?'Maßzahl':'Beschriftung',text:text.textContent.trim()
+    }));
+    this.problem=this.conflicts[0].text;
+    markConflicts(document,drawing,conflicts);
+    this.preview=new XMLSerializer().serializeToString(drawing);
+    return null;
    }
    return new XMLSerializer().serializeToString(drawing);
   },
@@ -196,7 +234,12 @@ export function reviewDrawingPages(document,pages,arrangementIssue=''){
    let svg=null,issue='';
    try{
     svg=layout.fit(page);
-    if(!svg)issue='Zeichnungslayout auf Blatt '+number+': '+layout.problemKind+' „'+layout.problem+'“ lässt sich nicht lesbar platzieren.';
+    if(!svg){
+     svg=layout.preview;
+     issue=[...new Set(layout.conflicts.map(({kind,text})=>
+      'Zeichnungslayout auf Blatt '+number+': '+kind+' „'+text+'“ lässt sich nicht lesbar platzieren.'
+     ))].join(' ');
+    }
    }catch(error){
     console.warn('Zeichnungslayout auf Blatt '+number,error);
     issue='Das Zeichnungslayout auf Blatt '+number+' konnte nicht geprüft werden.';
@@ -216,7 +259,8 @@ export function drawingSheetPreview(document,{number,svg,issue},alt='Werkzeichnu
   warning.setAttribute('role','status');
   warning.textContent=issue;
   sheet.append(warning);
- }else{
+ }
+ if(svg){
   const image=document.createElement('img');
   image.className='wdDrawingImage';
   image.alt=alt;

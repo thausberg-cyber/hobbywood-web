@@ -1,10 +1,10 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=blattweise';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=blattweise';
-import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=layout-standard';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=masszahl-platzierung';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=masszahl-platzierung';
+import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=masszahl-platzierung';
 import {groupCuts} from './core/cut-list.mjs';
-import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=layout-standard';
+import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=masszahl-platzierung';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';

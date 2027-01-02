@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
-import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=zeichenstandard-1';
+import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=masszahl-platzierung';
 
 const selector='[data-arrange-id]';
 const svgNamespace='http://www.w3.org/2000/svg';

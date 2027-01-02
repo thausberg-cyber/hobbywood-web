@@ -1,5 +1,5 @@
-import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=blattweise';
-import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=masszahl-platzierung';
+import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=masszahl-platzierung';
 import {workshopShell, preserveTalkPosition, workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {

@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
 import {drawingBlock,technicalLineStyles,arrowTip,interruptedContour} from './core/drawing-lines.mjs?v=schnittunterbrechung';
-import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=blattweise';
+import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=masszahl-platzierung';
 import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail,wangenAnriss,zinkenOverview} from './wangen-corners.mjs?v=schnittunterbrechung';
 
 export const WANGEN_BASE_KIND='wangen-base-v1';

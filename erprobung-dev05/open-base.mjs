@@ -1,6 +1,6 @@
-import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=blattweise';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=masszahl-platzierung';
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=detailschritt';
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=zeichnungselemente';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=masszahl-platzierung';
 import {drawingBlock,technicalLineStyles,extensionLine} from './core/drawing-lines.mjs?v=din919-projektregeln';
 import {render} from './core/renderer.mjs';
 import {postCornerOptions,postCornerFields,postCornerDefaults,openBaseCorner,roundPostsPlan,roundPostSolids,postCornerDetail} from './open-base-corners.mjs?v=schnittunterbrechung';
