@@ -1,5 +1,5 @@
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {drawingBlock,technicalLineStyles,interruptedContour,extensionLine,arrowTip,leaderLine,materialDesignation} from './drawing-lines.mjs?v=din919-details';
+import {drawingBlock,technicalLineStyles,interruptedContour,extensionLine,arrowTip,leaderLine,materialDesignation} from './drawing-lines.mjs?v=schnittunterbrechung';
 
 const n=value=>Number(value.toFixed(5));
 const mm=value=>n(value).toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -338,9 +338,9 @@ function braceDetail(brace,frames,columnLayout=false){
  if(brace.spreaders){
   if(columnLayout)body+='<g transform="translate(-182 -17)">';
   body+=txt(182,columnLayout?121:119,'Knotenschnitt · Durchgangsöffnung','heading');
+  const crop=(x,y,bottom,wave)=>interruptedContour([[x,y],[x+13,y],[x+13,bottom],[x,bottom]],[wave],'rung');
   body+='<g data-brace-section="pin">'+
-   box(189,126,13,9,'rung')+box(204,126,13,9,'rung')+
-   box(189,148,13,11,'rung')+box(204,148,13,11,'rung')+
+   crop(189,126,135,0)+crop(204,126,135,0)+crop(189,148,159,2)+crop(204,148,159,2)+
    line(189,135,189,148,'visible-edge')+line(217,135,217,148,'visible-edge')+
    box(202.2,124,1.6,37,'pin')+box(199,139,14,4,'eye')+
    line(203,123,203,162,'axis')+line(213,141,249,141,'visible-edge')+'</g>';

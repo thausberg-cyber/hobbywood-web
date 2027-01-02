@@ -1,7 +1,7 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {drawingBlock,technicalLineStyles,arrowTip,interruptedContour} from './core/drawing-lines.mjs?v=din919-details';
+import {drawingBlock,technicalLineStyles,arrowTip,interruptedContour} from './core/drawing-lines.mjs?v=schnittunterbrechung';
 import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=detailschritt';
-import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail,wangenAnriss,zinkenOverview} from './wangen-corners.mjs?v=wangen-rundsteg';
+import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail,wangenAnriss,zinkenOverview} from './wangen-corners.mjs?v=schnittunterbrechung';
 
 export const WANGEN_BASE_KIND='wangen-base-v1';
 const name='Wangenuntergestell';
@@ -343,8 +343,9 @@ function connectionSheet(model,title){
  const den=scale(Math.max((B+P+18)/110,(Z+E+7)/81,T/70)),s=1/den;
  const x=32,y=56,outer=x+B*s,end=outer+P*s,z=y+Z*s,kTop=outer+U*s,kBottom=outer+N*s;
  const bearing=polygon([[outer,y-E*s],[outer+(U+E/8)*s,y-E*s],[outer+(N-E/8)*s,z+E*s],[outer,z+E*s]],'keil');
- const tenon=rect(x-15*s,y,(15+B)*s,Z*s,'cut')+polygon([[kTop,y],[end,y],[end,z],[kBottom,z]],'cut');
- const wange=rect(x,y-(E+7)*s,B*s,(E+7)*s,'cut')+rect(x,z,B*s,(E+7)*s,'cut');
+ const cut=(left,top,right,bottom,breaks)=>interruptedContour([[left,top],[right,top],[right,bottom],[left,bottom]],breaks,'cut');
+ const tenon=cut(x-15*s,y,outer,z,[3])+polygon([[kTop,y],[end,y],[end,z],[kBottom,z]],'cut');
+ const wange=cut(x,y-(E+7)*s,outer,y,[0])+cut(x,z,outer,z+(E+7)*s,[2]);
  const b=y+(Z+E+7)*s+9;
  const joint=drawingBlock('joint','Schnitt durch den verkeilten Anschluss','<g data-section-detail="C-C">'+text(x-15,37,'Frontalschnitt C–C · Verkeilter Anschluss · M 1:'+den,'heading')
   +wange+tenon+bearing+dimX(x,outer,b,z+(E+7)*s,B)+dimX(outer,end,b+7,z,P)
@@ -353,7 +354,8 @@ function connectionSheet(model,title){
   +text(x-15,177,'Keilüberstand über und unter Zapfen · je '+mm(E)+' mm')+'</g>');
  const faceX=178,faceY=56,fx=faceX+T*s,fz=faceY+Z*s;
  const mortise=drawingBlock('mortise','Zapfenloch in der Wange',text(faceX,37,'Zapfenloch in der Wange · M 1:'+den,'heading')
-  +'<path class="cut" fill-rule="evenodd" d="M'+[faceX-7,faceY-7]+'H'+round(fx+7)+'V'+round(fz+7)+'H'+(faceX-7)+'Z M'+[faceX,faceY]+'H'+round(fx)+'V'+round(fz)+'H'+faceX+'Z"/>'
+  +interruptedContour([[faceX-7,faceY-7],[fx+7,faceY-7],[fx+7,fz+7],[faceX-7,fz+7]],[0,1,2,3],'cut',
+   {holes:[[[faceX,faceY],[fx,faceY],[fx,fz],[faceX,fz]]]})
   +dimX(faceX,fx,fz+15,fz,T)+dimY(faceX-12,faceY,fz,faceX,Z)
   +text(faceX-8,157,'Durchgehend · in der Wangentiefe mittig')
   +text(faceX-8,162,'Randabstand vorn und hinten · je '+mm((D-T)/2)+' mm')

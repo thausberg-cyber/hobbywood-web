@@ -9,7 +9,7 @@
  const xy=p=>p.map(value=>Number(value.toFixed(5))).join(',');
  function wavePath(a,b){
   const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
-  if(length<.1)return 'M '+xy(a)+' L '+xy(b);
+  if(!length)return 'M '+xy(a)+' L '+xy(b);
   const cycles=Math.max(1,Math.round(length/standard.wavePitch));
   const points=Array.from({length:cycles*16+1},(_,i)=>{
    const t=i/(cycles*16);
@@ -19,7 +19,21 @@
   return 'M '+points.map(xy).join(' L ');
  }
  const waveTail=(a,b)=>{const path=wavePath(a,b);return path.slice(path.indexOf(' L '));};
- const breakLine=(a,b)=>'<path class="break" data-break-line="" d="'+wavePath(a,b)+'"/>';
+ const breakLine=(a,b)=>'<path class="break" data-break-line="" d="'+wavePath(a,b)+'" style="stroke:#181818;stroke-width:'+standard.thin+';stroke-dasharray:none;fill:none"/>';
+ function interruptedContour(points,waves,fillClass,{fill,segments={},holes=[]}={}){
+  const edges=points.map((a,i)=>{
+   const b=points[(i+1)%points.length],wave=waves.includes(i);
+   return {a,b,tail:wave?waveTail(a,b):segments[i]??(' L '+xy(b)),wave};
+  });
+  const start='M '+xy(points[0]);
+  const holePaths=holes.map(hole=>'M '+hole.map(xy).join(' L ')+' Z');
+  const paint='stroke:none'+(fill?';fill:'+fill:fillClass?'':';fill:none');
+  return '<path class="'+fillClass+'" fill-rule="evenodd" style="'+paint+'" d="'+start+
+   edges.map(edge=>edge.tail).join('')+' Z '+holePaths.join(' ')+'"/>'+
+   edges.map(edge=>edge.wave?breakLine(edge.a,edge.b):
+    '<path class="visible-edge" d="M '+xy(edge.a)+edge.tail+'"/>').join('')+
+   holePaths.map(path=>'<path class="visible-edge" d="'+path+'"/>').join('');
+ }
  function extensionLine(edge,measure,{overshoot=1.5,rounded=false,symmetryCut=false}={}){
   if(symmetryCut)return '';
   const dx=measure[0]-edge[0],dy=measure[1]-edge[1],length=Math.hypot(dx,dy);
@@ -88,5 +102,5 @@
   }
   return svg;
  }
- root.Dev05DrawingStandard=Object.freeze({standard,technicalLineStyles,wavePath,waveTail,breakLine,extensionLine,arrowTip,leaderLine,materialDesignation,styleSheet});
+ root.Dev05DrawingStandard=Object.freeze({standard,technicalLineStyles,wavePath,waveTail,breakLine,interruptedContour,extensionLine,arrowTip,leaderLine,materialDesignation,styleSheet});
 })(globalThis);

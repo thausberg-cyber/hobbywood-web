@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.020">
+<html lang="de" data-app-version="0.10.0-dev05.021">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -329,7 +329,7 @@ body:has(#develop.active) #speechFloatBtn{display:none}
 <dialog id="photoDialog"><div class="dialogbar"><button id="closeDialog">Schließen</button></div><img id="dialogImg" alt="Projektfoto"></dialog>
 <button id="backFloatBtn" class="backFloat hiddenBack" type="button" title="Zur vorherigen Ansicht" aria-label="Zur vorherigen Ansicht">‹ Zurück</button>
 <button id="speechFloatBtn" class="secondary speechFloat hiddenSpeech" type="button" title="Sprache an Cursorposition einfügen" aria-label="Sprache an Cursorposition einfügen">🎙</button>
-<script src="./core/drawing-standard.js?v=din919-details"></script>
+<script src="./core/drawing-standard.js?v=schnittunterbrechung"></script>
 <script>
 const API='https://look-n-build-dev-korpus.onrender.com';
 let secureCode=null;
@@ -2211,11 +2211,14 @@ function boardContourPages(c,o,{title,status,juiceGroove},tools){
   cuts.forEach((h,i)=>{const y=73+i*17,e=o.edges.find(e=>e.id===h.edge);detail+='<g data-cut-dimension="'+h.label+'">'+text(20,y,h.label+' · '+(h.mode==='edge'?'Randausschnitt':'Innenbohrung')+' · Ø '+f(h.diameter)+' mm','bold')+text(20,y+5,'Kante '+h.edge+' ab P'+(o.edges.indexOf(e)+1)+': '+f(h.along)+' mm; Abstand '+f(h.offset)+' mm','small')+text(20,y+10,'Mitte X / Y: '+f(h.x)+' / '+f(h.y)+' mm · Tiefe: durch '+f(T)+' mm','small')+'</g>';});
   detail+=text(20,182,'Konturkanten bleiben Maßbezüge. Bohrungsränder unbearbeitet.','small');
  }
-groups.forEach((g,i)=>{const x=cuts.length?185:28+(i%2)*132,y=65+(cuts.length?i:Math.floor(i/2))*62,C=g.finish.value,W=Math.max(35,2*C+15,juiceGroove?juiceGroove.offset+2*juiceGroove.half+5:0),R=g.finish.treatment==='round';let p=R?'M'+(x+C)+','+y+' H'+(x+W)+' V'+(y+T)+' H'+(x+C)+' A'+C+','+C+' 0 0 1 '+x+','+(y+T-C)+' V'+(y+C)+' A'+C+','+C+' 0 0 1 '+(x+C)+','+y+' Z':'M'+(x+C)+','+y+' H'+(x+W)+' V'+(y+T)+' H'+(x+C)+' L'+x+','+(y+T-C)+' V'+(y+C)+' Z';
+groups.forEach((g,i)=>{const x=cuts.length?185:28+(i%2)*132,y=65+(cuts.length?i:Math.floor(i/2))*62,C=g.finish.value,W=Math.max(35,2*C+15,juiceGroove?juiceGroove.offset+2*juiceGroove.half+5:0),R=g.finish.treatment==='round';const points=[[x+C,y],[x+W,y],[x+W,y+T],[x+C,y+T],[x,y+T-C],[x,y+C]];
   const e=g.edges[0],mx=(e.p.x+e.q.x)/2,my=(e.p.y+e.q.y)/2;
   const nut=boardJuiceCut(juiceGroove,C,W,u=>({x:mx+u*e.normal.x,y:my+u*e.normal.y}),(u,z)=>[x+u,y+z],n);
-  if(nut)p=p.replace(' H'+(x+W)+' V',nut+' V');
-  detail+='<g data-section-detail="'+g.id+'-'+g.id+'">'+text(x,y-5,g.id+'–'+g.id+' · Kante '+g.edges.map(e=>e.id).join(' / ')+' · '+finishText(g.finish),'bold')+'<path class="body" d="'+p+'"/>'+dv(y,y+T,x+W,x+W+9,f(T))+text(x,y+T+9,finishText(g.finish)+' · örtlich verkürzte Brettfläche','small')+'</g>';});
+  const segments={};
+  if(nut)segments[0]=nut;
+  if(R){segments[3]=' A'+C+','+C+' 0 0 1 '+x+','+(y+T-C);segments[5]=' A'+C+','+C+' 0 0 1 '+(x+C)+','+y;}
+  const profile=Dev05DrawingStandard.interruptedContour(points,[1],'body',{segments});
+  detail+='<g data-section-detail="'+g.id+'-'+g.id+'">'+text(x,y-5,g.id+'–'+g.id+' · Kante '+g.edges.map(e=>e.id).join(' / ')+' · '+finishText(g.finish),'bold')+profile+dv(y,y+T,x+W,x+W+9,f(T))+text(x,y+T+9,finishText(g.finish)+' · örtlich verkürzte Brettfläche','small')+'</g>';});
  detail+=text(20,192,'Schnittlagen und Blickrichtungen: Blatt 1. Profile gelten entlang der bezeichneten freien Kanten.','small');pages.push(frame(detail,2));return pages;
 }
 
@@ -2708,15 +2711,20 @@ function rawConstructionPages(input,{title=input.title||'Brettkonstruktion'}={})
  const extra=o.operations.filter(op=>op.type==='bore'&&op.g&&op.positions?.length&&op.target==='base'&&op.diameter>0&&op.depth>0);
  if(extra.length>1){} // Additional bore groups remain subject to the detail capability check.
  if(extra.length&&pages.length===1){const op=extra[0],t=input.base.thickness,x=28,y=65,R=op.diameter/2,half=Math.max(45,op.diameter+20)/2;
-  const groove=o.juiceGroove,point=op.positions[0],u0=groove?Math.max(0,point.u-half):point.u-half,u1=groove?Math.min(input.base.length,point.u+half):point.u+half;
+  const groove=o.juiceGroove,point=op.positions[0],u0=Math.max(0,point.u-half),u1=Math.min(input.base.length,point.u+half);
   const w=u1-u0,center=x+point.u-u0;
   const known=o.renderModel.components.filter(g=>!g.unresolved),minX=Math.min(...known.map(g=>g.x)),maxY=Math.max(...known.map(g=>g.y+g.width)),scale=1/(o.renderModel.overviewDenominator||5),px=24+(op.g.x+point.u-minX)*scale,py=58+(maxY-op.g.y-point.v)*scale;
   pages[0]=pages[0].replace('Blatt 1/1','Blatt 1/2').replace('</svg>',drawingSectionMark(svgTools(),{id:'B1',x1:px-8,y1:py,x2:px+8,y2:py,direction:'down',captionY:py-10,flexible:!!groove})+'</svg>');
   const top=op.face==='top',cut=(a,b)=>boardJuiceCut(groove,a,b,u=>({x:u,y:point.v}),(u,z)=>[x+u-u0,top?y+t-z:y+z],n);
-  const surface=(!top&&cut(u0,u1))||' L'+(x+w)+','+y;
-  const right=(top&&cut(u1,point.u+R))||' L'+(center+R)+','+(y+t);
-  const left=(top&&cut(point.u-R,u0))||' L'+x+','+(y+t);
-  const path='<g data-section-detail="B1-B1"'+(top?' transform="translate(0 '+(2*y+t)+') scale(1 -1)"':'')+'><path d="M'+x+','+y+surface+' L'+(x+w)+','+(y+t)+right+' L'+(center+R)+','+(y+t-op.depth)+' L'+(center-R)+','+(y+t-op.depth)+' L'+(center-R)+','+(y+t)+left+' Z" style="fill:white;stroke:#111;stroke-width:.35"/></g>';
+  const segments={};
+  if(!top)segments[0]=cut(u0,u1)||undefined;
+  if(top){segments[2]=cut(u1,point.u+R)||undefined;segments[6]=cut(point.u-R,u0)||undefined;}
+  const points=[[x,y],[x+w,y],[x+w,y+t],[center+R,y+t],[center+R,y+t-op.depth],
+   [center-R,y+t-op.depth],[center-R,y+t],[x,y+t]];
+  const breaks=[...(u1<input.base.length?[1]:[]),...(u0>0?[7]:[])];
+  const hatch='<defs><pattern id="bore-cut-hatch" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 3L3 0" style="stroke:#777;stroke-width:.18"/></pattern></defs>';
+  const path='<g data-section-detail="B1-B1"'+(top?' transform="translate(0 '+(2*y+t)+') scale(1 -1)"':'')+'>'+hatch+
+   Dev05DrawingStandard.interruptedContour(points,breaks,'',{fill:'url(#bore-cut-hatch)',segments})+'</g>';
   pages.push('<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><style>text{font:2.6px Arial;fill:#111}line,rect{stroke:#111;stroke-width:.2;fill:none}.bold{font-weight:bold}</style><rect width="297" height="210" style="fill:white;stroke:none"/>'+rect(7,7,283,196)+text(12,16,title,'bold')+text(12,25,status)+text(28,43,'B1–B1 · örtlicher Schnitt durch Bohrungsmitte · M 1:1','bold')+path+text(28,y+t+12,'Ø '+f(op.diameter)+' × '+f(op.depth)+' mm tief; '+op.positions.length+' Positionen nach U/V-Liste.')+text(145,43,'Bearbeitungen im gemeinsamen Stand','bold')+o.notes.slice(0,8).flatMap(s=>s.match(/.{1,68}(?:\s|$)/g)||[s]).slice(0,15).map((s,i)=>text(145,53+i*6,s.trim())).join('')+line(28,185,78,185)+text(28,192,'Kontrolle: 50 mm bei 100 % Druck')+text(260,198,'Blatt 2/2')+'</svg>');
  }
  const boreNotes=o.operations.filter(op=>op.type==='bore'&&op.positions?.length&&op.positions.every(pt=>pt.u!==null&&pt.v!==null)).map(op=>'Bauteil '+(o.renderModel.components.findIndex(g=>(g.id==='panel'?'base':g.id)===op.target)+1)+' · '+(op.face==='bottom'?'Unterseite':'Oberseite')+' · Ø '+f(op.diameter)+' × '+f(op.depth)+' tief · U/V: '+op.positions.map(pt=>f(pt.u)+'/'+f(pt.v)).join('; ')+' mm');
@@ -3115,11 +3123,14 @@ function assemblyFinishingDetail(m,svgTools,space={}){
   const actualCap=space.compactY?Math.max(1,(194-space.compactY)/groups.length-7):grid?50:compact?7:cap;
   const den=[1,2,5,10,20,50].find(d=>L/d<=35&&H/d<=actualCap)||100,s=1/den,x=grid?space.freeX+(i%2)*58:247,y=space.compactY?space.compactY+4+i*(194-space.compactY)/groups.length:grid?75+Math.floor(i/2)*70:groups.length===1?151:compact?140+i*15.5:146+i*32,X=u=>x+u*s,Y=h=>y+(H-h)*s;
   const id='finish-end-'+i;
-  out+='<g data-finishing-detail="rail-end" data-parts="'+numbers.join(',')+'"><defs><clipPath id="'+id+'"><rect x="'+n(X(0)-1)+'" y="'+n(Y(H)-1)+'" width="'+n(L*s+1)+'" height="'+n(H*s+2)+'"/></clipPath></defs>';
+  const boundary=Dev05DrawingStandard.waveTail([X(L),Y(H)],[X(L),Y(0)]);
+  const clip='M '+n(X(0)-1)+','+n(Y(H)-1)+' H '+n(X(L))+' V '+n(Y(H))+boundary+
+   ' V '+n(Y(0)+1)+' H '+n(X(0)-1)+' Z';
+  out+='<g data-finishing-detail="rail-end" data-parts="'+numbers.join(',')+'"><defs><clipPath id="'+id+'"><path d="'+clip+'"/></clipPath></defs>';
   out+=compact?text(243,y-3,numbers.join('/')+' · '+(t.plane==='plan'?'DV':'HV')+' · '+(t.shape==='round'?'R '+f(K):f(K)+'×'+f(K))+' · M 1:'+den,'small'):text(x-4,y-14,'ENDE · '+numbers.join('/')+' · M 1:'+den,'small')+text(x-4,y-10,(t.plane==='plan'?'Draufsicht':'Höhenansicht')+' · Fase '+f(C)+' × 45°','small');
   out+='<g clip-path="url(#'+id+')">'+assemblyRailCurvePath(L*3,H,t,0,(u,h)=>[X(u),Y(h)],n,'white');
   if(C)out+=assemblyRailCurvePath(L*3,H,t,C,(u,h)=>[X(u),Y(h)],n);
-  out+='</g>'+Dev05DrawingStandard.breakLine([X(L),Y(0)],[X(L),Y(H)]);
+  out+='</g>'+Dev05DrawingStandard.breakLine([X(L),Y(H)],[X(L),Y(0)]);
   if(K&&!compact&&t.shape==='chamfer')out+=dh(X(0),X(K),Y(H),y-5,f(K))+dv(Y(H),Y(H-K),X(0),X(0)-4,f(K));
   if(K&&!compact&&t.shape==='round'){const c=[X(K),Y(H-K)],end=[X(K-K/Math.SQRT2),Y(H-K+K/Math.SQRT2)];const dx=end[0]-c[0],dy=end[1]-c[1],length=Math.hypot(dx,dy),ux=dx/length,uy=dy/length;out+=line(...c,...end)+'<path d="M'+n(end[0])+','+n(end[1])+' L'+n(end[0]-ux*1.4-uy*.35)+','+n(end[1]-uy*1.4+ux*.35)+' L'+n(end[0]-ux*1.4+uy*.35)+','+n(end[1]-uy*1.4-ux*.35)+' Z" fill="#111"/>'+text(c[0]+1,c[1]-1,'R '+f(K),'small');}
   out+='</g>';
@@ -3241,15 +3252,15 @@ function assemblyBattenDetails(m,svgTools,{mixed=false}={}){
   const across=c.lengthwise?m.body.length:m.body.width;
   const world=u=>{const v=low?R-u:across-(R-u);return c.lengthwise?{x:v,y:position}:{x:position,y:v};};
   const nut=boardJuiceCut(m.juiceGroove,-G-15,R-C,world,(u,depth)=>[X(u),Y(D-depth)],n);
-  const board=poly([[-G-15,D],[R-C,D],[R,D-C],[R,C],[R-C,0],[N,0],[G,c.depth],[-G,c.depth],[-N,0],[-G-15,0]],'url(#grat-board-hatch)');
-  out+=nut?board.replace('L'+n(X(R-C))+','+n(Y(D)),nut):board;
+  const board=[[-G-15,D],[R-C,D],[R,D-C],[R,C],[R-C,0],[N,0],[G,c.depth],[-G,c.depth],[-N,0],[-G-15,0]];
+  out+=Dev05DrawingStandard.interruptedContour(board.map(([u,z])=>[X(u),Y(z)]),[9],'',
+   {fill:'url(#grat-board-hatch)',segments:nut?{0:nut}:{}});
   out+=poly(c.canonicalFinish||c.canonicalBore||c.canonicalGroove?constructionBattenBody(c):[[-W,-c.projection],[W,-c.projection],[W,0],[N,0],[G,c.depth],[-G,c.depth],[-N,0],[-W,0]],'url(#grat-hatch)');
   if(c.canonicalFinish)out+=constructionCornerMarks(svgTools(),{x:X(-W),y:Y(0),w:c.cross*s,h:c.projection*s,size:(c.canonicalFinish.value||0)*s,treatment:c.canonicalFinish.treatment,corners:[false,false,true,true]});
   if(c.canonicalBore)out+=text(X(-W),Y(-c.projection)+21,'Sackloch Ø '+f(c.canonicalBore.diameter)+' × '+f(c.canonicalBore.depth)+' tief','small');
   if(c.canonicalGroove)out+=text(X(-W),Y(-c.projection)+25,'Nut '+f(c.canonicalGroove.width)+' × '+f(c.canonicalGroove.depth)+'; ab Schulter '+f(c.canonicalGroove.offset),'small');
   out+=dh(X(G),X(R),Y(D),y-4,f(c.edgeDistance))+dh(X(-W),X(W),Y(-c.projection),Y(-c.projection)+6,f(c.cross));
   out+=dv(Y(c.depth),Y(-c.projection),X(-W),X(-G-22),f(c.height));
-  out+='<path d="M'+n(X(-G-15))+','+n(Y(D))+' L'+n(X(-G-15))+','+n(Y(0))+'" fill="none" stroke="white" stroke-width="1"/>'+Dev05DrawingStandard.breakLine([X(-G-15),Y(D)],[X(-G-15),Y(0)]);
   out+=dv(Y(D),Y(0),X(R),X(R)+5,f(D))+dv(Y(c.depth),Y(0),X(G),X(G)+4,f(c.depth));
   if(rows<=2)out+=text(X(-W),Y(-c.projection)+12,'75° · Grat '+f(c.gratWidth)+' / Hals '+f(c.neck)+' mm','small');
   if(rows<=2)out+=text(X(-W),Y(-c.projection)+16,'Gesamthöhe '+f(c.height)+' mm einschließlich Grat','small');
@@ -3555,10 +3566,10 @@ function trayGuideSectionSvg(section,id,tools){
  const polygon=(points,fill)=>'<polygon points="'+points.map(([x,y])=>n(x)+','+n(y)).join(' ')+'" fill="'+fill+'" stroke="#111" stroke-width=".25"/>';
  const metal='#dae5e9',wood='url(#tray-guide-hatch)';
  // Crop the two enlarged timber samples at the rims and show the actual notch shape.
- const guide=(x,z,face,op,direction,top,bottom,span)=>polygon([
+ const guide=(x,z,face,op,direction,top,bottom,span,breaks=[])=>Dev05DrawingStandard.interruptedContour([
   [face-direction*span,top],[face,top],[face,op.offset],[face-direction*op.depth,op.offset],
   [face-direction*op.depth,op.offset+op.width],[face,op.offset+op.width],[face,bottom],[face-direction*span,bottom]
- ].map(([u,v])=>[x(u),z(v)]),wood);
+ ].map(([u,v])=>[x(u),z(v)]),breaks,'',{fill:wood});
  const rim=(x,z,edge,direction)=>polygon([
   [edge,tray.topBelow],[edge+direction*rimWidth,tray.topBelow],
   [edge+direction*rimWidth,tray.topBelow+tray.rimThickness],[edge,tray.topBelow+tray.rimThickness]
@@ -3581,7 +3592,7 @@ function trayGuideSectionSvg(section,id,tools){
   const direction=i?-1:1,face=faces[i],edge=edges[i],center=i?218:79,zoom=2;
   const x=u=>center+(u-face)*zoom,z=v=>156+(v-op.offset)*zoom;
   out+='<g data-tray-rim-detail="'+(i?'right':'left')+'">'+text(center,137,(i?'RECHTS':'LINKS')+' · M 2:1','bold','middle');
-  out+=guide(x,z,face,op,direction,op.offset-3,op.offset+op.width+3,op.depth+5)+rim(x,z,edge,direction);
+  out+=guide(x,z,face,op,direction,op.offset-3,op.offset+op.width+3,op.depth+5,[0,6,7])+rim(x,z,edge,direction);
   const rimBounds=[x(edge),x(edge+direction*rimWidth)].sort((a,b)=>a-b);
   out+=dh(...rimBounds,z(tray.topBelow),143,f(rimWidth));
   const inner=x(edge+direction*rimWidth);
@@ -3747,12 +3758,12 @@ function boardAssemblyPages(m,{title='Bauteilaufbau',status='Entwurf'}={}, {svgT
  }else if(m.connections.length){
   const D=p.thickness,F=D/3,g=m.juiceGroove,y=65;
   const span=g?Math.max(60,g.offset+2*g.half+6):60,s=span<=120?1:1/assemblyScaleDenominator(120/span);
-  const x=45,right=x+span*s,Y=z=>y+z*s,poly=pts=>'<path class="body" style="fill:none" d="'+pts.map(([a,b],i)=>(i?'L':'M')+n(a)+','+n(b)).join(' ')+' Z"/>';
+  const x=45,right=x+span*s,Y=z=>y+z*s;
   const attachment=p.attachments.find(a=>a.id===m.connections[0].child);
   const nut=boardEndJuiceCut(m,attachment,0,-span,(u,z)=>[x-u*s,Y(z)],n);
   let detail='<g data-section-detail="L1-L1">'+text(24,48,'L1–L1 · HIRNLEISTEN · Federdetail M 1:'+f(1/s),'bold');
-  const board=poly([[x,y],[right,y],[right,Y(D)],[x,Y(D)],[x,Y(2*F)],[x-F*s,Y(2*F)],[x-F*s,Y(F)],[x,Y(F)]]);
-  detail+=nut?board.replace('L'+n(right)+','+n(y),nut):board;
+  detail+=Dev05DrawingStandard.interruptedContour([[x,y],[right,y],[right,Y(D)],[x,Y(D)],
+   [x,Y(2*F)],[x-F*s,Y(2*F)],[x-F*s,Y(F)],[x,Y(F)]],[1],'',{segments:nut?{0:nut}:{}});
   detail+=dv(y,Y(D),right,right+15,f(D))+dh(x-F*s,x,Y(2*F),Y(D)+10,f(F));
   detail+=text(24,110,'Feder- und Zapfendicke: '+f(F)+' mm; Federtiefe '+f(F)+' mm.','bold');
   m.connections.forEach((c,i)=>{const a=p.attachments.find(a=>a.id===c.child);detail+=text(24,122+i*14,a.name+': Zapfen mittig, '+f(a.tenonWidth)+' mm breit.','small')+text(24,127+i*14,'Zapfenlänge ab Brettschulter '+f(a.cross)+' mm, Feder darin enthalten.','small');});
@@ -3788,20 +3799,23 @@ function assemblyWedgeDetail(m,svgTools,{compact=false}={}){
   const d=pts.map(([u,v],j)=>(j?'L':'M')+n(X(u))+','+n(Y(v))).join(' ')+(close?' Z':'');
   return (fill.startsWith('url(')?'<path d="'+d+'" fill="white" stroke="none"/>':'')+'<path class="'+cls+'" d="'+d+'" fill="'+fill+'" stroke="#111" stroke-width=".25"/>';
  };
- // White masking removes the straight crop edge; the wave is the actual break boundary.
- const wave=(x1,y1,x2,y2)=>'<path d="M'+n(x1)+','+n(y1)+' L'+n(x2)+','+n(y2)+'" stroke="white" stroke-width="1" fill="none"/>'+Dev05DrawingStandard.breakLine([x1,y1],[x2,y2]);
  out+=text(24,47,'HIRNLEISTEN · HORIZONTALER SCHNITT DURCH DEN ZAPFEN','bold');
  groups.forEach(({a,w,names,label},i)=>{
   const {x,y,s}=assemblyDetailLayout(a,i,groups.length,D,compact),C=15,V=a.tenonWidth/2+10;
   const X=u=>x+u*s,Y=v=>y+v*s;
   out+='<g data-joint-detail="'+label+'" data-section-detail="H'+(i+1)+'-H'+(i+1)+'" data-scale="'+n(s)+'" data-shoulder-x="'+n(x)+'">'+text(x-C*s,56,label+' · '+names.map(v=>v.slice(0,compact?12:24)).join(' / ')+' · H'+(i+1)+'–H'+(i+1),'bold')+text(x-C*s,62,(w.mode==='side'?'Seitliche Keile':w.mode==='sawn'?'Keile in Sägeschlitzen':'Angezapft')+' · M 1:'+f(1/s),'small');
   // The section includes both members, the continuous feather, and the full tenon.
-  out+=path([[0,-V],[a.cross,-V],[a.cross,V],[0,V]],X,Y,'url(#section-strip)');
-  if(w.complete&&w.mode!=='plain'){
+  const cropped=(points,waves,fill)=>Dev05DrawingStandard.interruptedContour(
+   points.map(([u,v])=>[X(u),Y(v)]),waves,'',{fill});
+  const wedged=w.complete&&w.mode!=='plain';
+  const strip=wedged?[[0,-V],[F,-V],[a.cross,-V],[a.cross,V],[F,V],[0,V]]:
+   [[0,-V],[a.cross,-V],[a.cross,V],[0,V]];
+  out+=cropped(strip,wedged?[0,1,3,4]:[0,2],'url(#section-strip)');
+  if(wedged){
    out+=path(w.hole,X,Y,'white');
-   out+=path([[-C,-V],[0,-V],[0,V],[-C,V]],X,Y,'url(#section-board)');
-   out+=path([[0,-V],[F,-V],[F,-a.tenonWidth/2],[0,-a.tenonWidth/2]],X,Y,'url(#section-board)');
-   out+=path([[0,a.tenonWidth/2],[F,a.tenonWidth/2],[F,V],[0,V]],X,Y,'url(#section-board)');
+   out+=cropped([[-C,-V],[0,-V],[0,V],[-C,V]],[0,2,3],'url(#section-board)');
+   out+=cropped([[0,-V],[F,-V],[F,-a.tenonWidth/2],[0,-a.tenonWidth/2]],[0],'url(#section-board)');
+   out+=cropped([[0,a.tenonWidth/2],[F,a.tenonWidth/2],[F,V],[0,V]],[2],'url(#section-board)');
    out+=path(w.tenon,X,Y,'url(#section-board)');
    // Feather and tenon are integral: there is no joint at the shoulder.
    out+='<path d="M'+n(X(0))+','+n(Y(-a.tenonWidth/2))+' L'+n(X(F))+','+n(Y(-a.tenonWidth/2))+' M'+n(X(0))+','+n(Y(a.tenonWidth/2))+' L'+n(X(F))+','+n(Y(a.tenonWidth/2))+'" fill="none" stroke="white" stroke-width=".7"/>';
@@ -3809,7 +3823,6 @@ function assemblyWedgeDetail(m,svgTools,{compact=false}={}){
    out+='<path d="M'+n(X(0))+','+n(Y(-V))+' L'+n(X(0))+','+n(Y(V))+'" fill="none" stroke="white" stroke-width=".65"/>';
    out+='<g class="hidden" data-hidden="shoulder">' +line(X(0),Y(-V),X(0),Y(V))+'</g>';
    for(const points of w.wedges)out+=path(points,X,Y,'#bbb');
-   out+=wave(X(-C),Y(-V),X(a.cross),Y(-V))+wave(X(-C),Y(V),X(a.cross),Y(V))+wave(X(-C),Y(-V),X(-C),Y(V));
    out+=dh(X(0),X(a.cross),Y(V),153,f(a.cross)+' ab Schulter');
    out+=dv(Y(-a.tenonWidth/2-3),Y(a.tenonWidth/2+3),X(a.cross),X(a.cross)+8,f(a.tenonWidth+6));
    out+=dv(Y(-a.tenonWidth/2),Y(a.tenonWidth/2),X(-C),X(-C)-6,f(a.tenonWidth));
@@ -3830,15 +3843,14 @@ function assemblyWedgeDetail(m,svgTools,{compact=false}={}){
   out+='<g data-longitudinal="'+label+'" data-section-detail="L'+(i+1)+'-L'+(i+1)+'" data-scale="'+n(sf)+'" data-shoulder-x="'+n(fx)+'">';
   const C=m.p.edgeChamfer||0;
   out+=path(C?[[0,0],[a.cross-C,0],[a.cross,C],[a.cross,a.height-C],[a.cross-C,a.height],[0,a.height]]:[[0,0],[a.cross,0],[a.cross,a.height],[0,a.height]],X,Y,'url(#section-strip)');
-  const board=path(points,X,Y,'url(#section-board)');
   const nut=boardEndJuiceCut(m,a,-reach,0,(u,z)=>[X(u),Y(z)],n);
-  out+=nut?board.replaceAll('L'+n(X(0))+','+n(Y(0)),nut):board;
+  out+=Dev05DrawingStandard.interruptedContour(points.map(([u,z])=>[X(u),Y(z)]),[7],'',
+   {fill:'url(#section-board)',segments:nut?{0:nut}:{}});
   // Mortise/tongue edges beyond the central cutting plane, hidden by the tenon.
   out+='<g class="hidden" data-hidden="feather-behind">'+line(X(F),Y(F),X(F),Y(2*F))+'</g>';
   if(w.complete&&w.mode!=='plain')out+='<g class="hidden" data-hidden="wedges-behind">'+line(X(w.start),Y(F),X(w.start),Y(2*F))+'</g>';
   // At the outer end the mortise opening continues beyond the section: visible edge.
   out+='<g class="behind" data-visible="outer-end">'+line(X(a.cross),Y(C),X(a.cross),Y(a.height-C))+'</g>';
-  out+=wave(X(-reach),Y(0),X(-reach),Y(D));
   out+=dh(X(0),X(a.cross),Y(2*F),192,f(a.cross));
   out+=text(left,159,label+' · LÄNGSSCHNITT DURCH DEN ZAPFEN · L'+(i+1)+'–L'+(i+1),'small')+text(left,163,'aus Vorderansicht · M 1:'+f(1/sf),'small')+'</g>';
  });
@@ -3945,7 +3957,7 @@ function trayBoardPages(m,{title='Schneidebrett mit Auffangschale',status='Entwu
  const page1=frame(1,'Gesamtzeichnung · Brett, Gratleisten und Schalenführung',body);
  const ds=m.detailScale,dx=46,dy=62,DX=u=>dx+u*ds,DY=z=>dy+z*ds,W=p.battenThickness/2,G=p.gratWidth/2,N=m.neck/2,sh=p.thickness,root=sh-m.d,go=sh+p.grooveOffset,gb=go+p.grooveWidth;
  let detail='<g data-section-detail="C-C">'+text(17,43,'Frontalschnitt C–C · Gratleiste · M 1:'+f(1/ds),'bold')+text(17,49,'Schnittlage und Blickrichtung: Unteransicht, Blatt 1.','small');
- detail+=path([[-W-15,0],[W+28,0],[W+28,sh],[N,sh],[G,root],[-G,root],[-N,sh],[-W-15,sh]].map(([u,z])=>[DX(u),DY(z)]),'hatch');
+ detail+=Dev05DrawingStandard.interruptedContour([[-W-15,0],[W+28,0],[W+28,sh],[N,sh],[G,root],[-G,root],[-N,sh],[-W-15,sh]].map(([u,z])=>[DX(u),DY(z)]),[1,7],'hatch');
  detail+=path([[-W,p.height-C],[-W+C,p.height],[W-C,p.height],[W,p.height-C],[W,gb],[W-p.grooveDepth,gb],[W-p.grooveDepth,go],[W,go],[W,sh],[N,sh],[G,root],[-G,root],[-N,sh],[-W,sh]].map(([u,z])=>[DX(u),DY(z)]),'body');
  detail+=dv(DY(0),DY(p.height),DX(-W),16,f(p.height))+dv(DY(root),DY(p.height),DX(-W),23,f(m.battenHeight));
  detail+=dv(DY(0),DY(sh),DX(W+28),DX(W+28)+6,f(sh))+dv(DY(sh),DY(go),DX(W),DX(W+28)+13,f(p.grooveOffset));
@@ -4523,11 +4535,14 @@ function corpusDrawingPages(m,{title='Korpus',status='Entwurf - Maße noch best�
 
 function corpusSvgFrame(page,name,b,{title,status}){const {f,e,n,line,text,rect,circle,cross,dh,dv}=svgTools();return `<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="${e(name)}"><style>text{font-family:Arial,sans-serif;font-size:2.6px;fill:#111;stroke:none}line,path,rect,circle{stroke:#111;stroke-width:.25;fill:none}.body{stroke-width:.5}.hidden{stroke-width:.18;stroke-dasharray:2 1}.axis{stroke-width:.13;stroke-dasharray:4 1 1 1}.bold{font-weight:700}.small{font-size:2.2px}.measure{paint-order:stroke;stroke:white;stroke-width:1;fill:#111}.hatchA{fill:url(#ha);stroke-width:.5}.hatchB{fill:url(#hb);stroke-width:.5}.white{fill:white}.cork{fill:#ddd}</style><defs><pattern id="ha" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M -1 1 L 1 -1 M 0 3 L 3 0 M 2 4 L 4 2" style="stroke-width:.13"/></pattern><pattern id="hb" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M -1 2 L 1 4 M 0 0 L 3 3 M 2 -1 L 4 1" style="stroke-width:.13"/></pattern></defs>${rect(6,5,285,200)}${text(11,12,"look, talk ’n build",'bold')}${text(286,12,'A4 quer · Blatt '+page+'/2','small','end')}${text(11,20,name,'bold')}${line(6,24,291,24)}${text(11,30,title,'small')}${text(286,30,status,'small','end')}${b}${line(6,200,291,200)}${text(11,204,'Alle Maße in mm · 100 % / Originalgröße','small')}${text(286,204,'Entwurf · DIN-919-Abgleich offen','small','end')}</svg>`;}
 
+function interruptedSectionRect(x,y,w,h,breaks,fillClass){
+ return Dev05DrawingStandard.interruptedContour([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],breaks,fillClass);
+}
 function corpusJointDetails(m){if(m.biscuit)return biscuitJointDetails(m)+corpusRearDetail(m);const {p}=m,t=p.thickness,{f,n,line,text,rect,circle,dh,dv}=svgTools();let b='';const path=(pts,cls='body')=>`<path class="${cls}" d="${pts.map(([a,b],i)=>(i?'L ':'M ')+n(a)+' '+n(b)).join(' ')} Z"/>`;const notes=(x,y,rows,size='small',step=5)=>rows.map((v,i)=>text(x,y+i*step,v,size)).join('');
  // Dowel section. A bore and the actual dowel end are shown separately.
  const a=25,top=140,r=p.dowelDiameter/2,axis=top+t/2,bodyW=Math.max(80,t+m.edgeDepth+8),bodyH=Math.max(40,t+4);
  b+='<g data-section-detail="B-B">'+text(a,129,'B–B · DÜBELVERBINDUNG · VERTIKALSCHNITT M 1:1','bold');
- b+=rect(a,top,t,bodyH,'hatchA')+rect(a+t,top,bodyW-t,t,'hatchB');
+ b+=interruptedSectionRect(a,top,t,bodyH,[2],'hatchA')+interruptedSectionRect(a+t,top,bodyW-t,t,[1],'hatchB');
  const start=a+t-p.faceDepth,end=a+t+m.edgeDepth,dowelEnd=a+t+m.edgeInsertion;
  b+=rect(start,axis-r,end-start,2*r,'white')+line(dowelEnd,axis-r,dowelEnd,axis+r)+line(start-3,axis,end+3,axis,'axis');
  b+=dh(start,dowelEnd,axis-r,top-4,f(p.dowelLength)+' Dübellänge')+dh(start,a+t,axis+r,top+t+7,f(p.faceDepth)+' Fläche')+dh(a+t,end,axis+r,top+t+14,f(m.edgeDepth)+' Kante');
@@ -4653,10 +4668,9 @@ function corpusRearDetail(m){const {p}=m,t=p.thickness,{f,n,line,text,rect,dh,dv
  // Rear rebate horizontal section: choose crop long enough for the full fastener.
  const ax=204,top2=124,L=m.fasteningKnown?p.fastenerLength:p.backThickness+10,cropFront=Math.min(m.backOutside-L-5,m.backFront-p.liningThickness-5),seat=m.backFront-cropFront,back=m.backOutside-cropFront,outer=p.depth-cropFront,cw=Math.max(66,t+25),seatX=t-m.rebateWidth,bo=seatX+p.backClearance;
  b+='<g data-section-detail="A-A">'+text(190,120,'A–A · RÜCKWANDFALZ · HORIZONTALSCHNITT M 1:1','bold');
- b+=path([[ax,top2],[ax+t,top2],[ax+t,top2+seat],[ax+seatX,top2+seat],[ax+seatX,top2+outer],[ax,top2+outer]],'hatchA');
- b+=rect(ax+bo,top2+seat,cw-bo,p.backThickness,'hatchB');
- if(p.liningThickness)b+=rect(ax+t,top2+seat-p.liningThickness,cw-t,p.liningThickness,'cork')+text(ax+t+8,top2+seat-p.liningThickness-2,f(p.liningThickness)+' Kork innen','small');
- for(let q=0;q<5;q++)b+=line(ax+cw-1,top2+seat+q*p.backThickness/4,ax+cw+1,top2+seat+q*p.backThickness/4+2);
+ b+=Dev05DrawingStandard.interruptedContour([[ax,top2],[ax+t,top2],[ax+t,top2+seat],[ax+seatX,top2+seat],[ax+seatX,top2+outer],[ax,top2+outer]],[0],'hatchA');
+ b+=interruptedSectionRect(ax+bo,top2+seat,cw-bo,p.backThickness,[1],'hatchB');
+ if(p.liningThickness)b+=interruptedSectionRect(ax+t,top2+seat-p.liningThickness,cw-t,p.liningThickness,[1],'cork')+text(ax+t+8,top2+seat-p.liningThickness-2,f(p.liningThickness)+' Kork innen','small');
  if(m.fasteningKnown){const xx=ax+bo+m.fastenerEdge,head=top2+back,tip=head-L,fr=p.fastenerDiameter/2;
   b+=p.backFastening==='geschraubt'?path([[xx,tip],[xx-fr,tip+3],[xx-fr,head-2],[xx-2*fr,head],[xx+2*fr,head],[xx+fr,head-2],[xx+fr,tip+3]],'white'):path([[xx,tip],[xx-fr,tip+3],[xx-fr,head],[xx+fr,head],[xx+fr,tip+3]],'white')+line(xx-2*fr,head,xx+2*fr,head);
   b+=line(xx,tip-2,xx,head+2,'axis')+dv(tip,head,xx,ax-13,f(L));
@@ -4694,12 +4708,12 @@ function biscuitSlotPath(x,y,biscuit,scale=1,cls='hidden'){
 function biscuitJointDetails(m){
  const p=m.p,B=m.biscuit,t=p.thickness,{f,line,text,rect,dh,dv}=svgTools(),x=25,y=144,j=x+t,axis=y+t/2,cut=B.cutDepth,w=B.width,bodyH=Math.max(40,t),joint=120+t,cy=157;
  let b='<g data-section-detail="B-B">'+text(x,121,'B–B · FLACHDÜBEL · VERTIKALSCHNITT M 1:1','bold')+text(x,127,'Gr. '+B.size+' · '+f(B.length)+' × '+f(w)+' × 4','small')+text(x,132,'Frästiefe je Werkstück '+f(cut)+'; Rest '+f(t-cut)+'.','small');
- b+=rect(x,y,t,bodyH,'hatchA')+rect(j,y,80-t,t,'hatchB');
+ b+=interruptedSectionRect(x,y,t,bodyH,[2],'hatchA')+interruptedSectionRect(j,y,80-t,t,[1],'hatchB');
  b+=rect(j-cut,axis-2,2*cut,4,'white')+rect(j-w/2,axis-2,w,4)+line(j-cut-3,axis,j+cut+3,axis,'axis');
  b+=dh(j-w/2,j+w/2,axis-2,y-7,f(w)+' Einsteckbreite')+dh(j-cut,j,axis+2,y+t+7,f(cut))+dh(j,j+cut,axis+2,y+t+7,f(cut));
  b+=text(25,187,'Nut 4 breit; Nutmitte '+f(t/2)+' ab Ober-/Unterkante.','small');
  b+=text(120,118,'NUT / FLACHDÜBEL · DRAUFSICHT M 1:1','small');
- b+=rect(120,121,t,72,'hatchA')+rect(joint,121,180-joint,72,'hatchB')+biscuitSlotPath(joint,cy,B,1,'white');
+ b+=interruptedSectionRect(120,121,t,72,[0,2],'hatchA')+interruptedSectionRect(joint,121,180-joint,72,[0,1,2],'hatchB')+biscuitSlotPath(joint,cy,B,1,'white');
  b+=`<ellipse data-connector="biscuit" cx="${joint}" cy="${cy}" rx="${w/2}" ry="${B.length/2}" style="fill:#ddd;stroke:#111;stroke-width:.25"/>`;
  b+=line(joint,122,joint,192,'axis')+line(121,cy,180,cy,'axis');
  b+=dv(cy-B.length/2,cy+B.length/2,joint,113,f(B.length))+dv(cy-B.slotLength/2,cy+B.slotLength/2,joint,184,f(B.slotLength)+' Nut');
@@ -6758,7 +6772,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=detailschritt');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=schnittunterbrechung');}
 async function mountingFeetPresets(){
  const projects=await dbGetProjects();
  return projects.filter(project=>project.woodDrawing?.confirmed&&project.woodDrawing?.params?.kind==='purchased-feet-v1')
@@ -6798,8 +6812,8 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='table'?import('./table-assembly-ui.mjs?v=tisch-montage'):
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=baugruppen-profile'):Promise.all([
+  kind==='table'?import('./table-assembly-ui.mjs?v=schnittunterbrechung'):
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=schnittunterbrechung'):Promise.all([
    import('./assembly-ui.mjs?v=baugruppen-profile'),cabinetModule()
   ]),
   dbGetProjects()
@@ -6832,7 +6846,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
  if(kind==='table'){
-  const {tableSourceGeometry}=await import('./core/table-assembly.mjs?v=tisch-montage');
+  const {tableSourceGeometry}=await import('./core/table-assembly.mjs?v=schnittunterbrechung');
   if(current!==project||$('.screen.active')?.id!==screen)return;
   if(project.assembly?.fixing?.catalogId){
    const purchasedParts=editor.mergeTableHardwarePurchases(project.purchasedParts,project.assembly.fixing);
@@ -6952,7 +6966,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=detailschritt').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=schnittunterbrechung').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -7095,15 +7109,15 @@ var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null;
 const PLINTH_DRAWING_KIND='panel-plinth-v1',OPEN_BASE_DRAWING_KIND='open-base-v1',WANGEN_BASE_DRAWING_KIND='wangen-base-v1',PURCHASED_FEET_DRAWING_KIND='purchased-feet-v1';
 const plinthVariants=new Map([
  [PLINTH_DRAWING_KIND,{label:'Plattensockel',fileLabel:'Sockel',view:'plinth-assembly',load:async()=>{
-  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=detailschritt');
+  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=schnittunterbrechung');
   return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage,previewParts:plinthPreviewParts};
  }}],
  [OPEN_BASE_DRAWING_KIND,{label:'Offenes Untergestell',fileLabel:'Untergestell',view:'open-base-assembly',load:async()=>{
-  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=detailschritt');
+  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=schnittunterbrechung');
   return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage,previewParts:openBasePreviewParts};
  }}],
  [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly-v2',load:async()=>{
-  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=detailschritt');
+  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=schnittunterbrechung');
   return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage,previewParts:wangenBasePreviewParts};
  }}],
  [PURCHASED_FEET_DRAWING_KIND,{label:'Zukauffüße',fileLabel:'Zukauffuesse',view:'purchased-feet-layout',load:async()=>{

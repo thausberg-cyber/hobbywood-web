@@ -1,5 +1,5 @@
 import {tableHardwareArticle} from './table-hardware.mjs?v=tisch-montage';
-import {tableHardwareDrawing} from './table-hardware-drawing.mjs';
+import {tableHardwareDrawing} from './table-hardware-drawing.mjs?v=schnittunterbrechung';
 import {mesh} from './renderer.mjs';
 import {cabinetProjection} from './cabinet-projection.mjs?v=tisch-unteransicht';
 import {drawingBlock,technicalLineStyles,extensionLine,arrowTip} from './drawing-lines.mjs';

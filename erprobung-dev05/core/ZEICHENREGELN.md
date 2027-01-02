@@ -7,7 +7,7 @@ Für alle Werkzeichnungen in dev05 gelten die folgenden Projektregeln. Grundlage
 | Thema | Verbindliche Projektregel | Folie |
 | --- | --- | --- |
 | Linienarten | Teilflächen mit besonderer Behandlung mit einer schmalen Strichpunktlinie eingrenzen und die Behandlung angeben. Verdeckte Konturen bleiben schmale Strichlinien. | 4 |
-| Schnittunterbrechung | Wo der Generator eine Unterbrechungslinie zeichnen muss, verwendet er eine schmale Freihandlinie aus der gemeinsamen Zeichenfunktion. Bei eindeutig lesbarer Unterbrechung ist auch die Darstellung ohne Begrenzungslinie möglich. | 5 |
+| Schnittunterbrechung | Künstlich verkürzte Bauteilkonturen in Schnitten, Teilansichten und Bohrbildern mit einer schmalen, gewellten Freihandlinie aus der gemeinsamen Zeichenfunktion begrenzen. | 5 |
 | Maßlinienenden | Schrägstriche oder Pfeile sind zulässig. Zusammengehörige Maße möglichst mit derselben Endform ausführen. | 6 |
 | Maßhilfslinien | An geraden Körperkanten 2 mm in Blattkoordinaten freilassen. Für Rundungen den Bezug an der Rundung führen. Bei einer symmetrischen Halbdarstellung entfällt die Hilfslinie auf der Schnittseite. | 7 |
 | Schnittbezeichnungen | Horizontalschnitt bevorzugt A–A, Vertikalschnitt B–B und Frontalschnitt C–C. Weitere Schnitte derselben Richtung mit Index kennzeichnen. Blickrichtung durch Pfeile oder durch die Lage der Schnittbuchstaben erkennbar machen. Verweis und Detail müssen zusammenpassen. | 8 |
@@ -26,7 +26,7 @@ Für alle Werkzeichnungen in dev05 gelten die folgenden Projektregeln. Grundlage
 
 - In Vorder-, Seiten- und Draufsicht werden die Kanten aus derselben Bauteilgeometrie auf die jeweilige Ansicht projiziert. Sichtbare Kanten erscheinen als breite Volllinien. Verdeckte Kanten und Umrisse erscheinen als schmale Strichlinien. Bei deckungsgleichen Linien hat die sichtbare Kontur Vorrang.
 - Die Strichlinie kennzeichnet eine verdeckte Kontur. Mittellinien und Schnittverläufe verwenden weiterhin Strichpunktlinien. Maß- und Maßhilfslinien bleiben schmale Volllinien.
-- Wo eine Begrenzung an abgebrochenen oder unterbrochenen Ansichten und Schnitten erforderlich ist, wird sie als schmale, gleichmäßig gewellte Freihandlinien ausgegeben. Die Regel arbeitet in Blattmillimetern und gilt auch in den 1:1-Bohrbildern. Die Schraffur reicht bis an die Wellenlinie.
+- An künstlich verkürzten Bauteilkonturen in Ansichten, Schnitten und 1:1-Bohrbildern endet die Schraffur an derselben schmalen, gewellten Freihandlinie. Der Generator kennzeichnet die konkrete Abbruchkante im Modell der Ansicht. Reale Werkstückenden sowie die Kanten von Durchgangsöffnungen behalten ihre sichtbare Kontur. Die Höhe und Teilung der Welle beziehen sich auf das Blatt.
 - Berücksichtigt wird die im Konstruktionsmodell festgelegte Bauteil- und Bohrgeometrie. Schematisch geführte Beschläge und Fräshüllen sind in den zugehörigen Details gekennzeichnet.
 
 ## Durchgangsöffnungen im Schnitt

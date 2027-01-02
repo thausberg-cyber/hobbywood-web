@@ -1,7 +1,7 @@
 import {flatDowelMitreAxis} from './mitre-joints.mjs?v=innendrittel';
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {interruptedContour,technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
-import {drawingBlock} from './drawing-lines.mjs?v=din919-projektregeln';
+import {interruptedContour,technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=schnittunterbrechung';
+import {drawingBlock} from './drawing-lines.mjs?v=schnittunterbrechung';
 
 // Plattensockel zum Aufstecken nach der Vorlage aus dev66.24.
 const BISCUIT_PROFILES=Object.freeze(Object.fromEntries([
@@ -104,7 +104,7 @@ export function sockelPages(m,{title='Sockel aus Plattenmaterial',status='Entwur
  z+=t(x,y+run*ds+6,j.part)+t(x,y+run*ds+11,'Je Ecke: '+j.count+' Stück')+t(x,y+run*ds+16,'Bohr-/Frästiefe: '+fmt(j.depthA)+' / '+fmt(j.depthB)) +t(x,y+run*ds+21,'1. Achse ab OK: '+fmt(j.margin))+t(x,y+run*ds+26,j.count>1?'Achsabstand: '+fmt(j.spacing)+' · symmetrisch':'Mittig über Sockelhöhe');return z;};
  let b=drawingBlock('plinth-section-a','Sockeldetail A · Gehrung',detail('front',u,v))
   +drawingBlock('plinth-section-b','Sockeldetail B · Hintere Ecke',detail('rear',compact?223:112,v));
- const bx=compact?152:209,by=compact?131:39,cs=compact?scale(Math.min(ds,20/K)):ds;const block=t(bx,by-12,'C · Steckklotz · Teilschnitt')+line(bx-6,by,bx+65,by)+t(bx,by-5,'Korpusboden (Unterseite)')+rect(bx,by,D*cs,Math.max(K*cs+8,12),'cut')+poly([[bx+(D+m.p.clearance)*cs,by],[bx+(D+m.p.clearance+B)*cs,by],[bx+(D+m.p.clearance+B)*cs,by+(K-F)*cs],[bx+(D+m.p.clearance+B-F)*cs,by+K*cs],[bx+(D+m.p.clearance+F)*cs,by+K*cs],[bx+(D+m.p.clearance)*cs,by+(K-F)*cs]],'cut')+t(bx,by+K*cs+15,fmt(B)+' × '+fmt(L)+' × '+fmt(K))+t(bx,by+K*cs+20,'Fase '+fmt(F)+' × 45° · Spiel '+fmt(m.p.clearance));
+ const bx=compact?152:209,by=compact?131:39,cs=compact?scale(Math.min(ds,20/K)):ds;const block=t(bx,by-12,'C · Steckklotz · Teilschnitt')+line(bx-6,by,bx+65,by)+t(bx,by-5,'Korpusboden (Unterseite)')+interruptedContour([[bx,by],[bx+D*cs,by],[bx+D*cs,by+Math.max(K*cs+8,12)],[bx,by+Math.max(K*cs+8,12)]],[2],'cut')+poly([[bx+(D+m.p.clearance)*cs,by],[bx+(D+m.p.clearance+B)*cs,by],[bx+(D+m.p.clearance+B)*cs,by+(K-F)*cs],[bx+(D+m.p.clearance+B-F)*cs,by+K*cs],[bx+(D+m.p.clearance+F)*cs,by+K*cs],[bx+(D+m.p.clearance)*cs,by+(K-F)*cs]],'cut')+t(bx,by+K*cs+15,fmt(B)+' × '+fmt(L)+' × '+fmt(K))+t(bx,by+K*cs+20,'Fase '+fmt(F)+' × 45° · Spiel '+fmt(m.p.clearance));
  const notesX=compact?152:11,notesY=compact?174:146;
  b+=drawingBlock('plinth-section-c','Sockeldetail C · Steckklotz',block)+drawingBlock('plinth-detail-notes','Hinweise zu Sockeldetails',t(notesX,notesY,'Gestrichelt: Bohr- oder Fräshülle.')
   +t(notesX,notesY+6,'Flachdübel längs in Sockelhöhe.')

@@ -1,8 +1,8 @@
-import {drawingBlock,leaderLine} from './drawing-lines.mjs';
+import {drawingBlock,interruptedContour,leaderLine} from './drawing-lines.mjs?v=schnittunterbrechung';
 
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const text=(x,y,value,cls='')=>'<text x="'+x+'" y="'+y+'" class="'+cls+'">'+escape(value)+'</text>';
-const wood=(path,pattern)=>'<path d="'+path+'" class="visible-edge" style="fill:url(#'+pattern+')"/>';
+const wood=(points,waves,pattern)=>interruptedContour(points,waves,'',{fill:'url(#'+pattern+')'});
 const steel=path=>'<path d="'+path+'" class="visible-edge" style="fill:#d7dbdc"/>';
 const callout=(points,label)=>leaderLine(points,'surface')+text(points.at(-1)[0]+2,points.at(-1)[1]+.9,label);
 const axis=(x,y,end)=>'<line x1="'+x+'" y1="'+y+'" x2="'+x+'" y2="'+end+'" style="stroke:#333;stroke-width:.2;stroke-dasharray:3 1 .5 1"/>';
@@ -22,9 +22,10 @@ export function tableHardwareDrawing(fixing){
   '<path d="M 0 0 L 0 3" style="stroke:#818181;stroke-width:.22"/></pattern>'+
   '<pattern id="table-mount-apron" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">'+
   '<path d="M 0 0 L 0 3" style="stroke:#818181;stroke-width:.22"/></pattern></defs>';
- const board=wood('M 28 72 H 153 V 101 H 28 Z','table-mount-board');
- const apron=wood(clip?'M 49 101 H 80 V 119 H 69 V 124 H 80 V 154 H 49 Z':
-  'M 49 101 H 66 V 106 H 80 V 154 H 49 Z','table-mount-apron');
+ const board=wood([[28,72],[153,72],[153,101],[28,101]],[1,3],'table-mount-board');
+ const apronPoints=clip?[[49,101],[80,101],[80,119],[69,119],[69,124],[80,124],[80,154],[49,154]]:
+  [[49,101],[66,101],[66,106],[80,106],[80,154],[49,154]];
+ const apron=wood(apronPoints,[apronPoints.length-2],'table-mount-apron');
  const connector=steel(clip?'M 70 120 H 79 L 94 101 H 111 V 104 H 96 L 81 123 H 70 Z':
   'M 66 101 H 108 V 106 H 66 Z');
  const hardware=screw(102,106,true)+(clip?'':screw(73,101,false));

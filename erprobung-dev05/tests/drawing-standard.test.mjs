@@ -35,3 +35,29 @@ test('Nur ausdrücklich melaminbeschichtete Träger erhalten ein MFB-Kürzel',()
  assert.equal(materialDesignation('Spanplatte P2, melaminbeschichtet'),'MFB Spanplatte P2');
  assert.equal(materialDesignation('Eiche weiß'),'Eiche weiß');
 });
+
+test('Abbruch erhält Schraffurgrenze und lässt die echte Öffnung gerade',()=>{
+ const hole=[[4,4],[12,4],[12,12],[4,12]];
+ const svg=interruptedContour([[0,0],[20,0],[20,20],[0,20]],[0,2],'cut',{holes:[hole]});
+ assert.equal([...svg.matchAll(/data-break-line/g)].length,2);
+ assert.ok(svg.includes(wavePath([0,0],[20,0])));
+ assert.match(svg,/fill-rule="evenodd"[^>]+M 4,4 L 12,4 L 12,12 L 4,12 Z/);
+ assert.match(svg,/<path class="visible-edge" d="M 4,4 L 12,4 L 12,12 L 4,12 Z"/);
+});
+
+test('Pfosten-Zargen- und Steckklotzdetails markieren ihre abgeschnittenen Konturen',async()=>{
+ const {openBaseModel,openBasePages}=await import('../open-base.mjs');
+ const {sockelModel,sockelPages}=await import('../core/panel-plinth.mjs');
+ const base=openBaseModel({width:580,depth:409,height:700,postWidth:40,postDepth:40,apronThickness:20,
+  apronHeight:55,corner:'grooveTenon',apronInset:3,tenonThickness:7,nutLength:8,nutHeight:16});
+ assert.equal(base.ok,true,base.errors.join(', '));
+ const [overview,detail]=openBasePages(base);
+ assert.doesNotMatch(overview,/data-break-line/);
+ assert.equal([...detail.matchAll(/data-break-line/g)].length,4);
+ const plinth=sockelModel({width:580,depth:409,height:100,thickness:19,material:'Eiche',rearInset:20,blockWidth:45,
+  blockDepth:35,blockHeight:20,blockChamfer:3,clearance:.5,blockMaterial:'Buche',
+  frontJoint:'biscuit',rearJoint:'biscuit',frontCount:1,rearCount:1,frontSize:'10',rearSize:'20'});
+ assert.equal(plinth.ok,true,plinth.errors.join(', '));
+ const detailSheet=sockelPages(plinth)[1];
+ assert.match(detailSheet,/data-drawing-block="plinth-section-c"[^>]*>[\s\S]*?data-break-line/);
+});

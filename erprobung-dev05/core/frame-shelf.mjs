@@ -312,7 +312,7 @@ export function frameShelfLapSheet(frame,shelf,{title,page,total}) {
  text(14,158,'Einschub von vorne zur Wand hin.','small')+'</g>'+
  '<g data-view="section" data-arrange-id="shelf-section" data-arrange-label="Schnitt B1–B1">'+
  text(156,36,'Schnitt B1–B1 · mittig durch den Rahmenfries','title')+
- text(156,42,'M '+(scale>1?format(scale)+':1':'1:'+format(1/scale)),'small')+poly(stile.map(sectionPoint),'cut-stile')+cutBoard+
+ text(156,42,'M '+(scale>1?format(scale)+':1':'1:'+format(1/scale)),'small')+interruptedContour(stile.map(sectionPoint),[0,6],'cut-stile')+cutBoard+
  dimX(sx(0),sx(D),separator+12,sy(bottom),sy(bottom),format(D))+
  dimX(sx(0),sx(shoulder),separator,sy(bottom),sy(0),format(D-a),'left')+
  dimX(sx(shoulder),sx(D),separator,sy(0),sy(0),format(a))+

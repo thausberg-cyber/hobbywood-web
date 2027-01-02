@@ -1,7 +1,7 @@
 import {zinkenTeilung,oddZinkenCount} from './core/zinken-teilung.mjs?v=ungerade-teilung';
 import {mitreJoint} from './core/mitre-joints.mjs';
 import {dovetailRoles} from './core/dovetail-roles.mjs';
-import {drawingBlock} from './core/drawing-lines.mjs?v=blattanordnung';
+import {drawingBlock,interruptedContour} from './core/drawing-lines.mjs?v=schnittunterbrechung';
 import {baseDrawing} from './open-base.mjs?v=wangen-und-fuesse';
 import {zinkenDetail,zinkenOverview} from './core/zinken-drawing.mjs?v=zinkenprojektion-1';
 export {zinkenDetail,zinkenOverview};
@@ -152,7 +152,7 @@ function mitreDetail(p,corner){
  const map=points=>points.map(([x,y])=>[ox+x*s,oy+y*s]);
  const wx=ox+B*s,wy=oy+B*s;
  const section=drawingBlock('upper-mitre-section','Schnitt durch die obere Gehrung',text(24,36,'Schnitt durch die obere Gehrung · M 1:'+den,'heading')+
-  polygon(map([[0,0],[leg,0],[leg,B],[B,B]]),'cut')+polygon(map([[0,0],[B,B],[B,leg],[0,leg]]),'cut')+
+  interruptedContour(map([[0,0],[leg,0],[leg,B],[B,B]]),[1],'cut')+interruptedContour(map([[0,0],[B,B],[B,leg],[0,leg]]),[2],'cut')+
   polygon(map(g.crossSections.a),'connector')+polygon(map(g.crossSections.b),'connector')+
   line(ox,oy,wx,wy,'visible-edge')+dimX(ox,wx,oy-7,oy,B)+dimY(ox-10,oy,wy,ox,B)+
   text(24,132,label,'heading')+text(24,138,'Gehrung 45° · Achse ab Außenspitze auf der Fuge · '+size(g.axisFromOuterTip))+

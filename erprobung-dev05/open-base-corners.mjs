@@ -1,4 +1,4 @@
-import {drawingBlock} from './core/drawing-lines.mjs?v=blattanordnung';
+import {breakLine,drawingBlock,interruptedContour} from './core/drawing-lines.mjs?v=schnittunterbrechung';
 
 const fields={
  dowelDiameter:'Dübeldurchmesser (mm)',postEmbed:'Bohrtiefe am Rundpfosten ab Achsmündung (mm)',
@@ -147,15 +147,20 @@ export function postCornerDetail(p,c,draw){
    'Zapfenprofil und Absetzflächen an einem Musterstück abgleichen.'];
  }
  const offset=c.kind==='grooveTenon'?c.inputs.apronInset:round?(B-T)/2:0;
+ const sectionRect=(x,y,w,h,breaks,fillClass='')=>
+  interruptedContour([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],breaks,fillClass);
+ const a=offset*s,right=side+b+reach,bottom=oy+b+reach;
  const planAprons=round?
-  line(side+b-2,oy+offset*s,side+b+reach,oy+offset*s,'visible-edge')+line(side+b-2,oy+offset*s+t,side+b+reach,oy+offset*s+t,'visible-edge')+
-  line(side+offset*s,oy+b-2,side+offset*s,oy+b+reach,'visible-edge')+line(side+offset*s+t,oy+b-2,side+offset*s+t,oy+b+reach,'visible-edge'):
-  rect(side+b,oy+offset*s,reach,t)+rect(side+offset*s,oy+b,t,reach);
+  line(side+b-2,oy+a,right,oy+a,'visible-edge')+line(side+b-2,oy+a+t,right,oy+a+t,'visible-edge')+
+  breakLine([right,oy+a],[right,oy+a+t])+
+  line(side+a,oy+b-2,side+a,bottom,'visible-edge')+line(side+a+t,oy+b-2,side+a+t,bottom,'visible-edge')+
+  breakLine([side+a,bottom],[side+a+t,bottom]):
+  sectionRect(side+b,oy+a,reach,t,[1])+sectionRect(side+a,oy+b,t,reach,[2]);
  const layerText=dowels?c.levels.map((z,i)=>text(side+Math.floor(i/6)*56,145+(i%6)*5,
   (i+1)+' · '+fmt(z)+(round?(i%2?' · quer':' · längs'):' · beide Zargen'))).join(''):'';
  return drawingBlock('post-connection-front','Frontalschnitt der Pfostenecke',
   text(ox,36,'Frontalschnitt C–C · '+heading,'heading')+text(ox,42,'M 1:'+den,'heading')+
-  rect(ox,oy,b,Math.max(h,b)+11,'cut')+rect(lx,oy,leg-lx,h)+front+dimY(leg+8,oy,oy+h,leg,H)+
+  sectionRect(ox,oy,b,Math.max(h,b)+11,[2],'cut')+sectionRect(lx,oy,leg-lx,h,[1])+front+dimY(leg+8,oy,oy+h,leg,H)+
   data.map((content,i)=>text(ox,148+i*6,content)).join(''))+
   drawingBlock('post-connection-plan','Horizontalschnitt der Pfostenecke',
    text(side,36,'Horizontalschnitt A–A · M 1:'+den,'heading')+planAprons+plan+

@@ -1,7 +1,7 @@
 import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
-import {breakLine,interruptedContour,technicalLineStyles,extensionLine,leaderLine} from './drawing-lines.mjs?v=din919-details';
-import {drawingBlock} from './drawing-lines.mjs?v=din919-details';
+import {breakLine,interruptedContour,technicalLineStyles,extensionLine,leaderLine} from './drawing-lines.mjs?v=schnittunterbrechung';
+import {drawingBlock} from './drawing-lines.mjs?v=schnittunterbrechung';
 import {cabinetProjection} from './cabinet-projection.mjs';
 const de=value=>value.toLocaleString('de-DE',{maximumFractionDigits:3});
 const escape=value=>String(value).replace(/[&<>"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[char]));
@@ -202,7 +202,8 @@ export function cabinetDoorDrillSheets(input,door,title){
   const datum=y+dir*Math.min(distance,32),trim=y+dir*half;
   const [a,c]=top?[datum,y+half]:[y-half,datum];
   const drawEdge=top?a:c;
-  return line(left,a,left,c)+line(rightEdge,a,rightEdge,c)
+  const vertical=x=>x!==edge&&door.width>76?breakLine([x,a],[x,c]):line(x,a,x,c);
+  return vertical(left)+vertical(rightEdge)
    +line(left,drawEdge,rightEdge,drawEdge)+breakH(left,rightEdge,y-dir*half)
    +(shortened?breakH(left,rightEdge,trim):'')
    +circle(cupX,y,17.5)+cross(cupX,y)+point(screwX,y-22.5,b.doorPilot)+point(screwX,y+22.5,b.doorPilot)
@@ -250,9 +251,9 @@ export function cabinetDoorDrillSheets(input,door,title){
  const face=b.endFromEdge;
  const sideStart=Math.min(X(face-wall),X(face));
  const sideEnd=Math.max(X(face-wall),X(face));
- const sideLimit=Math.max(56,b.plateLine+16);
- const side=interruptedContour([[sideStart,Y(0)],[sideEnd,Y(0)],[sideEnd,Y(sideLimit)],[sideStart,Y(sideLimit)]],[2],'section-wood');
- const leaf=interruptedContour(coords.map(([x,y])=>[X(x),Y(y)]),[1],'section-door');
+ const sideLimit=Math.min(input.depth,Math.max(56,b.plateLine+16));
+ const side=interruptedContour([[sideStart,Y(0)],[sideEnd,Y(0)],[sideEnd,Y(sideLimit)],[sideStart,Y(sideLimit)]],sideLimit<input.depth?[2]:[],'section-wood');
+ const leaf=interruptedContour(coords.map(([x,y])=>[X(x),Y(y)]),stop<door.width?[1]:[],'section-door');
  const ax=X(b.cupCenter);
  let section=text(16,29,'Horizontalschnitt A–A · Band B1')
   +side+leaf+mountedHardwareSection(X,Y,{center:b.cupCenter,back,depth,face,plateLine:b.plateLine,plateDistance:b.plateDistance})
