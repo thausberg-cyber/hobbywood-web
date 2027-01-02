@@ -1,3 +1,4 @@
+import {requireDenominator} from './drawing-scales.mjs?v=massstabsreihe';
 import {drawingBlock,technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
 import {fasciaMounting} from './cabinet-fascia.mjs';
 import {decorNames} from './preview-decor.mjs?v=bauhaus-dekore';
@@ -24,7 +25,7 @@ const short=(s,max=86)=>Array.from(s).length>max?Array.from(s).slice(0,max-1).jo
 export function fasciaDetailPages(fascias,title,{prefix='cabinet',moduleLabel='',offset=null,groupMinX=0}={}){
  return (fascias?.parts??[]).map(part=>{
   const [w,d,h]=part.size,backset=part.setback;
-  const denominator=[1,2,5,10,20,50,100,200,500].find(v=>w/v<=140&&h/v<=91&&(d+backset)/v<=49)??Math.ceil(Math.max(w/140,h/91,(d+backset)/49));
+  const denominator=requireDenominator(Math.max(w/140,h/91,(d+backset)/49));
   const s=1/denominator,x=36,y=42,bottom=y+h*s,width=w*s,ref=208,side=ref+backset*s,thickness=d*s;
   const id=prefix+'-'+part.position;
   const location=offset?'Montage: ab linker Gesamtaußenkante '+de(part.origin[0]+offset[0]-groupMinX)+' mm · Unterkante ab FFB '+de(part.origin[2]+offset[2])+' mm':

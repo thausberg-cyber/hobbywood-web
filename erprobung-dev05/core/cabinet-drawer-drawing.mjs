@@ -1,7 +1,8 @@
+import {requireDenominator} from './drawing-scales.mjs?v=massstabsreihe';
 import {breakLine,drawingBlock,interruptedContour,technicalLineStyles,leaderLine,drawingTextField} from './drawing-lines.mjs?v=einzelne-textfelder';
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {zinkenDetail} from './zinken-drawing.mjs?v=zinkenprojektion-1';
-import {baseDrawing} from '../open-base.mjs?v=seitenlayout-1';
+import {zinkenDetail} from './zinken-drawing.mjs?v=massstabsreihe';
+import {baseDrawing} from '../open-base.mjs?v=massstabsreihe';
 import {drawerCornerOptions} from './drawer-corners.mjs?v=drawer-zinken';
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -27,7 +28,7 @@ function drawerAssembly(drawer,title,handle){
  const stacked=Math.max(drawingHeight/77,(drawingHeight+drawingDepth)/132,(drawingWidth+drawingDepth)/211,drawingWidth/126);
  const beside=Math.max(drawingHeight/47,drawingDepth/102,(drawingWidth+Math.max(drawingWidth,drawingDepth+10))/240);
  const required=Math.min(stacked,beside);
- const denominator=[5,10,20,50,100].find(n=>n>=required)??Math.ceil(required);
+ const denominator=requireDenominator(Math.max(5,required));
  const planBeside=denominator<stacked;
  const s=1/denominator,x=24,y=38,z=drawn=>y+(top-drawn)*s;
  const p=cabinetProjection(drawingParts);
@@ -125,7 +126,7 @@ function woodGuideSection(drawer,title){
  const bottom=drawer.parts.find(part=>part.id==='drawer-bottom');
  const actualThickness=opening.left.end-opening.left.start;
  const xCase=66;
- const wall=side.size[0],scale=Math.min(1,1/Math.ceil(Math.max((height+30)/134,(actualThickness+guide.clearance+wall)/50)));
+ const wall=side.size[0],scale=1/requireDenominator(Math.max((height+30)/134,(actualThickness+guide.clearance+wall)/50));
  const Z=z=>46+(boxTop+15-z)*scale;
  const X=x=>xCase+(x-opening.x0)*scale;
  const x1=X(drawer.boxLeft),x2=X(drawer.boxLeft+wall);

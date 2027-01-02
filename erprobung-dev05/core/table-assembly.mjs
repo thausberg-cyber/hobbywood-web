@@ -1,3 +1,4 @@
+import {denominators} from './drawing-scales.mjs?v=massstabsreihe';
 import {tableHardwareArticle} from './table-hardware.mjs?v=tisch-montage';
 import {tableHardwareDrawing} from './table-hardware-drawing.mjs?v=einzelne-textfelder';
 import {mesh} from './renderer.mjs';
@@ -176,7 +177,7 @@ function sheet(title,caption,body){
   text(12,14,title,'heading')+text(12,21,caption)+body+'</svg>';
 }
 
-const tableScales=[1,2,2.5,5,10,12.5,16,20,25,50,100,200,500];
+const tableScales=denominators;
 
 function fixingDimensions(fixing,point,X,Y){
  const {ref,inset,along}=fixing;

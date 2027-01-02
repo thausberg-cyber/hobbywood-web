@@ -1,8 +1,8 @@
-import {checkedMountingFeet,feetEditor,mountingFeetSheet} from './mounting-feet.mjs?v=fusszuordnung';
+import {checkedMountingFeet,feetEditor,mountingFeetSheet} from './mounting-feet.mjs?v=massstabsreihe';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=einzelne-textfelder';
-import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=blenden-1';
-import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=blenden-1';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=massstabsreihe';
+import {cabinetAssemblyDrawingPages} from './core/cabinet-assembly-drawing.mjs?v=massstabsreihe';
+import {cabinetAssembly,suggestedHangingAnchor,assemblyDefaults,cabinetPlinthDefaults,worktopDefaults} from './core/cabinet-assembly.mjs?v=massstabsreihe';
 import {applyAssemblyBulkEdit} from './core/assembly-bulk-edit.mjs?v=bauhaus-dekore';
 import {bauhausDecorOptions} from './core/preview-decor.mjs?v=bauhaus-dekore';
 

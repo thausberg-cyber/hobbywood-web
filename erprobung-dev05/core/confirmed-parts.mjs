@@ -1,3 +1,4 @@
+import {requireDenominator} from './drawing-scales.mjs?v=massstabsreihe';
 import {drawingBlock,extensionLine,materialDesignation,technicalLineStyles} from './drawing-lines.mjs';
 
 import {confirmedTalkWork} from './confirmed-talk.mjs';
@@ -100,7 +101,7 @@ export function checkedPartText(value){
 const line=(x,y,u,v)=>'<line class="dim" x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'"/>';
 const text=(x,y,label,dim=false)=>'<text x="'+x+'" y="'+y+'"'+(dim?' class="measure"':'')+'>'+escape(label)+'</text>';
 function partBlock(row,x,y){
- const scale=[1,2,5,10,20,50,100,200,500,1000,2000].find(value=>row.length_mm/value<=102&&row.width_mm/value<=46);
+ const scale=requireDenominator(Math.max(row.length_mm/102,row.width_mm/46));
  const w=row.length_mm/scale,h=row.width_mm/scale;
  const originX=x+20,originY=y+24;
  const x2=originX+w,y2=originY+h,dx=originX-8,dy=originY-6;

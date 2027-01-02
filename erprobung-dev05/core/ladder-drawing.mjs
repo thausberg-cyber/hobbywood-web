@@ -1,3 +1,4 @@
+import {factors,tooLarge} from './drawing-scales.mjs?v=massstabsreihe';
 import {cabinetProjection} from './cabinet-projection.mjs';
 import {drawingBlock,technicalLineStyles,interruptedContour,extensionLine,arrowTip,leaderLine,materialDesignation} from './drawing-lines.mjs?v=einzelne-textfelder';
 
@@ -8,8 +9,13 @@ const txt=(x,y,value,cls='',anchor='start',placement='')=>`<text ${placement?'da
 const line=(x,y,X,Y,cls='dim')=>`<path class="${cls}" d="M${n(x)},${n(y)} L${n(X)},${n(Y)}"/>`;
 const box=(x,y,w,h,cls='')=>`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" class="${cls}"/>`;
 const polygon=(points,cls)=>`<path class="${cls}" d="M${points.map(point=>point.map(n).join(',')).join(' L')} Z"/>`;
-const scaleFor=(width,height,maxWidth,maxHeight)=>[1,.5,.4,.25,.2,.125,.1,1/12.5,1/16,.05,1/25,.02,.01,.005].find(s=>width*s<=maxWidth&&height*s<=maxHeight)
- ??Math.min(maxWidth/width,maxHeight/height);
+const scaleFor=(width,height,maxWidth,maxHeight)=>
+ factors.find(s=>width*s<=maxWidth&&height*s<=maxHeight);
+function requiredScale(width,height,maxWidth,maxHeight){
+ const scale=scaleFor(width,height,maxWidth,maxHeight);
+ if(!scale)throw Error(tooLarge);
+ return scale;
+}
 const scaleLabel=s=>'M 1:'+mm(1/s);
 const pinDiameter=6;
 const columnWidth=133;
@@ -51,7 +57,7 @@ function shelfOutline(shelf){
 function plan(shelf,compact,single=false,columnLayout=false,{notchesBelow=false}={}){
  const {length:L,width:D,thickness,material,bearings}=shelf;
  const area=columnLayout?108:single?158:244;
- const s=scaleFor(L,D,area,columnLayout?41:single?49:compact?68:86);
+ const s=requiredScale(L,D,area,columnLayout?41:single?49:compact?68:86);
  const w=L*s,d=D*s,x=(columnLayout?15:27)+(area-w)/2,y=columnLayout?20:49,mid=y+d/2;
  let body=columnLayout
   ?txt(0,9,'Draufsicht · '+scaleLabel(s),'heading')+txt(columnWidth,9,mm(thickness)+' mm · '+materialDesignation(material),'','end')
@@ -100,7 +106,7 @@ function notchTable(notches,start,y){
 
 function section(shelf,bearing,frameNo,index,left,top,compact,columnLayout=false){
  const {railStart,railEnd,railHeight,contact,side}=bearing,rail=railEnd-railStart;
- const s=scaleFor(rail+24,railHeight+shelf.thickness,columnLayout?28:54,columnLayout?30:compact?24:60);
+ const s=requiredScale(rail+24,railHeight+shelf.thickness,columnLayout?28:54,columnLayout?30:compact?24:60);
  const x=left+(columnLayout?12:18),w=rail*s,r=railHeight*s,t=shelf.thickness*s,extra=columnLayout?6:12;
  const y=top+(columnLayout?23+t:compact?45:77);
  const a=side==='links'?x+w-contact*s:x-extra;
@@ -161,7 +167,9 @@ function overview(result,frames,ladderNames,shelfNames,columnLayout=false,labels
  const stacked=scaleFor(width,height+depth,columnLayout?110:240,columnLayout?122:126);
  const gap=columnLayout?17:20;
  const beside=scaleFor(2*width,Math.max(height,depth),columnLayout?94:260-gap,columnLayout?115:133);
- const sideBySide=columnLayout?beside>stacked:beside>=stacked,s=sideBySide?beside:stacked;
+ if(!stacked&&!beside)throw Error(tooLarge);
+ const sideBySide=!!beside&&(!stacked||(columnLayout?beside>stacked:beside>=stacked));
+ const s=sideBySide?beside:stacked;
  const w=width*s,h=height*s,d=depth*s;
  const x=columnLayout?(columnWidth+5-w*(sideBySide?2:1)-(sideBySide?gap:0))/2:24;
  const frontTop=columnLayout?18:43,bottom=frontTop+h;
@@ -230,7 +238,7 @@ function frameBoreHeights(frameIndex,details){
 
 function ladderDetail(frame,boreHeights,columnLayout=false){
  const post=Boolean(boreHeights.length);
- const s=scaleFor(frame.depth+(columnLayout&&post?frame.thickness:0),frame.height,columnLayout?(post?83:105):113,columnLayout?100:132);
+ const s=requiredScale(frame.depth+(columnLayout&&post?frame.thickness:0),frame.height,columnLayout?(post?83:105):113,columnLayout?100:132);
  const x=columnLayout?13:28,bottom=(columnLayout?17:46)+frame.height*s;
  const rear=x+frame.depth*s;
  const postX=Math.max(columnLayout?82:108,rear+(frame.topRecess?27:16));
@@ -305,7 +313,7 @@ function compactNotchTable(notches){
 function braceDetail(brace,frames,columnLayout=false){
  const frame=frames[brace.left-1],right=frames[brace.right-1],x0=frame.x;
  const width=right.x+right.thickness-x0,height=Math.max(frame.height,right.height);
- const s=scaleFor(width,height,columnLayout?56:145,columnLayout?80:131);
+ const s=requiredScale(width,height,columnLayout?56:145,columnLayout?80:131);
  const left=columnLayout?8+(56-width*s)/2:28,bottom=columnLayout?93:43+height*s;
  const X=x=>left+(x-x0)*s,Z=z=>bottom-z*s;
  let body=txt(columnLayout?0:12,columnLayout?9:35,(columnLayout?'Rückansicht · ':'Rückseitige Ebene · Leiterfolge wie in der Vorderansicht · ')+scaleLabel(s),'heading');
@@ -411,10 +419,16 @@ export function ladderDrawingPages(result,frames,title,layout){
   }else if(pending){
    const [other,otherFull,first]=pending;
    const divider=12+columnWidth+columnGap/2;
-   sheets.push([other.split(' · ')[0]+' / '+heading.split(' · ')[0],
+   try{sheets.push([other.split(' · ')[0]+' / '+heading.split(' · ')[0],
     '<g data-arrange-fixed="">'+(other==='Gesamtübersicht'?'':txt(12,32,other,'heading'))+txt(12+columnWidth+columnGap,32,heading,'heading')+
     line(divider,30,divider,191,'border')+'</g>'+
-    column(first(),12)+column(compact(),12+columnWidth+columnGap),[[other,otherFull],[heading,full]]]);
+    column(first(),12)+column(compact(),12+columnWidth+columnGap),[[other,otherFull],[heading,full]]]);}
+   catch(error){
+    if(error.message!==tooLarge)throw error;
+    sheets.push([other,otherFull()]);
+    pending=[heading,full,compact];
+    return;
+   }
    pending=null;
   }else pending=[heading,full,compact];
  }

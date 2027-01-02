@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
 import {drawingTextField,drawingBlock,technicalLineStyles} from './core/drawing-lines.mjs?v=einzelne-textfelder';
-import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=einzelne-textfelder';
+import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=massstabsreihe';
 
 const name='Zukauffüße';
 const fields={

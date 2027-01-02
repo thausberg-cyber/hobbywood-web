@@ -1,5 +1,5 @@
 import {FRAME_SHELF_FIXING_QUESTIONS, FRAME_SHELF_SLIDING_LAP,
- FRAME_SHELF_SLIDING_LABEL, frameShelfLapPreview} from './core/frame-shelf.mjs?v=vorlagen-schnitt';
+ FRAME_SHELF_SLIDING_LABEL, frameShelfLapPreview} from './core/frame-shelf.mjs?v=massstabsreihe';
 import {enlargeSketchDetail} from './sketch-detail.mjs?v=lange-pfeile';
 
 const material=['Buche','Eiche','Esche','Ahorn','Birke','Kiefer','Fichte','Tanne','Lärche','Nussbaum','MDF','Spanplatte','Multiplex','Sperrholz','Dreischichtplatte'];

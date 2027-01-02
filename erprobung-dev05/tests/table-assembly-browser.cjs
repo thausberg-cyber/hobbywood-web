@@ -51,6 +51,34 @@ async function run(){
   await page.goto(origin+'/index.html');
   await signIn();
   page.setDefaultTimeout(12000);
+  const scales=await page.evaluate(async()=>{
+   const {denominators,normalizeChoice,requireDenominator}=await import('./core/drawing-scales.mjs');
+   const {buildFrameConstruction,frameSample}=await import('./core/frame-construction.mjs');
+   const oldFrame={...frameSample(),width:450,height:2000,viewScale:'16'};
+   const updatedFrame=buildFrameConstruction(oldFrame);
+   const largeFrame=buildFrameConstruction({...frameSample(),width:2500,height:4100});
+   const html=label=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><text x="12" y="40">${label}</text></svg>`;
+   let rejected='';
+   try{await checkedDrawingSheets([html('Vorderansicht · M 1:16')]);}catch(error){rejected=error.message;}
+   let tooLarge='';
+   try{requireDenominator(51);}catch(error){tooLarge=error.message;}
+   const migrated=constructionNew();
+   migrated.viewScale='100';
+   const normalized=constructionValidate(migrated);
+   return {denominators,rejected,tooLarge,legacy:normalizeChoice('1:12,5'),frameScale:updatedFrame.scale,largeFrameScale:largeFrame.scale,
+    oldFrameUnchanged:oldFrame.viewScale==='16'&&oldFrame.height===2000,
+    choice:normalized.viewScale,options:Object.keys(DRAWING_SCALES)};
+  });
+  assert.deepEqual(scales.denominators,[1,2,5,10,20,50]);
+  assert.match(scales.rejected,/Maßstab 1:16/);
+  assert.match(scales.tooLarge,/1:50/);
+  assert.equal(scales.legacy,'20');
+  assert.equal(scales.choice,'auto');
+  assert.equal(scales.frameScale,.05);
+  assert.equal(scales.largeFrameScale,.02);
+  assert.equal(scales.oldFrameUnchanged,true);
+  assert.deepEqual(scales.options.sort(),['1','10','2','20','5','50','auto']);
+
   const headingSpacing=await page.evaluate(async()=>{
    const {reviewDrawingPages,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=einzelne-textfelder');
    const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=einzelne-textfelder');
@@ -203,6 +231,7 @@ async function run(){
    return {width:result.dimensions[0],front:view.querySelector('text').getAttribute('y'),
     plan:plan.querySelector('text.heading')?.getAttribute('y'),
     lowerLabel:Number(label.getAttribute('y')),lowerShelf:Math.max(...heights),
+    rearScale:rear.querySelector('text').textContent,rearHeight:Number(rear.querySelector('rect.visible-edge').getAttribute('height')),
     pdf:arrangedPdf.size,containsCutList,independent,xAfterMove,sideAfterMove,positionAfterReopen,previewPosition,migratedPosition,
     sameDimensions:JSON.stringify(result.dimensions)===JSON.stringify(design)};
   });
@@ -210,6 +239,8 @@ async function run(){
   assert.equal(compact.front,'34');
   assert.equal(compact.plan,'34');
   assert.ok(compact.lowerLabel>compact.lowerShelf);
+  assert.match(compact.rearScale,/M 1:20$/);
+  assert.equal(compact.rearHeight,100);
   assert.ok(compact.pdf>0);
   assert.equal(compact.independent,5);
   assert.equal(compact.containsCutList,false);

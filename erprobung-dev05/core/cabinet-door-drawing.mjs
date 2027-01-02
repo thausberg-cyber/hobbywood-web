@@ -1,4 +1,4 @@
-import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=a4-ansichten';
+import {cabinetSheetLayout} from './cabinet-sheet-layout.mjs?v=massstabsreihe';
 import {handleDrills} from './cabinet-handles.mjs?v=bohrmitte';
 import {breakLine,interruptedContour,technicalLineStyles,extensionLine,leaderLine,drawingTextField} from './drawing-lines.mjs?v=einzelne-textfelder';
 import {drawingBlock} from './drawing-lines.mjs?v=schnittunterbrechung';

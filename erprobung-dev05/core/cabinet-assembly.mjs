@@ -1,6 +1,6 @@
 import {groupCuts} from './cut-list.mjs?v=traeger-beschichtung';
 import {decorNames} from './preview-decor.mjs?v=bauhaus-dekore';
-import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthDefaults} from './cabinet-plinth.mjs?v=einzelne-textfelder';
+import {cabinetPlinth,cabinetPlinthParts,cabinetPlinthDefaults} from './cabinet-plinth.mjs?v=massstabsreihe';
 import {cabinetWorktop,worktopDefaults} from './cabinet-worktop.mjs';
 import {fasciaOverlap} from './cabinet-fascia.mjs?v=blenden-1';
 

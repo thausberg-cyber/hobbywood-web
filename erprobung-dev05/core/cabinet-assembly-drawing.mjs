@@ -1,5 +1,6 @@
+import {denominators} from './drawing-scales.mjs?v=massstabsreihe';
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {fasciaDetailPages} from './cabinet-fascia-drawing.mjs?v=blenden-1';
+import {fasciaDetailPages} from './cabinet-fascia-drawing.mjs?v=massstabsreihe';
 import {technicalLineStyles,extensionLine} from './drawing-lines.mjs?v=din919-projektregeln';
 import {drawingBlock} from './drawing-lines.mjs?v=blattanordnung';
 
@@ -16,7 +17,7 @@ function compactLayout(width,height,depth,noteCount,noteLength){
  const noteArea=(x,y)=>x+noteWidth<=285&&y<=180
   ?{x,y,capacity:Math.floor((180-y)/5)+1}:null;
  const candidates=[];
- for(const denominator of [5,10,12.5,16,20,25,50,100,200,500,1000]){
+ for(const denominator of denominators.filter(value=>value>=5)){
   const scale=1/denominator,w=width*scale,h=height*scale,d=depth*scale,bottom=top+h;
   const side=front+w+24;
   if(side+d<=285&&bottom+8<=190){

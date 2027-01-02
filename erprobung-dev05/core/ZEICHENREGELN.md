@@ -50,6 +50,7 @@ Für alle Werkzeichnungen in dev05 gelten die folgenden Projektregeln. Grundlage
 
 ## Ansichten und Bemaßung
 
+- Werkzeichnungen und ihre Ausschnitte verwenden ausschließlich 1:1, 1:2, 1:5, 1:10, 1:20 und 1:50. Die Geometrie im passenden Maßstab zeichnen. Reicht 1:50 für das vorhandene Blatt nicht aus, die Ansicht aufteilen oder ein größeres Blattformat vorsehen.
 - Ansichtsname und eigener Maßstab stehen oberhalb der jeweiligen Ansicht, beispielsweise „Vorderansicht · M 1:5“, „Ansicht von rechts · M 1:5“ und „Draufsicht · M 1:5“. Nebeneinander angeordnete Ansichten erhalten bei gleicher Höhenlage eine gemeinsame Beschriftungszeile. Bei der Seitenansicht steht die Lage der Vorderseite unter dem Titel. Die Rahmen- und Ablageansicht von rechts zeigen die Vorderseite rechts. Die Projektion der sichtbaren und verdeckten Geometrie folgt dieser Orientierung.
 - Die Maßlinie und ihre Bezugskanten kennzeichnen das Maß. Füllwörter wie „Tiefe“, „Breite“, „Länge“, „tief“, „breit“ und „lang“ entfallen an der Maßzahl. Technische Kennzeichen wie Ø, Radien, Winkel, Toleranzen und notwendige Bezugszeichen bleiben erhalten. Erläuternde Montage- und Bearbeitungshinweise stehen im zugehörigen Textblock.
 - Bei kurzen Maßstrecken steht die Maßzahl neben der Strecke mit eindeutigem Bezug. Die Verbindung mit der Maßlinie bleibt erkennbar. Schriftgröße und Maßstab werden dabei beibehalten. Die gemeinsame Layoutprüfung prüft sämtliche A4-PDF-Blätter unabhängig vom Zeichnungstyp.

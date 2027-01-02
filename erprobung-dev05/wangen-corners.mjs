@@ -2,8 +2,8 @@ import {zinkenTeilung,oddZinkenCount} from './core/zinken-teilung.mjs?v=ungerade
 import {mitreJoint} from './core/mitre-joints.mjs';
 import {dovetailRoles} from './core/dovetail-roles.mjs';
 import {drawingBlock,interruptedContour} from './core/drawing-lines.mjs?v=schnittunterbrechung';
-import {baseDrawing} from './open-base.mjs?v=wangen-und-fuesse';
-import {zinkenDetail,zinkenOverview} from './core/zinken-drawing.mjs?v=zinkenprojektion-1';
+import {baseDrawing} from './open-base.mjs?v=massstabsreihe';
+import {zinkenDetail,zinkenOverview} from './core/zinken-drawing.mjs?v=massstabsreihe';
 export {zinkenDetail,zinkenOverview};
 
 const {line,rect,text,dimX,dimY,scale,mm,number}=baseDrawing;

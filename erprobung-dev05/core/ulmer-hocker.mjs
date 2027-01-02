@@ -1,3 +1,4 @@
+import {requireDenominator} from './drawing-scales.mjs?v=massstabsreihe';
 import {arrowTip, drawingBlock, extensionLine, technicalLineStyles} from './drawing-lines.mjs';
 import {confirmedTalkWork} from './confirmed-talk.mjs';
 import {classicFingerDivision} from './workshop-construction-rules.mjs';
@@ -221,7 +222,7 @@ export function ulmerHockerSheet(model,title){
  if(!model.ready)return null;
  const {width,height,depth,thickness,recess,recessMargin,recessDepth}=model;
  const span=Math.max(width,depth,height);
- const scale=[5,10,20,50,100].find(factor=>span/factor<=102);
+ const scale=requireDenominator(Math.max(5,span/102));
  if(!scale)return null;
  const w=width/scale,d=depth/scale,h=height/scale,t=thickness/scale;
  const a=32,b=131,y=50,bottom=y+h;
@@ -280,7 +281,7 @@ export function ulmerHockerSheets(model,title){
  const overview=ulmerHockerSheet(model,title);
  if(!overview)return [];
  if(!model.fingerReady)return [overview];
- const scale=[2,5,10,20,50,100].find(factor=>model.depth/factor<=212);
+ const scale=requireDenominator(Math.max(2,model.depth/212));
  if(!scale)return [overview];
  const origin=37,baseline=75,height=model.thickness/scale;
  const row=(top,seat)=>{

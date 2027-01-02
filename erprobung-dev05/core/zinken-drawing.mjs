@@ -3,7 +3,7 @@
 // Face views show one continuous unhatched workpiece, never disconnected
 // teeth or a false seam at the root. Hatching is restricted to section A–A.
 import {breakLine,drawingBlock,extensionLine,arrowTip,leaderLine} from './drawing-lines.mjs?v=din919-details';
-import {baseDrawing} from '../open-base.mjs?v=seitenlayout-1';
+import {baseDrawing} from '../open-base.mjs?v=massstabsreihe';
 const {line,rect,text,mm,scale}=baseDrawing;
 const n=v=>Number(v.toFixed(5));
 const xy=p=>p.map(n).join(',');

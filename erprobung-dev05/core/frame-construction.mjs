@@ -1,6 +1,7 @@
+import {denominators,factors,normalizeChoice,requireDenominator} from './drawing-scales.mjs?v=massstabsreihe';
 import {breakLine,extensionLine,leaderLine,materialDesignation,drawingTextField} from './drawing-lines.mjs?v=einzelne-textfelder';
-import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=einzelne-textfelder';
-import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=schnittunterbrechung';
+import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=massstabsreihe';
+import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=massstabsreihe';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs?v=blattkopf';
 
 // Frame construction rules and drawing geometry carried over from the frame workbench.
@@ -211,7 +212,7 @@ function hwMachiningCheck(p){
 
 function hwMachiningSvg(part,ops,{title='Beschlagbearbeitungen',pageLabel='1/1'}={}){
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),n=v=>Number(v.toFixed(3));
- const s=[1,.5,.2,.1,.05,.02,.01,.005].find(s=>part.width*s<=90&&part.height*s<=215)||.005;
+ const s=1/requireDenominator(Math.max(part.width/90,part.height/215));
  const x=24,y=40,w=part.width*s,h=part.height*s;
  const tx=(x,y,t,size=2.6)=>'<text x="'+n(x)+'" y="'+n(y)+'" font-size="'+size+'">'+esc(t)+'</text>';
  let a='<rect x="7" y="6" width="196" height="285" fill="white" stroke="#25372e" stroke-width=".2"/>'+tx(12,15,'look, talk ’n build · '+String(title).slice(0,65),3.5)+'<text x="198" y="15" font-size="2.7" text-anchor="end">'+esc(pageLabel)+'</text>';
@@ -417,7 +418,7 @@ function frameWrappedRows(rows,width){
 function frameDrawingLayout(p,def,d){
  const W=p.width,H=p.height,D=Math.max(p.thickness,d.filling?.beadBack||0),V=p.verticalWidth,B=p.horizontalWidth;
  if(![W,H,D,V,B].every(Number.isFinite))return null;
- const scales=p.viewScale==='auto'?[1,.5,.2,.1,.05,.02,.01]:[1/Number(p.viewScale)],rows=frameSheetRows(p,def,d);
+ const scales=p.viewScale==='auto'?factors:[1/Number(p.viewScale)],rows=frameSheetRows(p,def,d);
  for(const s of scales){
   // Prefer the established landscape arrangement at equal overview scale.
   if((W+D)*s+13<=134&&(H+D)*s+20<=145&&frameWrappedRows(rows,115).length*4.4<=45){
@@ -461,7 +462,8 @@ function buildFrameConstruction(input){
  if(input?.ruleVersion!==undefined&&input.ruleVersion!==1)errors.push('Unbekannte Version der Rahmenregeln.');
  if(frameNeedsThrough(p.joint)&&!['vertical','horizontal'].includes(p.through))errors.push('Durchgehende / geschlitzte Rahmenhölzer wählen.');
  if(!['front','back'].includes(p.mitreFace)||!['front','back'].includes(p.profileFace))errors.push('Vorder- oder Rückseite wählen.');
- if(!['auto','1','2','5','10','20','50','100'].includes(p.viewScale))errors.push('Ungültiger Maßstab.');
+ p.viewScale=normalizeChoice(p.viewScale);
+ if(p.viewScale!=='auto'&&!denominators.includes(Number(p.viewScale)))errors.push('Ungültiger Maßstab.');
  const num=(key,{zero=false,integer=false}={})=>{const n=fn(p[key]),label=FCON_FIELDS.find(f=>f[0]===key)?.[1]||key;p[key]=n;if(!Number.isFinite(n)||n<(zero?0:0.000001)||n>10000||integer&&!Number.isInteger(n))errors.push(label+': '+(integer?'ganze Zahl':'Maß')+(zero?' ab 0':' größer 0')+' eingeben.');return n;};
  for(const k of ['width','height','verticalWidth','horizontalWidth','thickness'])num(k);
  const {width:W,height:H,verticalWidth:V,horizontalWidth:B,thickness:D}=p;
@@ -825,7 +827,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
  let notes='';
  let dataY=box.y;for(const row of wrapped){notes+=text(box.x,dataY,row,'tiny');dataY+=box.step;}
  notes=drawingTextField('frame-data','Rahmenmaße und Werkstoff',notes);
- const [limitD,maxB,maxV]=L.detailLimits,maxD=d.filling?.ok?Math.min(limitD,L.width-7-L.ax-6):limitD,q=[1,.5,.2,.1,.05,.02,.01].find(q=>Math.max(D,d.filling?.beadBack||0)*q<=maxD&&V*q<=maxV&&B*q<=maxB)||.005;
+ const [limitD,maxB,maxV]=L.detailLimits,maxD=d.filling?.ok?Math.min(limitD,L.width-7-L.ax-6):limitD,q=1/requireDenominator(Math.max(Math.max(D,d.filling?.beadBack||0)/maxD,V/maxV,B/maxB));
  const {ax,ay,bx,by,ext}=L,Z=D*q,Y=B*q,X=V*q;
  const boreLeft=sideX+t+27,boreTop=L.data.x>=sideX+t?96:y+21;
  const inlineBores=mitreBores&&!showStockSections&&boreLeft+faceLength+30<=L.width-12&&boreTop+D+26<=L.footer-3;
@@ -886,7 +888,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
  const clearance=Math.max(7,cornerRadius*2);
  const cornerWidth=Math.max(V,lastAxis*seamX+d.boreDepth*seamY+cornerRadius*seamX)+clearance;
  const cornerHeight=Math.max(B,lastAxis*seamY+d.boreDepth*seamX+cornerRadius*seamY)+clearance;
- const detailScales=[1,.5,.2,.1,.05,.02,.01,.005,.002,.001];
+ const detailScales=factors;
  function cornerPlacement(areas,scales=detailScales){
   for(const scale of scales)for(const {left,top,right,bottom} of areas){
    if(Math.max(42,cornerWidth*scale+3)<=right-left&&cornerHeight*scale+9<=bottom-top)return {left,top,scale};
@@ -916,7 +918,7 @@ function frameConstructionPages(m,{title='Rahmenkonstruktion',extraSheets=0,corn
   return drawingBlock('mitre-corner','Rahmenecke · Gehrung',`<g data-mitre-corner="true" data-detail-scale="${n(scale)}">${corner}</g>`);
  }
 
- const separateBoreScale=[1,.5,.2,.1,.05,.02,.01,.005].find(value=>faceLength*value<=210&&D*value<=103)||.002;
+ const separateBoreScale=separateBores?1/requireDenominator(Math.max(faceLength/210,D/103)):null;
  const inlineCorner=inlineBores&&!cornerOnSeparateSheet?cornerPlacement([
   {left:boreLeft+faceLength+23,top:boreTop,right:L.width-11,bottom:L.footer-3},
   {left:boreLeft,top:boreTop+D+38,right:L.width-11,bottom:L.footer-3}

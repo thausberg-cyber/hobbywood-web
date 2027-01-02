@@ -1,4 +1,5 @@
-const scales=[10,20,50,100];
+import {denominators as drawingDenominators,tooLarge} from './drawing-scales.mjs?v=massstabsreihe';
+const scales=drawingDenominators.filter(value=>value>=10);
 
 export function cabinetSheetLayout(width,height,depth,denominators=scales){
  const front=29,top=35;
@@ -12,7 +13,8 @@ export function cabinetSheetLayout(width,height,depth,denominators=scales){
     notes:Math.max(138,side),row:true};
   }
  }
- const denominator=denominators.find(n=>n>=fit)??Math.ceil(fit);
+ const denominator=drawingDenominators.find(n=>denominators.includes(n)&&n>=fit);
+ if(!denominator)throw Error(tooLarge);
  const scale=1/denominator,bottom=top+height*scale;
  const side=front+width*scale+34,planTop=bottom+14;
  return {denominator,scale,front,top,bottom,side,planX:front,planTop,planBottom:planTop+depth*scale,

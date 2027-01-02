@@ -1,3 +1,4 @@
+import {requireDenominator} from './drawing-scales.mjs?v=massstabsreihe';
 export const FRAME_MEMBER_NAMES = Object.freeze({traverse:'Traverse',sprosse:'Sprosse',steg:'Steg'});
 export const FRAME_MEMBER_LIMIT = 8;
 
@@ -272,7 +273,8 @@ export function frameMemberSheets(members,{title,page,total,crossing}) {
    const data=line(y,[[12,marks[0]],
     [118,'Gilt für '+sets[0].join(', ') ]])+sets.slice(1).map((set,i)=>line(y+4+i*4,[[118,set.join(', ') ]])).join('');
    const $=value=>Number(value.toFixed(3));
-   const scale=Math.min(92/stock.length,6/m.width);
+   const denominator=requireDenominator(Math.max(stock.length/92,m.width/6));
+   const scale=1/denominator;
    const x=12,y0=y+8,w=m.length*scale,h=m.width*scale,t=m.tenon*scale;
    const start=m.outerStart?t:0,end=m.outerEnd?t:0;
    const X=x+start,Y=y0+h;
@@ -286,7 +288,7 @@ export function frameMemberSheets(members,{title,page,total,crossing}) {
    const drill=m.connector&&(m.outerStart||m.outerEnd)?line(y+24,[[12,m.connector.spec+' · Bearbeitungstiefe '+mm(m.connector.depth)+' mm je Teil, mittig.']]):'';
    const lap=notches.length?line(y+29,[[12,'Überplattung '+(m.horizontal?'von hinten':'von vorne')+' · Tiefe '+mm(m.thickness/2)+' · Beginn / Breite ab Anfang:']])+
     line(y+34,[[12,notches.map(([start,width])=>mm(start)+' / '+mm(width)).join('  ·  ')] ]):'';
-   const measures=line(y+4,[[12,'Länge '+mm(stock.length)+' mm · Querschnitt '+mm(m.width)+' × '+mm(m.thickness)+' mm']]);
+   const measures=line(y+4,[[12,'Länge '+mm(stock.length)+' mm · Querschnitt '+mm(m.width)+' × '+mm(m.thickness)+' mm · M 1:'+denominator]]);
    return data+diagram+measures+line(y+19,[[12,connection]])+drill+lap+`<path d="M12 ${y+37}H198"/>`;
   }).join('');
   if(crossing?.through&&members.some(m=>m.splits.length))body+=line(267,[[12,'Kreuzung: '+(crossing.through==='horizontal'?'waagerecht':'senkrecht')+' durchlaufend · je Stoß 1 Runddübel Ø '+mm(number(crossing.dowelDiameter))+' × '+mm(number(crossing.dowelLength))+' mm']])+

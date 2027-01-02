@@ -1,3 +1,4 @@
+import {denominators} from './drawing-scales.mjs?v=massstabsreihe';
 import './drawing-standard.js?v=din919-details';
 // SVG coordinates are in millimetres. Measure the actual browser glyphs so
 // the preview and the export use the same positions and font sizes.
@@ -282,6 +283,19 @@ export function createDrawingSheetLayout(document){
  };
 }
 
+function unsupportedScale(page,document){
+ const {DOMParser}=document.defaultView;
+ const svg=new DOMParser().parseFromString(page,'image/svg+xml').documentElement;
+ for(const text of svg.querySelectorAll('text')){
+  const labels=text.textContent.matchAll(/(?:\bM\s*|Maßstab\s+)(\d+(?:[.,]\d+)?)\s*:\s*(\d+(?:[.,]\d+)?)/gu);
+  for(const [,numerator,denominator] of labels){
+   if(Number(numerator.replace(',','.'))!==1||!denominators.includes(Number(denominator.replace(',','.'))))
+    return numerator+':'+denominator;
+  }
+ }
+ return '';
+}
+
 export function reviewDrawingPages(document,pages,arrangementIssue=''){
  const layout=createDrawingSheetLayout(document);
  try{
@@ -289,6 +303,8 @@ export function reviewDrawingPages(document,pages,arrangementIssue=''){
    const number=index+1;
    let svg=null,issue='';
    try{
+    const scale=unsupportedScale(page,document);
+    if(scale)return {number,svg:null,issue:'Blatt '+number+': Maßstab '+scale+' ist für die Werkzeichnung nicht zugelassen.'};
     svg=layout.fit(page,{compact:true});
     if(!svg){
      svg=layout.preview;

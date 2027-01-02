@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
-import {createDrawingSheetLayout,compactDrawingPages,preserveDrawingPlacement} from './core/drawing-sheet-layout.mjs?v=einzelne-textfelder';
+import {createDrawingSheetLayout,compactDrawingPages,preserveDrawingPlacement} from './core/drawing-sheet-layout.mjs?v=massstabsreihe';
 
 const selector='[data-arrange-id]';
 const svgNamespace='http://www.w3.org/2000/svg';
@@ -741,7 +741,7 @@ export function createProjectSheetArrangement({
  legacySignature=value=>value.signature,onRemember=()=>{},chooseFormat=true
 }){
  let legacy=null;
- const currentLayout=(value,raw)=>legacySignature(value)===signature()&&
+ const currentLayout=(value,raw)=>value.drawingScaleSeries===1&&legacySignature(value)===signature()&&
   (value.separateTextFields||!raw.some(page=>page.includes('data-drawing-text-field=')));
  const build=(raw,count,formats,compact)=>{
   const source=compact?compactDrawingPages(document,formatSheets(raw)):raw;
@@ -772,7 +772,7 @@ export function createProjectSheetArrangement({
   const adapted=value&&!currentLayout(value,raw)?adaptArrangement(value,buildDraft(value.extraSheets,value.extraFormats),raw.length):null;
   openFrameSheetArrangement(buildDraft,{...value,...adapted},async draft=>{
    if(key!==signature())throw Error('Die Konstruktion wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-   const next=draft.extraSheets||draft.hiddenSheets.length||draft.excludedKeys.length||Object.keys(draft.positions).length?{...draft,signature:key,splitDrawingBlocks:true,separateTextFields:true,...(compact?{compactSheetLayout:true}:{})}:null;
+   const next=draft.extraSheets||draft.hiddenSheets.length||draft.excludedKeys.length||Object.keys(draft.positions).length?{...draft,signature:key,splitDrawingBlocks:true,separateTextFields:true,drawingScaleSeries:1,...(compact?{compactSheetLayout:true}:{})}:null;
    await save(next);
    changed();
   },{chooseFormat,checkBounds:true});

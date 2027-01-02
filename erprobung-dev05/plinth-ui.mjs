@@ -1,8 +1,8 @@
-import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=einzelne-textfelder';
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=einzelne-textfelder';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=massstabsreihe';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=massstabsreihe';
 import {workshopElement as el,workshopShell,preserveTalkPosition} from './workshop-shell.mjs?v=detailschritt';
 import {render} from './core/renderer.mjs';
-import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=einzelne-textfelder';
+import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=massstabsreihe';
 
 export {sockelNew,sockelModel,plinthPreviewParts};
 const sample={width:580,depth:409,height:100,thickness:19,material:'Eiche',rearInset:20,blockWidth:45,blockDepth:35,blockHeight:20,blockChamfer:3,clearance:0.5,blockMaterial:'Buche',frontCount:1,rearCount:1,frontSize:'10',rearSize:'20'};

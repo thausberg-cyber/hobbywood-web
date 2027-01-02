@@ -1,5 +1,6 @@
-import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=einzelne-textfelder';
-import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=einzelne-textfelder';
+import {denominators,normalizeChoice} from './core/drawing-scales.mjs?v=massstabsreihe';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=massstabsreihe';
+import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=massstabsreihe';
 import {workshopShell, preserveTalkPosition, workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
@@ -8,13 +9,13 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=einzelne-textfelder';
+} from './core/frame-construction.mjs?v=massstabsreihe';
 import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
- FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=schnittunterbrechung';
+ FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=massstabsreihe';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';
-import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=leiter-oberboden';
+import {FRAME_MEMBER_NAMES, FRAME_MEMBER_LIMIT, frameMemberSolids, frameMemberAxes, addFrameMembers, sharedFrameMemberJoint} from './core/frame-members.mjs?v=massstabsreihe';
 import {frameFieldSolids} from './core/frame-fields.mjs';
-import {frameHangers,frameHangerCatalog,frameFixings,frameFixingSheet,validFrameHangerPosition} from './core/frame-fixing-drawing.mjs?v=aufhaengerposition';
+import {frameHangers,frameHangerCatalog,frameFixings,frameFixingSheet,validFrameHangerPosition} from './core/frame-fixing-drawing.mjs?v=massstabsreihe';
 
 export {frameNew, buildFrameConstruction, FRAME_SHELF_LAP_VERSION};
 
@@ -409,7 +410,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
  let shell, state, model, image = '', rendered = '', lastOutput = '', lastPlanOutput = '', confirming = false;
  const settings = {front:'Vorderseite',back:'Rückseite'};
  const placement = {centered:'Automatisch mittig',manual:'Abstand ab Vorderfläche festlegen'};
- const scales = Object.fromEntries(['auto','1','2','5','10','20','50','100'].map(s=>[s,s==='auto'?'Automatisch':'1:'+s]));
+ const scales = Object.fromEntries(['auto',...denominators.map(String)].map(s=>[s,s==='auto'?'Automatisch':'1:'+s]));
  const connectionChoices = Object.fromEntries(Object.entries(FRAME_JOINTS).map(([k,v])=>[k,v.name]));
  const glossary = el('details',{},[
   el('summary',{text:'Stege, Sprossen und Traversen'}),
@@ -753,7 +754,7 @@ export function mountFrame(root,{load,saveDraft,confirm,saveChat,saveArrangement
   const field = (key,label,{choices,values=p,change,decimal=false,measure=false}={}) => {
    const control = choices ? el('select',{},Object.entries(choices).map(([value,text])=>el('option',{value,text})))
     : el('input',decimal?{inputmode:'decimal'}:{});
-   control.value = String(values[key]??'');
+   control.value = key==='viewScale'?normalizeChoice(values[key]):String(values[key]??'');
    if(measure){control.dataset.frameJointMeasure=key;measureInputs.set(key,control);}
    control.onchange = () => change ? change(control.value) : draft({...p,[key]:control.value},!!choices);
    return el('label',{class:'wdField'},[el('span',{text:label}),control]);

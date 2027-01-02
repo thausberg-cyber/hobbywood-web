@@ -1,3 +1,4 @@
+import {requireDenominator} from './drawing-scales.mjs?v=massstabsreihe';
 export const frameHangerCatalog='https://www.haefele.de/de/produkt/aufhaenger-zum-einbohren-schluesselloch-form/P-00900425/';
 
 // Dimensions from the current Häfele article data. Coordinates on the frame
@@ -77,7 +78,7 @@ const cross=(x,y,r)=>line(x-r,y,x+r,y,'axis')+line(x,y-r,x,y+r,'axis');
 
 export function frameFixingSheet(frame,shelf,{hanger,screw}) {
  if(!hanger&&!screw)return null;
- const scale=[1,2,2.5,5,10,20,25,50,100,200,500].find(k=>frame.width/k<=101&&frame.height/k<=108);
+ const scale=requireDenominator(Math.max(frame.width/101,frame.height/108));
  const x=42,y=59,W=frame.width/scale,H=frame.height/scale,V=frame.verticalWidth/scale,B=frame.horizontalWidth/scale;
  const top=y+frame.topRecess/scale,bottom=y+H-frame.bottomClearance/scale;
  const screwAxes=[x+V/2,x+W-V/2];
@@ -129,7 +130,7 @@ export function frameFixingSheet(frame,shelf,{hanger,screw}) {
  if(screw){
   const Y=hanger?123:40;
   const top=shelf.thickness+10, extent=frame.thickness+shelf.depth;
-  const m=[1,2,2.5,5,10,20,50,100,200,500].find(k=>extent/k<=110&&top/k<=44);
+  const m=requireDenominator(Math.max(extent/110,top/44));
   const h=shelf.thickness/m,wood=screw.wood/m,end=extent/m, L=screw.length/m,r=screw.diameter/(2*m);
   const a=166,b=Y+13,z=b+h/2;
   details+=group('frame-shelf-screws','Ablageverschraubung',label(right,Y,'Ablageverschraubung · Schnitt durch Schraubenachse · M 1:'+m,'heading')+

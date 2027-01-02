@@ -1,8 +1,8 @@
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=baugruppen-profile';
 import {render} from './core/renderer.mjs?v=bauhaus-dekore';
 import {statusOrbitButton} from './status-orbit.mjs?v=status-orbit';
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=einzelne-textfelder';
-import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=einzelne-textfelder';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=massstabsreihe';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=massstabsreihe';
 
 export function paintAssembly(canvas,result,width,height,view){
  canvas.width=width;canvas.height=height;

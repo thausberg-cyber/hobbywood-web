@@ -1,3 +1,4 @@
+import {denominators,factors,tooLarge} from './drawing-scales.mjs?v=massstabsreihe';
 import {breakLine,interruptedContour,technicalLineStyles,extensionLine,arrowTip} from './drawing-lines.mjs?v=din919-details';
 
 const number = value=>String(value??'').trim()===''?NaN:Number(String(value).replace(',','.'));
@@ -122,10 +123,11 @@ export function frameShelfSheet(frame,shelf,{title,page,total,filled=false}) {
  ];
  const rows=specs.flatMap(([value,style])=>wrap(value).map(text=>({text,style})));
  const notesTop=188-(rows.length-1)*5.5;
- const scale=[1,2,2.5,5,10,15,20,25,30,40,50,100,200,500].find(
+ const scale=denominators.find(
   denominator=>shelf.width/denominator<=104&&frame.height/denominator<=Math.min(94,notesTop-69)&&
    (frame.thickness+shelf.depth)/denominator<=86
  );
+ if(!scale)throw Error(tooLarge);
  const s=1/scale;
  const x=38,y=50,bottom=y+frame.height*s,top=bottom-shelf.top*s;
  const frameLeft=x+shelf.overhang*s,frameWidth=frame.width*s;
@@ -209,7 +211,8 @@ export function frameShelfLapDetail(params,{title}) {
  const D=number(params.thickness),T=number(params.shelf?.thickness);
  if(params.shelf?.connection!==FRAME_SHELF_SLIDING_LAP||!validDimension(D,.001)||!validDimension(T,.001))return '';
  const a=D/2,margin=Math.max(D,T)*.65,length=Math.max(D,T);
- const scale=[2,1,.5,.4,.2,.1,.05,.025,.01,.005,.002,.001].find(k=>(D+length)*k<=145&&(T+2*margin)*k<=98);
+ const scale=factors.find(k=>(D+length)*k<=145&&(T+2*margin)*k<=98);
+ if(!scale)throw Error(tooLarge);
  const x=z=>65+z*scale,y=h=>47+(T+margin-h)*scale;
  const {stile,board}=shelfLapProfiles(D,T,a,length,margin);
  const outline=(points,waves,fill)=>interruptedContour(points.map(([z,h])=>[x(z),y(h)]),waves,fill);
@@ -222,7 +225,7 @@ export function frameShelfLapDetail(params,{title}) {
    `<text x="${placement.x}" y="${level-2}" class="measure" text-anchor="${placement.anchor}">${escape(label)}</text>`;
  };
  const bottom=y(-margin),upper=y(T),lower=y(0),shoulder=x(a),front=x(D),measureX=46;
- const scaleText=scale>1?format(scale)+':1':'1:'+format(1/scale);
+ const scaleText='1:'+format(1/scale);
  return '<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="Anschlussdetail · Schnitt B1–B1">'+
   '<defs><pattern id="fries" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M-1 1L1 -1M0 3L3 0M2 4L4 2" stroke="#181818" stroke-width=".15"/></pattern>'+
   '<pattern id="ablage" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M-1 3L3 -1M0 4L4 0M3 5L5 3" stroke="#181818" stroke-width=".15"/></pattern>'+
@@ -248,8 +251,9 @@ export function frameShelfLapSheet(frame,shelf,{title,page,total}) {
  const D=frame.thickness, T=shelf.thickness, shoulder=D-a;
  const length=Math.min(shelf.depth,Math.max(D,T)*1.25);
  const stump=Math.max(T*.8,D*.7), top=T+stump, bottom=-stump;
- const scale=[2,1,.5,.4,.2,.1,.05,.025,.01,.005,.002,.001].find(
+ const scale=factors.find(
   k=>(D+length)*k<=105&&(top-bottom)*k<=93);
+ if(!scale)throw Error(tooLarge);
  const n=value=>Number(value.toFixed(5));
  const pts=points=>points.map(point=>point.map(n).join(',')).join(' ');
  const poly=(points,cls)=>'<polygon points="'+pts(points)+'" class="'+cls+'"/>';
@@ -312,7 +316,7 @@ export function frameShelfLapSheet(frame,shelf,{title,page,total}) {
  text(14,158,'Einschub von vorne zur Wand hin.','small')+'</g>'+
  '<g data-view="section" data-arrange-id="shelf-section" data-arrange-label="Schnitt B1–B1">'+
  text(156,36,'Schnitt B1–B1 · mittig durch den Rahmenfries','title')+
- text(156,42,'M '+(scale>1?format(scale)+':1':'1:'+format(1/scale)),'small')+interruptedContour(stile.map(sectionPoint),[0,6],'cut-stile')+cutBoard+
+ text(156,42,'M '+('1:'+format(1/scale)),'small')+interruptedContour(stile.map(sectionPoint),[0,6],'cut-stile')+cutBoard+
  dimX(sx(0),sx(D),separator+12,sy(bottom),sy(bottom),format(D))+
  dimX(sx(0),sx(shoulder),separator,sy(bottom),sy(0),format(D-a),'left')+
  dimX(sx(shoulder),sx(D),separator,sy(0),sy(0),format(a))+

@@ -1,6 +1,7 @@
-import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=einzelne-textfelder';
+import {requireDenominator} from './core/drawing-scales.mjs?v=massstabsreihe';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=massstabsreihe';
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=detailschritt';
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=einzelne-textfelder';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=massstabsreihe';
 import {drawingBlock,technicalLineStyles,extensionLine} from './core/drawing-lines.mjs?v=din919-projektregeln';
 import {render} from './core/renderer.mjs';
 import {postCornerOptions,postCornerFields,postCornerDefaults,openBaseCorner,roundPostsPlan,roundPostSolids,postCornerDetail} from './open-base-corners.mjs?v=einzelne-textfelder';
@@ -95,7 +96,7 @@ const tick=(x,y)=>line(x-.8,y+1,x+.8,y-1);
 const dimX=(x,X,y,from,value)=>extensionLine([x,from],[x,y])+extensionLine([X,from],[X,y])+line(x,y,X,y)+tick(x,y)+tick(X,y)+text((x+X)/2,y-1.6,mm(value),'measure','middle');
 const dimY=(x,y,Y,from,value)=>extensionLine([from,y],[x,y])+extensionLine([from,Y],[x,Y])+line(x,y,x,Y)+tick(x,y)+tick(x,Y)+
  '<g transform="translate('+n(x-1.4)+' '+n((y+Y)/2)+') rotate(-90)">'+text(0,0,mm(value),'measure','middle')+'</g>';
-const scale=required=>[1,2,5,10,20,50,100,200,500].find(value=>value>=required);
+const scale=requireDenominator;
 
 export function openBasePages(model,{title='Offenes Untergestell'}={}){
  if(!model.ok)return [];

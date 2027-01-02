@@ -1,8 +1,8 @@
 import {zinkenTeilung} from './core/zinken-teilung.mjs';
 import {dovetailViews} from './core/dovetail-views.mjs';
 import {technicalLineStyles} from './core/drawing-lines.mjs?v=blattanordnung';
-import {baseDrawing} from './open-base.mjs?v=wangen-und-fuesse';
-import {zinkenMethodOptions,zinkenDetail,zinkenOverview} from './wangen-corners.mjs?v=zinkenprojektion-1';
+import {baseDrawing} from './open-base.mjs?v=massstabsreihe';
+import {zinkenMethodOptions,zinkenDetail,zinkenOverview} from './wangen-corners.mjs?v=massstabsreihe';
 
 export const cabinetZinkenKind=corner=>corner==='Fingerzinken'?'finger':corner==='Schwalbenschwanzzinken'?'dovetail':null;
 export const cabinetZinkenMethods=corner=>zinkenMethodOptions(cabinetZinkenKind(corner));
