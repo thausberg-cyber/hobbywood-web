@@ -269,7 +269,7 @@ export function frameMemberSheets(members,{title,page,total,crossing}) {
   let body=rows.slice(i*perPage,i*perPage+perPage).map(({piece:m,notches,marks},index)=>{
    const y=77+index*43,stock=frameMemberPart(m);
    const sets=chunks(marks);
-   const data=line(y,[[12,marks[0]+' · '+marks.length+' Stück'],[62,[stock.length,m.width,m.thickness].map(mm).join(' × ')],
+   const data=line(y,[[12,marks[0]],
     [118,'Gilt für '+sets[0].join(', ') ]])+sets.slice(1).map((set,i)=>line(y+4+i*4,[[118,set.join(', ') ]])).join('');
    const $=value=>Number(value.toFixed(3));
    const scale=Math.min(92/stock.length,6/m.width);
@@ -286,12 +286,13 @@ export function frameMemberSheets(members,{title,page,total,crossing}) {
    const drill=m.connector&&(m.outerStart||m.outerEnd)?line(y+24,[[12,m.connector.spec+' · Bearbeitungstiefe '+mm(m.connector.depth)+' mm je Teil, mittig.']]):'';
    const lap=notches.length?line(y+29,[[12,'Überplattung '+(m.horizontal?'von hinten':'von vorne')+' · Tiefe '+mm(m.thickness/2)+' · Beginn / Breite ab Anfang:']])+
     line(y+34,[[12,notches.map(([start,width])=>mm(start)+' / '+mm(width)).join('  ·  ')] ]):'';
-   return data+diagram+line(y+19,[[12,connection]])+drill+lap+`<path d="M12 ${y+37}H198"/>`;
+   const measures=line(y+4,[[12,'Länge '+mm(stock.length)+' mm · Querschnitt '+mm(m.width)+' × '+mm(m.thickness)+' mm']]);
+   return data+diagram+measures+line(y+19,[[12,connection]])+drill+lap+`<path d="M12 ${y+37}H198"/>`;
   }).join('');
   if(crossing?.through&&members.some(m=>m.splits.length))body+=line(267,[[12,'Kreuzung: '+(crossing.through==='horizontal'?'waagerecht':'senkrecht')+' durchlaufend · je Stoß 1 Runddübel Ø '+mm(number(crossing.dowelDiameter))+' × '+mm(number(crossing.dowelLength))+' mm']])+
    line(273,[[12,'Bohrung mittig in der Überdeckung · Tiefe je Teil '+mm(roundDowel(crossing).depth)+' mm.']]);
   const axes=members.map(member=>member.mark+' '+mm(member.axis)+(member.horizontal?' (u)':' (l)'));
   const axisRows=[axes.slice(0,4),axes.slice(4)].filter(values=>values.length).map((values,index)=>line(47+index*5,[[12,values.join(' · ')]] )).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-label="Rahmenerweiterungen mit Lage und gemeinsamen Bauteildetails"><style>text{font:2.7px Arial,sans-serif;fill:#25372e}path,rect{fill:none;stroke:#56655c;stroke-width:.2}</style><rect x="7" y="6" width="196" height="285"/>${line(15,[[12,title]])}<text x="198" y="15" text-anchor="end">${page+i}/${total+pages-1}</text>${line(36,[[12,'Achslage ab lichter Innenkante · u = unten, l = links · Kennzeichen in der Vorderansicht']])}${axisRows}${line(67,[[12,'Stellvertreter'],[62,'Zuschnitt L × B × D'],[118,'Zugehörige Teile']])}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-label="Rahmenerweiterungen mit Lage und gemeinsamen Bauteildetails"><style>text{font:2.7px Arial,sans-serif;fill:#25372e}path,rect{fill:none;stroke:#56655c;stroke-width:.2}</style><rect x="7" y="6" width="196" height="285"/>${line(15,[[12,title]])}<text x="198" y="15" text-anchor="end">${page+i}/${total+pages-1}</text>${line(36,[[12,'Achslage ab lichter Innenkante · u = unten, l = links · Kennzeichen in der Vorderansicht']])}${axisRows}${line(67,[[12,'Stellvertreter'],[118,'Zugehörige Teile']])}${body}</svg>`;
  });
 }

@@ -466,6 +466,10 @@ async function detailedVariants(browser,origin,name){
     }
     if(title.includes('Seilkreuz')&&!pages.some(p=>p.includes('data-brace-section="pin"')))throw Error('Knotenschnitt fehlt');
     pages=projectDrawingSheets(pages,project,title);
+    const cutList=/^(?:STÜCKLISTE · FERTIGMASSE|Zuschnitt L × B × D|Bestätigte Rohzuschnitte|Bauteillängen · Maße in mm|Bauteilmaße|2 Gratleisten:)/iu;
+    if(pages.some(svg=>[...new DOMParser().parseFromString(svg,'image/svg+xml').querySelectorAll('text')]
+     .some(text=>cutList.test(text.textContent.trim()))))throw Error('Zuschnittliste in der Werkzeichnung');
+
     const joined=pages.join('');
     if(title==='Brett mit Auffangschale'&&(!joined.includes('data-section-source="C-C"')||!joined.includes('data-section-detail="C-C"')))throw Error('Schnittverweis der Gratleiste fehlt');
     if(title==='Brett Saftnut'&&(!joined.includes('data-section-source="B2-B2"')||!joined.includes('data-section-detail="B2-B2"')))throw Error('Schnittverweis der Saftnut fehlt');

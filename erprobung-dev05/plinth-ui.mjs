@@ -1,5 +1,5 @@
-import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=abstand-titelei';
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=abstand-titelei';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=textfelder';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=textfelder';
 import {workshopElement as el,workshopShell,preserveTalkPosition} from './workshop-shell.mjs?v=detailschritt';
 import {render} from './core/renderer.mjs';
 import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=schnittunterbrechung';

@@ -1,5 +1,5 @@
 import {cabinetProjection} from './cabinet-projection.mjs';
-import {drawingBlock,technicalLineStyles,interruptedContour,extensionLine,arrowTip,leaderLine,materialDesignation} from './drawing-lines.mjs?v=schnittunterbrechung';
+import {drawingBlock,technicalLineStyles,interruptedContour,extensionLine,arrowTip,leaderLine,materialDesignation} from './drawing-lines.mjs?v=textfelder';
 
 const n=value=>Number(value.toFixed(5));
 const mm=value=>n(value).toLocaleString('de-DE',{maximumFractionDigits:2});
@@ -243,52 +243,53 @@ function ladderDetail(frame,boreHeights,columnLayout=false){
   dimY(Z(frame.height),bottom,x-9,x,mm(frame.height));
  body+=txt(x,bottom+10,'Vorne')+txt(rear,bottom+10,'Hinten','','end');
  if(frame.topRecess)body+=dimY(Z(frame.height),Z(frame.height-frame.topRecess),rear+7,rear,mm(frame.topRecess),{leader:true});
- if(boreHeights.length){
+ let rearView='',bores='';
+ if(post){
   const center=postX+postWidth/2,r=pinDiameter*s/2;
-  body+=txt(postX,columnLayout?14:36,columnLayout?'Rückansicht Pfosten':'Hinterer Pfosten · Rückansicht','heading')+
+  rearView=txt(postX,columnLayout?14:36,columnLayout?'Rückansicht Pfosten':'Hinterer Pfosten · Rückansicht','heading')+
    box(postX,Z(frame.height),postWidth,frame.height*s,'visible-edge');
   for(const [index,height] of boreHeights.entries()){
    const y=Z(height),inside=rear-frame.verticalWidth*s;
    body+=`<g data-stiftbohrung="${n(height)}">`+
     line(inside,y-r,rear,y-r,'hidden-edge')+line(inside,y+r,rear,y+r,'hidden-edge')+
-    line(inside-1,y,rear+1,y,'axis')+
-    `<circle cx="${n(center)}" cy="${n(y)}" r="${n(r)}" class="visible-edge"/>`+
+    line(inside-1,y,rear+1,y,'axis')+'</g>';
+   rearView+=`<circle cx="${n(center)}" cy="${n(y)}" r="${n(r)}" class="visible-edge"/>`+
     line(center-1.6,y,center+1.6,y,'axis')+line(center,y-1.6,center,y+1.6,'axis')+
-    txt(postX+postWidth+3,y+1,'H'+(index+1),'measure')+'</g>';
+    txt(postX+postWidth+3,y+1,'H'+(index+1),'measure');
   }
   if(columnLayout){
    const code=boreHeights.map((height,i)=>'H'+(i+1)+' '+mm(height)).join(' · ');
-   body+=txt(columnWidth,9,'Stiftbohrungen Ø 6 mm · Planmaß','heading','end');
-   body+=txt(columnWidth,bottom+8,'H ab Pfostenunterkante: '+code,'','end');
+   bores=txt(0,bottom+15,'Stiftbohrungen Ø 6 mm · Planmaß','heading')+
+    txt(0,bottom+20,'H ab Pfostenunterkante: '+code);
   }else{
-   body+=txt(dataX,44,'Stiftbohrungen · Ø 6 mm (Planmaß)','heading')+
+   bores=txt(dataX,44,'Stiftbohrungen · Ø 6 mm (Planmaß)','heading')+
     txt(dataX,50,'Mittig in der Rahmendicke, von hinten')+
     txt(dataX,56,'Achshöhen ab Unterkante Pfosten (mm)');
    for(let i=0;i<boreHeights.length;i+=4){
-    body+=txt(dataX,63+5*Math.floor(i/4),boreHeights.slice(i,i+4)
+    bores+=txt(dataX,63+5*Math.floor(i/4),boreHeights.slice(i,i+4)
      .map((height,j)=>'H'+(i+j+1)+' '+mm(height)).join(' · '));
    }
   }
  }
- const views=drawingBlock('ladder-profile','Leiteransicht mit Bemaßung und Bohrbild',body);
- body='';
+ const views=drawingBlock('ladder-profile','Seitenansicht der Leiter',body)
+  +(post?drawingBlock('ladder-rear-post','Hinterer Pfosten · Rückansicht',rearView,'ladder-profile')
+   +drawingBlock('ladder-bore-data','Stiftbohrungen · Textfeld',bores,'ladder-profile'):'');
  const data=columnLayout?0:post?dataX:155;
- const infoY=columnLayout?bottom+15:post?Math.max(82,68+5*Math.ceil(boreHeights.length/4)):44;
+ const infoY=columnLayout?bottom+(post?25:15):post?Math.max(82,68+5*Math.ceil(boreHeights.length/4)):44;
  const info='Rahmendicke '+mm(frame.thickness)+' · Bodenfreiheit '+mm(frame.bottomClearance);
- body+=txt(data,infoY,info+(columnLayout?' · Rücksprung oben '+mm(frame.topRecess):' mm'));
- if(!columnLayout&&frame.topRecess)body+=txt(data,infoY+5,'Oberes Querholz '+mm(frame.topRecess)+' mm zurückgesetzt');
- body+=txt(data,infoY+(columnLayout?5:13),'Zuschnitt L × B × D (mm)','heading');
- for(const [i,cut] of frame.cuts.entries()){
-  body+=txt(data,infoY+(columnLayout?10:20)+4.5*i,cut.quantity+' × '+cut.name+' · '+[cut.length,cut.width,cut.thickness].map(mm).join(' × '));
- }
+ let notes=txt(data,infoY,info+(columnLayout?' · Rücksprung oben '+mm(frame.topRecess):' mm'));
+ if(!columnLayout&&frame.topRecess)notes+=txt(data,infoY+5,'Oberes Querholz '+mm(frame.topRecess)+' mm zurückgesetzt');
+
  const heights=frame.levels.map(level=>level.height).sort((a,b)=>a-b).map(mm);
+ let levels='';
  if(columnLayout){
-  body+=txt(data,infoY+10+4.5*frame.cuts.length,'Auflagehöhen: '+heights.join(' · '));
+  levels=txt(data,infoY+5,'Auflagehöhen: '+heights.join(' · '));
  }else{
-  body+=txt(data,162,'Auflagehöhen ab Boden (mm)','heading');
-  for(let i=0;i<heights.length;i+=7)body+=txt(data,168+5*Math.floor(i/7),heights.slice(i,i+7).join(' · '));
+  levels=txt(data,162,'Auflagehöhen ab Boden (mm)','heading');
+  for(let i=0;i<heights.length;i+=7)levels+=txt(data,168+5*Math.floor(i/7),heights.slice(i,i+7).join(' · '));
  }
- return views+drawingBlock('ladder-cut-data','Zuschnitt und Auflagehöhen',body);
+ return views+drawingBlock('ladder-cut-data','Rahmenmaße · Textfeld',notes)
+  +drawingBlock('ladder-levels','Auflagehöhen · Textfeld',levels,'ladder-cut-data');
 }
 
 function compactNotchTable(notches){
@@ -361,8 +362,6 @@ function braceDetail(brace,frames,columnLayout=false){
    txt(data,81,'Beschläge und Tragfähigkeit prüfen.'):
    '</g>'+txt(12,190,'Planungsmaße. Spreizböden lösbar gegen Anheben sichern. Beschläge und Tragfähigkeit prüfen.');
  }else{
-  body+=txt(data,columnLayout?76:124,'Zwei Riegel · L × H × T (mm)','heading');
-  body+=txt(data,columnLayout?82:131,[brace.cut.length,brace.cut.width,brace.cut.thickness].map(mm).join(' × '));
   body+=txt(columnLayout?0:12,columnLayout?109:190,'Planungsmaße. Befestigung, Beschläge und Tragfähigkeit gesondert festlegen.');
  }
  return view+drawingBlock('brace-details','Anschlussmaße und Knotenschnitt',body);

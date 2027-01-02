@@ -70,4 +70,6 @@ Für alle Werkzeichnungen in dev05 gelten die folgenden Projektregeln. Grundlage
 
 - Wo „Blatt anordnen“ verfügbar ist, werden Ansichten, Schnitte und Bohrbilder mitsamt Titel, Maßstab und Bemaßung als zusammenhängende Elemente verschoben. Zugehörige Hinweisblöcke sind gemeinsam verschiebbar. Ein Wechsel auf ein vorhandenes oder zusätzliches A4-Blatt erhält die Zeichnungsmaße und Maßstäbe.
 - Das Entfernen eines Zeichnungselements schließt seine Bemaßung ein. Die gespeicherte Auswahl gilt in der Vorschau und im PDF. Entfernte Elemente lassen sich unter „Blatt anordnen“ wieder anzeigen.
+- Zuschnittlisten stehen im eigenen Reiter. Werkzeichnungen und A4-PDFs enthalten Ansichten, Schnitte und die zur Fertigung nötigen Maße und Bearbeitungshinweise.
+- Eigenständige Hinweisfelder und Tabellen einzeln anwählbar machen. Maßlinien, Maßzahlen und Ansichtsbezeichnungen bleiben mit der zugehörigen Ansicht verbunden.
 - Vorschau und PDF verwenden dieselbe gespeicherte Blattanordnung. Ein zusätzliches Blatt wird in die Blattzählung einbezogen. Vor der Übernahme und beim PDF-Export prüfen, dass Angaben lesbar bleiben und keinem anderen Element zugeordnet erscheinen.

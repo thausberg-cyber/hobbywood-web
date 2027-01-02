@@ -262,10 +262,8 @@ export function ulmerHockerSheet(model,title){
    +horizontal(a,a+w,y,43,width)+vertical(y,bottom,a,19,height))
   +drawingBlock('ulmer-side','Seitenansicht von rechts',text(b,33,'Ansicht von rechts · M 1:'+scale)+text(b+d+7,51,'Vorderseite rechts')+sideContour
    +sideJoint+battenJoint+rodSide+horizontal(b,b+d,y,43,depth))
-  +drawingBlock('ulmer-stock','Bestätigte Plattenzuschnitte',text(12,165,'Bestätigte Rohzuschnitte · L × B × D · L in Faserrichtung')
-   +model.cuts.map((row,i)=>text(12,173+i*6,row.qty+' × '+row.part+' · '+
-    [row.length_mm,row.width_mm,row.thickness_mm].map(format).join(' × ')+' · '+row.material)).join('')
-   +text(12,190,recess?'Aussparung laut Skizze '+format(recessDepth)+' mm · Rand beidseits '+format(recessMargin)+' mm':
+  +drawingBlock('ulmer-stock','Aussparung und Randmaße',text(12,165,'Aussparung und Randmaße')
+   +text(12,173,recess?'Aussparung laut Skizze '+format(recessDepth)+' mm · Rand beidseits '+format(recessMargin)+' mm':
     (model.footProfileOpen?'Aussparung · Rand je '+format(recessMargin)+(model.axisFromSide?' · Breite '+format(depth-2*recessMargin):'')+(model.nominalRecess?' · Tiefe '+(model.axisFromSide?'':'ca. ')+format(model.nominalRecess):'')+
      (model.footRadius?' · R'+format(model.footRadius):'')+' · Kontur offen':'Aussparung und Randmaße offen.')))
   +drawingBlock('ulmer-open','Offene Bearbeitungen',text(158,165,'Offene Bearbeitungen · Bezugswerte aus dem Projekt')

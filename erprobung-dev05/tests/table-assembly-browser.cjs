@@ -52,8 +52,8 @@ async function run(){
   await signIn();
   page.setDefaultTimeout(12000);
   const headingSpacing=await page.evaluate(async()=>{
-   const {reviewDrawingPages,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=abstand-titelei');
-   const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=abstand-titelei');
+   const {reviewDrawingPages,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=textfelder');
+   const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=textfelder');
    const make=(w,h)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">
     <rect x="7" y="6" width="${w-14}" height="${h-12}" fill="none" stroke="#111"/>
     <line x1="7" x2="${w-7}" y1="26" y2="26" stroke="#111"/>
@@ -77,7 +77,7 @@ async function run(){
    const legacy=root(prepareDrawingPages(document,[savedPage])[0]);
    value=null;
    arrangement.open(()=>{});
-   const dialog=document.querySelector('dialog.frame-sheet-arrange');
+   const dialog=document.querySelector('dialog.frame-sheet-arrange[open]');
    const editor=dialog.querySelector('.frame-arrange-preview').shadowRoot.querySelector('svg');
    const editShift=editor.querySelector('[data-drawing-block="view"]').getAttribute('transform');
    editor.querySelector('[aria-label="Ansicht verschieben"]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown'}));
@@ -101,7 +101,7 @@ async function run(){
   assert.equal(headingSpacing.savedMove,'translate(0 1)');
 
   const placement=await page.evaluate(async()=>{
-   const {reviewDrawingPages,drawingSheetPreview,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=abstand-titelei');
+   const {reviewDrawingPages,drawingSheetPreview,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=textfelder');
    const sheet=(first,last,orientation)=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
     <g transform="${orientation}">
      ${Array.from({length:last-first+1},(_,i)=>`<line x1="30" x2="70" y1="${first+i}" y2="${first+i}" class="dim"/>`).join('')}
@@ -132,7 +132,7 @@ async function run(){
    const {frameSample}=await import('./core/frame-construction.mjs');
    const {ladderFrames,ladderAssembly}=await import('./core/ladder-assembly.mjs');
    const {ladderDrawingPages}=await import('./core/ladder-drawing.mjs');
-   const {createDrawingSheetLayout}=await import('./core/drawing-sheet-layout.mjs?v=abstand-titelei');
+   const {createDrawingSheetLayout}=await import('./core/drawing-sheet-layout.mjs?v=textfelder');
    const input={...frameSample(),width:450,height:2000,horizontalWidth:50,bottomClearance:20,topRecess:20,
     members:Array.from({length:5},()=>({kind:'traverse',direction:'horizontal',width:50,thickness:30,autoSpace:true,joint:'butt'}))};
    const frames=ladderFrames([0,600,1000,600].map((gap,index)=>({id:String(index),title:'Leiter',input,gap})));
@@ -150,16 +150,75 @@ async function run(){
    const rear=drawings.map(svg=>svg.querySelector('[data-drawing-block="brace-view"]')).find(Boolean);
    const label=[...rear.querySelectorAll('text')].find(text=>text.textContent.startsWith('Fachboden 3'));
    const heights=[...rear.querySelectorAll('rect.visible-edge')].slice(2).map(rect=>Number(rect.getAttribute('y'))+Number(rect.getAttribute('height')));
+   const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=textfelder');
+   const design=structuredClone(result.dimensions);
+   let stored;
+   const arrangement=createProjectSheetArrangement({
+    rawPages:()=>pages,formatSheets:source=>projectDrawingSheets(source,{title:'Leiterregal'}),
+    signature:()=>'v3',load:()=>stored,save:async value=>{stored=value;}
+   });
+   function getBlock(svg,key){
+    return svg.querySelector('[data-drawing-block="'+key+'"]');
+   }
+   function blockOnPage(svg,key){
+    return getBlock(svg,key).closest('[data-arrange-id]');
+   }
+   const boreSheet=drawings.findIndex(svg=>getBlock(svg,'ladder-bore-data'));
+   function openBorePage(){
+    arrangement.open(()=>{});
+    const editor=document.querySelector('dialog.frame-sheet-arrange[open]');
+    const select=editor.querySelector('select[aria-label="Blatt"]');
+    select.value=String(boreSheet);
+    select.dispatchEvent(new Event('change'));
+    return editor;
+   }
+   const editor=openBorePage();
+   const svg=editor.querySelector('.frame-arrange-preview').shadowRoot.querySelector('svg');
+   const names=['ladder-profile','ladder-rear-post','ladder-bore-data','ladder-cut-data','ladder-levels'];
+   const independent=new Set(names.map(key=>blockOnPage(svg,key).dataset.arrangeId)).size;
+   const bore=blockOnPage(svg,'ladder-bore-data'),side=blockOnPage(svg,'ladder-profile');
+   const textHandle=svg.querySelector('[aria-label="Stiftbohrungen · Textfeld verschieben"]');
+   textHandle.focus();
+   textHandle.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',shiftKey:true}));
+   const xAfterMove=bore.getAttribute('transform');
+   const sideAfterMove=side.getAttribute('transform');
+   await [...editor.querySelectorAll('button')].find(button=>button.textContent==='Anordnung übernehmen').onclick();
+   assertSaved();
+   function assertSaved(){
+    if(!stored?.positions[bore.dataset.arrangeId])throw Error('Das verschobene Textfeld wurde nicht gespeichert.');
+   }
+   const reopened=openBorePage();
+   const editSvg=reopened.querySelector('.frame-arrange-preview').shadowRoot.querySelector('svg');
+   const positionAfterReopen=blockOnPage(editSvg,'ladder-bore-data').getAttribute('transform');
+   reopened.close();
+   const arranged=arrangement.pages().pages;
+   const arrangedPdf=await drawingPagesPdfBlob(arranged);
+   const containsCutList=arranged.some(svg=>/Zuschnitt L × B × D|ladder-cuts/u.test(svg));
+   const previewPosition=blockOnPage(parser.parseFromString(arranged[boreSheet],'image/svg+xml'),'ladder-bore-data').getAttribute('transform');
+   // A previous arrangement moved the whole view. Give its new parts that same offset.
+   stored={signature:'v2',positions:{[side.dataset.arrangeId]:{sheet:boreSheet,x:0,y:2}}};
+   const migrated=parser.parseFromString(arrangement.pages().pages[boreSheet],'image/svg+xml');
+   const migratedPosition=blockOnPage(migrated,'ladder-bore-data').getAttribute('transform');
+
    return {width:result.dimensions[0],front:view.querySelector('text').getAttribute('y'),
     plan:plan.querySelector('text.heading')?.getAttribute('y'),
     lowerLabel:Number(label.getAttribute('y')),lowerShelf:Math.max(...heights),
-    pdf:(await drawingPagesPdfBlob(projectDrawingSheets(pages,{title:'Leiterregal'}))).size};
+    pdf:arrangedPdf.size,containsCutList,independent,xAfterMove,sideAfterMove,positionAfterReopen,previewPosition,migratedPosition,
+    sameDimensions:JSON.stringify(result.dimensions)===JSON.stringify(design)};
   });
   assert.equal(compact.width,2320);
   assert.equal(compact.front,'34');
   assert.equal(compact.plan,'34');
   assert.ok(compact.lowerLabel>compact.lowerShelf);
   assert.ok(compact.pdf>0);
+  assert.equal(compact.independent,5);
+  assert.equal(compact.containsCutList,false);
+  assert.equal(compact.xAfterMove,'translate(5 0)');
+  assert.equal(compact.sideAfterMove,null);
+  assert.equal(compact.positionAfterReopen,compact.xAfterMove);
+  assert.equal(compact.previewPosition,compact.xAfterMove);
+  assert.equal(compact.migratedPosition,'translate(0 2)');
+  assert.equal(compact.sameDimensions,true);
 
   const pathToTop=process.argv[2];
   if(!pathToTop)throw Error('Usage: node tests/table-assembly-browser.cjs tabletop.ltnb [pdf-output]');

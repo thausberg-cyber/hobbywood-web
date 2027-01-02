@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
-import {createDrawingSheetLayout,compactDrawingPages,preserveDrawingPlacement} from './core/drawing-sheet-layout.mjs?v=abstand-titelei';
+import {createDrawingSheetLayout,compactDrawingPages,preserveDrawingPlacement} from './core/drawing-sheet-layout.mjs?v=textfelder';
 
 const selector='[data-arrange-id]';
 const svgNamespace='http://www.w3.org/2000/svg';
@@ -201,7 +201,7 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
  const cancel=el('button',{type:'button',text:'Abbrechen'});
  const apply=el('button',{type:'button',class:'primary',text:'Anordnung übernehmen'});
  dialog.append(style,el('header',{},[el('h2',{text:'Blatt anordnen'}),select,format,addSheet,removeSheet]),
-  el('p',{text:'Ansichten, Schnitte und Bohrbilder ziehen oder mit den Pfeiltasten verschieben. Die Bemaßung bewegt sich mit.'}),
+  el('p',{text:'Ansichten, Schnitte, Bohrbilder und Textfelder ziehen oder mit den Pfeiltasten verschieben. Die Bemaßung bewegt sich mit der Ansicht.'}),
   transferRow,
   preview,message,restoration,el('footer',{},[reset,restoreSheets,cancel,apply]));
  document.body.append(dialog);
@@ -539,6 +539,8 @@ export function prepareCabinetArrangementPages(rawPages,extraSheets,extraFormats
    const occurrence=(keys.get(stable)??0)+1;
    keys.set(stable,occurrence);
    wrapper.setAttribute('data-arrange-key',stable+'/'+occurrence);
+   const former=node.dataset.drawingFormerBlock;
+   if(former)wrapper.setAttribute('data-arrange-former-key',(context?context+'/':'')+former+'/'+occurrence);
    const ordinal=(ids.get(key)??0)+1;
    ids.set(key,ordinal);
    wrapper.setAttribute('data-arrange-id','cabinet-'+(index+1)+'-'+key+(ordinal>1?'-'+ordinal:''));
@@ -621,7 +623,7 @@ function measureArrangement(pages){
    sheets.set(origin,{area:svg.dataset.arrangeArea.split(' ').map(Number),
     fixed:Array.from(svg.children).filter(node=>node.localName==='text'||node.hasAttribute('data-arrange-fixed')).map(bbox)});
    for(const node of svg.querySelectorAll(selector))blocks.push({
-    origin,id:node.dataset.arrangeId,key:keyOf(node),label:node.dataset.arrangeLabel,bounds:bbox(node)
+    origin,id:node.dataset.arrangeId,key:keyOf(node),formerKey:node.dataset.arrangeFormerKey,label:node.dataset.arrangeLabel,bounds:bbox(node)
    });
   });
   return {sheets,blocks};
@@ -637,6 +639,8 @@ function adaptArrangement(value,pages,originalCount){
   const anchor=value.anchors?.[id];
   const block=anchor?byKey.get(anchor.key):byId.get(id);
   if(!block){
+   // Older base drawings stored cutting-list fields as movable blocks.
+   if((anchor&&['lengths/1','parts/1'].includes(anchor.key))||/^cabinet-\d+-lengths$/u.test(id))continue;
    if(anchor&&excluded.has(anchor.key))continue;
    issues.push(anchor?'„'+anchor.label+'“ ist in der aktuellen Werkzeichnung nicht mehr vorhanden.':'Eine gespeicherte Ansicht lässt sich der aktuellen Werkzeichnung nicht mehr zuordnen.');
    continue;
@@ -655,6 +659,14 @@ function adaptArrangement(value,pages,originalCount){
   const y=anchor?anchor.y-block.bounds[1]:Array.isArray(delta)?delta[1]:delta.y;
   if([x,y].every(offset=>Number.isFinite(offset)&&Math.abs(offset)<=297))positions[block.id]={sheet,x,y};
   else if(!excluded.has(block.key))issues.push('Die gespeicherte Position von „'+block.label+'“ liegt außerhalb von Blatt '+(sheet+1)+'.');
+ }
+ if(!value.splitDrawingBlocks){
+  for(const block of blocks){
+   const parent=byKey.get(block.formerKey);
+   if(!parent)continue;
+   if(excluded.has(parent.key))excluded.add(block.key);
+   if(!positions[block.id]&&positions[parent.id])positions[block.id]={...positions[parent.id]};
+  }
  }
  const onSheet=index=>blocks.filter(block=>!excluded.has(block.key)&&positionFor(positions,block.id,block.origin,sheets).sheet===index);
  const hiddenSheets=(value.hiddenSheets??[]).filter(index=>index<originalCount&&sheets.has(index)&&!onSheet(index).length);
@@ -675,7 +687,7 @@ function adaptArrangement(value,pages,originalCount){
   else if(sheet.fixed.some(fixed=>intersection(bounds,fixed)>(block.origin===pos.sheet?intersection(block.bounds,fixed):0)+.1))
    issues.push(name+' überdeckt einen Blatthinweis.');
  }
- return {positions,hiddenSheets,issue:[...new Set(issues)].join(' ')};
+ return {positions,hiddenSheets,excludedKeys:[...excluded],issue:[...new Set(issues)].join(' ')};
 }
 
 export function createProjectSheetArrangement({
@@ -703,7 +715,7 @@ export function createProjectSheetArrangement({
   const source=build(raw,value.extraSheets,value.extraFormats,value.compactSheetLayout).map(preserveDrawingPlacement);
   const layout=legacySignature(value)===signature()?value:adaptArrangement(value,source,raw.length);
   const hiddenSheets=layout.hiddenSheets??[];
-  return {pages:arrangeFramePages(source,layout.positions,{hiddenSheets,excludedKeys:value.excludedKeys,keepHidden}),issue:layout.issue??'',hiddenSheets};
+  return {pages:arrangeFramePages(source,layout.positions,{hiddenSheets,excludedKeys:layout.excludedKeys,keepHidden}),issue:layout.issue??'',hiddenSheets};
  };
  const open=changed=>{
   const key=signature(),raw=rawPages(),value=stored();
@@ -712,7 +724,7 @@ export function createProjectSheetArrangement({
   const adapted=value&&legacySignature(value)!==key?adaptArrangement(value,buildDraft(value.extraSheets,value.extraFormats),raw.length):null;
   openFrameSheetArrangement(buildDraft,{...value,...adapted},async draft=>{
    if(key!==signature())throw Error('Die Konstruktion wurde geändert. Bitte „Blatt anordnen“ erneut öffnen.');
-   const next=draft.extraSheets||draft.hiddenSheets.length||draft.excludedKeys.length||Object.keys(draft.positions).length?{...draft,signature:key,...(compact?{compactSheetLayout:true}:{})}:null;
+   const next=draft.extraSheets||draft.hiddenSheets.length||draft.excludedKeys.length||Object.keys(draft.positions).length?{...draft,signature:key,splitDrawingBlocks:true,...(compact?{compactSheetLayout:true}:{})}:null;
    await save(next);
    changed();
   },{chooseFormat,checkBounds:true});

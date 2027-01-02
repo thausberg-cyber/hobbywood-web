@@ -1,5 +1,5 @@
-import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=abstand-titelei';
-import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=abstand-titelei';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=textfelder';
+import {createProjectSheetArrangement,prepareFrameArrangementPages} from './frame-sheet-arrange.mjs?v=textfelder';
 import {workshopShell, preserveTalkPosition, workshopElement as el} from './workshop-shell.mjs?v=detailschritt';
 import {render} from './core/renderer.mjs?v=board-preview-v4';
 import {
@@ -8,7 +8,7 @@ import {
  frameNeedsThrough, framePlacementMode, frameRoundSizeChoice, frameSignature, framePlan,
  frameFillingNew, frameFillingFields, frameFillingType, frameBeadType, frameFillingSelect,
  frameTalkKnownAnswer
-} from './core/frame-construction.mjs?v=schnittunterbrechung';
+} from './core/frame-construction.mjs?v=textfelder';
 import {frameShelfSolid, frameShelfCutFries, frameShelfLapDetail, FRAME_SHELF_FIXING_QUESTIONS,
  FRAME_SHELF_SLIDING_LAP, FRAME_SHELF_SLIDING_LABEL, FRAME_SHELF_LAP_VERSION} from './core/frame-shelf.mjs?v=schnittunterbrechung';
 import {frameDowelPreview} from './core/frame-dowel-preview.mjs';

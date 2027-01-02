@@ -59,7 +59,8 @@ test('Sacklöcher verlängern den Steg um beide Einstecktiefen',()=>{
  assert.equal(model.rod.start,6);
  assert.equal(model.rod.wedged,false);
  const [summary,details]=wangenBasePages(model);
- assert.match(summary,/Ø 30 × 418 mm/);
+ assert.doesNotMatch(summary,/Ø 30 × 418 mm/);
+ assert.match(details,/Rundsteg Ø 30 · Länge 418 mm/);
  assert.match(details,/2 × Ø 30 · Bohrtiefe 12 mm/);
  assert.match(details,/Frontalschnitt C–C/);
  assert.doesNotMatch(details,/round-rod-wedges/);
@@ -92,7 +93,8 @@ test('Gesamthöhe bestimmt Wangenhöhe einschließlich Feder, auch nach Änderun
  const changed=wangenBaseModel({...params,railHeight:35});
  assert.equal(changed.p.height,490);
  assert.equal(changed.parts[0].length,460);
- assert.match(wangenBasePages(changed)[0],/2 × Wange · 460 × 400 × 18 mm/);
+ assert.match(wangenBasePages(changed)[0],/Wangenhöhe einschließlich Feder · 460 mm/);
+ assert.doesNotMatch(wangenBasePages(changed)[0],/2 × Wange · 460 × 400 × 18 mm/);
  assert.equal(wangenBaseModel({...params,withRails:'no'}).parts[0].length,490);
  assert.match(wangenBaseModel({...params,height:25}).errors.join(),/Gesamthöhe/);
 });

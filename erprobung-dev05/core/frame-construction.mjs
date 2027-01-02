@@ -1,5 +1,5 @@
 import {breakLine,extensionLine,leaderLine,materialDesignation} from './drawing-lines.mjs?v=din919-details';
-import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=blattkopf';
+import {frameMemberModel, frameMemberPart, frameMemberSheets, frameMemberPieces} from './frame-members.mjs?v=textfelder';
 import {frameShelfModel, frameShelfPart, frameShelfSheet, frameShelfLapSheet, FRAME_SHELF_SLIDING_LABEL} from './frame-shelf.mjs?v=schnittunterbrechung';
 import {frameFillingFieldsModel, frameFieldParts, frameFieldsSheet} from './frame-fields.mjs?v=blattkopf';
 

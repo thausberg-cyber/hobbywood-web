@@ -129,7 +129,7 @@ async function run(){
   await rail.blur();
   await drawing.click();
   assert.doesNotMatch(await svg(),/data-drawing-block="(?:front|round-rod-bore|round-rod-joint-section)"/);
-  assert.match(await svg(),/460 × 400 × 18 mm/);
+  assert.match(await svg(),/Wangenhöhe einschließlich Feder · 460 mm/);
   const pdf=workshop.getByRole('button',{name:'A4-PDF herunterladen',exact:true});
   const [download]=await Promise.all([page.waitForEvent('download'),pdf.click()]);
   if(process.argv[2])await download.saveAs(process.argv[2]);

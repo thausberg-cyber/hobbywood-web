@@ -1,6 +1,6 @@
-import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=abstand-titelei';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=textfelder';
 import {workshopElement as el,workshopShell} from './workshop-shell.mjs?v=detailschritt';
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=abstand-titelei';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=textfelder';
 import {drawingBlock,technicalLineStyles,extensionLine} from './core/drawing-lines.mjs?v=din919-projektregeln';
 import {render} from './core/renderer.mjs';
 import {postCornerOptions,postCornerFields,postCornerDefaults,openBaseCorner,roundPostsPlan,roundPostSolids,postCornerDetail} from './open-base-corners.mjs?v=schnittunterbrechung';
@@ -127,10 +127,6 @@ export function openBasePages(model,{title='Offenes Untergestell'}={}){
   return drawingBlock(key,label,text(at,base-7,label+' · M 1:'+d,'heading')+geometry
    +(circular?text(at,base+v+7,'Ø '+mm(w)):dimX(at,at+u,base+v+8,base+v,w)+dimY(at-5,base,base+v,at,h)));
  };
- const notes=drawingBlock('lengths','Bauteillängen',text(right,127,'Bauteillängen · Maße in mm','heading')
-  +text(right,132,'4 × Pfosten · '+mm(H))
-  +text(right,137,'2 × Längszarge · '+mm(model.parts[1].length))
-  +text(right,142,'2 × Querzarge · '+mm(model.parts[2].length)));
  const detailNotes=drawingBlock('connection','Anschlusshinweis',model.corner?
   text(right,196,model.corner.label)+text(right,201,'Zargenlängen einschließlich der gezeichneten Verbindung.'):
   text(right,196,'Zargenlängen zwischen den Pfosten.')+text(right,201,'Eckverbindung und Zugaben gesondert festlegen.'));
@@ -138,7 +134,7 @@ export function openBasePages(model,{title='Offenes Untergestell'}={}){
   '<defs><pattern id="open-base-hatch" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><path d="M0 2.5L2.5 0" stroke="#777" stroke-width=".15"/></pattern></defs>'+
   '<style>'+technicalLineStyles+'text{font:2.7px Arial;fill:#181818}.heading{font-weight:bold;font-size:3px}.dim,.border{stroke:#181818;stroke-width:.2;fill:none}.cut{fill:url(#open-base-hatch);stroke:#181818;stroke-width:.35}.measure{paint-order:stroke;stroke:white;stroke-width:.55}</style>'+
   rect(6,6,285,198,'border')+line(6,26,291,26,'border')+text(12,14,title,'heading')+body+'</svg>';
- const overview=sheet(front+side+top+notes+detail('post-profile','Pfostenquerschnitt',176,P,Q)+detail('apron-profile','Zargenquerschnitt',240,T,A)+detailNotes);
+ const overview=sheet(front+side+top+detail('post-profile','Pfostenquerschnitt',176,P,Q)+detail('apron-profile','Zargenquerschnitt',240,T,A)+detailNotes);
  return model.corner?[overview,sheet(postCornerDetail(model.p,model.corner,baseDrawing))]:[overview];
 }
 

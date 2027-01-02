@@ -1,6 +1,6 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
 import {drawingBlock,technicalLineStyles,arrowTip,interruptedContour} from './core/drawing-lines.mjs?v=schnittunterbrechung';
-import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=abstand-titelei';
+import {baseDrawing,baseStatusImage,basePreviewBox,mountBaseWorkshop} from './open-base.mjs?v=textfelder';
 import {cornerOptions,cornerInputLabels,cornerDefaults,zinkenMethods,zinkenMethodOptions,activeCornerFields,wangenDivisionChoices,wangenClassicDivision,wangenCorner,cornerSolidParts,cornerElevations,cornerDetail,wangenAnriss,zinkenOverview} from './wangen-corners.mjs?v=schnittunterbrechung';
 
 export const WANGEN_BASE_KIND='wangen-base-v1';
@@ -240,12 +240,12 @@ export function wangenBasePages(model,{title=name}={}){
   +line(x-.9,planY+D*s+8.9,x+.9,planY+D*s+7.1,'dim')
   +line(x+B*s-.9,planY+D*s+8.9,x+B*s+.9,planY+D*s+7.1,'dim')
   +text(x+B*s+2,planY+D*s+6.4,mm(B),'measure'));
- const size=part=>(part.diameter?'Ø '+mm(part.diameter)+' × '+mm(part.length):[part.length,part.width,part.thickness].map(mm).join(' × '))+' mm';
- const notes=drawingBlock('parts','Bauteilmaße',text(sideX,129,'Bauteilmaße','heading')
-  +model.parts.map((part,i)=>text(sideX,136+i*5,part.quantity+' × '+part.name+' · '+size(part))).join('')
-  +(keyed?text(sideX,141+model.parts.length*5,'Stegunterkante ab Standfläche · '+mm(L)+' mm')
-   +text(sideX,146+model.parts.length*5,'Gesamtbreite über Zapfen · '+mm(span)+' mm'):'')
-  +(corner?text(sideX,156+model.parts.length*5,corner.label):''));
+ const noteY=rail?141:135;
+ const noteText=(rail?text(sideX,135,'Wangenhöhe einschließlich Feder · '+mm(H)+' mm'):'')
+  +(keyed?text(sideX,noteY,'Stegunterkante ab Standfläche · '+mm(L)+' mm')
+  +text(sideX,noteY+5,'Gesamtbreite über Zapfen · '+mm(span)+' mm'):'')
+  +(corner?text(sideX,keyed?noteY+12:noteY,corner.label):'');
+ const notes=noteText?drawingBlock('parts','Konstruktionshinweise',text(sideX,129,'Konstruktionshinweise','heading')+noteText):'';
  const pages=[sheet(title,front+side+top+notes)];
  if(keyed)pages.push(connectionSheet(model,title));
  if(corner){
@@ -330,6 +330,7 @@ function roundRodSection(model,x,compact){
  const play=rod.dowel?(rod.boreDepth+rod.dowel.endDepth-rod.dowel.length)*s/2:0;
  const pin=rod.dowel?rect(back+play,y-b,rod.dowel.length*s,2*b,'keil'):'';
  return drawingBlock('round-rod-joint-section','Anschluss des Rundstegs','<g data-section-detail="C-C">'+text(x,compact?132:36,'Frontalschnitt C–C · '+(rod.dowel?'Verdübelung':'Sackloch')+' · M 1:'+den,'heading')
+  +text(x,compact?137:42,'Rundsteg Ø '+mm(rod.diameter)+' · Länge '+mm(rod.length)+' mm')
   +wange+rodSection+pin+line(x-4,y,end+5,y,'axis')
   +dimX(back,joint,y+r+(compact?14:17),y+b,rod.boreDepth)
   +(rod.dowel?dimX(joint,endBore,y-r-(compact?11:15),y-b,rod.dowel.endDepth)

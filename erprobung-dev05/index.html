@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.026">
+<html lang="de" data-app-version="0.10.0-dev05.027">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -384,7 +384,7 @@ const confirmedPartsModule=import('./core/confirmed-parts.mjs?v=talk-bestaetigt-
  confirmedPartsDrawing=module;
  if(current?.id&&$('#record')?.classList.contains('active')&&module.acceptsConfirmedParts(current))renderRecord();
 }).catch(error=>console.error('Zeichnungsmodul für bestätigte Bauteile konnte nicht geladen werden.',error));
-const ulmerHockerModule=import('./core/ulmer-hocker.mjs?v=standflaeche').then(module=>{
+const ulmerHockerModule=import('./core/ulmer-hocker.mjs?v=textfelder').then(module=>{
  ulmerHockerDrawing=module;
  if(current?.id&&$('#record')?.classList.contains('active')&&module.ulmerHockerModel(current))renderRecord();
 }).catch(error=>console.error('Zeichnungsmodul für den Ulmer Hocker konnte nicht geladen werden.',error));
@@ -2662,7 +2662,7 @@ function constructionDrawingModel(input){
  return {...o,renderModel:m};
 }
 let boardSheetEditor=null;
-const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=abstand-titelei');
+const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=textfelder');
 const boardArrangements=new WeakMap();
 function boardArrangement(project){
  if(!boardSheetEditor)return null;
@@ -3952,7 +3952,7 @@ function trayBoardPages(m,{title='Schneidebrett mit Auffangschale',status='Entwu
  if(C)body+='<g data-tray-chamfer="side">'+line(202+C*s,fy+C*s,202+(p.width-C)*s,fy+C*s)+line(202+C*s,fy+t-C*s,202+(p.width-C)*s,fy+t-C*s)+line(202+m.inset*s,fy+p.height*s-C*s,202+(p.width-m.inset)*s,fy+p.height*s-C*s)+'</g>';
  body+=rect(202+(p.width-p.trayWidth)*s/2,fy+(p.thickness+p.grooveOffset)*s,p.trayWidth*s,p.trayHeight*s,'hidden');
  body+=dh(202,202+p.width*s,fy+p.height*s,fy+p.height*s+10,f(p.width));
- const summary=['Brett: '+f(p.length)+' × '+f(p.width)+' × '+f(p.thickness),'2 Gratleisten: '+f(p.battenLength)+' × '+f(m.battenHeight)+' × '+f(p.battenThickness),'1 Schale (Zukauf): '+f(p.trayLength)+' × '+f(p.trayWidth)+' × '+f(p.trayHeight),'Brettfaser entlang '+f(p.length)+' mm','Keine Randteile, keine Eingriffmulde',...(C?['Freie Kanten: Fase '+f(C)+' × 45°']:[]),'Nutgrundabstand: '+f(m.rootSpan),'Gesamtspiel der Schale: '+f(m.play),'Gratnut offen nach '+(p.entrySide==='front'?'vorn':'hinten')];
+ const summary=['Schalenmaß: '+f(p.trayLength)+' × '+f(p.trayWidth)+' × '+f(p.trayHeight),'Brettfaser entlang '+f(p.length)+' mm','Keine Randteile, keine Eingriffmulde',...(C?['Freie Kanten: Fase '+f(C)+' × 45°']:[]),'Nutgrundabstand: '+f(m.rootSpan),'Gesamtspiel der Schale: '+f(m.play),'Gratnut offen nach '+(p.entrySide==='front'?'vorn':'hinten')];
  summary.forEach((t,i)=>body+=text(202,44+i*7,t,'small'));
  const page1=frame(1,'Gesamtzeichnung · Brett, Gratleisten und Schalenführung',body);
  const ds=m.detailScale,dx=46,dy=62,DX=u=>dx+u*ds,DY=z=>dy+z*ds,W=p.battenThickness/2,G=p.gratWidth/2,N=m.neck/2,sh=p.thickness,root=sh-m.d,go=sh+p.grooveOffset,gb=go+p.grooveWidth;
@@ -4190,7 +4190,7 @@ function rawDrawingPages(model,{title='Werkzeichnung',status='Entwurf - Maße no
  if(model.kind==='carcass-v1')return corpusDrawingPages(model,{title,status});
  if(model.kind==='bread-frame-v1')return frameDrawingPages(model,{title,status});
  if(!model.ok)throw Error(model.errors.join('\n'));
- const {p,clear:L,shelfDepth:D,railBottom,positions,parts,margin,edgeDepth,edgeInsertion,scale:s}=model;const geometryOnly=!!model.geometryOnly;
+ const {p,clear:L,shelfDepth:D,railBottom,positions,margin,edgeDepth,edgeInsertion,scale:s}=model;const geometryOnly=!!model.geometryOnly;
  const {f,e,n,line,text,rect,circle,cross,dh,dv,warn}=svgTools();
  const ratio=s===1?'1:1':`1:${f(1/s)}`;
  const frame=(page,name,body)=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210" role="img" aria-label="${e(name)}"><style>text{font-family:Arial,sans-serif;font-size:2.6px;fill:#111;stroke:none}line,path,rect,circle{stroke:#111;stroke-width:.25;fill:none}.body{stroke-width:.5}.hidden{stroke-dasharray:2 1}.axis{stroke-dasharray:5 1 1 1;stroke-width:.18}.bold{font-weight:700}.small{font-size:2.1px}.measure{paint-order:stroke;stroke:white;stroke-width:1.2px;stroke-linejoin:round;fill:#111}.white{fill:white}.hatch{fill:url(#hatch)}.warning{fill:#fff}</style><defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M -1 1 L 1 -1 M 0 4 L 4 0 M 3 5 L 5 3"/></pattern></defs>${rect(6,5,285,200)}${text(11,12,'look, talk ’n build','bold')}${text(286,12,`A4 quer · Blatt ${page}/2`,'small','end')}${text(11,20,name,'bold')}${line(6,24,291,24)}${body}${line(6,200,291,200)}${text(11,204,'Alle Maße in mm · Druck: 100 % / Originalgröße','small')}${text(286,204,'Entwurf · DIN-919-Abgleich offen','small','end')}</svg>`;
@@ -4249,12 +4249,10 @@ function rawDrawingPages(model,{title='Werkzeichnung',status='Entwurf - Maße no
  b+=text(25,192,`Sackloch ${f(p.pocketDepth)} tief; verbleibende Bodendicke ${f(p.thickness-p.pocketDepth)}. Glasboden prüfen.`,'small');
  b+=text(220,45,'SACKLÖCHER','bold');
  [`${p.count} × Ø ${f(p.pocketDiameter)}; Tiefe ${f(p.pocketDepth)}`,`Freier Abstand: ${f(p.gap)}`,`Achse mittig: ${f(D/2)}`].forEach((v,i)=>b+=text(220,51+i*5,v,'small'));
- b+=text(220,80,'STÜCKLISTE · FERTIGMASSE','bold');
- parts.forEach((part,i)=>{b+=text(220,88+i*13,`${part.quantity} ${part.name}`,'bold')+text(220,93+i*13,`${f(part.length)} × ${f(part.width)} × ${f(part.thickness)}`,'small');});
  if(!geometryOnly){b+=text(220,133,`8 Dübel Ø ${f(p.dowelDiameter)} × ${f(p.dowelLength)}`,'small');b+=text(220,138,`Dübelachsen mittig: ${f(p.thickness/2)}`,'small');}else b+=text(220,133,'Dübelbohrungen noch nicht dargestellt','small');
  if(model.risk.length){b+=rect(151,140,57,45)+warn(156,146)+text(161,147,'ACHTUNG - BOHRBEREICH','small bold');
  ['Dübelbohrung und äußeres Sackloch', 'liegen eng beieinander.', 'Positionen und Bohrtiefen einhalten.', 'Verlaufen / zu tiefes Bohren kann', 'zum Durchbruch führen.', 'Tiefenanschlag verwenden.'].forEach((v,i)=>b+=text(154,154+i*4.5,v,'small'));}
- return [first,frame(2,'Ablageboden · Bohrbild, Schnitt und Stückliste',b+'</g>')];
+ return [first,frame(2,'Ablageboden · Bohrbild und Schnitt',b+'</g>')];
 }
 async function drawingPrintHtml(model,options={}){
  const pages=await checkedDrawingSheets(drawingPages(model,options));const warnings=model.warnings.map(drawingEscape).join(' · ');
@@ -4361,7 +4359,6 @@ function frameDrawingPages(m,{title='Backrahmen',status='Entwurf - Maße noch be
  }
  for(const yy of [Y+T/2,Y+D-T/2])for(const [a,end] of [[x,x+p.screwLength*s],[x+W,x+W-p.screwLength*s]]){const r=p.screwDiameter*s/2;b+=line(a,yy-r,end,yy-r,'hidden')+line(a,yy+r,end,yy+r,'hidden')+line(Math.min(a,end)-2,yy,Math.max(a,end)+2,yy,'axis');}
  b+=dh(x+T,x+W-T,Y+T,111,f(m.clear))+dv(Y,Y+D,x,16,f(p.width))+dv(Y+T,Y+D-T,x+W,x+W+10,f(m.insideWidth));
- b+=text(181,116,'STÜCKLISTE · FERTIGMASSE','bold');m.parts.forEach((v,i)=>{b+=text(181,123+i*7,`${v.quantity} ${v.name}: ${f(v.length)} × ${f(v.width)} × ${f(v.thickness)}`,'small');});
  const notes=['Massive Buche, unbehandelt; L in Faserrichtung.','12 Konfirmatschrauben: Gewinde außen Ø '+f(p.screwDiameter),`Länge ${f(p.screwLength)}; Kopf Ø ${f(p.headDiameter)}.`, 'Schrauben schematisch. Rahmen ohne Boden.',`Außenfase ${f(p.chamfer)} × 45°; Details siehe Blatt 2.`, `Äußere V-Fugen: ${f(2*p.jointChamfer)} breit, ${f(p.jointChamfer)} tief.`,'Stufenbohrer mit Senker passend zur Schraube.', 'Herstellerangaben beachten; Reststück prüfen.'];
  notes.forEach((v,i)=>b+=text(181,141+i*5.5,v,'small'));
  b+=line(181,190,206,190)+line(181,189,181,191)+line(206,189,206,191)+text(210,191,'Kontrolle: 25 mm auf Papier','small');
@@ -4863,7 +4860,7 @@ function drawingPdfBytes(images){
 function drawingPdfBlob(model,options={}){
  return drawingPagesPdfBlob(drawingPages(model,options));
 }
-const drawingSheetLayout=()=>import('./core/drawing-sheet-layout.mjs?v=abstand-titelei');
+const drawingSheetLayout=()=>import('./core/drawing-sheet-layout.mjs?v=textfelder');
 async function checkedDrawingSheets(pages){
  const {prepareDrawingPages}=await drawingSheetLayout();
  return prepareDrawingPages(document,pages);
@@ -6130,7 +6127,7 @@ function renderStockDrawing(project,box,{model,sheets,arrangement:arrangementKey
  const isHocker=arrangementKey==='ulmerSheetArrangement';
  const title=project.customTitle||project.title||'Werkzeichnung';
  box.innerHTML='<h3>Werkzeichnung · '+esc(title)+'</h3>'
-  +'<p class="notice">Bestätigte Plattenzuschnitte. Offene Bearbeitungen stehen unter der Zeichnung.</p>'
+  +'<p class="notice">Offene Bearbeitungen stehen unter der Zeichnung.</p>'
   +(pages.length?'<div class="wdPreview stockDrawingPreview"></div><div class="composerActions"><button type="button" class="secondary" '+pdfAttribute+'>A4-PDF herunterladen</button>'
     +'<button type="button" class="ghost" data-ulmer-arrange>Blatt anordnen</button><span class="hint" role="status"></span></div>':'')
   +stockOpenMarkup(model);
@@ -6140,7 +6137,7 @@ function renderStockDrawing(project,box,{model,sheets,arrangement:arrangementKey
  const status=box.querySelector('[role=status]'),preview=box.querySelector('.wdPreview');
  const format=pages=>projectDrawingSheets(pages,{...project,customDescription:'Planungszeichnung · Maße in mm · Bearbeitungen offen'},title);
  const arrangement=async()=>{
-  const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=abstand-titelei');
+  const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=textfelder');
   return createProjectSheetArrangement({
    rawPages:()=>pages,formatSheets:format,
    signature:()=>JSON.stringify([model.width,model.height,model.depth,model.thickness,model.notes,model.cuts]),
@@ -6799,7 +6796,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=abstand-titelei');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=textfelder');}
 async function mountingFeetPresets(){
  const projects=await dbGetProjects();
  return projects.filter(project=>project.woodDrawing?.confirmed&&project.woodDrawing?.params?.kind==='purchased-feet-v1')
@@ -6839,9 +6836,9 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='table'?import('./table-assembly-ui.mjs?v=abstand-titelei'):
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=abstand-titelei'):Promise.all([
-   import('./assembly-ui.mjs?v=abstand-titelei'),cabinetModule()
+  kind==='table'?import('./table-assembly-ui.mjs?v=textfelder'):
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=textfelder'):Promise.all([
+   import('./assembly-ui.mjs?v=textfelder'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -6993,7 +6990,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=abstand-titelei').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=textfelder').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -7136,19 +7133,19 @@ var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null;
 const PLINTH_DRAWING_KIND='panel-plinth-v1',OPEN_BASE_DRAWING_KIND='open-base-v1',WANGEN_BASE_DRAWING_KIND='wangen-base-v1',PURCHASED_FEET_DRAWING_KIND='purchased-feet-v1';
 const plinthVariants=new Map([
  [PLINTH_DRAWING_KIND,{label:'Plattensockel',fileLabel:'Sockel',view:'plinth-assembly',load:async()=>{
-  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=abstand-titelei');
+  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=textfelder');
   return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage,previewParts:plinthPreviewParts};
  }}],
  [OPEN_BASE_DRAWING_KIND,{label:'Offenes Untergestell',fileLabel:'Untergestell',view:'open-base-assembly',load:async()=>{
-  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=abstand-titelei');
+  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=textfelder');
   return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage,previewParts:openBasePreviewParts};
  }}],
  [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly-v2',load:async()=>{
-  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=abstand-titelei');
+  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=textfelder');
   return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage,previewParts:wangenBasePreviewParts};
  }}],
  [PURCHASED_FEET_DRAWING_KIND,{label:'Zukauffüße',fileLabel:'Zukauffuesse',view:'purchased-feet-layout',load:async()=>{
-  const {mountPurchasedFeet,purchasedFeetNew,purchasedFeetModel,purchasedFeetStatusImage,purchasedFeetPreviewParts,purchasedFootItem}=await import('./purchased-feet.mjs?v=abstand-titelei');
+  const {mountPurchasedFeet,purchasedFeetNew,purchasedFeetModel,purchasedFeetStatusImage,purchasedFeetPreviewParts,purchasedFootItem}=await import('./purchased-feet.mjs?v=textfelder');
   return {mount:mountPurchasedFeet,create:purchasedFeetNew,model:purchasedFeetModel,preview:purchasedFeetStatusImage,previewParts:purchasedFeetPreviewParts,purchaseItem:purchasedFootItem};
  }}]
 ]);
