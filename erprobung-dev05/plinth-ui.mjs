@@ -1,5 +1,5 @@
-import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=masszahl-platzierung';
-import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=masszahl-platzierung';
+import {reviewDrawingPages,drawingSheetPreview} from './core/drawing-sheet-layout.mjs?v=kompakte-werkzeichnung';
+import {createProjectSheetArrangement} from './frame-sheet-arrange.mjs?v=kompakte-werkzeichnung';
 import {workshopElement as el,workshopShell,preserveTalkPosition} from './workshop-shell.mjs?v=detailschritt';
 import {render} from './core/renderer.mjs';
 import {SOCKEL_FIELDS,sockelNew,sockelModel,sockelPlan,sockelPages,plinthPreviewParts} from './core/panel-plinth.mjs?v=schnittunterbrechung';

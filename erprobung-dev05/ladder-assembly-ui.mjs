@@ -1,10 +1,10 @@
 import {braceDefaults,spreaderShelfSets,shelvesCoveringBay} from './core/ladder-bracing.mjs?v=leiter-oberboden';
 import {workshopElement as el} from './workshop-shell.mjs?v=seitenlayout-1';
-import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=masszahl-platzierung';
-import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=masszahl-platzierung';
-import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=masszahl-platzierung';
+import {assemblyWorkspace,paintAssembly} from './assembly-workspace.mjs?v=kompakte-werkzeichnung';
+import {ladderDrawingPages} from './core/ladder-drawing.mjs?v=kompakte-werkzeichnung';
+import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=kompakte-werkzeichnung';
 import {groupCuts} from './core/cut-list.mjs';
-import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=masszahl-platzierung';
+import {ladderFrame,ladderFrames,shelfLevels,changeLadderClearance,ladderAssembly} from './core/ladder-assembly.mjs?v=kompakte-werkzeichnung';
 
 const de=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2});
 const size=values=>values.map(de).join(' × ')+' mm';
@@ -316,7 +316,7 @@ export function mountLadderAssembly(root,{project,sources,save,download,formatSh
   type:'Leiterregal',tabs:[['project','Leiterregal aufbauen'],['drawing','Werkzeichnung'],['material','Zuschnittliste']],
   exitText:'Zurück zur Projektübersicht',emptyPreview:'Füge einen gespeicherten Rahmen als Leiter hinzu, um die Vorschau zu sehen.',title,summary,status,saveStatus,keep,back,projectPane,materialPane,projectName:field('Titel',name),drawingPages,formatSheets,
   drawingStand:()=>JSON.stringify(draft)===JSON.stringify(project.assembly)?project.assemblyRevision:null,
-  arrangementSignature:()=>JSON.stringify(draft),loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,savedImage
+  arrangementSignature:()=>JSON.stringify([2,draft]),loadArrangement:()=>project.assemblySheetArrangement,saveArrangement:persist,download,savedImage
  });
  update();
 }

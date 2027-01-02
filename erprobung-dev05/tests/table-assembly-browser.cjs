@@ -34,7 +34,8 @@ async function run(){
     assert.ok(source.includes(original));
     return route.fulfill({contentType:'text/javascript',body:source.replace(original,original+`
      if(globalThis.testLadderLayoutFailure&&subtitle==='Gesamtübersicht')
-      body+='<text x="4000" y="20" data-label-placement="dimension">1234</text>';
+      body+=Array.from({length:18},(_,i)=>'<line x1="220" x2="263" y1="'+(147+i)+'" y2="'+(147+i)+'" class="dim"/>').join('')
+       +'<text x="240" y="156" text-anchor="middle" data-label-placement="dimension">1234</text>';
     `)});
    }
    if(url.startsWith(origin+'/'))return route.continue();
@@ -51,7 +52,7 @@ async function run(){
   await signIn();
   page.setDefaultTimeout(12000);
   const placement=await page.evaluate(async()=>{
-   const {reviewDrawingPages,drawingSheetPreview,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=masszahl-platzierung');
+   const {reviewDrawingPages,drawingSheetPreview,prepareDrawingPages}=await import('./core/drawing-sheet-layout.mjs?v=kompakte-werkzeichnung');
    const sheet=(first,last,orientation)=>`<svg xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210">
     <g transform="${orientation}">
      ${Array.from({length:last-first+1},(_,i)=>`<line x1="30" x2="70" y1="${first+i}" y2="${first+i}" class="dim"/>`).join('')}
@@ -59,22 +60,57 @@ async function run(){
     </g></svg>`;
    const recoverable=[sheet(34,43,''),sheet(34,43,'rotate(-90 50 42)')];
    const fitted=prepareDrawingPages(document,recoverable);
-   const blocked=reviewDrawingPages(document,[sheet(32,50,'')]);
-   const preview=drawingSheetPreview(document,blocked.sheets[0]);
+   const overlap=reviewDrawingPages(document,[sheet(32,50,'')]);
+   const preview=drawingSheetPreview(document,overlap.sheets[0]);
+   const exported=prepareDrawingPages(document,overlap.pages);
    let exportIssue='';
-   try{prepareDrawingPages(document,blocked.pages);}catch(error){exportIssue=error.message;}
+   try{prepareDrawingPages(document,[sheet(32,50,'').replace('x="50"','x="4000"')]);}catch(error){exportIssue=error.message;}
    return {
     fitted:fitted.map(svg=>new DOMParser().parseFromString(svg,'image/svg+xml').querySelector('text').outerHTML),
     warning:preview.textContent,visible:!!preview.querySelector('img'),
-    marked:blocked.sheets[0].svg.includes('data-layout-conflict="100"'),exportIssue
+    marked:overlap.sheets[0].svg.includes('data-layout-conflict'),same:exported[0]===overlap.sheets[0].svg,exportIssue
    };
   });
   assert.equal(placement.fitted.length,2);
   for(const label of placement.fitted)assert.match(label,/transform="translate\([^)]*[1-5][^)]*\)">100<\/text>/);
-  assert.match(placement.warning,/Blatt 1: Maßzahl „100“/);
+  assert.equal(placement.warning,'');
   assert.equal(placement.visible,true);
-  assert.equal(placement.marked,true);
-  assert.equal(placement.exportIssue,placement.warning);
+  assert.equal(placement.marked,false);
+  assert.equal(placement.same,true);
+  assert.match(placement.exportIssue,/Blatt 1: Maßzahl „100“ liegt außerhalb/);
+
+  const compact=await page.evaluate(async()=>{
+   const {frameSample}=await import('./core/frame-construction.mjs');
+   const {ladderFrames,ladderAssembly}=await import('./core/ladder-assembly.mjs');
+   const {ladderDrawingPages}=await import('./core/ladder-drawing.mjs');
+   const {createDrawingSheetLayout}=await import('./core/drawing-sheet-layout.mjs?v=kompakte-werkzeichnung');
+   const input={...frameSample(),width:450,height:2000,horizontalWidth:50,bottomClearance:20,topRecess:20,
+    members:Array.from({length:5},()=>({kind:'traverse',direction:'horizontal',width:50,thickness:30,autoSpace:true,joint:'butt'}))};
+   const frames=ladderFrames([0,600,1000,600].map((gap,index)=>({id:String(index),title:'Leiter',input,gap})));
+   const levels=frames[0].levels.map(level=>level.height).sort((a,b)=>a-b);
+   const shelves=[0,5,2,1,3,4,6].map((level,index)=>({id:'s'+(index+1),left:'0',right:'3',height:levels[level],
+    thickness:19,material:'Buche'}));
+   const result=ladderAssembly(frames,shelves,[{kind:'spreaders',left:'1',right:'2',lower:'s3',upper:'s5',offset:20}]);
+   const layout=createDrawingSheetLayout(document);
+   let pages;
+   try{pages=ladderDrawingPages(result,frames,'Leiterregal',layout);}finally{layout.close();}
+   const parser=new DOMParser();
+   const drawings=pages.map(svg=>parser.parseFromString(svg,'image/svg+xml'));
+   const view=drawings[0].querySelector('[data-drawing-block="ladder-front"]');
+   const plan=drawings[0].querySelector('[data-drawing-block="ladder-plan"]');
+   const rear=drawings.map(svg=>svg.querySelector('[data-drawing-block="brace-view"]')).find(Boolean);
+   const label=[...rear.querySelectorAll('text')].find(text=>text.textContent.startsWith('Fachboden 3'));
+   const heights=[...rear.querySelectorAll('rect.visible-edge')].slice(2).map(rect=>Number(rect.getAttribute('y'))+Number(rect.getAttribute('height')));
+   return {width:result.dimensions[0],front:view.querySelector('text').getAttribute('y'),
+    plan:plan.querySelector('text.heading')?.getAttribute('y'),
+    lowerLabel:Number(label.getAttribute('y')),lowerShelf:Math.max(...heights),
+    pdf:(await drawingPagesPdfBlob(projectDrawingSheets(pages,{title:'Leiterregal'}))).size};
+  });
+  assert.equal(compact.width,2320);
+  assert.equal(compact.front,'34');
+  assert.equal(compact.plan,'34');
+  assert.ok(compact.lowerLabel>compact.lowerShelf);
+  assert.ok(compact.pdf>0);
 
   const pathToTop=process.argv[2];
   if(!pathToTop)throw Error('Usage: node tests/table-assembly-browser.cjs tabletop.ltnb [pdf-output]');
@@ -278,13 +314,15 @@ async function run(){
    .getByRole('button',{name:'Öffnen & weiterarbeiten',exact:true});
   await savedLadder.click();
   await editor.getByRole('tab',{name:'Werkzeichnung',exact:true}).click();
-  await editor.getByText('Zeichnungslayout auf Blatt 1: Maßzahl „1234“ lässt sich nicht lesbar platzieren.',{exact:true}).waitFor();
+  assert.equal(await editor.getByText(/Maßzahl „1234“/).count(),0);
   const displayed=await editor.locator('img.wdDrawingImage:visible').evaluateAll(imgs=>imgs.map(img=>img.alt));
   assert.deepEqual(displayed,['Werkzeichnung · Blatt 1','Werkzeichnung · Blatt 2','Werkzeichnung · Blatt 3','Werkzeichnung · Blatt 4']);
-  assert.equal(await pdf.isDisabled(),true);
+  assert.equal(await pdf.isEnabled(),true);
   assert.equal(await editor.getByRole('button',{name:'Blatt anordnen',exact:true}).isEnabled(),true);
   assert.deepEqual(await page.evaluate(()=>current.assembly),bookcase.assembly);
 
+  const [overlapPdf]=await Promise.all([page.waitForEvent('download'),pdf.click()]);
+  assert.equal((await fs.readFile(await overlapPdf.path())).subarray(0,5).toString(),'%PDF-');
   await page.evaluate(()=>{globalThis.testLadderLayoutFailure=false;});
   await projects.click();
   await savedLadder.click();
@@ -293,7 +331,7 @@ async function run(){
   assert.equal(await pdf.isEnabled(),true);
   const [restoredPdf]=await Promise.all([page.waitForEvent('download'),pdf.click()]);
   assert.equal((await fs.readFile(await restoredPdf.path())).subarray(0,5).toString(),'%PDF-');
-  console.log('Layoutfehler auf Blatt 1 nennt Maßzahl 1234. Alle vier Blätter bleiben sichtbar, vollständiger Export nach Korrektur wieder möglich.');
+  console.log('Überlappende Maßzahl 1234 bleibt ohne Warnhinweis in der Vorschau. A4-Export auch mit der Überlappung geprüft.');
   await projects.click();
   await page.locator('#newAssemblyFromProjects').click();
   await page.locator('#chooseCabinetAssembly').click();

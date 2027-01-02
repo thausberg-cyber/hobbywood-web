@@ -1,5 +1,5 @@
 import {workshopElement as el} from './workshop-shell.mjs?v=weitere-vorlagen';
-import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=masszahl-platzierung';
+import {createDrawingSheetLayout} from './core/drawing-sheet-layout.mjs?v=kompakte-werkzeichnung';
 
 const selector='[data-arrange-id]';
 const svgNamespace='http://www.w3.org/2000/svg';
@@ -379,7 +379,8 @@ export function openFrameSheetArrangement(buildPages,{positions,extraSheets:stor
    const arranged=arrangeFramePages(pages,draft,{hiddenSheets,excludedKeys:[...excluded],keepHidden:true}),layout=createDrawingSheetLayout(document);
    try{
     arranged.forEach((source,index)=>{
-     if(!hidden.has(index)&&source!==pages[index]&&!layout.fit(source))throw Error('Auf Blatt '+number(index)+' ist „'+layout.problem+'“ an dieser Position nicht lesbar.');
+     if(!hidden.has(index)&&source!==pages[index]&&!layout.fit(source)&&layout.outside.length)
+      throw Error('Auf Blatt '+number(index)+' liegt „'+layout.problem+'“ außerhalb des Blatts.');
     });
    }finally{layout.close();}
    const placement=checkBounds?snapshotPlacement(blocks,sheets,draft,pages.length-extraSheets):{};

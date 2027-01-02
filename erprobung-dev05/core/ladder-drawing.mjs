@@ -159,11 +159,12 @@ function groupByGeometry(items,key){
 function overview(result,frames,ladderNames,shelfNames,columnLayout=false,labels=true){
  const [width,height,depth]=result.dimensions;
  const stacked=scaleFor(width,height+depth,columnLayout?110:240,columnLayout?122:126);
- const beside=scaleFor(2*width,Math.max(height,depth),columnLayout?94:212,columnLayout?115:133);
- const sideBySide=beside>stacked,s=sideBySide?beside:stacked;
- const w=width*s,h=height*s,d=depth*s,gap=columnLayout?17:34;
- const x=(columnLayout?columnWidth+5:297)/2-(w*(sideBySide?2:1)+(sideBySide?gap:0))/2;
- const frontTop=columnLayout?18:49,bottom=frontTop+h;
+ const gap=columnLayout?17:20;
+ const beside=scaleFor(2*width,Math.max(height,depth),columnLayout?94:260-gap,columnLayout?115:133);
+ const sideBySide=columnLayout?beside>stacked:beside>=stacked,s=sideBySide?beside:stacked;
+ const w=width*s,h=height*s,d=depth*s;
+ const x=columnLayout?(columnWidth+5-w*(sideBySide?2:1)-(sideBySide?gap:0))/2:24;
+ const frontTop=columnLayout?18:43,bottom=frontTop+h;
  const planX=sideBySide?x+w+gap:x,planY=sideBySide?frontTop:bottom+(columnLayout?12:15);
  const project=cabinetProjection(result.parts);
  let body=txt(columnLayout?0:12,columnLayout?9:34,'Vorderansicht · '+scaleLabel(s),'heading')+
@@ -171,7 +172,7 @@ function overview(result,frames,ladderNames,shelfNames,columnLayout=false,labels
  body+=dimX(x,x+w,bottom+5,bottom,mm(width))+dimY(frontTop,bottom,x-6,x,mm(height));
  const planView=project('top',(x0,y)=>[planX+x0*s,planY+(depth-y)*s])
   +dimY(planY,planY+d,planX-6,planX,mm(depth))
-  +txt(planX+w/2,planY-4,'Draufsicht · '+scaleLabel(s),'heading','middle');
+  +txt(planX+w/2,sideBySide&&!columnLayout?34:planY-4,'Draufsicht · '+scaleLabel(s),'heading','middle');
  const planBlock=drawingBlock('ladder-plan','Draufsicht Leiterregal',planView);
  if(!labels)return drawingBlock('ladder-front','Vorderansicht Leiterregal',body)+planBlock
   +drawingBlock('ladder-position-note','Hinweis zu Einbaumaßen',txt(12,190,'Einbaupositionen und Auflagehöhen stehen auf dem Blatt „Einbaumaße“.'));
@@ -304,7 +305,7 @@ function braceDetail(brace,frames,columnLayout=false){
  const frame=frames[brace.left-1],right=frames[brace.right-1],x0=frame.x;
  const width=right.x+right.thickness-x0,height=Math.max(frame.height,right.height);
  const s=scaleFor(width,height,columnLayout?56:145,columnLayout?80:131);
- const left=columnLayout?8+(56-width*s)/2:28+(145-width*s)/2,bottom=columnLayout?93:176;
+ const left=columnLayout?8+(56-width*s)/2:28,bottom=columnLayout?93:43+height*s;
  const X=x=>left+(x-x0)*s,Z=z=>bottom-z*s;
  let body=txt(columnLayout?0:12,columnLayout?9:35,(columnLayout?'Rückansicht · ':'Rückseitige Ebene · Leiterfolge wie in der Vorderansicht · ')+scaleLabel(s),'heading');
  for(const post of [frame,right])body+=box(X(post.x),Z(post.height),post.thickness*s,post.height*s,'visible-edge');
@@ -312,7 +313,9 @@ function braceDetail(brace,frames,columnLayout=false){
   for(const [index,shelf] of brace.spreaders.entries()){
    body+=box(X(brace.start),Z(shelf.top),(brace.end-brace.start)*s,(shelf.top-shelf.height)*s,'visible-edge');
    const label=shelf.name+(index>0&&index<brace.spreaders.length-1?' · mittig':' · Spreizboden');
-   body+=txt((X(brace.start)+X(brace.end))/2,Z(shelf.top)-2,columnLayout?shelf.name:label,'measure','middle','part');
+   // The lower inscription belongs outside the field crossed by the diagonals.
+   const labelY=index===0?Z(shelf.height)+5:Z(shelf.top)-2;
+   body+=txt((X(brace.start)+X(brace.end))/2,labelY,columnLayout?shelf.name:label,'measure','middle','part');
   }
  }else for(const z of brace.rim)body+=box(X(brace.start),Z(z+brace.cut.width),brace.cut.length*s,brace.cut.width*s,'visible-edge');
  const [a,b,c,d]=brace.points;
@@ -327,7 +330,7 @@ function braceDetail(brace,frames,columnLayout=false){
  body+=dimY(Z(d.z),Z(a.z),X(a.x)-7,X(a.x),mm(d.z-a.z));
  const view=drawingBlock('brace-view','Rückansicht der Aussteifung',body);
  body='';
- const data=columnLayout?72:182,top=columnLayout?17:46;
+ const data=columnLayout?72:Math.max(120,left+width*s+13),top=columnLayout?17:42;
  body+=txt(data,top,columnLayout?'Anschlusspunkte':brace.spreaders?'Anschlusspunkte · Mitte der Querbolzen':'Anschlusspunkte an der Pfostenrückseite','heading');
  body+=columnLayout?txt(data,top+5,'X ab linker Außenkante · Z ab Boden'):
   txt(data,top+6,'X ab Außenkante der linken Leiter · Z ab Boden (mm)');
@@ -340,7 +343,7 @@ function braceDetail(brace,frames,columnLayout=false){
   body+=txt(data,diagonalY+7+i*6,diagonal.from+'–'+diagonal.to+' · '+mm(diagonal.length)+' mm');
  }
  if(brace.spreaders){
-  if(columnLayout)body+='<g transform="translate(-182 -17)">';
+  body+=columnLayout?'<g transform="translate(-182 -17)">':'<g transform="translate('+n(data-182)+' 0)">';
   body+=txt(182,columnLayout?121:119,'Knotenschnitt · Durchgangsöffnung','heading');
   const crop=(x,y,bottom,wave)=>interruptedContour([[x,y],[x+13,y],[x+13,bottom],[x,bottom]],[wave],'rung');
   body+='<g data-brace-section="pin">'+
@@ -356,7 +359,7 @@ function braceDetail(brace,frames,columnLayout=false){
   body+=txt(182,174,'Öffnung nach Ösenmaß · Stift axial sichern');
   body+=columnLayout?'</g>'+txt(data,76,'Spreizböden gegen Anheben sichern.')+
    txt(data,81,'Beschläge und Tragfähigkeit prüfen.'):
-   txt(12,190,'Planungsmaße. Spreizböden lösbar gegen Anheben sichern. Beschläge und Tragfähigkeit prüfen.');
+   '</g>'+txt(12,190,'Planungsmaße. Spreizböden lösbar gegen Anheben sichern. Beschläge und Tragfähigkeit prüfen.');
  }else{
   body+=txt(data,columnLayout?76:124,'Zwei Riegel · L × H × T (mm)','heading');
   body+=txt(data,columnLayout?82:131,[brace.cut.length,brace.cut.width,brace.cut.thickness].map(mm).join(' × '));

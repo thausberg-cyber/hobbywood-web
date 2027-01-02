@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.024">
+<html lang="de" data-app-version="0.10.0-dev05.025">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -2662,7 +2662,7 @@ function constructionDrawingModel(input){
  return {...o,renderModel:m};
 }
 let boardSheetEditor=null;
-const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=masszahl-platzierung');
+const loadBoardSheetEditor=async()=>boardSheetEditor??=await import('./frame-sheet-arrange.mjs?v=kompakte-werkzeichnung');
 const boardArrangements=new WeakMap();
 function boardArrangement(project){
  if(!boardSheetEditor)return null;
@@ -4863,7 +4863,7 @@ function drawingPdfBytes(images){
 function drawingPdfBlob(model,options={}){
  return drawingPagesPdfBlob(drawingPages(model,options));
 }
-const drawingSheetLayout=()=>import('./core/drawing-sheet-layout.mjs?v=masszahl-platzierung');
+const drawingSheetLayout=()=>import('./core/drawing-sheet-layout.mjs?v=kompakte-werkzeichnung');
 async function checkedDrawingSheets(pages){
  const {prepareDrawingPages}=await drawingSheetLayout();
  return prepareDrawingPages(document,pages);
@@ -6140,7 +6140,7 @@ function renderStockDrawing(project,box,{model,sheets,arrangement:arrangementKey
  const status=box.querySelector('[role=status]'),preview=box.querySelector('.wdPreview');
  const format=pages=>projectDrawingSheets(pages,{...project,customDescription:'Planungszeichnung · Maße in mm · Bearbeitungen offen'},title);
  const arrangement=async()=>{
-  const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=masszahl-platzierung');
+  const {createProjectSheetArrangement}=await import('./frame-sheet-arrange.mjs?v=kompakte-werkzeichnung');
   return createProjectSheetArrangement({
    rawPages:()=>pages,formatSheets:format,
    signature:()=>JSON.stringify([model.width,model.height,model.depth,model.thickness,model.notes,model.cuts]),
@@ -6799,7 +6799,7 @@ async function openBoardShell(project,initial='talk'){
  if(project.construction.confirmedRevision===project.construction.revision&&(project.statusImage?.view!=='board-assembly-v4'||!statusImageForProject(project)))await cPersist(project);
 }
 
-function cabinetModule(){return import('./cabinet-ui.mjs?v=masszahl-platzierung');}
+function cabinetModule(){return import('./cabinet-ui.mjs?v=kompakte-werkzeichnung');}
 async function mountingFeetPresets(){
  const projects=await dbGetProjects();
  return projects.filter(project=>project.woodDrawing?.confirmed&&project.woodDrawing?.params?.kind==='purchased-feet-v1')
@@ -6839,9 +6839,9 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
   show('assemblyScreen');return;
  }
  const [editor,projects]=await Promise.all([
-  kind==='table'?import('./table-assembly-ui.mjs?v=masszahl-platzierung'):
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=masszahl-platzierung'):Promise.all([
-   import('./assembly-ui.mjs?v=masszahl-platzierung'),cabinetModule()
+  kind==='table'?import('./table-assembly-ui.mjs?v=kompakte-werkzeichnung'):
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=kompakte-werkzeichnung'):Promise.all([
+   import('./assembly-ui.mjs?v=kompakte-werkzeichnung'),cabinetModule()
   ]),
   dbGetProjects()
  ]);
@@ -6993,7 +6993,7 @@ const FRAME_DRAWING_KIND='frame-construction-v1';
 function frameParams(project){return project?.woodDrawingDraft??project?.woodDrawing?.params;}
 function isFrameProject(project){return frameParams(project)?.kind===FRAME_DRAWING_KIND;}
 function frameModule(){
- return frameModulePromise??=import('./frame-ui.mjs?v=masszahl-platzierung').catch(error=>{frameModulePromise=null;throw error;});
+ return frameModulePromise??=import('./frame-ui.mjs?v=kompakte-werkzeichnung').catch(error=>{frameModulePromise=null;throw error;});
 }
 function frameProjectSummary(project){
  const p=frameParams(project);
@@ -7136,19 +7136,19 @@ var plinthWorkshop=null,plinthWorkshopProject=null,plinthView=null;
 const PLINTH_DRAWING_KIND='panel-plinth-v1',OPEN_BASE_DRAWING_KIND='open-base-v1',WANGEN_BASE_DRAWING_KIND='wangen-base-v1',PURCHASED_FEET_DRAWING_KIND='purchased-feet-v1';
 const plinthVariants=new Map([
  [PLINTH_DRAWING_KIND,{label:'Plattensockel',fileLabel:'Sockel',view:'plinth-assembly',load:async()=>{
-  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=masszahl-platzierung');
+  const {mountPlinth,sockelNew,sockelModel,plinthStatusImage,plinthPreviewParts}=await import('./plinth-ui.mjs?v=kompakte-werkzeichnung');
   return {mount:mountPlinth,create:sockelNew,model:sockelModel,preview:plinthStatusImage,previewParts:plinthPreviewParts};
  }}],
  [OPEN_BASE_DRAWING_KIND,{label:'Offenes Untergestell',fileLabel:'Untergestell',view:'open-base-assembly',load:async()=>{
-  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=masszahl-platzierung');
+  const {mountOpenBase,openBaseNew,openBaseModel,openBaseStatusImage,openBasePreviewParts}=await import('./open-base.mjs?v=kompakte-werkzeichnung');
   return {mount:mountOpenBase,create:openBaseNew,model:openBaseModel,preview:openBaseStatusImage,previewParts:openBasePreviewParts};
  }}],
  [WANGEN_BASE_DRAWING_KIND,{label:'Wangenuntergestell',fileLabel:'Wangenuntergestell',view:'wangen-base-assembly-v2',load:async()=>{
-  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=masszahl-platzierung');
+  const {mountWangenBase,wangenBaseNew,wangenBaseModel,wangenBaseStatusImage,wangenBasePreviewParts}=await import('./wangen-base.mjs?v=kompakte-werkzeichnung');
   return {mount:mountWangenBase,create:wangenBaseNew,model:wangenBaseModel,preview:wangenBaseStatusImage,previewParts:wangenBasePreviewParts};
  }}],
  [PURCHASED_FEET_DRAWING_KIND,{label:'Zukauffüße',fileLabel:'Zukauffuesse',view:'purchased-feet-layout',load:async()=>{
-  const {mountPurchasedFeet,purchasedFeetNew,purchasedFeetModel,purchasedFeetStatusImage,purchasedFeetPreviewParts,purchasedFootItem}=await import('./purchased-feet.mjs?v=masszahl-platzierung');
+  const {mountPurchasedFeet,purchasedFeetNew,purchasedFeetModel,purchasedFeetStatusImage,purchasedFeetPreviewParts,purchasedFootItem}=await import('./purchased-feet.mjs?v=kompakte-werkzeichnung');
   return {mount:mountPurchasedFeet,create:purchasedFeetNew,model:purchasedFeetModel,preview:purchasedFeetStatusImage,previewParts:purchasedFeetPreviewParts,purchaseItem:purchasedFootItem};
  }}]
 ]);

@@ -146,21 +146,6 @@ function place({m,type,isDimension,area,box,text},placed,geometry){
   (isDimension&&tryOffsets(dimensionAlternatives,1/Math.hypot(m.a,m.b),1/Math.hypot(m.c,m.d)));
 }
 
-function markConflicts(document,drawing,conflicts){
- for(const {box,text,isDimension} of conflicts){
-  if(!isDimension)continue;
-  const marker=document.createElementNS(drawing.namespaceURI,'rect');
-  const outline=expand(box,.65);
-  for(const [name,value] of Object.entries({
-   x:outline.left,y:outline.top,width:outline.right-outline.left,height:outline.bottom-outline.top,
-   'aria-hidden':'true'
-  }))marker.setAttribute(name,value);
-  marker.style.cssText='fill:none;stroke:#a31d24;stroke-width:.35;stroke-dasharray:1 .55;pointer-events:none';
-  marker.setAttribute('data-layout-conflict',text.textContent.trim());
-  drawing.append(marker);
- }
-}
-
 const dimensionQualifiers='tief(?:e)?|breit(?:e)?|lang|länge|hoch|höhe|dick(?:e)?|ablagebreite|einschubtiefe|bohrtiefe|brettdicke|friesdicke|rahmendicke';
 const singleNumber='([+−-]?[0-9]+(?:[.,][0-9]+)?)';
 const prefixedDimension=new RegExp('^(?:'+dimensionQualifiers+')\\s*[:=]?\\s+'+singleNumber+'(?:\\s*mm)?$','iu');
@@ -189,7 +174,7 @@ export function createDrawingSheetLayout(document){
   fit(svg){
    this.problem='';
    this.preview=null;
-   this.conflicts=[];
+   this.outside=[];
    shadow.innerHTML=svg;
    const drawing=shadow.firstElementChild;
    globalThis.Dev05DrawingStandard.styleSheet(drawing);
@@ -211,16 +196,14 @@ export function createDrawingSheetLayout(document){
      }
     }
    }
-   if(conflicts.length){
-    this.conflicts=conflicts.map(({text,isDimension})=>({
-     kind:isDimension?'Maßzahl':'Beschriftung',text:text.textContent.trim()
-    }));
-    this.problem=this.conflicts[0].text;
-    markConflicts(document,drawing,conflicts);
-    this.preview=new XMLSerializer().serializeToString(drawing);
-    return null;
-   }
-   return new XMLSerializer().serializeToString(drawing);
+   const output=new XMLSerializer().serializeToString(drawing);
+   if(!conflicts.length)return output;
+   const [left,top,right,bottom]=page;
+   this.outside=conflicts.filter(({box:x})=>!inside(x,{left,top,right,bottom}))
+    .map(({text,isDimension})=>({kind:isDimension?'Maßzahl':'Beschriftung',text:text.textContent.trim()}));
+   this.problem=this.outside[0]?.text??conflicts[0].text.textContent.trim();
+   this.preview=output;
+   return null;
   },
   close(){host.remove();}
  };
@@ -236,8 +219,8 @@ export function reviewDrawingPages(document,pages,arrangementIssue=''){
     svg=layout.fit(page);
     if(!svg){
      svg=layout.preview;
-     issue=[...new Set(layout.conflicts.map(({kind,text})=>
-      'Zeichnungslayout auf Blatt '+number+': '+kind+' „'+text+'“ lässt sich nicht lesbar platzieren.'
+     issue=[...new Set(layout.outside.map(({kind,text})=>
+      'Blatt '+number+': '+kind+' „'+text+'“ liegt außerhalb des Blatts.'
      ))].join(' ');
     }
    }catch(error){
