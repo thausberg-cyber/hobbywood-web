@@ -101,7 +101,7 @@ export function cabinetAssembly(settings,confirmCabinet){
    rear,bearingRear:rear+(input.backMode==='applied'?input.backThickness:0),material:input.material,parts:result.parts,frontY:front,plinth:localPlinth,worktop:result.worktop,
    edgeBanding:result.edgeBanding,cuts:result.stockCuts.map(cut=>cut.hand?{...cut,name:cut.name+' · '+cut.hand}:cut)});
  }
- const cuts=[];
+ const cuts=[],purchased=modules.flatMap(module=>module.plinth?.model.purchased??[]);
  const deepest=Math.min(...modules.map(m=>m.rear));
  if(settings.plinth){
   const standing=modules.filter(module=>module.mountingHeight==null);
@@ -111,6 +111,7 @@ export function cabinetAssembly(settings,confirmCabinet){
   const plinth=cabinetPlinth({cabinetKind:'standing',width:right-left,depth:front-rear,height:Math.max(...standing.map(m=>m.top))-settings.plinth.height,
    material:settings.plinth.material||standing[0].material,plinth:settings.plinth});
   parts.push(...cabinetPlinthParts(plinth).map(p=>place({...p,previewMaterial:settings.plinth.material||standing[0].material,previewDecor:settings.plinth.previewDecor},[left,rear,settings.plinth.height],'group-')));
+  purchased.push(...plinth.model.purchased);
   cuts.push(...plinthCuts(plinth).map(cut=>({...cut,decor:decorNames[settings.plinth.previewDecor]??''})));
  }
  for(const range of ranges){
@@ -165,5 +166,5 @@ export function cabinetAssembly(settings,confirmCabinet){
  const maxY=Math.max(...modules.map(m=>m.finishedFront),...plates.map(plate=>plate.part.max[1]),...modules.flatMap(m=>
   m.parts.filter(p=>p.max&&p.id.startsWith('handle-')).map(p=>p.max[1]+m.rear)));
  const readyCuts=[...modules.flatMap(module=>module.cuts.filter(cut=>cut.dimensions)),...cuts];
- return {parts,modules,cuts,groupedCuts:groupCuts(readyCuts),width,height,minX,maxY,wallY,extentWidth:maxX-minX,extentDepth:maxY-minY};
+ return {parts,modules,cuts,purchased,groupedCuts:groupCuts(readyCuts),width,height,minX,maxY,wallY,extentWidth:maxX-minX,extentDepth:maxY-minY};
 }

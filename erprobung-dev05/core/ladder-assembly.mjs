@@ -35,7 +35,7 @@ function frameAt(unit,index,x){
   }};
  });
  return {id:unit.id,title:unit.title,x,depth,height,thickness,levels,parts,obstructions,
-  verticalWidth,bottomClearance,topRecess,cuts:model.parts};
+  verticalWidth,bottomClearance,topRecess,cuts:model.parts,purchased:model.purchased};
 }
 
 export function ladderFrames(units){
