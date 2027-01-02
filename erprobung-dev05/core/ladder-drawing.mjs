@@ -23,10 +23,12 @@ function dimX(x,X,y,from,label,{leader=false}={}){
   (leader?line(X,y,X+4,y-2)+txt(X+5,y-2,label,'measure','start','dimension'):txt((x+X)/2,y-1.6,label,'measure','middle','dimension'));
 }
 
-function dimY(y,Y,x,from,label){
+function dimY(y,Y,x,from,label,{leader=false}={}){
  const ticks=at=>line(x-.9,at+.9,x+.9,at-.9);
+ const middle=(y+Y)/2;
  return extensionLine([from,y],[x,y])+extensionLine([from,Y],[x,Y])+line(x,y,x,Y)+ticks(y)+ticks(Y)+
-  `<g transform="translate(${n(x-1.5)} ${n((y+Y)/2)}) rotate(-90)">${txt(0,0,label,'measure','middle','dimension')}</g>`;
+  (leader?line(x,middle,x+2.5,middle)+txt(x+4,middle+1.1,label,'measure','start','dimension'):
+   `<g transform="translate(${n(x-1.5)} ${n(middle)}) rotate(-90)">${txt(0,0,label,'measure','middle','dimension')}</g>`);
 }
 
 function shelfOutline(shelf){
@@ -46,7 +48,7 @@ function shelfOutline(shelf){
  return [...edge,...edge.slice().reverse().map(([x,y])=>[x,D-y])];
 }
 
-function plan(shelf,compact,single=false,columnLayout=false){
+function plan(shelf,compact,single=false,columnLayout=false,{notchesBelow=false}={}){
  const {length:L,width:D,thickness,material,bearings}=shelf;
  const area=columnLayout?108:single?158:244;
  const s=scaleFor(L,D,area,columnLayout?41:single?49:compact?68:86);
@@ -57,7 +59,7 @@ function plan(shelf,compact,single=false,columnLayout=false){
    txt(285,33,'Dicke '+mm(thickness)+' · '+materialDesignation(material),'','end');
  body+=polygon(shelfOutline(shelf).map(([u,v])=>[x+u*s,y+v*s]),'visible-edge');
  body+=dimX(x,x+w,y-6,y,mm(L))+dimY(y,y+d,x-6,x,mm(D));
- body+=txt(x,y+d+5,'Vorderkante')+txt(x+w,y-8,'Hinterkante','','end');
+ body+=txt(notchesBelow?12:x,y+d+5,'Vorderkante')+txt(x+w,y-8,'Hinterkante','','end');
  body+=line(x-3,mid,x+w+3,mid,'section-axis')+[x-3,x+w+3].map(at=>
   line(at,mid+4,at,mid)+arrowTip([at,mid],[at,mid+4])).join('')+
   txt(x-3,mid-1.6,'C','','end','marker')+txt(x+w+3,mid-1.6,'C','','start','marker');
@@ -71,12 +73,13 @@ function plan(shelf,compact,single=false,columnLayout=false){
  for(const [index,notch] of shelf.notches.entries()){
   const center=x+(notch.position+notch.length/2)*s;
   if(center<nextLabel)continue;
-  const edge=y+notch.depth*s;
-  body+=leaderLine([[center,edge],[center,y-1]],'edge')+txt(center,y-2,'N'+(index+1),'measure','middle');
+  const edge=notchesBelow?y+d-notch.depth*s:y+notch.depth*s;
+  const leaderEnd=notchesBelow?y+d+8:y-1,labelY=notchesBelow?y+d+13:y-2;
+  body+=leaderLine([[center,edge],[center,leaderEnd]],'edge')+txt(center,labelY,'N'+(index+1),'measure','middle');
   nextLabel=center+9;
  }
  if(columnLayout)return {body:drawingBlock('shelf-plan','Draufsicht Fachboden',body),bottom:y+d+5};
- return drawingBlock('shelf-plan','Draufsicht Fachboden',body+txt(12,single?107:compact?129:145,'Bezugskante für alle Längenmaße: linkes Brettende. Rücksprung an Vorder- und Hinterkante je 10 mm.'));
+ return drawingBlock('shelf-plan','Draufsicht Fachboden',body+txt(12,notchesBelow?120:single?107:compact?129:145,'Bezugskante für alle Längenmaße: linkes Brettende. Rücksprung an Vorder- und Hinterkante je 10 mm.'));
 }
 
 const notchRows=9;
@@ -228,7 +231,8 @@ function ladderDetail(frame,boreHeights,columnLayout=false){
  const post=Boolean(boreHeights.length);
  const s=scaleFor(frame.depth+(columnLayout&&post?frame.thickness:0),frame.height,columnLayout?(post?83:105):113,columnLayout?100:132);
  const x=columnLayout?13:28,bottom=(columnLayout?17:46)+frame.height*s;
- const rear=x+frame.depth*s,postX=columnLayout?Math.max(82,rear+15):Math.max(108,rear+16);
+ const rear=x+frame.depth*s;
+ const postX=Math.max(columnLayout?82:108,rear+(frame.topRecess?27:16));
  const postWidth=frame.thickness*s,dataX=columnLayout?0:199;
  const Z=height=>bottom-height*s;
  const project=cabinetProjection(frame.parts);
@@ -237,7 +241,7 @@ function ladderDetail(frame,boreHeights,columnLayout=false){
  body+=dimX(x,rear,bottom+6,bottom,mm(frame.depth))+
   dimY(Z(frame.height),bottom,x-9,x,mm(frame.height));
  body+=txt(x,bottom+10,'Vorne')+txt(rear,bottom+10,'Hinten','','end');
- if(frame.topRecess)body+=dimY(Z(frame.height),Z(frame.height-frame.topRecess),rear+7,rear,mm(frame.topRecess));
+ if(frame.topRecess)body+=dimY(Z(frame.height),Z(frame.height-frame.topRecess),rear+7,rear,mm(frame.topRecess),{leader:true});
  if(boreHeights.length){
   const center=postX+postWidth/2,r=pinDiameter*s/2;
   body+=txt(postX,columnLayout?14:36,columnLayout?'Rückansicht Pfosten':'Hinterer Pfosten · Rückansicht','heading')+
@@ -432,7 +436,8 @@ export function ladderDrawingPages(result,frames,title,layout){
    // model's scale by producing a separate overview and larger bearing cuts.
    shelfFallbacks.set(heading,()=>{
     const context='fachboden/'+positions[0];
-    const views=[[heading+' · Draufsicht und Ausklinkungen',inContext(()=>plan(shelf,true,true)+drawingBlock('shelf-notches','Ausklinkungen',compactNotchTable(shelf.notches)),context)()]];
+    const views=[[heading+' · Draufsicht und Ausklinkungen',inContext(()=>plan(shelf,true,true,false,{notchesBelow:true})+
+     drawingBlock('shelf-notches','Ausklinkungen',compactNotchTable(shelf.notches)),context)()]];
     for(let i=0;i<shelf.bearings.length;i+=2){
      const details=shelf.bearings.slice(i,i+2).map((bearing,index)=>drawingBlock('shelf-bearing-'+(i+index),'Auflagerschnitt '+(i+index+1),section(shelf,bearing,null,i+index,12+index*137,34,false))).join('');
      views.push([heading+' · Auflagerschnitte '+(i+1)+'–'+Math.min(i+2,shelf.bearings.length),inContext(()=>details,context)()]);

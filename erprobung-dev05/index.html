@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-app-version="0.10.0-dev05.021">
+<html lang="de" data-app-version="0.10.0-dev05.022">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -6813,7 +6813,7 @@ async function openAssembly(project=null,kind=project?.assembly?.kind??'cabinet'
  }
  const [editor,projects]=await Promise.all([
   kind==='table'?import('./table-assembly-ui.mjs?v=schnittunterbrechung'):
-  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=schnittunterbrechung'):Promise.all([
+  kind==='ladder'?import('./ladder-assembly-ui.mjs?v=ruecksprung-masszahl'):Promise.all([
    import('./assembly-ui.mjs?v=baugruppen-profile'),cabinetModule()
   ]),
   dbGetProjects()
